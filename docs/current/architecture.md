@@ -29,7 +29,7 @@ table names a newer release, it says why that one is not used.
 
 | Part | Package | Version | Why this one |
 | --- | --- | --- | --- |
-| Runtime | Node.js | 24.x, at least 24.15.0 | Runs TypeScript by type stripping with no flag and no build step. jsdom 30 needs 24.15 |
+| Runtime | Node.js | at least 24.15.0; the image runs 26.x | Runs TypeScript by type stripping with no flag and no build step. jsdom 30 needs 24.15 |
 | Language | `typescript` | 6.0.3 | Type checker only (`noEmit`). Not 7.0.2: `typescript-eslint` 8.74.0 accepts `<6.1.0` only |
 | WebSocket | `ws` | 8.23.1 | The standard Node WebSocket server. No framework is needed for one socket endpoint |
 | Static files | `sirv` | 3.0.2 | Serves the built client. Safer than a hand-written file handler |
@@ -45,7 +45,7 @@ table names a newer release, it says why that one is not used.
 | Lint | `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `globals` | 10.16.0, 10.0.1, 8.74.0, 7.1.1, 17.15.0 | Type-aware rules: unhandled promises, exhaustive `switch`. Also enforces the import boundaries |
 | Format | `prettier` | 3.10.1 | One formatter, no options to argue about |
 | Images | `sharp` | 0.35.6 | Resize and WebP encoding with a prebuilt binary. No system package |
-| Types | `@types/node`, `@types/ws`, `@types/react`, `@types/react-dom` | 24.19.4, 8.18.2, 19.3.3, 19.3.0 | Match the runtime versions |
+| Types | `@types/node`, `@types/ws`, `@types/react`, `@types/react-dom` | 26.6.11, 8.18.2, 19.3.3, 19.3.0 | Match the runtime versions; `@types/node` the image's Node.js 26 |
 | System tools | `pdftoppm` (poppler), `unzip` | not pinned; 25.03.0 made the committed card images | Only the image build commands need them. Starting the game does not |
 
 Rules for dependencies:
@@ -2159,13 +2159,13 @@ npm start
 ## Image
 
 The `Dockerfile` builds one image, `ghcr.io/plepicgames/lunar-base`, in three
-stages on one Node.js base image pinned by digest.
+stages on one Node.js 26 base image pinned by digest.
 
 | Stage | Does |
 | --- | --- |
 | `build` | `npm ci`, then `vite build` with `LUNAR_BUILD` from the build argument |
 | `runtime-dependencies` | `npm ci --omit=dev` |
-| `runtime` | Holds only what the server reads, and removes npm, corepack and yarn |
+| `runtime` | Holds only what the server reads, and removes npm and yarn, and corepack where the base image still has it (Node.js 25 and later ship none) |
 
 `/app` in the image holds `package.json` (for `"type": "module"`),
 `node_modules` without development packages, `docs/design/cards.json`,
