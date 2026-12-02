@@ -14,7 +14,7 @@ view. `npm start` starts the game. `bash scripts/validate` is the gate;
 | Engine | Pure functions over a JSON state. No I/O, no clock, no `Math.random`. Seeded xoshiro128** |
 | Protocol | JSON over one WebSocket. The server sends a full per-seat view after every change |
 | Hidden information | One function, `viewFor(state, seat)`, in the engine. Nothing else leaves the server |
-| Non-human players | `DecisionMaker` interface. Jev through `@typesafe-ai/sdk` 0.6.0 when `TYPESAFE_API_KEY` is set; a built-in maker otherwise and on every failure |
+| Non-human players | `DecisionMaker` interface. Jev through `@typesafe-ai/sdk` 0.7.0 when `TYPESAFE_API_KEY` is set; a built-in maker otherwise and on every failure |
 | Card images | `pdftoppm` 300 dpi, crop to trim, `sharp` to WebP. Committed under `assets/cards/` |
 | Check | `bash scripts/validate`: format, shell lint, lint, types, data, unit and integration tests, build. `npm run check` adds the browser tests |
 | Start | `npm start`, then open `http://localhost:4780` |
@@ -30,22 +30,22 @@ table names a newer release, it says why that one is not used.
 | Part | Package | Version | Why this one |
 | --- | --- | --- | --- |
 | Runtime | Node.js | 24.x, at least 24.15.0 | Runs TypeScript by type stripping with no flag and no build step. jsdom 30 needs 24.15 |
-| Language | `typescript` | 6.0.3 | Type checker only (`noEmit`). Not 7.0.2: `typescript-eslint` 8.71.2 accepts `<6.1.0` only |
-| WebSocket | `ws` | 8.22.0 | The standard Node WebSocket server. No framework is needed for one socket endpoint |
+| Language | `typescript` | 6.0.3 | Type checker only (`noEmit`). Not 7.0.2: `typescript-eslint` 8.74.0 accepts `<6.1.0` only |
+| WebSocket | `ws` | 8.23.1 | The standard Node WebSocket server. No framework is needed for one socket endpoint |
 | Static files | `sirv` | 3.0.2 | Serves the built client. Safer than a hand-written file handler |
-| Validation | `zod` | 4.6.5 | Checks every message at the server boundary and the Jev response |
-| Jev | `@typesafe-ai/sdk` | 0.6.0 | Official client for `POST /v1/systemone`. Takes an injected `fetch`, a per-call `AbortSignal`, a timeout and a retry policy |
-| UI | `react`, `react-dom` | 19.3.0 | A widely known UI library. No router, no state library |
-| Build | `vite`, `@vitejs/plugin-react` | 8.3.4, 6.1.2 | Client build and dev server. Builds with `base: "./"`, so every URL in the build is relative and one build serves any base path. Proxies `/ws` to the game server in development |
+| Validation | `zod` | 4.6.7 | Checks every message at the server boundary and the Jev response |
+| Jev | `@typesafe-ai/sdk` | 0.7.0 | Official client for `POST /v1/systemone`. Takes an injected `fetch`, a per-call `AbortSignal`, a timeout and a retry policy. The adapter turns off its zstd request compression |
+| UI | `react`, `react-dom` | 19.3.1 | A widely known UI library. No router, no state library |
+| Build | `vite`, `@vitejs/plugin-react` | 8.4.1, 6.3.1 | Client build and dev server. Builds with `base: "./"`, so every URL in the build is relative and one build serves any base path. Proxies `/ws` to the game server in development |
 | UI font | `@fontsource-variable/outfit` | 5.3.0 | OFL-1.1, served from the game itself. See [Tokens](#tokens) |
-| Tests | `vitest` | 5.0.3 | One runner for engine, server and client tests (`test.projects`) |
-| Property tests | `fast-check` | 4.10.2 | Random legal games; shrinks a failure to a short decision list |
-| Component tests | `@testing-library/react`, `@testing-library/dom`, `jsdom` | 16.3.3, 10.4.2, 30.1.2 | Client tests without a browser |
-| Browser tests | `@playwright/test` | 1.64.0 | Each Playwright release drives one Chromium build. The tests never download a browser: after an upgrade, run `npx playwright install chromium` once on a machine that runs them. `.github/workflows/validate.yml` installs the matching build itself |
-| Lint | `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `globals` | 10.12.0, 10.0.1, 8.71.2, 7.1.1, 17.13.0 | Type-aware rules: unhandled promises, exhaustive `switch`. Also enforces the import boundaries |
-| Format | `prettier` | 3.9.9 | One formatter, no options to argue about |
-| Images | `sharp` | 0.35.5 | Resize and WebP encoding with a prebuilt binary. No system package |
-| Types | `@types/node`, `@types/ws`, `@types/react`, `@types/react-dom` | 24.19.2, 8.18.2, 19.3.0, 19.3.0 | Match the runtime versions |
+| Tests | `vitest` | 5.1.2 | One runner for engine, server and client tests (`test.projects`) |
+| Property tests | `fast-check` | 4.11.0 | Random legal games; shrinks a failure to a short decision list |
+| Component tests | `@testing-library/react`, `@testing-library/dom`, `jsdom` | 16.3.3, 10.4.2, 30.1.3 | Client tests without a browser |
+| Browser tests | `@playwright/test` | 1.65.2 | Each Playwright release drives one Chromium build. The tests never download a browser: after an upgrade, run `npx playwright install chromium` once on a machine that runs them. `.github/workflows/validate.yml` installs the matching build itself |
+| Lint | `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `globals` | 10.16.0, 10.0.1, 8.74.0, 7.1.1, 17.15.0 | Type-aware rules: unhandled promises, exhaustive `switch`. Also enforces the import boundaries |
+| Format | `prettier` | 3.10.1 | One formatter, no options to argue about |
+| Images | `sharp` | 0.35.6 | Resize and WebP encoding with a prebuilt binary. No system package |
+| Types | `@types/node`, `@types/ws`, `@types/react`, `@types/react-dom` | 24.19.4, 8.18.2, 19.3.3, 19.3.0 | Match the runtime versions |
 | System tools | `pdftoppm` (poppler), `unzip` | not pinned; 25.03.0 made the committed card images | Only the image build commands need them. Starting the game does not |
 
 Rules for dependencies:
@@ -1514,7 +1514,8 @@ the network guard.
 `jevMaker(options)` in `src/bots/jev/adapter.ts` is the primary of
 `withFallback`. `createBreaker(now)` in `src/bots/jev/breaker.ts` holds the
 on and off state. The client options and error classes are those of
-`@typesafe-ai/sdk` 0.6.0.
+`@typesafe-ai/sdk` 0.7.0. Its zstd request compression is turned off:
+the request body is plain JSON.
 
 | Detail | Behaviour |
 | --- | --- |

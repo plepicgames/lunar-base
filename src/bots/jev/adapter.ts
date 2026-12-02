@@ -39,7 +39,7 @@ export type JevOptions = {
  * The Jev decision maker: one `POST /v1/systemone` per decision. It is a
  * primary for `withFallback`: it rejects with `Declined` when it makes no
  * request and with a plain error when Jev gave no usable answer.
- * Client options and errors: `@typesafe-ai/sdk` 0.6.0 (read 2026-10-10).
+ * Client options and errors: `@typesafe-ai/sdk` 0.7.0 (read 2026-12-02).
  */
 export function jevMaker(options: JevOptions): DecisionMaker {
   // Trimmed once: the same text is sent and is kept out of the log.
@@ -59,6 +59,8 @@ export function jevMaker(options: JevOptions): DecisionMaker {
     logLevel: "off",
     timeout: JEV_ATTEMPT_MS,
     retry: { maxRetries: JEV_RETRIES },
+    // SDK 0.7.0 zstd-compresses larger bodies by default; keep the request plain JSON.
+    compression: false,
   });
 
   return {
@@ -86,7 +88,7 @@ export function jevMaker(options: JevOptions): DecisionMaker {
       try {
         response = await client.systemOne(
           // The prompt is plain JSON; its view interfaces lack the SDK's index signature.
-          { state: prompt.state as unknown as EntryType, questions: prompt.questions },
+          { state: prompt.state as unknown as NonNullable<EntryType>, questions: prompt.questions },
           { signal },
         );
       } catch (error) {
