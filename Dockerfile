@@ -9,7 +9,7 @@
 # The only value fixed at build time is `LUNAR_BUILD`, the Git commit: the
 # version the client shows and the server writes into each game log.
 
-# node:24.21.0-trixie-slim
+# node:26.14.0-trixie-slim
 FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS build
 
 WORKDIR /src
@@ -24,7 +24,7 @@ COPY . .
 ARG LUNAR_BUILD=dev
 RUN LUNAR_BUILD="$LUNAR_BUILD" npx vite build
 
-# node:24.21.0-trixie-slim
+# node:26.14.0-trixie-slim
 FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS runtime-dependencies
 
 WORKDIR /src
@@ -32,7 +32,7 @@ WORKDIR /src
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci --omit=dev
 
-# node:24.21.0-trixie-slim
+# node:26.14.0-trixie-slim
 FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS runtime
 
 # `source` is what links the package on GitHub to this repository.
@@ -54,8 +54,9 @@ RUN groupadd --gid 10001 lunar \
 # The image runs `node` and nothing else, so every package manager goes. Each
 # vendors a dependency tree that `package-lock.json` does not govern, and the
 # image scan in `release.yml` reads that tree too. The tests before and after
-# make a base image change that moves them fail the build.
-RUN test -x /usr/local/bin/npm && test -x /usr/local/bin/corepack \
+# make a base image change that moves them fail the build. Node.js 25 and
+# later ship no corepack, so only npm must be there to remove.
+RUN test -x /usr/local/bin/npm \
   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
     /usr/local/lib/node_modules/corepack /usr/local/bin/corepack \
     /opt/yarn-v* /usr/local/bin/yarn /usr/local/bin/yarnpkg \
