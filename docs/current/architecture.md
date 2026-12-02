@@ -29,7 +29,7 @@ table names a newer release, it says why that one is not used.
 
 | Part | Package | Version | Why this one |
 | --- | --- | --- | --- |
-| Runtime | Node.js | at least 24.15.0; the image runs 26.x | Runs TypeScript by type stripping with no flag and no build step. jsdom 30 needs 24.15 |
+| Runtime | Node.js | at least 24.15.0; the image and CI run 26.x | Runs TypeScript by type stripping with no flag and no build step. jsdom 30 needs 24.15 |
 | Language | `typescript` | 6.0.3 | Type checker only (`noEmit`). Not 7.0.2: `typescript-eslint` 8.74.0 accepts `<6.1.0` only |
 | WebSocket | `ws` | 8.23.1 | The standard Node WebSocket server. No framework is needed for one socket endpoint |
 | Static files | `sirv` | 3.0.2 | Serves the built client. Safer than a hand-written file handler |
