@@ -67,7 +67,7 @@ const lobbyCreate = z
   })
   .refine((message) => message.bots <= message.seats, {
     path: ["bots"],
-    message: "bots cannot exceed seats",
+    error: "bots cannot exceed seats",
   });
 
 const lobbyJoin = z.strictObject({ type: z.literal("lobby.join"), game: id });
@@ -125,7 +125,7 @@ const result = z
   })
   .refine((value) => value.reason === "victory" || value.winners.length === 0, {
     path: ["winners"],
-    message: "only victory has winners",
+    error: "only victory has winners",
   });
 
 // Option data keeps the engine's decision format: any JSON beside id and label.
