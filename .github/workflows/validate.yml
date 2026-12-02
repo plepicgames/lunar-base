@@ -45,7 +45,7 @@ jobs:
         # actions/setup-node v7.1.0
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: "24"
+          node-version: "26"
 
       - name: Check the Node.js version
         run: |
@@ -96,7 +96,7 @@ jobs:
         # actions/setup-node v7.1.0
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
-          node-version: "24"
+          node-version: "26"
 
       - name: Check the Node.js version
         run: |
