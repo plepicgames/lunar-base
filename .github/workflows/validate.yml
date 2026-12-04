@@ -26,7 +26,7 @@ jobs:
       - name: Lint the workflows
         run: |
           set -euo pipefail
-          pip install zizmor==1.29.0
+          pip install zizmor==1.33.1
           zizmor .github/workflows/
 
       - name: Lint the shell scripts
