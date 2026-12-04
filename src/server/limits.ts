@@ -139,7 +139,7 @@ export function describeLimits(settings: LimitSettings): string {
 }
 
 /** A backslash, a space or a control character: none belongs in an origin. */
-// eslint-disable-next-line no-control-regex -- control characters are what it looks for
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it looks for
 const NOT_IN_AN_ORIGIN = /[\\\s\u0000-\u001f\u007f]/;
 /** `http` or `https`, a host and an optional port: what a browser sends as `Origin`. */
 const BARE_ORIGIN = /^https?:\/\/[^/?#@]+$/i;

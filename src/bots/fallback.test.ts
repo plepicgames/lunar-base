@@ -33,7 +33,6 @@ function fixed(option: string) {
 
 function rejecting(error: unknown): DecisionMaker {
   // The wrapper must survive any thrown value, not only an Error.
-  // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
   return { decide: () => Promise.reject(error) };
 }
 

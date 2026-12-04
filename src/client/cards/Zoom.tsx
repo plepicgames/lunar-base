@@ -111,7 +111,12 @@ export function ZoomCard({
     cancel();
     setOpen(null);
   };
-  useEffect(() => cancel, []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+    },
+    [],
+  );
 
   // Escape also closes it when focus is on the card and not in the dialog.
   useEffect(() => {

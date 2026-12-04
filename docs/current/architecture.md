@@ -8,7 +8,7 @@ view. `npm start` starts the game. `bash scripts/validate` is the gate;
 
 | Question | Decision |
 | --- | --- |
-| Language and runtime | TypeScript 6.0.3 on Node.js 24 (24.15 or newer). Node runs the `.ts` files directly |
+| Language and runtime | TypeScript 7.0.2 on Node.js 24 (24.15 or newer). Node runs the `.ts` files directly |
 | Server | `node:http` + `ws` 8.22.0, one process, state in memory |
 | Client | React 19.3.0, built by Vite 8.3.4, plain CSS Modules |
 | Engine | Pure functions over a JSON state. No I/O, no clock, no `Math.random`. Seeded xoshiro128** |
@@ -30,7 +30,7 @@ table names a newer release, it says why that one is not used.
 | Part | Package | Version | Why this one |
 | --- | --- | --- | --- |
 | Runtime | Node.js | at least 24.15.0; the image and CI run 26.x | Runs TypeScript by type stripping with no flag and no build step. jsdom 30 needs 24.15 |
-| Language | `typescript` | 6.0.3 | Type checker only (`noEmit`). Not 7.0.2: `typescript-eslint` 8.74.0 accepts `<6.1.0` only |
+| Language | `typescript` | 7.0.2 | Type checker only (`noEmit`). TypeScript 7 is the native compiler and has no JavaScript compiler API, so nothing else here may load `typescript` as a library; a tool that needs one takes `@typescript/typescript6` |
 | WebSocket | `ws` | 8.23.1 | The standard Node WebSocket server. No framework is needed for one socket endpoint |
 | Static files | `sirv` | 3.0.2 | Serves the built client. Safer than a hand-written file handler |
 | Validation | `zod` | 4.6.7 | Checks every message at the server boundary and the Jev response |
@@ -42,7 +42,7 @@ table names a newer release, it says why that one is not used.
 | Property tests | `fast-check` | 4.11.0 | Random legal games; shrinks a failure to a short decision list |
 | Component tests | `@testing-library/react`, `@testing-library/dom`, `jsdom` | 16.3.3, 10.4.2, 30.1.3 | Client tests without a browser |
 | Browser tests | `@playwright/test` | 1.65.2 | Each Playwright release drives one Chromium build. The tests never download a browser: after an upgrade, run `npx playwright install chromium` once on a machine that runs them. `.github/workflows/validate.yml` installs the matching build itself |
-| Lint | `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `globals` | 10.16.0, 10.0.1, 8.74.0, 7.1.1, 17.15.0 | Type-aware rules: unhandled promises, exhaustive `switch`. Also enforces the import boundaries |
+| Lint | `@biomejs/biome` | 2.6.10 | Lints TypeScript 7 code, which `typescript-eslint` cannot load. `biome.jsonc` is the rule set `biome migrate eslint` made from the ESLint configuration it replaced, with the import boundaries, unhandled promises and exhaustive `switch`. Formatter and import sorting are off: Prettier formats |
 | Format | `prettier` | 3.10.1 | One formatter, no options to argue about |
 | Images | `sharp` | 0.35.6 | Resize and WebP encoding with a prebuilt binary. No system package |
 | Types | `@types/node`, `@types/ws`, `@types/react`, `@types/react-dom` | 26.6.11, 8.18.2, 19.3.3, 19.3.0 | Match the runtime versions; `@types/node` the image's Node.js 26 |
@@ -52,9 +52,9 @@ Rules for dependencies:
 
 - `package-lock.json` is committed. `.npmrc` sets `save-exact=true`. Install
   with `npm ci`.
-- `renovate.json` limits TypeScript updates to `<6.1.0`, matching the
-  `typescript-eslint` peer range. Revisit the limit when the linter supports
-  newer compiler versions.
+- A TypeScript major update waits for approval on the Renovate dependency
+  dashboard (the shared Renovate preset). Biome is pinned exactly: its
+  `nursery` rules, which `biome.jsonc` uses, can change in any release.
 - A change that adds or upgrades a dependency updates this table and says
   why.
 - One package, no workspaces. One lockfile and one `node_modules` keep every
@@ -95,8 +95,10 @@ The boundaries are enforced twice, and both are part of the check:
 - Each directory has its own `tsconfig.json`. The engine's has
   `"lib": ["es2024"]` and `"types": []`, so `setTimeout`, `process`,
   `fetch` and `document` do not type-check there.
-- ESLint `no-restricted-imports` per directory, and for the engine
-  `no-restricted-properties` on `Math.random` and `Date.now`.
+- Biome `noRestrictedImports` per directory and depth in `biome.jsonc`, the
+  plugin `biome/normalized-imports.grit`, which refuses a path such as
+  `../engine/../client/x.ts` that the allow-lists would misread, and for the
+  engine `noJsRestrictedProperties` on `Math.random` and `Date.now`.
 
 Node's type stripping sets the code style: `erasableSyntaxOnly`,
 `verbatimModuleSyntax`, `allowImportingTsExtensions`, `module: nodenext`.
@@ -2099,7 +2101,7 @@ failure. `npm run check` runs `scripts/check.sh`, which runs the gate with
 | --- | --- |
 | Format | `prettier --check . --cache --cache-location .cache/prettier` |
 | Shell | `shellcheck` on every tracked shell file |
-| Lint | `eslint .` |
+| Lint | `biome lint .` |
 | Types | `tsc -p` for each `tsconfig.json` |
 | Data | `scripts/validate-cards.sh`, `npm run assets:verify` |
 | Tests | `vitest run` |

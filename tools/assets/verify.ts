@@ -11,8 +11,8 @@ export async function verifyAssets(catalogue: Catalogue, assetsDir: string): Pro
   let manifest: CardManifest;
   try {
     manifest = JSON.parse(await readFile(join(assetsDir, "manifest.json"), "utf8")) as CardManifest;
-  } catch {
-    throw new Error("Missing or invalid assets/cards/manifest.json");
+  } catch (error) {
+    throw new Error("Missing or invalid assets/cards/manifest.json", { cause: error });
   }
   const catalogueFaces = faces(catalogue);
   const expected = new Set(
@@ -37,8 +37,8 @@ export async function verifyAssets(catalogue: Catalogue, assetsDir: string): Pro
     let bytes: Buffer;
     try {
       bytes = await readFile(join(assetsDir, entry.file));
-    } catch {
-      throw new Error(`Missing image: ${entry.file}`);
+    } catch (error) {
+      throw new Error(`Missing image: ${entry.file}`, { cause: error });
     }
     if (createHash("sha256").update(bytes).digest("hex") !== entry.sha256) {
       throw new Error(`Changed image: ${entry.file}`);

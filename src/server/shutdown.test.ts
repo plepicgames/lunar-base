@@ -307,7 +307,7 @@ test("pipelined requests under way when the listener closes all get their whole 
   expect(await stopping).toEqual({ deadlineHit: false });
   await ended;
 
-  const headers = /^HTTP\/1\.1 200 OK\r\n[^]*?\r\n\r\n/.exec(head)?.[0] ?? "";
+  const headers = /^HTTP\/1\.1 200 OK\r\n[\s\S]*?\r\n\r\n/.exec(head)?.[0] ?? "";
   expect(headers).toContain(`Content-Length: ${String(size)}`);
   // Two whole responses: the same headers twice, apart from a Date a second later.
   expect(received).toBeGreaterThanOrEqual(2 * size + 2 * headers.length - 2);

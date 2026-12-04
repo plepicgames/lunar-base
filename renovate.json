@@ -8,12 +8,6 @@
       "enabled": false
     },
     {
-      "description": "Keep TypeScript within the supported typescript-eslint peer range. Revisit this limit when typescript-eslint supports newer compiler versions.",
-      "matchManagers": ["npm"],
-      "matchPackageNames": ["typescript"],
-      "allowedVersions": "<6.1.0"
-    },
-    {
       "description": "CI runs the Node.js major the image is built on. A major Node.js update moves the image, the setup-node version in the workflows and @types/node in one pull request.",
       "matchPackageNames": ["node", "actions/node-versions", "@types/node"],
       "matchUpdateTypes": ["major"],

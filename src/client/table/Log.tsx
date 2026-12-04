@@ -143,6 +143,7 @@ export function Log({ lines, events, players = [] }: LogProps) {
   >(null);
   const [zoom, setZoom] = useState<string | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each new line scrolls a pinned log to the bottom
   useEffect(() => {
     if (pinned.current && region.current) region.current.scrollTop = region.current.scrollHeight;
   }, [lines.length]);

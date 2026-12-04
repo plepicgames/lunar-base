@@ -51,6 +51,7 @@ export function affectedBy(
     );
   }
   if (target === undefined) return [];
+  // biome-ignore lint/nursery/useExhaustiveSwitchCases: `flip` returned above in every branch; Biome does not narrow it out, tsc does and checks this switch through the return type
   switch (action.op) {
     case "steal_credits":
       return supplyEffects(state).some(

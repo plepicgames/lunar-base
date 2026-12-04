@@ -67,8 +67,8 @@ export async function verifyHelpAssets(directory: string): Promise<void> {
   let manifest: Manifest;
   try {
     manifest = JSON.parse(await readFile(join(directory, "manifest.json"), "utf8")) as Manifest;
-  } catch {
-    throw new Error("Missing or invalid assets/help/manifest.json");
+  } catch (error) {
+    throw new Error("Missing or invalid assets/help/manifest.json", { cause: error });
   }
   if (
     manifest.version !== 1 ||

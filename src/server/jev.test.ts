@@ -198,7 +198,7 @@ const EXHAUSTED = "jev budget exhausted limit=5 window=60m";
 const RESUMED = "jev budget resumed limit=5 window=60m";
 
 /** A server with a stand-in for Jev, a budget of 5 and a clock the test moves. */
-async function budgeted(jev: DecisionMaker & { asked: number }, clock: { at: number }) {
+function budgeted(jev: DecisionMaker & { asked: number }, clock: { at: number }) {
   return http.startServer({
     port: 0,
     host: "127.0.0.1",

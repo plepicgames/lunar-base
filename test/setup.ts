@@ -19,7 +19,6 @@ globalThis.fetch = async (input, init) => {
 };
 
 // Keep the original method to call with the socket as its receiver below.
-// eslint-disable-next-line @typescript-eslint/unbound-method
 const originalConnect = Socket.prototype.connect;
 Socket.prototype.connect = function (...args: unknown[]): Socket {
   // net.connect and HTTP pass [options, callback] as one argument.
