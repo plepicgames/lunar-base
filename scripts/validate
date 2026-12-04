@@ -80,7 +80,7 @@ shell_lint() {
 
 step Format npx prettier --check . --cache --cache-location .cache/prettier
 step Shell shell_lint
-step Lint npx eslint .
+step Lint npx biome lint .
 step Types bash -c 'npx tsc -p src/engine/tsconfig.json && npx tsc -p src/protocol/tsconfig.json && npx tsc -p src/bots/tsconfig.json && npx tsc -p src/server/tsconfig.json && npx tsc -p src/client/tsconfig.json && npx tsc -p tsconfig.tests.json'
 step Data bash -c 'scripts/validate-cards.sh && npm run --silent assets:verify'
 step Tests npx vitest run

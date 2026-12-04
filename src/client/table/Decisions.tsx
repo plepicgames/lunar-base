@@ -104,6 +104,7 @@ export function ChoiceDialog({ view, pending, onDecide, agentCardId }: Props) {
           : "Choose one";
   useModalFocus(ref);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new decision moves the focus to its first button
   useEffect(() => {
     ref.current?.querySelector("button")?.focus();
   }, [pending.id]);

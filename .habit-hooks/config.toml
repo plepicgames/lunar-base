@@ -32,18 +32,11 @@ files = [
   "!**/build/**",
 ]
 
+# lunar-base runs TypeScript 7 and lints with Biome. The eslint sensor needs
+# @typescript-eslint/parser, which needs the compiler API TypeScript 7 does
+# not expose. Re-enable when typescript-eslint accepts TypeScript 7.
 [sensors.eslint]
-files = [
-  "**/*.ts",
-  "**/*.tsx",
-  "**/*.js",
-  "**/*.mjs",
-  "**/*.cjs",
-  "!**/node_modules/**",
-  "!**/.next/**",
-  "!**/dist/**",
-  "!**/build/**",
-]
+disabled = true
 
 [sensors.knip]
 files = [

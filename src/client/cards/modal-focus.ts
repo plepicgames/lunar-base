@@ -38,6 +38,7 @@ export function useModalFocus(
   const [before] = useState(() =>
     document.activeElement instanceof HTMLElement ? document.activeElement : null,
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs again only when `enabled` changes; the handlers read the latest callbacks through the closure of this run
   useEffect(() => {
     const root = ref.current;
     if (!enabled || root === null) return;
@@ -83,7 +84,5 @@ export function useModalFocus(
       if (before?.isConnected === true && before !== document.body) before.focus();
       else if (fallback !== undefined) document.querySelector<HTMLElement>(fallback)?.focus();
     };
-    // The handlers read the latest callbacks through the closure of this run.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 }

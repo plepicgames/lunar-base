@@ -1,0 +1,1102 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true,
+  },
+  "files": {
+    "includes": ["**/*.js", "**/*.mjs", "**/*.cjs", "**/*.ts", "**/*.tsx", "!.worktrees"],
+  },
+  "formatter": {
+    "enabled": false,
+  },
+  "assist": {
+    "enabled": false,
+  },
+  // The import boundaries of docs/current/overview.md are the overrides at the
+  // end, one per layer and directory depth: at depth n, `./` and up to n `../`
+  // stay in the layer, one more leaves it. `src/<layer>/**` takes the depth-0
+  // list, so a file deeper than the deepest listed level fails rather than
+  // escaping the check. Change a layer's allow-list at every depth. The plugin
+  // refuses paths such as `../engine/../client/x.ts`, which they would misread.
+  "plugins": [
+    {
+      "path": "./biome/normalized-imports.grit",
+      "includes": ["src/**", "!**/*.test.ts", "!**/*.test.tsx"],
+    },
+  ],
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "complexity": {
+        "noAdjacentSpacesInRegex": "error",
+        "noExtraBooleanCast": "error",
+        "noUselessCatch": "error",
+        "noUselessEscapeInRegex": "error",
+      },
+      "correctness": {
+        "noConstAssign": "error",
+        "noConstantCondition": "error",
+        "noEmptyCharacterClassInRegex": "error",
+        "noEmptyPattern": "error",
+        "noGlobalObjectCalls": "error",
+        "noInvalidBuiltinInstantiation": "error",
+        "noInvalidConstructorSuper": "error",
+        "noNonoctalDecimalEscape": "error",
+        "noPrecisionLoss": "error",
+        "noSelfAssign": "error",
+        "noSetterReturn": "error",
+        "noSwitchDeclarations": "error",
+        "noUndeclaredVariables": "error",
+        "noUnreachable": "error",
+        "noUnreachableSuper": "error",
+        "noUnsafeFinally": "error",
+        "noUnsafeOptionalChaining": "error",
+        "noUnusedLabels": "error",
+        "noUnusedPrivateClassMembers": "error",
+        "noUnusedVariables": {
+          "level": "error",
+          "options": {
+            "ignoreRestSiblings": false,
+            "ignoreUsingDeclarations": false,
+          },
+        },
+        "useIsNan": "error",
+        "useValidForDirection": "error",
+        "useValidTypeof": "error",
+        "useYield": "error",
+      },
+      "performance": {
+        "noDelete": "error",
+      },
+      "style": {
+        "useErrorCause": "error",
+      },
+      "suspicious": {
+        "noAssignInExpressions": "error",
+        "noAsyncPromiseExecutor": "error",
+        "noCatchAssign": "error",
+        "noClassAssign": "error",
+        "noCompareNegZero": "error",
+        "noConstantBinaryExpressions": "error",
+        "noControlCharactersInRegex": "error",
+        "noDebugger": "error",
+        "noDuplicateCase": "error",
+        "noDuplicateClassMembers": "error",
+        "noDuplicateElseIf": "error",
+        "noDuplicateObjectKeys": "error",
+        "noDuplicateParameters": "error",
+        "noEmptyBlockStatements": "error",
+        "noFallthroughSwitchClause": "error",
+        "noFunctionAssign": "error",
+        "noGlobalAssign": "error",
+        "noImportAssign": "error",
+        "noIrregularWhitespace": "error",
+        "noMisleadingCharacterClass": "error",
+        "noPrototypeBuiltins": "error",
+        "noRedeclare": "error",
+        "noShadowRestrictedNames": "error",
+        "noSparseArray": "error",
+        "noUnassignedVariables": "error",
+        "noUnsafeNegation": "error",
+        "noUselessRegexBackrefs": "error",
+        "noWith": "error",
+        "useGetterReturn": "error",
+      },
+    },
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.ts", "**/*.tsx"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noArguments": "error",
+            "noBannedTypes": "error",
+            "noStaticOnlyClass": "error",
+            "noUnnecessaryTemplateExpression": "error",
+            "noUselessConstructor": "error",
+            "noUselessThisAlias": "error",
+            "noUselessTypeConstraint": "error",
+          },
+          "correctness": {
+            "noConstAssign": "off",
+            "noGlobalObjectCalls": "off",
+            "noInvalidBuiltinInstantiation": "off",
+            "noInvalidConstructorSuper": "off",
+            "noSetterReturn": "off",
+            "noUndeclaredVariables": "off",
+            "noUnreachable": "off",
+            "noUnreachableSuper": "off",
+            "noUnusedVariables": {
+              "level": "error",
+              "options": {
+                "ignoreRestSiblings": false,
+                "ignoreUsingDeclarations": false,
+              },
+            },
+          },
+          "style": {
+            "useConst": "error",
+            "useSpreadOverApply": "error",
+            "noCommonJs": "error",
+            "noNamespace": "error",
+            "noNonNullAssertion": "error",
+            "useArrayLiterals": "error",
+            "useAsConstAssertion": "error",
+            "useConsistentEnumValueType": "error",
+            "useLiteralEnumMembers": "error",
+            "useReduceTypeParameter": "error",
+            "useThrowOnlyError": "error",
+            "useUnifiedTypeSignatures": "error",
+          },
+          "suspicious": {
+            "noClassAssign": "off",
+            "noDuplicateClassMembers": "off",
+            "noDuplicateObjectKeys": "off",
+            "noDuplicateParameters": "off",
+            "noFunctionAssign": "off",
+            "noImportAssign": "off",
+            "noRedeclare": "off",
+            "noUnsafeNegation": "off",
+            "noVar": "error",
+            "noWith": "off",
+            "useGetterReturn": "off",
+            "noConfusingVoidType": "error",
+            "noDeprecatedImports": "error",
+            "noDuplicateEnumValues": "error",
+            "noExplicitAny": "error",
+            "noExtraNonNullAssertion": "error",
+            "noForIn": "error",
+            "noMisleadingInstantiator": "error",
+            "noNonNullAssertedOptionalChain": "error",
+            "noTsIgnore": "error",
+            // From @typescript-eslint/no-unnecessary-condition. Biome infers types itself
+            // and reported 59 false positives: every `case` of a switch on `ActionDef["op"]`
+            // as unreachable, and ref and state fields set in callbacks as constant.
+            // The type-aware ESLint rule passed all of them.
+            "noUnnecessaryConditions": "off",
+            "noUnsafeDeclarationMerging": "error",
+            "noUnusedExpressions": "off",
+            "useAwait": "error",
+            "useNamespaceKeyword": "error",
+          },
+          // Nursery rules for the two rules the ESLint configuration turned on by
+          // name. Biome is pinned exactly, so a change to them is a reviewed update.
+          "nursery": {
+            "noFloatingPromises": "error",
+            "useExhaustiveSwitchCases": {
+              "level": "error",
+              "options": {
+                "requireExplicitCase": true,
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": ["**/*.test.ts", "**/*.test.tsx", "test/**", "e2e/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            // Tests pass `() => {}` as a silent logger or a promise that never settles.
+            // ESLint's no-empty, which this rule replaces, never reported an empty function.
+            "noEmptyBlockStatements": "off",
+          },
+        },
+      },
+    },
+    {
+      "includes": ["src/engine/**/*.ts", "!**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noJsRestrictedProperties": {
+              "level": "error",
+              "options": {
+                "entries": [
+                  {
+                    "object": "Math",
+                    "property": "random",
+                    "message": "Use the seeded generator.",
+                  },
+                  {
+                    "object": "Date",
+                    "property": "now",
+                    "message": "Engine code cannot read the clock.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": ["src/client/**/*.ts", "src/client/**/*.tsx", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useExhaustiveDependencies": "warn",
+            "useHookAtTopLevel": "error",
+          },
+        },
+      },
+    },
+    {
+      "includes": ["src/engine/**/*.ts", "src/engine/**/*.tsx", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!./**", "../**", "..", "!../../docs/design/cards.json"],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": ["src/engine/*/*.ts", "src/engine/*/*.tsx", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "../../**",
+                      "../..",
+                      "!../../../docs/design/cards.json",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/engine/*/*/*.ts",
+        "src/engine/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "../../../**",
+                      "../../..",
+                      "!../../../../docs/design/cards.json",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/engine/*/*/*/*.ts",
+        "src/engine/*/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "!../../../**",
+                      "../../../../**",
+                      "../../../..",
+                      "!../../../../../docs/design/cards.json",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/engine/*/*/*/*/*.ts",
+        "src/engine/*/*/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "!../../../**",
+                      "!../../../../**",
+                      "../../../../../**",
+                      "../../../../..",
+                      "!../../../../../../docs/design/cards.json",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/protocol/**/*.ts",
+        "src/protocol/**/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**", "!./**", "../**", "..", "!../engine/**", "!zod"],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/protocol/*/*.ts",
+        "src/protocol/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "../../**",
+                      "../..",
+                      "!../../engine/**",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/protocol/*/*/*.ts",
+        "src/protocol/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "../../../**",
+                      "../../..",
+                      "!../../../engine/**",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/protocol/*/*/*/*.ts",
+        "src/protocol/*/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "!../../../**",
+                      "../../../../**",
+                      "../../../..",
+                      "!../../../../engine/**",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/protocol/*/*/*/*/*.ts",
+        "src/protocol/*/*/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "!../../../**",
+                      "!../../../../**",
+                      "../../../../../**",
+                      "../../../../..",
+                      "!../../../../../engine/**",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": ["src/bots/**/*.ts", "src/bots/**/*.tsx", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "../**",
+                      "..",
+                      "!../engine/index.ts",
+                      "!../engine/rng.ts",
+                      "!../protocol/**",
+                      "!@typesafe-ai/sdk",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": ["src/bots/*/*.ts", "src/bots/*/*.tsx", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "../../**",
+                      "../..",
+                      "!../../engine/index.ts",
+                      "!../../engine/rng.ts",
+                      "!../../protocol/**",
+                      "!@typesafe-ai/sdk",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": ["src/bots/*/*/*.ts", "src/bots/*/*/*.tsx", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "../../../**",
+                      "../../..",
+                      "!../../../engine/index.ts",
+                      "!../../../engine/rng.ts",
+                      "!../../../protocol/**",
+                      "!@typesafe-ai/sdk",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/bots/*/*/*/*.ts",
+        "src/bots/*/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "!../../../**",
+                      "../../../../**",
+                      "../../../..",
+                      "!../../../../engine/index.ts",
+                      "!../../../../engine/rng.ts",
+                      "!../../../../protocol/**",
+                      "!@typesafe-ai/sdk",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/bots/*/*/*/*/*.ts",
+        "src/bots/*/*/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "!../../../**",
+                      "!../../../../**",
+                      "../../../../../**",
+                      "../../../../..",
+                      "!../../../../../engine/index.ts",
+                      "!../../../../../engine/rng.ts",
+                      "!../../../../../protocol/**",
+                      "!@typesafe-ai/sdk",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": ["src/server/**/*.ts", "src/server/**/*.tsx", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "../**",
+                      "..",
+                      "!../engine/**",
+                      "!../protocol/**",
+                      "!../bots/**",
+                      "!node:*",
+                      "!node:*/**",
+                      "!ws",
+                      "!sirv",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": ["src/server/*/*.ts", "src/server/*/*.tsx", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "../../**",
+                      "../..",
+                      "!../../engine/**",
+                      "!../../protocol/**",
+                      "!../../bots/**",
+                      "!node:*",
+                      "!node:*/**",
+                      "!ws",
+                      "!sirv",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/server/*/*/*.ts",
+        "src/server/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "../../../**",
+                      "../../..",
+                      "!../../../engine/**",
+                      "!../../../protocol/**",
+                      "!../../../bots/**",
+                      "!node:*",
+                      "!node:*/**",
+                      "!ws",
+                      "!sirv",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/server/*/*/*/*.ts",
+        "src/server/*/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "!../../../**",
+                      "../../../../**",
+                      "../../../..",
+                      "!../../../../engine/**",
+                      "!../../../../protocol/**",
+                      "!../../../../bots/**",
+                      "!node:*",
+                      "!node:*/**",
+                      "!ws",
+                      "!sirv",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/server/*/*/*/*/*.ts",
+        "src/server/*/*/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "!../../../**",
+                      "!../../../../**",
+                      "../../../../../**",
+                      "../../../../..",
+                      "!../../../../../engine/**",
+                      "!../../../../../protocol/**",
+                      "!../../../../../bots/**",
+                      "!node:*",
+                      "!node:*/**",
+                      "!ws",
+                      "!sirv",
+                      "!zod",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": ["src/client/**/*.ts", "src/client/**/*.tsx", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "../**",
+                      "..",
+                      "!../protocol/**",
+                      "!react",
+                      "!react-dom",
+                      "!react-dom/**",
+                      "!../../docs/design/cards.json",
+                      "!@fontsource-variable/outfit",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": ["src/client/*/*.ts", "src/client/*/*.tsx", "!**/*.test.ts", "!**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "../../**",
+                      "../..",
+                      "!../../protocol/**",
+                      "!react",
+                      "!react-dom",
+                      "!react-dom/**",
+                      "!../../../docs/design/cards.json",
+                      "!@fontsource-variable/outfit",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/client/*/*/*.ts",
+        "src/client/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "../../../**",
+                      "../../..",
+                      "!../../../protocol/**",
+                      "!react",
+                      "!react-dom",
+                      "!react-dom/**",
+                      "!../../../../docs/design/cards.json",
+                      "!@fontsource-variable/outfit",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/client/*/*/*/*.ts",
+        "src/client/*/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "!../../../**",
+                      "../../../../**",
+                      "../../../..",
+                      "!../../../../protocol/**",
+                      "!react",
+                      "!react-dom",
+                      "!react-dom/**",
+                      "!../../../../../docs/design/cards.json",
+                      "!@fontsource-variable/outfit",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      "includes": [
+        "src/client/*/*/*/*/*.ts",
+        "src/client/*/*/*/*/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "!../../**",
+                      "!../../../**",
+                      "!../../../../**",
+                      "../../../../../**",
+                      "../../../../..",
+                      "!../../../../../protocol/**",
+                      "!react",
+                      "!react-dom",
+                      "!react-dom/**",
+                      "!../../../../../../docs/design/cards.json",
+                      "!@fontsource-variable/outfit",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+  ],
+}

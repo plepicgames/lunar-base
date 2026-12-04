@@ -157,8 +157,8 @@ export async function verifyBrandAssets(assetsDir: string): Promise<void> {
     manifest = JSON.parse(
       await readFile(join(assetsDir, "manifest.json"), "utf8"),
     ) as BrandManifest;
-  } catch {
-    throw new Error("Missing or invalid assets/brand/manifest.json");
+  } catch (error) {
+    throw new Error("Missing or invalid assets/brand/manifest.json", { cause: error });
   }
   if (manifest.version !== 1 || !Array.isArray(manifest.files)) {
     throw new Error("Invalid assets/brand/manifest.json");
@@ -176,8 +176,8 @@ export async function verifyBrandAssets(assetsDir: string): Promise<void> {
     let bytes: Buffer;
     try {
       bytes = await readFile(join(assetsDir, item.file));
-    } catch {
-      throw new Error(`Missing brand asset: ${item.file}`);
+    } catch (error) {
+      throw new Error(`Missing brand asset: ${item.file}`, { cause: error });
     }
     if (sha256(bytes) !== entry.sha256) throw new Error(`Changed brand asset: ${item.file}`);
     if (item.background) {

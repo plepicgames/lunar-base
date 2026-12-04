@@ -76,8 +76,8 @@ Test files live next to the code as `*.test.ts` and `*.test.tsx`.
 | `src/client` | `src/protocol`, React, CSS, `docs/design/cards.json` | `src/engine` code, `src/server`, `src/bots`, Node |
 
 The boundaries are enforced twice, and both are part of the gate: each
-directory has its own `tsconfig.json`, and ESLint `no-restricted-imports`
-applies per directory.
+directory has its own `tsconfig.json`, and Biome `noRestrictedImports`
+applies per directory (`biome.jsonc`).
 
 Node runs the `.ts` files directly by type stripping. That sets the code
 style: no `enum`, no parameter properties, no namespaces, `import type` for

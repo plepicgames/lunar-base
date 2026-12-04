@@ -88,8 +88,7 @@ export function createRoom(game: LobbyGameRoom, options: RoomOptions): Room {
     if (draining) return;
     draining = true;
     try {
-      let next;
-      while ((next = queue.shift())) next();
+      for (let next = queue.shift(); next; next = queue.shift()) next();
     } finally {
       draining = false;
     }

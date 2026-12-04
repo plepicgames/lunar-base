@@ -1,0 +1,22 @@
+engine biome(1.0)
+language js(typescript)
+
+// A `..` segment after a named one (`./`, `engine/`) walks back out of a path
+// that already went in. The `noRestrictedImports` allow-lists in biome.json
+// read the text of the path, so `../engine/../client/x.ts` would pass there as
+// a path into `engine`. This rule asks for the direct path instead; the
+// ESLint configuration before it did the same with a lookahead.
+//
+// The node text includes its quotes (and `import(` for a dynamic import), and
+// a Grit regex must match the whole text. Groups are non-capturing because a
+// capturing group binds a metavariable.
+or {
+  JsModuleSource() as $source,
+  JsImportCallExpression() as $source
+} where {
+  $source <: r"(?:import\()?.(?:.*/)?(?:[^./][^/]*|\.[^./][^/]*|\.\.[^/]+|\.)/(?:.*/)?\.\.(?:/.*)?.\)?",
+  register_diagnostic(
+    span = $source,
+    message = "This import path goes down and back up. Write the direct path, so the import boundaries can read it."
+  )
+}
