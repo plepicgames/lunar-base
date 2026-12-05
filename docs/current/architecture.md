@@ -2204,7 +2204,8 @@ user 10001, read-only root, no capabilities, a volume at the log directory,
 `/play/lunar-base/healthz` and from the index, exit code 0 within 15 seconds
 of `SIGTERM`, no `EROFS` or `EACCES` in the output and, when a build is named,
 that build in the start lines. The `image` job of `validate.yml` runs it on
-each pull request and the `build` job of `release.yml` on the pushed digest.
+each pull request and the `build` jobs of `release.yml` and `deploy-test.yml`
+on the pushed digest.
 
 ### Release
 
@@ -2226,7 +2227,8 @@ merge of documents or tests alone does not run it.
 
 `scripts/update-gitops-digest.sh <digest> <overlay>` is the guard. It accepts
 `sha256:` and 64 lower-case hexadecimal digits, not all zero. The overlay must
-be `lunar-base/overlays/live` of a clean Git checkout. The file must hold one
+be `lunar-base/overlays/live` or `lunar-base/overlays/test` of a clean Git
+checkout. The file must hold one
 `images:` block with exactly the lines `name`, `newName` and `digest` for
 `ghcr.io/plepicgames/lunar-base`, followed by a top-level key. It rewrites the
 `digest:` line and nothing else, and changes nothing when the digest is
@@ -2235,6 +2237,26 @@ already there. `test/update-gitops-digest.test.ts` covers each refusal.
 The workflow-level `concurrency` group lets one release run at a time. The
 promotion job holds no code of this repository except the guard, and the
 build job holds no credential for `deploys`.
+
+### Test
+
+`.github/workflows/deploy-test.yml` promotes one pull request's head into the
+test environment when the `deploy-test` label is applied
+([decision 0011](../decisions/0011-add-a-test-environment.md)). Test is
+`lunar-base/overlays/test` in `hannosirkel/deploys`: namespace
+`lunar-base-test`, port 8142, Jev off, served at `/play/lunar-base` on the
+shop's test hostname. It runs on `pull_request_target`, so it holds the base
+repository's secrets while the head is untrusted.
+
+| Job | Permissions | Does |
+| --- | --- | --- |
+| `gate` | `actions: read`, `contents: read`, `pull-requests: read` | Checks out nothing. Refuses a closed pull request, a base other than `main` and a head from a fork, and checks the event's SHAs against the API. Reads the guard from the **base** commit. Waits up to 25 minutes for `Validate` to pass on the head |
+| `build` | `contents: read`, `packages: write` | Checks out the head by SHA. Builds and pushes `pr-<number>-sha-<commit>`, runs the smoke script on the pushed digest, scans it |
+| `recheck` | `pull-requests: read` | Refuses if the pull request closed, its head moved or the label was removed during the build |
+| `promote` | none; environment `test` | As `promote` in Release, but on the test overlay, with the commit `deploy(test): lunar-base PR #<number> <commit> <digest>` |
+
+It shares Release's `concurrency` group, so a live and a test promotion never
+write `deploys` at the same time.
 
 ## Limits and non-goals
 

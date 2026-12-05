@@ -1,16 +1,15 @@
 #!/bin/sh
 set -eu
 
-# Writes one published image digest into the live overlay of a checkout of
-# `hannosirkel/deploys`.
+# Writes one published image digest into the live or the test overlay of a
+# checkout of `hannosirkel/deploys`.
 #
-# The promote job of `release.yml` runs this while it holds a write token for
-# that repository. It changes the `digest:` line of the one image entry and
-# refuses everything else. `test/update-gitops-digest.test.ts` exercises each
+# The promote job of `release.yml` (live) or of `deploy-test.yml` (test) runs
+# this while it holds a write token for that repository. It changes the
+# `digest:` line of the one image entry and refuses everything else. `test/update-gitops-digest.test.ts` exercises each
 # refusal.
 
 image='ghcr.io/plepicgames/lunar-base'
-permitted_overlay='lunar-base/overlays/live'
 
 reject() {
   printf 'digest update rejected: %s\n' "$1" >&2
@@ -45,7 +44,12 @@ repository="$(git -C "$overlay" rev-parse --show-toplevel 2>/dev/null)" \
   || reject 'overlay is not in a Git worktree'
 # shellcheck disable=SC1007
 repository="$(CDPATH= cd "$repository" && pwd -P)"
-[ "$overlay" = "$repository/$permitted_overlay" ] || reject 'overlay is not permitted'
+case "$overlay" in
+  "$repository/lunar-base/overlays/live" | "$repository/lunar-base/overlays/test")
+    permitted_overlay="${overlay#"$repository"/}"
+    ;;
+  *) reject 'overlay is not permitted' ;;
+esac
 
 kustomization="$overlay/kustomization.yaml"
 if [ ! -f "$kustomization" ] || [ -L "$kustomization" ]; then

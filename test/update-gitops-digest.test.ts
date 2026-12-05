@@ -200,6 +200,29 @@ describe("update-gitops-digest.sh", () => {
     expect(result.status).toBe(1);
   });
 
+  it("writes the test overlay too, and changes only that file", () => {
+    const overlay = "lunar-base/overlays/test";
+    const repository = checkout(kustomization(), overlay);
+    const result = run(FIRST, repository, overlay);
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    expect(readFileSync(join(repository, overlay, "kustomization.yaml"), "utf8")).toBe(
+      kustomization(entry(FIRST)),
+    );
+    expect(git(repository, "diff", "--numstat").trim()).toBe(`1\t1\t${overlay}/kustomization.yaml`);
+  });
+
+  it.each(["lunar-base/overlays/staging", "lunar-base/overlays/test/nested", "lunar-base"])(
+    "refuses %s, which is neither live nor test",
+    (overlay) => {
+      const repository = checkout(kustomization(), overlay);
+      const result = run(FIRST, repository, overlay);
+      expect(result.stderr).toContain("digest update rejected: overlay is not permitted");
+      expect(result.status).toBe(1);
+      expect(git(repository, "status", "--porcelain")).toBe("");
+    },
+  );
+
   it("refuses another overlay of the same checkout", () => {
     const repository = checkout(kustomization(), "plepic/overlays/live");
     const result = run(FIRST, repository, "plepic/overlays/live");
