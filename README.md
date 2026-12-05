@@ -176,9 +176,11 @@ card manifest with that card's entries only, so rebuild the full set before
 
 ## Build and release
 
-The game has one environment, live. The `Release` workflow
-(`.github/workflows/release.yml`) is the only way an image is published and
-the only writer of the deployed digest.
+The game has two environments, live and test
+([decision 0011](./docs/decisions/0011-add-a-test-environment.md)). The
+`Release` workflow (`.github/workflows/release.yml`) is the only way a live
+image is published and the only writer of the live digest. The `Deploy Test`
+workflow puts one pull request on test; see [Test](#test).
 
 **A release restarts the game and ends every game in progress.** The game runs
 as one process, so there is no rolling update. For that reason the workflow
@@ -198,6 +200,27 @@ only documents or tests deploys nothing.
 Argo CD then applies the change; the Application and the public route are in
 `hannosirkel/orange`. The version at the bottom of the game is the commit the
 image was built from.
+
+### Test
+
+Add the `deploy-test` label to a pull request to play it at
+<https://test.plepicgames.com/play/lunar-base/>. Test runs with Jev off. Each
+promotion restarts test and ends the test games in progress; live is not
+touched. To deploy a later commit of the same pull request, remove the label
+and add it again.
+
+`.github/workflows/deploy-test.yml` runs on that label only, for an open pull
+request from a branch of this repository, never a fork.
+
+| Job | Does |
+| --- | --- |
+| `gate` | Checks the pull request through the API, reads `scripts/update-gitops-digest.sh` from the **base** commit, and waits for `Validate` to pass on the head |
+| `build` | Builds the head with `LUNAR_BUILD` set to the head commit, pushes it as `pr-<number>-sha-<commit>`, runs the smoke script on the pushed digest, and scans it |
+| `recheck` | Refuses if the head moved or the label went away during the build |
+| `promote` | Environment `test`. Writes the digest into `lunar-base/overlays/test/kustomization.yaml` in `hannosirkel/deploys` and pushes one commit: `deploy(test): lunar-base PR #<number> <commit> <digest>` |
+
+It shares the `concurrency` group of `Release`, so the two never write
+`deploys` at the same time.
 
 To roll back, revert the promotion commit in `deploys`: that promotes the
 earlier digest again. Never edit the digest by hand, never push an image by

@@ -1,0 +1,373 @@
+---
+name: Deploy Test
+
+# Promotes one pull request's head revision into the test environment when the
+# `deploy-test` label is applied. Test is served at `/play/lunar-base` on the
+# shop's test hostname, with Jev off.
+#
+# **Every run restarts the single test replica and ends the test games in
+# progress.** Live is not touched: this workflow writes only
+# `lunar-base/overlays/test` in `hannosirkel/deploys`.
+#
+# This is a `pull_request_target` workflow: it runs with the base repository's
+# token and secrets against a pull request. Nothing here trusts the head. The
+# `gate` job checks out no code at all and reads the digest guard from the
+# **base** SHA; the `build` job runs head code but holds no GitOps credential;
+# the `promote` job holds the credential but runs no head code. A pull request
+# from a fork is refused, and the head must already have passed `Validate`.
+
+'on':
+  # zizmor: ignore[dangerous-triggers] reviewed design, not an oversight: the
+  # `gate` job verifies trusted pull-request metadata before any later job
+  # checks out the head revision, and that checkout is by pinned SHA. This is
+  # the pre-authorised exception in `standards/security.md`.
+  pull_request_target:
+    branches:
+      - main
+    types: [labeled]
+
+# Shared with `release.yml`: a live and a test promotion never write
+# `hannosirkel/deploys` interleaved.
+concurrency:
+  group: lunar-base-gitops-promotion
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  gate:
+    if: >-
+      github.event.label.name == 'deploy-test' &&
+      github.event.pull_request.state == 'open'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      guard: ${{ steps.verify.outputs.guard }}
+      head_sha: ${{ steps.verify.outputs.head_sha }}
+      pr_number: ${{ steps.verify.outputs.pr_number }}
+    steps:
+      - name: Verify trusted pull request metadata and validation
+        id: verify
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          api='https://api.github.com'
+          headers=(
+            --header "Authorization: Bearer $GITHUB_TOKEN"
+            --header 'Accept: application/vnd.github+json'
+            --header 'X-GitHub-Api-Version: 2022-11-28'
+          )
+
+          printf '%s' "$HEAD_SHA" | grep -Eq '^[0-9a-f]{40}$'
+          printf '%s' "$BASE_SHA" | grep -Eq '^[0-9a-f]{40}$'
+          printf '%s' "$PR_NUMBER" | grep -Eq '^[1-9][0-9]*$'
+          [ "$BASE_REF" = main ]
+          [ "$HEAD_REPOSITORY" = "$REPOSITORY" ]
+
+          pull_request="$(curl --fail --silent --show-error "${headers[@]}" \
+            "${api}/repos/${REPOSITORY}/pulls/${PR_NUMBER}")"
+          jq -e --arg base_sha "$BASE_SHA" --arg head_sha "$HEAD_SHA" \
+            --arg repository "$REPOSITORY" '
+            .state == "open" and
+            .base.ref == "main" and
+            .base.sha == $base_sha and
+            .head.repo.full_name == $repository and
+            .head.sha == $head_sha
+          ' >/dev/null <<<"$pull_request"
+
+          # The guard comes from the base, which is reviewed code: the head
+          # cannot change what the credentialed job runs.
+          guard_response="$(curl --fail --silent --show-error "${headers[@]}" \
+            "${api}/repos/${REPOSITORY}/contents/scripts/update-gitops-digest.sh?ref=${BASE_SHA}")"
+          jq -e '
+            .type == "file" and
+            .encoding == "base64" and
+            (.content | type == "string")
+          ' >/dev/null <<<"$guard_response"
+          guard="$RUNNER_TEMP/update-gitops-digest.sh"
+          trap 'rm -f -- "$guard"' EXIT
+          jq -er '.content | gsub("\\n"; "")' <<<"$guard_response" \
+            | base64 --decode >"$guard"
+          grep -qx '#!/bin/sh' "$guard"
+          guard_content="$(base64 --wrap=0 "$guard")"
+
+          # `Validate` runs the gate, the browser tests and the image smoke
+          # test on the head. Wait for it, up to 25 minutes.
+          for _ in $(seq 1 150); do
+            runs="$(curl --fail --silent --show-error "${headers[@]}" \
+              "${api}/repos/${REPOSITORY}/actions/runs?event=pull_request&status=completed&head_sha=${HEAD_SHA}&per_page=100")"
+            conclusion="$(jq -er --arg head_sha "$HEAD_SHA" '
+              [.workflow_runs[] |
+                select(.name == "Validate" and .head_sha == $head_sha and .status == "completed") |
+                .conclusion
+              ] | first // empty
+            ' <<<"$runs" || true)"
+            if [ -n "$conclusion" ]; then
+              [ "$conclusion" = success ]
+              break
+            fi
+            sleep 10
+          done
+          [ -n "${conclusion:-}" ]
+
+          echo "head_sha=$HEAD_SHA" >>"$GITHUB_OUTPUT"
+          echo "pr_number=$PR_NUMBER" >>"$GITHUB_OUTPUT"
+          echo "guard=$guard_content" >>"$GITHUB_OUTPUT"
+
+  build:
+    needs: gate
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    env:
+      IMAGE: ghcr.io/plepicgames/lunar-base
+      HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
+      PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
+    steps:
+      - name: Check out the validated revision
+        # actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.gate.outputs.head_sha }}
+          persist-credentials: false
+
+      - name: Set up the attestation-capable Buildx driver
+        # docker/setup-buildx-action v4.4.1
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+
+      - name: Authenticate to GHCR
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
+            --username "${GITHUB_ACTOR}" --password-stdin
+
+      # `LUNAR_BUILD` is the head commit: the version the client shows and the
+      # server logs. The tag names the pull request so a test image is never
+      # mistaken for a release.
+      - name: Build and publish the image
+        id: build
+        run: |
+          set -euo pipefail
+          metadata="$RUNNER_TEMP/image.json"
+          docker buildx build --platform linux/amd64 \
+            --provenance=mode=min --sbom=true \
+            --build-arg "LUNAR_BUILD=$HEAD_SHA" \
+            --tag "${IMAGE}:pr-${PR_NUMBER}-sha-${HEAD_SHA}" \
+            --push --metadata-file "$metadata" .
+          digest="$(jq -er '."containerimage.digest"' "$metadata")"
+          printf '%s' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$'
+          echo "digest=$digest" >>"$GITHUB_OUTPUT"
+
+      - name: Run the published digest as the cluster will
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          bash scripts/smoke-image.sh "${IMAGE}@${DIGEST}" "$HEAD_SHA"
+
+      - name: Scan the published digest
+        # aquasecurity/trivy-action v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ghcr.io/plepicgames/lunar-base@${{ steps.build.outputs.digest }}
+          format: json
+          output: trivy-lunar-base.json
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL
+          scanners: vuln
+          version: v0.77.0
+
+      - name: Retain the vulnerability report
+        if: ${{ always() && hashFiles('trivy-lunar-base.json') != '' }}
+        # actions/upload-artifact v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: trivy-test-${{ needs.gate.outputs.head_sha }}
+          path: trivy-lunar-base.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # The head may have moved, or the label been removed, while the image built.
+  recheck:
+    needs: [gate, build]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
+      PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
+      REPOSITORY: ${{ github.repository }}
+    steps:
+      - name: Verify the pull request remains promotable
+        run: |
+          set -euo pipefail
+          pull_request="$(curl --fail --silent --show-error \
+            --header "Authorization: Bearer $GITHUB_TOKEN" \
+            --header 'Accept: application/vnd.github+json' \
+            --header 'X-GitHub-Api-Version: 2022-11-28' \
+            "https://api.github.com/repos/${REPOSITORY}/pulls/${PR_NUMBER}")"
+          jq -e --arg repository "$REPOSITORY" --arg head_sha "$HEAD_SHA" '
+            .state == "open" and
+            .head.repo.full_name == $repository and
+            .head.sha == $head_sha and
+            any(.labels[]; .name == "deploy-test")
+          ' >/dev/null <<<"$pull_request"
+
+  promote:
+    needs: [gate, build, recheck]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: test
+    permissions: {}
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+      HEAD_SHA: ${{ needs.gate.outputs.head_sha }}
+      PR_NUMBER: ${{ needs.gate.outputs.pr_number }}
+    steps:
+      # The operator reuses the shop's deployer app: the `test` environment
+      # holds its credential under the shop's two secret names, as `live` does.
+      - name: Mint repository-scoped GitHub App token
+        id: app-token
+        env:
+          APP_CLIENT_ID: ${{ secrets.PLEPIC_DEPLOYER_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.PLEPIC_DEPLOYER_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/plepic-deployer.pem"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$APP_PRIVATE_KEY" >"$key"
+
+          b64url() {
+            openssl base64 -A | tr '+/' '-_' | tr -d '='
+          }
+          now="$(date +%s)"
+          header="$(printf '%s' '{"alg":"RS256","typ":"JWT"}' | b64url)"
+          payload="$(jq -cn --arg iss "$APP_CLIENT_ID" \
+            --argjson iat "$((now - 60))" --argjson exp "$((now + 540))" \
+            '{iat:$iat,exp:$exp,iss:$iss}' | b64url)"
+          unsigned="${header}.${payload}"
+          signature="$(printf '%s' "$unsigned" \
+            | openssl dgst -sha256 -sign "$key" -binary | b64url)"
+          jwt="${unsigned}.${signature}"
+          github_api=https://api.github.com
+          repository=hannosirkel/deploys
+
+          installation_id="$(curl --fail --silent --show-error \
+            --header "Authorization: Bearer $jwt" \
+            --header 'Accept: application/vnd.github+json' \
+            --header 'X-GitHub-Api-Version: 2022-11-28' \
+            "${github_api}/repos/${repository}/installation" \
+            | jq -er '.id')"
+          token="$(curl --fail --silent --show-error --request POST \
+            --header "Authorization: Bearer $jwt" \
+            --header 'Accept: application/vnd.github+json' \
+            --header 'X-GitHub-Api-Version: 2022-11-28' \
+            --header 'Content-Type: application/json' \
+            --data '{"repositories":["deploys"],"permissions":{"contents":"write"}}' \
+            "${github_api}/app/installations/${installation_id}/access_tokens" \
+            | jq -er '.token')"
+          echo "::add-mask::$token"
+          echo "token=$token" >>"$GITHUB_OUTPUT"
+
+      - name: Check out only the GitOps state
+        # actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: hannosirkel/deploys
+          token: ${{ steps.app-token.outputs.token }}
+          path: gitops
+          persist-credentials: false
+
+      - name: Apply the exact test image digest
+        env:
+          GUARD_CONTENT: ${{ needs.gate.outputs.guard }}
+        run: |
+          set -euo pipefail
+          guard="$RUNNER_TEMP/update-gitops-digest.sh"
+          printf '%s' "$GUARD_CONTENT" | base64 --decode >"$guard"
+          chmod 0700 "$guard"
+          "$guard" "$DIGEST" "$GITHUB_WORKSPACE/gitops/lunar-base/overlays/test"
+
+      # The same pinned kubeconform and Kubernetes version as `release.yml`.
+      - name: Download pinned kubeconform and validate schemas
+        env:
+          KUBECONFORM_VERSION: 0.8.0
+          KUBECONFORM_SHA256: >-
+            9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+          # The Orange cluster's Kubernetes version, as `deploys` pins it.
+          KUBERNETES_VERSION: 1.37.3
+        working-directory: gitops
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/kubeconform-linux-amd64.tar.gz"
+          curl --fail --silent --show-error --location \
+            --output "$archive" \
+            "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  ${archive}" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP" kubeconform
+          kubectl kustomize lunar-base/overlays/test \
+            | "$RUNNER_TEMP/kubeconform" \
+                -kubernetes-version "${KUBERNETES_VERSION}" \
+                -strict -summary
+
+      - name: Commit and push the GitOps update
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        working-directory: gitops
+        run: |
+          set -euo pipefail
+          git config user.name 'plepic-deployer[bot]'
+          git config user.email \
+            'plepic-deployer[bot]@users.noreply.github.com'
+          bash lunar-base/tests/manifests.sh
+          kubectl kustomize lunar-base/overlays/live >/dev/null
+          kubectl kustomize lunar-base/overlays/test >/dev/null
+          git diff --check
+          git add lunar-base/overlays/test/kustomization.yaml
+          staged="$(git diff --cached --name-only)"
+          if [ -z "$staged" ]; then
+            echo 'test overlay already records the digest: nothing to promote'
+            exit 0
+          fi
+          [ "$staged" = 'lunar-base/overlays/test/kustomization.yaml' ]
+          [ -z "$(git status --porcelain | grep -v '^M  ' || true)" ]
+          git diff --cached --check
+          git commit -m "deploy(test): lunar-base PR #${PR_NUMBER} ${HEAD_SHA} ${DIGEST}"
+          git push "https://x-access-token:${APP_TOKEN}@github.com/hannosirkel/deploys.git" \
+            HEAD:main
+
+      # The token would expire by itself within the hour. Revoking it ends its
+      # use when the job ends, also when a step above failed.
+      - name: Revoke the GitHub App token
+        if: ${{ always() && steps.app-token.outputs.token != '' }}
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --request DELETE \
+            --header "Authorization: Bearer $APP_TOKEN" \
+            --header 'Accept: application/vnd.github+json' \
+            --header 'X-GitHub-Api-Version: 2022-11-28' \
+            https://api.github.com/installation/token

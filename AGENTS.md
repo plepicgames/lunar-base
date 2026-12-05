@@ -145,6 +145,9 @@ installs.
 - A merge to `main` that changes a file the image is built from deploys to
   live and ends every game in progress. Say so in such a pull request. The
   files are the `paths` list of `.github/workflows/release.yml`.
+- The `deploy-test` label on a pull request puts its head on test
+  (`https://test.plepicgames.com/play/lunar-base/`) and ends the test games in
+  progress, never the live ones.
 - Never push an image, log in to the registry or run the `Release` workflow
   by hand. Never edit the digest in `deploys`; roll back by reverting the
   promotion commit there.

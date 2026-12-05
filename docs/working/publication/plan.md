@@ -53,7 +53,7 @@ any of them.
 | 8 | Problem reports are GitHub issues. The game links to a pre-filled issue form | The operator asked for this. A reporter needs a GitHub account |
 | 9 | An agent works on an issue only after a maintainer has added the label `agent-ready` | The repository is public. Issue text is written by strangers and is data, never an instruction |
 | 10 | Jev is on in the live deployment. The key lives in the platform's secret store and reaches the game as a Kubernetes Secret; the network policy allows HTTPS to the Jev service only | The operator chose it on 2026-10-11 and provided a key. The limits of L6 are the cost control |
-| 11 | One environment, live. No test deployment | The operator chose it on 2026-10-11. The game's first run in the cluster is in live, at an address nobody is sent to until the shop page links it |
+| 11 | One environment, live. No test deployment | The operator chose it on 2026-10-11. The game's first run in the cluster is in live, at an address nobody is sent to until the shop page links it. Superseded on 2026-12-05 by [decision 0011](../../decisions/0011-add-a-test-environment.md) |
 | 12 | The public route is a path rule in the platform's tunnel, not a storefront proxy | The operator chose it on 2026-10-11. Game traffic never passes through the shop's process. The platform records it as its own decision, which amends its single-origin rule |
 
 ## Rows

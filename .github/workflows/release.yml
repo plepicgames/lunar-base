@@ -2,7 +2,8 @@
 name: Release
 
 # Builds the game's image from merged `main`, publishes it, and promotes its
-# digest into the live environment, the only one the game has.
+# digest into the live environment. `deploy-test.yml` promotes a pull
+# request into test.
 #
 # **Every run restarts the single replica and ends the games in progress.** So
 # the workflow runs only when a file the image is built from changes: a merge
