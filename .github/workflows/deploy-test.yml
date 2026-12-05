@@ -12,9 +12,10 @@ name: Deploy Test
 # This is a `pull_request_target` workflow: it runs with the base repository's
 # token and secrets against a pull request. Nothing here trusts the head. The
 # `gate` job checks out no code at all and reads the digest guard from the
-# **base** SHA; the `build` job runs head code but holds no GitOps credential;
-# the `promote` job holds the credential but runs no head code. A pull request
-# from a fork is refused, and the head must already have passed `Validate`.
+# `main` commit this workflow file was read from (`github.sha`); the `build`
+# job runs head code but holds no GitOps credential; the `promote` job holds
+# the credential but runs no head code. A pull request from a fork is refused,
+# and the head must already have passed `Validate`.
 
 'on':
   # zizmor: ignore[dangerous-triggers] reviewed design, not an oversight: the
@@ -60,6 +61,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPOSITORY: ${{ github.repository }}
+          WORKFLOW_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           api='https://api.github.com'
@@ -71,6 +73,7 @@ jobs:
 
           printf '%s' "$HEAD_SHA" | grep -Eq '^[0-9a-f]{40}$'
           printf '%s' "$BASE_SHA" | grep -Eq '^[0-9a-f]{40}$'
+          printf '%s' "$WORKFLOW_SHA" | grep -Eq '^[0-9a-f]{40}$'
           printf '%s' "$PR_NUMBER" | grep -Eq '^[1-9][0-9]*$'
           [ "$BASE_REF" = main ]
           [ "$HEAD_REPOSITORY" = "$REPOSITORY" ]
@@ -86,10 +89,14 @@ jobs:
             .head.sha == $head_sha
           ' >/dev/null <<<"$pull_request"
 
-          # The guard comes from the base, which is reviewed code: the head
-          # cannot change what the credentialed job runs.
+          # The guard comes from `main`, which is reviewed code: the head
+          # cannot change what the credentialed job runs. It is read at the
+          # commit this workflow file came from, not at the pull request's
+          # recorded base: that base is only refreshed when the pull request
+          # is pushed, so on an older pull request it can predate the guard
+          # this workflow needs.
           guard_response="$(curl --fail --silent --show-error "${headers[@]}" \
-            "${api}/repos/${REPOSITORY}/contents/scripts/update-gitops-digest.sh?ref=${BASE_SHA}")"
+            "${api}/repos/${REPOSITORY}/contents/scripts/update-gitops-digest.sh?ref=${WORKFLOW_SHA}")"
           jq -e '
             .type == "file" and
             .encoding == "base64" and
