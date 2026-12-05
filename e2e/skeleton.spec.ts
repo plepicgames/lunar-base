@@ -214,6 +214,21 @@ test("one player Builds and Drafts on the picture table, then reaches the result
   expect(pictured).toBe(true);
   await expect(result).toBeVisible();
   await expect(result.getByRole("heading", { level: 2 })).toContainText(/wins|share the victory/);
+  // The result is a dialog over the final table, which stays drawn behind it.
+  await expect(page.getByRole("dialog", { name: "Game result" })).toBeVisible();
+  await page.screenshot({ path: "test-results/screenshots/result-dialog-1280x720.png" });
+
+  await page.getByRole("button", { name: "Explore the table" }).click();
+  await expect(page.getByRole("dialog", { name: "Game result" })).toBeHidden();
+  await expect(table).toBeVisible();
+  await expect(base).toBeVisible();
+  await expect(page.getByRole("button", { name: "Leave game", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Show result" })).toBeVisible();
+  await page.screenshot({ path: "test-results/screenshots/explore-after-result-1280x720.png" });
+  await page.getByRole("button", { name: "Show result" }).click();
+  await expect(result).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(result).toBeHidden();
 
   await page.getByRole("button", { name: "Back to lobby" }).click();
   await expect(page.getByRole("heading", { name: "Create a game" })).toBeVisible();

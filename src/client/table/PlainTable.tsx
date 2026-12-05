@@ -68,7 +68,10 @@ function PlayerSection({ player, targets }: PlayerSectionProps) {
 
 function Decision({ view, onDecide }: Pick<PlainTableProps, "view" | "onDecide">) {
   const { pending } = view;
-  if (pending === null) return <p role="status">Nothing is pending.</p>;
+  if (pending === null)
+    return (
+      <p role="status">{view.result === null ? "Nothing is pending." : "The game is over."}</p>
+    );
   if ("options" in pending && pending.seat === view.you) {
     return (
       <section aria-label="Your decision">

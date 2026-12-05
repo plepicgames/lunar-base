@@ -21,6 +21,11 @@
     font-size: 0.8125rem;
     line-height: 1.2;
   }
+  /* After the game, Show result and Back to lobby take Leave game's place and
+     are wider: Help moves further left. */
+  [data-layout="picture"] ~ [data-explore] ~ .helpButton {
+    right: 13.5rem;
+  }
 }
 .backdrop {
   position: fixed;
