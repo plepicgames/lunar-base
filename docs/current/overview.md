@@ -13,7 +13,8 @@ from that view. Games live in the memory of one process.
 | [`open-questions.md`](./open-questions.md) | The points where the rulebook is unclear, and the reading chosen |
 
 The repository builds the game's container image and promotes its digest
-into the live environment; see [Image](./architecture.md#image). The
+into the live environment, and a pull request labelled `deploy-test` into the
+test environment; see [Image](./architecture.md#image). The
 [plan](../working/publication/plan.md) lists the work that remains.
 
 ## Problem reports and suggestions
