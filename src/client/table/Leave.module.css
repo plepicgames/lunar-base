@@ -4,6 +4,9 @@
   z-index: 5;
   top: 0.75rem;
   right: 5.25rem;
+}
+.leaveButton,
+.explore button {
   padding: 0.45rem 0.85rem;
   border: 1px solid var(--action);
   border-radius: var(--radius-sm);
@@ -56,4 +59,31 @@
   background: var(--space-700);
   color: var(--paper);
   font: inherit;
+}
+/* After the game ends and the result is closed: Show result and Back to lobby,
+   where Leave game was. */
+.explore {
+  position: fixed;
+  z-index: 5;
+  top: 0.75rem;
+  right: 5.25rem;
+  display: flex;
+  gap: 0.5rem;
+}
+.explore button:last-child {
+  background: var(--action);
+  color: var(--space-900);
+  font-weight: 700;
+}
+@media (min-width: 48rem) {
+  .exploreBelow {
+    top: auto;
+    right: 0.75rem;
+    bottom: 0.375rem;
+  }
+  .exploreBelow button {
+    padding: 0.2rem 0.6rem;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+  }
 }

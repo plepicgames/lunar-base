@@ -84,7 +84,15 @@
   gap: var(--spacing-2);
 }
 
-.button {
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--spacing-4);
+}
+
+.button,
+.secondary {
   min-height: 3rem;
   padding: var(--spacing-2) var(--spacing-6);
   border: 0;
@@ -96,6 +104,34 @@
 
 .button:hover {
   background: color-mix(in srgb, var(--action) 75%, var(--paper));
+}
+
+.secondary {
+  border: 1px solid var(--action);
+  background: transparent;
+  color: var(--paper);
+}
+
+.secondary:hover {
+  background: color-mix(in srgb, var(--action) 20%, transparent);
+}
+
+/* Above the table, Help and Leave game (z-index 5), like the other table dialogs. */
+.backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--spacing-4);
+  overflow-y: auto;
+  background: rgb(0 0 0 / 70%);
+}
+
+.dialog {
+  width: min(100%, 72rem);
+  max-height: 100%;
+  overflow-y: auto;
 }
 
 @media (max-width: 600px) {

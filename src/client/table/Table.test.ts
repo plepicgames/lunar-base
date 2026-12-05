@@ -435,9 +435,61 @@ describe("Leave game", () => {
     };
     result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave }));
     expect(confirmation()).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Game result" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Back to lobby" })).toBeTruthy();
     expect(leaveButtons()).toHaveLength(0);
     expect(onLeave).not.toHaveBeenCalled();
+  });
+});
+
+describe("After the game ends", () => {
+  const ended = () =>
+    threeSeats({ result: { reason: "victory", winners: [1], scores: [0, 1, 0] } });
+  const resultDialog = () => screen.queryByRole("dialog", { name: "Game result" });
+  const leaveButtons = () => screen.queryAllByRole("button", { name: "Leave game" });
+
+  test("the result is a modal dialog over the table, which stays drawn", () => {
+    mount(ended());
+    const dialog = resultDialog();
+    expect(dialog?.getAttribute("aria-modal")).toBe("true");
+    expect(within(dialog as HTMLElement).getByText("Bea wins")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Table" })).toBeTruthy();
+    expect(leaveButtons()).toHaveLength(0);
+  });
+
+  test("Explore the table closes the result; the table, Show result and Back to lobby remain", () => {
+    const { onLeave } = mount(ended());
+    fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
+    expect(resultDialog()).toBeNull();
+    expect(screen.getByRole("region", { name: "Table" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show result" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("The game is over.");
+    expect(leaveButtons()).toHaveLength(0);
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  test("Escape closes the result and Show result opens it again", () => {
+    mount(ended());
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(resultDialog()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show result" }));
+    expect(resultDialog()).toBeTruthy();
+  });
+
+  test("Back to lobby while exploring calls onLeave once, without a confirmation", () => {
+    const { onLeave } = mount(ended());
+    fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to lobby" }));
+    expect(onLeave).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("the plain table also stays drawn behind the result", () => {
+    window.history.replaceState(null, "", "/?plain=1");
+    mount(ended());
+    fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
+    expect(screen.getByRole("region", { name: "Table" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back to lobby" })).toBeTruthy();
   });
 });
 

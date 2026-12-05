@@ -1,6 +1,8 @@
+import { useRef } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
 import { Card } from "../cards/Card.tsx";
+import { useModalFocus } from "../cards/modal-focus.ts";
 import { assetUrl } from "../base.ts";
 import styles from "./Result.module.css";
 
@@ -8,6 +10,8 @@ interface ResultProps {
   readonly view: GameView;
   readonly onBack: () => void;
   readonly history?: GameState["events"];
+  /** Closes the result so the player can look at the final table. */
+  readonly onExplore?: () => void;
 }
 
 function names(view: GameView, seats: readonly number[]): string {
@@ -50,7 +54,7 @@ function condition(label: string, value: number, target: number, badge: string) 
   );
 }
 
-export function Result({ view, history = [], onBack }: ResultProps) {
+export function Result({ view, history = [], onBack, onExplore }: ResultProps) {
   const { result, targets } = view;
   if (result === null) return null;
   const reveal = history.findLast((event) => event.type === "influences_revealed");
@@ -88,9 +92,40 @@ export function Result({ view, history = [], onBack }: ResultProps) {
           </section>
         ))}
       </div>
-      <button className={styles.button} type="button" onClick={onBack}>
-        Back to lobby
-      </button>
+      <div className={styles.actions}>
+        {onExplore && (
+          <button className={styles.secondary} type="button" onClick={onExplore}>
+            Explore the table
+          </button>
+        )}
+        <button className={styles.button} type="button" onClick={onBack}>
+          Back to lobby
+        </button>
+      </div>
     </section>
+  );
+}
+
+interface ResultDialogProps extends Omit<ResultProps, "onExplore"> {
+  /** Closes the dialog. Escape does the same. */
+  readonly onClose: () => void;
+}
+
+/** The result as a modal dialog over the final table, which stays drawn behind it. */
+export function ResultDialog({ onClose, ...props }: ResultDialogProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  useModalFocus(ref, { onEscape: onClose });
+  return (
+    <div className={styles.backdrop}>
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Game result"
+        className={styles.dialog}
+      >
+        <Result {...props} onExplore={onClose} />
+      </div>
+    </div>
   );
 }

@@ -1,9 +1,11 @@
+import { useState } from "react";
 import type { GameState } from "../connection.ts";
-import { Result } from "../screens/Result.tsx";
+import { ResultDialog } from "../screens/Result.tsx";
 import { PictureTable } from "./PictureTable.tsx";
 import { PlainTable } from "./PlainTable.tsx";
 import { Help } from "./Help.tsx";
 import { Leave } from "./Leave.tsx";
+import styles from "./Leave.module.css";
 
 interface TableProps {
   readonly game: GameState;
@@ -13,23 +15,60 @@ interface TableProps {
   readonly interrupted?: boolean;
 }
 
-/** The picture table, the plain table at `?plain=1`, or the result once the game has one. */
+/**
+ * The picture table, or the plain table at `?plain=1`. Once the game has a
+ * result the table stays drawn and the result opens over it as a dialog. When
+ * the player closes the dialog they can look at the final table, open the
+ * result again, or go back to the lobby.
+ */
 export function Table({ game, onDecide, onLeave, interrupted = false }: TableProps) {
-  if (game.view.result !== null)
-    return <Result view={game.view} history={game.history ?? game.events} onBack={onLeave} />;
+  const [showResult, setShowResult] = useState(true);
   const plain = new URLSearchParams(window.location.search).get("plain") === "1";
   const Chosen = plain ? PlainTable : PictureTable;
+  const history = game.history ?? game.events;
+  const ended = game.view.result !== null;
   return (
     <>
       <Chosen
         view={game.view}
         log={game.log}
-        history={game.history ?? game.events}
+        history={history}
         events={game.events}
         onDecide={onDecide}
       />
-      {game.view.you !== null && (
-        <Leave onLeave={onLeave} below={!plain} interrupted={interrupted} />
+      {ended ? (
+        showResult ? (
+          <ResultDialog
+            view={game.view}
+            history={history}
+            onBack={onLeave}
+            onClose={() => {
+              setShowResult(false);
+            }}
+          />
+        ) : (
+          <nav
+            className={`${styles.explore} ${plain ? "" : styles.exploreBelow}`}
+            aria-label="Game over"
+            data-explore=""
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setShowResult(true);
+              }}
+            >
+              Show result
+            </button>
+            <button type="button" onClick={onLeave}>
+              Back to lobby
+            </button>
+          </nav>
+        )
+      ) : (
+        game.view.you !== null && (
+          <Leave onLeave={onLeave} below={!plain} interrupted={interrupted} />
+        )
       )}
       <Help />
     </>

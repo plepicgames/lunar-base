@@ -1709,7 +1709,7 @@ Beside the wordmark the footer holds the links "Report a problem" and
 | Lobby | Open games with seats and options; "Create game" with players, non-human players, Influences, Kickstarter cards |
 | Waiting | Seats and options shown while seats fill; the game starts by itself |
 | Table | Below |
-| Result | Winner or winners, each player's conditions met (R11.3), back to the lobby |
+| Result | A dialog over the final table: winner or winners, each player's conditions met (R11.3), explore the table, back to the lobby |
 
 `src/client/App.tsx` picks the screen:
 
@@ -1717,7 +1717,7 @@ Beside the wordmark the footer holds the links "Report a problem" and
 | --- | --- |
 | No `welcome` yet | Name |
 | `game` set (a `game.update` arrived), `view.result` null | Table: the picture table, or the plain table at `?plain=1`, and, for a seated player, Leave game |
-| `game` set, `view.result` set | Result |
+| `game` set, `view.result` set | Table, with the Result dialog over it; once that is closed, Show result and Back to lobby in Leave game's place |
 | `lobby` holds a game whose `humans` has the player's name | Waiting: seats in seat order (creator, non-human, joined humans, free), and Leave (`game.leave`) |
 | Otherwise | Lobby |
 
@@ -1744,9 +1744,18 @@ game (`GameState.log`). The Result screen (`src/client/screens/Result.tsx`)
 names the winner or winners, shows each player's three public conditions
 against the view's `targets` with the engine's score, says plainly that a
 `step_limit`, `turn_limit` or `engine_error` game was stopped with no
-winner, and offers Back to lobby (`game.leave`). Condition 4 shows from
-the `influences_revealed` event. `?plain=1` selects the
-plain table over the picture table.
+winner, and offers Explore the table and Back to lobby (`game.leave`).
+Condition 4 shows from the `influences_revealed` event. `?plain=1` selects
+the plain table over the picture table.
+
+When the game ends, the table stays drawn and the Result opens over it as a
+modal dialog (`ResultDialog`). Explore the table or Escape closes it, so the
+players can look at the final Bases, the log and the counters; zoom views and
+the Discard pile work as before, and no decision is pending. Leave game is
+gone. In its place, by the same layout rules, "Show result" opens the dialog
+again and "Back to lobby" sends `game.leave` without a confirmation, because
+the game is over. The server drops a finished game after 10 minutes (see
+Lobby), which ends the exploring too: `lobby.state` takes the table away.
 
 Both tables show a seated player a "Leave game" button
 (`src/client/table/Leave.tsx`); the watching creator of an all-bot game has
@@ -1897,7 +1906,7 @@ hand or Supply, its target has no seat) is a button in the decision bar.
 
 **Dialogs.** A modal dialog (a choice, a private look at a hand, a zoom view
 opened by the space bar, from the log or by the button for a Station's other
-side, the leave confirmation) takes the
+side, the leave confirmation, the result) takes the
 focus when it opens, keeps
 Tab and Shift+Tab inside it, pulls back focus that lands outside, closes on
 Escape wherever the focus is, and gives the focus back to the control that had

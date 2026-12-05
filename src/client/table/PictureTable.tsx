@@ -53,7 +53,9 @@ function Decision({ view, build, onDecide, selectedStations }: DecisionProps) {
   const yours = yourDecision(view) !== null;
   let body;
   if (pending === null) {
-    body = <p role="status">Nothing is pending.</p>;
+    body = (
+      <p role="status">{view.result === null ? "Nothing is pending." : "The game is over."}</p>
+    );
   } else if ("options" in pending && pending.seat === view.you) {
     // Options that name a card are buttons on the card, not here.
     const stranded = strandedOptions(view);
