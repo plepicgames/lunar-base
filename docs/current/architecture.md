@@ -2250,7 +2250,7 @@ repository's secrets while the head is untrusted.
 
 | Job | Permissions | Does |
 | --- | --- | --- |
-| `gate` | `actions: read`, `contents: read`, `pull-requests: read` | Checks out nothing. Refuses a closed pull request, a base other than `main` and a head from a fork, and checks the event's SHAs against the API. Reads the guard from the **base** commit. Waits up to 25 minutes for `Validate` to pass on the head |
+| `gate` | `actions: read`, `contents: read`, `pull-requests: read` | Checks out nothing. Refuses a closed pull request, a base other than `main` and a head from a fork, and checks the event's SHAs against the API. Reads the guard from the `main` commit the workflow file came from (`github.sha`), not the pull request's possibly stale recorded base. Waits up to 25 minutes for `Validate` to pass on the head |
 | `build` | `contents: read`, `packages: write` | Checks out the head by SHA. Builds and pushes `pr-<number>-sha-<commit>`, runs the smoke script on the pushed digest, scans it |
 | `recheck` | `pull-requests: read` | Refuses if the pull request closed, its head moved or the label was removed during the build |
 | `promote` | none; environment `test` | As `promote` in Release, but on the test overlay, with the commit `deploy(test): lunar-base PR #<number> <commit> <digest>` |

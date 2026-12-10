@@ -39,7 +39,8 @@ the shop page that links it, as in live.
   Application and tunnel path route, all in `hannosirkel/deploys` and
   `hannosirkel/orange`.
 - The digest guard accepts `lunar-base/overlays/test` as well as live. The test
-  workflow reads it from the base commit, never from the pull request.
+  workflow reads it from the `main` commit its own file came from, never from
+  the pull request.
 - A test promotion restarts the test replica and ends the test games in
   progress. It never touches live.
 - The operator creates the `deploy-test` label and a `test` GitHub Environment
