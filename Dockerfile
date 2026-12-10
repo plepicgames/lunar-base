@@ -9,7 +9,7 @@
 # The only value fixed at build time is `LUNAR_BUILD`, the Git commit: the
 # version the client shows and the server writes into each game log.
 
-# node:26.14.0-trixie-slim
+# node:26.15.0-trixie-slim
 FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS build
 
 WORKDIR /src
@@ -24,7 +24,7 @@ COPY . .
 ARG LUNAR_BUILD=dev
 RUN LUNAR_BUILD="$LUNAR_BUILD" npx vite build
 
-# node:26.14.0-trixie-slim
+# node:26.15.0-trixie-slim
 FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS runtime-dependencies
 
 WORKDIR /src
@@ -32,7 +32,7 @@ WORKDIR /src
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci --omit=dev
 
-# node:26.14.0-trixie-slim
+# node:26.15.0-trixie-slim
 FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS runtime
 
 # `source` is what links the package on GitHub to this repository.

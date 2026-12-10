@@ -73,7 +73,7 @@ jobs:
         # actions/setup-node v7.2.0
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: "26.14.0"
+          node-version: "26.15.0"
 
       # `start.sh --prepare` checks the Node.js version, runs `npm ci` and
       # records the lock file, so `npm start` under the browser tests does not
