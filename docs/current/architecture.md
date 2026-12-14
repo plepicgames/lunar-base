@@ -29,23 +29,23 @@ table names a newer release, it says why that one is not used.
 
 | Part | Package | Version | Why this one |
 | --- | --- | --- | --- |
-| Runtime | Node.js | at least 24.15.0; the image and CI run 26.x | Runs TypeScript by type stripping with no flag and no build step. jsdom 30 needs 24.15 |
+| Runtime | Node.js | at least 24.15.0; the image and CI run 26.x | Runs TypeScript by type stripping with no flag and no build step. jsdom 31 needs 24.15 on Node.js 24 |
 | Language | `typescript` | 7.0.2 | Type checker only (`noEmit`). TypeScript 7 is the native compiler and has no JavaScript compiler API, so nothing else here may load `typescript` as a library; a tool that needs one takes `@typescript/typescript6` |
-| WebSocket | `ws` | 8.23.1 | The standard Node WebSocket server. No framework is needed for one socket endpoint |
+| WebSocket | `ws` | 8.23.2 | The standard Node WebSocket server. No framework is needed for one socket endpoint |
 | Static files | `sirv` | 3.0.2 | Serves the built client. Safer than a hand-written file handler |
 | Validation | `zod` | 4.6.7 | Checks every message at the server boundary and the Jev response |
 | Jev | `@typesafe-ai/sdk` | 0.7.0 | Official client for `POST /v1/systemone`. Takes an injected `fetch`, a per-call `AbortSignal`, a timeout and a retry policy. The adapter turns off its zstd request compression |
 | UI | `react`, `react-dom` | 19.3.1 | A widely known UI library. No router, no state library |
-| Build | `vite`, `@vitejs/plugin-react` | 8.4.1, 6.3.1 | Client build and dev server. Builds with `base: "./"`, so every URL in the build is relative and one build serves any base path. Proxies `/ws` to the game server in development |
-| UI font | `@fontsource-variable/outfit` | 5.3.0 | OFL-1.1, served from the game itself. See [Tokens](#tokens) |
+| Build | `vite`, `@vitejs/plugin-react` | 8.4.3, 6.3.1 | Client build and dev server. Builds with `base: "./"`, so every URL in the build is relative and one build serves any base path. Proxies `/ws` to the game server in development |
+| UI font | `@fontsource-variable/outfit` | 5.3.1 | OFL-1.1, served from the game itself. See [Tokens](#tokens) |
 | Tests | `vitest` | 5.1.2 | One runner for engine, server and client tests (`test.projects`) |
 | Property tests | `fast-check` | 4.11.0 | Random legal games; shrinks a failure to a short decision list |
-| Component tests | `@testing-library/react`, `@testing-library/dom`, `jsdom` | 16.3.3, 10.4.2, 30.1.3 | Client tests without a browser |
-| Browser tests | `@playwright/test` | 1.65.2 | Each Playwright release drives one Chromium build. The tests never download a browser: after an upgrade, run `npx playwright install chromium` once on a machine that runs them. `.github/workflows/validate.yml` installs the matching build itself |
-| Lint | `@biomejs/biome` | 2.6.10 | Lints TypeScript 7 code, which `typescript-eslint` cannot load. `biome.jsonc` is the rule set `biome migrate eslint` made from the ESLint configuration it replaced, with the import boundaries, unhandled promises and exhaustive `switch`. Formatter and import sorting are off: Prettier formats |
-| Format | `prettier` | 3.10.1 | One formatter, no options to argue about |
+| Component tests | `@testing-library/react`, `@testing-library/dom`, `jsdom` | 16.3.3, 10.4.2, 31.3.0 | Client tests without a browser |
+| Browser tests | `@playwright/test` | 1.66.0 | Each Playwright release drives one Chromium build. The tests never download a browser: after an upgrade, run `npx playwright install chromium` once on a machine that runs them. `.github/workflows/validate.yml` installs the matching build itself |
+| Lint | `@biomejs/biome` | 2.6.11 | Lints TypeScript 7 code, which `typescript-eslint` cannot load. `biome.jsonc` is the rule set `biome migrate eslint` made from the ESLint configuration it replaced, with the import boundaries, unhandled promises and exhaustive `switch`. Formatter and import sorting are off: Prettier formats |
+| Format | `prettier` | 3.10.3 | One formatter, no options to argue about |
 | Images | `sharp` | 0.35.6 | Resize and WebP encoding with a prebuilt binary. No system package |
-| Types | `@types/node`, `@types/ws`, `@types/react`, `@types/react-dom` | 26.6.11, 8.18.2, 19.3.3, 19.3.0 | Match the runtime versions; `@types/node` the image's Node.js 26 |
+| Types | `@types/node`, `@types/ws`, `@types/react`, `@types/react-dom` | 26.6.12, 8.18.2, 19.3.4, 19.3.0 | Match the runtime versions; `@types/node` the image's Node.js 26 |
 | System tools | `pdftoppm` (poppler), `unzip` | not pinned; 25.03.0 made the committed card images | Only the image build commands need them. Starting the game does not |
 
 Rules for dependencies:
