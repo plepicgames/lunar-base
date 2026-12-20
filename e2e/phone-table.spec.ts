@@ -1,6 +1,6 @@
 import type { CDPSession, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { late, openTable, waitingOn, type Moment } from "./phone/games.ts";
+import { early, late, openTable, waitingOn, type Moment } from "./phone/games.ts";
 
 // Row P1 of docs/working/mobile-take2/plan.md: the phone table shows a game.
 // What a tap, a swipe and a pinch do, and that none of them sends.
@@ -32,6 +32,8 @@ class Touch {
    * fling and sends no click; a person's next tap comes later.
    */
   async lift() {
+    // The fingers rest a moment first, so they lift with no speed to fling.
+    await this.page.waitForTimeout(100);
     await this.send("touchEnd", []);
     await this.page.waitForTimeout(600);
   }
@@ -164,6 +166,39 @@ test.describe("on a phone", () => {
     await touch.lift();
     await expect(title(page)).toHaveText("Bea’s Base");
   });
+
+  for (const [how, to] of [
+    ["as a tap", 0],
+    ["after a short drag", -30],
+  ] as const) {
+    test(`a Base that grows under a resting finger is fitted again when it lifts ${how}`, async ({
+      page,
+    }) => {
+      const server = await openTable(page, await early());
+      const touch = await Touch.on(page);
+      const centre = await stageCentre(page);
+      const finger = { ...centre, id: 1 };
+      await touch.send("touchStart", [finger]);
+      if (to !== 0) await touch.send("touchMove", [{ ...finger, x: centre.x + to }]);
+      server.update(moment);
+      await expect(page.getByRole("list", { name: "Your hand" }).getByRole("listitem")).toHaveCount(
+        5,
+      );
+      await touch.lift();
+      const inside = await page.getByTestId("phone-stage").evaluate((canvas) => {
+        const room = canvas.getBoundingClientRect();
+        const base = canvas.firstElementChild?.getBoundingClientRect();
+        return (
+          base !== undefined &&
+          base.left >= room.left &&
+          base.right <= room.right &&
+          base.top >= room.top &&
+          base.bottom <= room.bottom
+        );
+      });
+      expect(inside).toBe(true);
+    });
+  }
 
   test("no tap anywhere sends a choice", async ({ page }) => {
     const server = await openTable(page, moment);

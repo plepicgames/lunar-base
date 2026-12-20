@@ -108,9 +108,9 @@ down, and it never changes arrangement during a game.
 
 | Part | Rule |
 | --- | --- |
-| Seat tabs | You are first. The tab of the Base in view is filled and joins the stage, as a tab does. A dot marks the player who decides. A tap shows that player's Base. It never sends anything |
-| Stage | Shows one Base, fitted whole, never larger than cells of 104. The header names it: "Your Base" in white on blue, "Cy's Base" in orange on purple with an orange frame and a "Your Base" button in the corner. Dots under the Base show the place among the players |
-| Stage gestures | At the fitted size a sideways drag turns to the next player's Base. A pinch zooms up to three times; while zoomed a drag pans and a "Fit" button returns. A tap on a card opens the reader. There is no double tap, no long press and no hover |
+| Seat tabs | You are first. The tab of the Base in view is filled and joins the stage, as a tab does. A dot marks the player who decides. A tap shows that player's Base. It never sends anything. The counters carry their badges with up to four seats and one-digit counts; otherwise they are numbers in the badge's colour. |
+| Stage | Shows one Base, fitted whole, never larger than cells of 104. The header names it: "Your Base" in white on blue, "Cy's Base" in orange on purple with an orange frame. Dots under the Base show the place among the players, and on another player's Base a "Your Base" button sits in that row, so it never covers a card |
+| Stage gestures | At the fitted size a sideways drag turns to the next player's Base. A pinch zooms up to three times; while zoomed a drag pans and a "Fit" button in the stage's header returns, in the place of the counters. A tap on a card opens the reader. There is no double tap, no long press and no hover |
 | Prompt | Your decision: a cyan edge, one line that says what to do, and at most one or two buttons (the options that name no card, such as "Do not Build"). With more, one button opens the decision's sheet. Another player's decision: their name, the kind, and the newest log sentence. A tap opens the Log |
 | Hand | The top 92 px of each card at 70 wide: type, Orbs, title, artwork. The name is real text under it. A card that answers the decision glows and carries a "Pick" tag |
 | Bar | Supply and Discard with their counts, Log, More |
@@ -197,7 +197,7 @@ the desktop table cannot regress, and its browser tests run as they are.
 
 | Point | Decision |
 | --- | --- |
-| Which table | `src/client/phone/shell.ts`: phone when the window is under 768 px wide, or at most 500 px high with a coarse pointer. `?shell=phone` and `?shell=desk` override it. A tablet keeps the desktop table |
+| Which table | `src/client/phone/shell.ts`: phone when the pointer is coarse and the window is under 768 px wide or at most 500 px high (a phone on its side). `?shell=phone` and `?shell=desk` override it. A narrow desktop window with a mouse and a tablet keep the desktop table; a small tablet under 768 px wide in portrait gets the phone table |
 | Shared, unchanged | `connection.ts` and `App.tsx`; `Card` and `cards.ts`; `layoutOf`; `card-options.ts`; the Build reducer `build/selection.ts`; `modal-focus.ts`; the log sentences; the Result, Help and Leave dialogs |
 | New, in `src/client/phone/` | The components below. They import from `table/` and `cards/`; nothing there imports from `phone/` |
 | Not reused | `BaseView` (its own drag, wheel and keys, and buttons that send), `Hand`, `Decisions`, `ZoomCard`, `motion.ts`. The phone table has no flying cards: a new card pulses once, and reduced motion removes that |
@@ -302,4 +302,4 @@ Each has a default, so the build does not wait.
 | Should each player have a colour? | No |
 | Is landscape needed at the first release? | Yes, as the last row, plain |
 | Should a tablet in portrait get the phone table? | No: under 768 px only |
-| Does "arch size override allowed" cover the rows of this plan? | Yes, up to 1,200 lines and 14 files, named in each pull request |
+| Does "arch size override allowed" cover the rows of this plan? | Yes, up to 1,200 lines and 14 files, named in each pull request. P1 is the exception at about 2,200 lines and 15 files: it carries the shell, the gesture code, the style sheet and the test games every later row uses |

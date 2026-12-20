@@ -84,20 +84,20 @@ can be sent yet. The floating Help and Leave buttons of today stay until P6.
 | `src/client/table/Table.tsx` | Choose `PhoneTable` when the shell is `phone` |
 | `src/client/phone/PhoneTable.tsx`, `phone.module.css` | The grid, `SeatTabs`, the stage's header, the prompt as text, `HandDock`, the short-screen rule |
 | `src/client/phone/BaseCanvas.tsx`, `gestures.ts`, `ui.ts` (+ tests) | One Base fitted; tap, swipe between players, pinch and pan; the interface state |
-| `e2e/phone-shots.spec.ts`, `e2e/phone/games.ts` | The picture run and three fixed games: early, late (the game of the mockups), six seats with a 7x7 Base and ten cards in hand |
+| `e2e/phone-shots.spec.ts`, `e2e/phone/games.ts`, `e2e/phone-table.spec.ts` | The picture run and three fixed games: early, late (the game of the mockups), six seats with a 6x7 Base (the largest measured) and ten cards in hand; the behaviour tests |
 
 Accepted when:
 
 - At 390x844 the phone table is drawn; at 1280x720 the desktop table is, and
   every existing browser test passes unchanged.
 - A tap on a tab and a swipe on the stage both show that player's Base, and
-  the title names it. "Your Base" returns.
+  the title names it. The "Your Base" button under the Base returns.
 - A pinch zooms and "Fit" returns; a swipe while zoomed pans and does not
   change the player.
 - A new view that arrives during a drag does not end the drag.
 - No tap anywhere sends a message (the test counts `game.decide`).
-- Pictures: the three games, your Base and an opponent's, at the four sizes.
-  V1, V2, V3, V6, V7 against mockups 01, 02 and 07.
+- Pictures: the three games, your Base and an opponent's, at the four sizes, and the late game zoomed at 360x640 and 390x844.
+  V1, V2, V3, V6, V7 against mockups 01, 02 and 07; at 844x390 V1 is judged in P7.
 
 ### P2. Every card can be read
 

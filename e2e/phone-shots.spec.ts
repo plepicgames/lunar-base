@@ -63,3 +63,40 @@ for (const [width, height] of SIZES) {
     });
   });
 }
+
+/** Two fingers spread on the stage's centre, as a person zooms in. */
+async function pinch(page: Page): Promise<void> {
+  const box = await page.getByTestId("phone-stage").boundingBox();
+  if (box === null) throw new Error("the stage is not drawn");
+  const cdp = await page.context().newCDPSession(page);
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const at = (gap: number) => [
+    { x: x - gap / 2, y, id: 1 },
+    { x: x + gap / 2, y, id: 2 },
+  ];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(60) });
+  for (let step = 1; step <= 8; step += 1) {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: at(60 + step * 10),
+    });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+for (const [width, height] of [
+  [360, 640],
+  [390, 844],
+] as const) {
+  const size = `${String(width)}x${String(height)}`;
+  test.describe(`${size} zoomed`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+    test(`the late game zoomed, with Fit in the header, at ${size}`, async ({ page }) => {
+      await openTable(page, games[1].moment);
+      await pinch(page);
+      await expect(page.getByRole("button", { name: "Fit" })).toBeVisible();
+      await shoot(page, `late-zoomed-${size}`);
+    });
+  });
+}

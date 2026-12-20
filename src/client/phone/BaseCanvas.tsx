@@ -62,7 +62,8 @@ export function BaseCanvas({ base, camera, onCamera, onTurn, ends }: BaseCanvasP
   const latest = useRef(camera);
   latest.current = gesture.current === IDLE ? camera : latest.current;
   // While fingers are down the fit stays as it was when they came down (concept, rule 7).
-  const frozen = useRef<number | null>(null);
+  // It is state, so that releasing it draws the Base at the fit worked out again.
+  const [frozen, setFrozen] = useState<number | null>(null);
 
   useLayoutEffect(() => {
     const canvas = element.current;
@@ -90,7 +91,7 @@ export function BaseCanvas({ base, camera, onCamera, onTurn, ends }: BaseCanvasP
       Math.min(MOST_CELL, (room.width - PAD * 2) / columns, (room.height - PAD * 2) / rows),
     ),
   );
-  const fit = frozen.current ?? fitted;
+  const fit = frozen ?? fitted;
   const cell = fit * camera.scale;
 
   const point = (event: ReactPointerEvent): Point => {
@@ -123,7 +124,7 @@ export function BaseCanvas({ base, camera, onCamera, onTurn, ends }: BaseCanvasP
         return;
       }
       case "end":
-        frozen.current = null;
+        setFrozen(null);
         if (latest.current.scale < 1.05) onCamera(FIT);
         return;
       case "tap":
@@ -133,7 +134,7 @@ export function BaseCanvas({ base, camera, onCamera, onTurn, ends }: BaseCanvasP
   };
 
   const settled = () => {
-    if (gesture.current === IDLE) frozen.current = null;
+    if (gesture.current === IDLE) setFrozen(null);
   };
 
   return (
@@ -145,7 +146,7 @@ export function BaseCanvas({ base, camera, onCamera, onTurn, ends }: BaseCanvasP
       data-pan={`${String(Math.round(camera.x))},${String(Math.round(camera.y))}`}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
-        if (gesture.current === IDLE) frozen.current = fitted;
+        if (gesture.current === IDLE) setFrozen(fitted);
         const zoomed = latest.current.scale > 1;
         const [next, effect] = pointerDown(
           gesture.current,

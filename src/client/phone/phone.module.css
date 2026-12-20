@@ -69,7 +69,7 @@
   flex: 1 1 0;
   flex-direction: column;
   justify-content: center;
-  padding: 4px 6px;
+  padding: 4px;
   border: 1px solid rgb(247 244 236 / 14%);
   border-bottom: 0;
   border-radius: 12px 12px 0 0;
@@ -151,7 +151,15 @@
   color: color-mix(in srgb, var(--achievement) 80%, black);
 }
 
-@container (max-width: 71px) {
+.tabCounters .badge {
+  width: 13px;
+  height: 13px;
+  margin-right: 1px;
+}
+
+/* Four tabs at 360 px have content boxes of 72 px: room for the badges and "you"
+   while every count has one digit. */
+@container (max-width: 65px) {
   .tabName small,
   .tabCounters .badge {
     display: none;
@@ -221,9 +229,11 @@
   font-weight: 500;
 }
 
-/* While zoomed, Fit takes the place of the counters at the header's right. */
+/* While zoomed, Fit takes the place of the counters at the header's right; it
+   reaches into the second line, so the hand size and achievements there give way too. */
 .stage[data-zoomed] .counters,
-.stage[data-zoomed] .shortDetails {
+.stage[data-zoomed] .shortDetails,
+.stage[data-zoomed] .headDetails .push {
   visibility: hidden;
 }
 
@@ -414,7 +424,7 @@
 
 .handRow {
   display: flex;
-  justify-content: safe center;
+  justify-content: flex-start;
   gap: 6px;
   margin: 0;
   padding: 0 2px;
@@ -429,6 +439,15 @@
   width: 70px;
   flex: none;
   scroll-snap-align: start;
+}
+
+/* Centred while the row fits; from its first card when it scrolls. */
+.handCard:first-child {
+  margin-left: auto;
+}
+
+.handCard:last-child {
+  margin-right: auto;
 }
 
 .crop {
@@ -476,8 +495,8 @@
 
 .table ~ button {
   top: auto !important;
-  bottom: calc(7px + env(safe-area-inset-bottom)) !important;
-  min-height: 36px;
+  bottom: calc(3px + env(safe-area-inset-bottom)) !important;
+  min-height: 44px;
 }
 
 .table ~ button:last-of-type {
@@ -498,6 +517,12 @@
   }
   .crop {
     height: 62px;
+  }
+  .stage:not([data-mine]) .stageFoot {
+    height: 48px;
+  }
+  .yours {
+    bottom: 2px;
   }
 }
 
