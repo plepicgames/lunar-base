@@ -2031,7 +2031,9 @@ scrolls; a pane scrolls inside.
 - The Base's +, - and Fit stand in a lane at its right and cover no card and no
   place. The Base is fitted with 8 px around it, not 18 px. In `short` the button
   for the other side of the Station stands in that lane too; in `compact` the
-  lane is too low for it, so it stays on the card.
+  lane is too low for it, so it is the foot of the card: 44 px high and as wide as
+  the card, never under 44 px however small the Base is drawn. The rest of the card
+  opens the Station itself.
 - The tab bar is a `tablist` and one stop of the Tab key; the arrow keys, Home
   and End move in it and show the pane at once. As a rail it is announced as
   vertical, and the arrows up and down move in it as well.
@@ -2258,9 +2260,13 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   `medium` or `wide`
   ([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)),
   and holds the limits of the classes. The table and the zoom view read it.
-- Designed for a desktop window of 1280 x 720 or larger and usable down to
-  1024 wide. The picture table uses the whole width of a wider window. A phone
-  has [a table of its own](#the-phone-table).
+- The game is played on a desktop, a tablet and a phone, by mouse, keyboard or
+  touch; the smallest windows tested are 360 x 640 and 844 x 390. The table has four arrangements, one for each class: `wide`, from
+  1,024 px wide, has three columns and uses the whole width; `medium` is the
+  stacked table; `compact`, under 640 px wide, and `short`, 500 px high or less,
+  are [the phone table](#the-phone-table), upright and on its side. A `medium`
+  window under about 800 px high has no room for the Base beside the rest: row
+  M14 of the [mobile plan](../working/mobile/plan.md).
 - A plain table at `?plain=1` draws the same view as text, with one button
   per option and no images. It stays as a
   debugging aid; it needs no change when the engine gains a decision kind.
@@ -2331,20 +2337,22 @@ desktop are opened with touch, a device scale and a mobile user agent.
 | F6 | The zoom view of a hand card has the whole card and its name in the window, with room for the text |
 | F7 | The zoom view opened from the log has its Close button in the window |
 | F10 | By touch only: after a tap no card of the hand stays raised, and keyboard focus still raises one; the table takes no double-tap zoom and no pull to reload |
-| F11 | By touch only, on the table with each of its panes, the plain table and the lobby: a button is at least 44x44 px, any other control 44 px one way and 24 px the other. Two card names on neighbouring lines of the log share the space between them |
+| F11 | On the table with each of its panes, the plain table and the lobby: nothing scrolls sideways and, by touch, a button is at least 44x44 px, any other control 44 px one way and 24 px the other. Two card names on neighbouring lines of the log share the space between them |
 | F12 | The table is as tall as the window and no rule in use is `100vh` tall; by touch only, the table and the footer, or the tab bar of a phone, lie inside the safe area |
 
 - `e2e/mobile/table.ts` answers the socket with a scripted view, so a table
   costs no game. It also holds the touches and the measurements.
 - F1, F3, F4, the touch rules of F10 and the height of F12 are measured on one
-  table with four seats, in one test for each viewport: a load costs more than
-  they do. Each is checked and reported also when another fails, and none can be
-  marked as open.
-- What fails is in the table `OPEN` of the spec, empty since row M11, with the row of the plan
-  that fixes it, and runs as `test.fail`. A finding that starts to hold fails
-  the suite until its entry is deleted.
-- The mark is set after the table is drawn and measured. A harness that breaks
-  before that fails its test; it is not taken for the expected failure.
+  table with four seats, then F1 with six, in one test for each viewport: a load costs more than
+  they do. Each is checked and reported also when another fails.
+- Two more tests for each viewport hold the cells of the
+  [verification matrix](../working/mobile/plan.md#verification-matrix) that a table
+  has. On one with two seats, a card of the hand, of both Bases, of Supply, of the
+  Discard pile and of the log opens and closes, and a log of 200 events keeps every
+  region in place. On the other, each kind of decision that is answered on the table
+  can be read, brings its pane into view and is answered, and a Build goes from the
+  Module to Confirm. The kinds asked in a dialog are in `e2e/mobile-screens.spec.ts`.
+- No finding is marked as open: a `test.fail` has no place in the suite any more.
 - `e2e/mobile-zoom.spec.ts` measures the zoom view at the same viewports on a
   page of a few components (`e2e/zoom-harness.ts`, shared with
   `e2e/zoom.spec.ts`): the card with the most text, a card in a pane that clips
@@ -2410,9 +2418,9 @@ screens outside the table 198 s, 333 tests. With the phone on its side and the
 tablet it takes 217 s, 358 tests. The game by taps adds about 17 s; with it and
 with the audit's shared table the step takes 229 s, 335 tests. Most tests spend
 their time on loading a page, so a spec that measures several states of one table
-loads it once and sends the next state over the socket. The budget was 180 s, and
-230 s since Menu; it is 290 s since the game by taps, the measured time and a
-quarter.
+loads it once and sends the next state over the socket. With the cells of the matrix it takes
+260 s, 333 tests. The budget was 180 s, and 230 s since Menu; it is 290 s since
+the game by taps, then the measured time and a quarter.
 
 ### The check commands
 

@@ -149,6 +149,30 @@
   outline: 3px solid var(--paper);
   outline-offset: 2px;
 }
+/* On an upright phone it is the foot of the card and never under 44 px, however
+   small the Base is drawn: the stage scales it and it scales itself back. What
+   is seen stays a label. */
+.view[data-fingers="phone"] .look {
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: max(var(--tap-min), calc(90px * var(--drawn)));
+  height: var(--tap-min);
+  padding: 0 0 4px;
+  border: 0;
+  background: none;
+  transform: translateX(-50%) scale(calc(1 / var(--drawn)));
+  transform-origin: bottom center;
+  line-height: 1.1;
+  white-space: normal;
+}
+.view[data-fingers="phone"] .look span {
+  padding: 0.125rem 0.25rem;
+  border: 1px solid var(--action);
+  border-radius: var(--radius-sm);
+  background: var(--space-900);
+}
 .controls {
   position: absolute;
   z-index: 1;

@@ -18,6 +18,13 @@ const firstMainAction: NonNullable<GameView["pending"]> = {
   ],
 };
 
+/** Your Station has a button for its other side, as it has in every game. */
+function withOtherSide(seat: number): GameView["players"][number]["base"] {
+  const { base } = player(seat);
+  if (seat !== 0) return base;
+  return { ...base, station: { ...base.station, named: "stn-shackleton" } };
+}
+
 export function tableView(seats: number, overrides: Partial<GameView> = {}): GameView {
   const cards = (prefix: string, count: number) =>
     Array.from({ length: count }, (_, i) => ({
@@ -29,6 +36,7 @@ export function tableView(seats: number, overrides: Partial<GameView> = {}): Gam
     players: NAMES.slice(0, seats).map((name, seat) =>
       player(seat, {
         name,
+        base: withOtherSide(seat),
         credits: 7,
         colonists: 4,
         achievements: ["atom", "dog"],

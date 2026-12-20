@@ -17,10 +17,11 @@ into the live environment, and a pull request labelled `deploy-test` into the
 test environment; see [Image](./architecture.md#image). The
 [plan](../working/publication/plan.md) lists the work that remains.
 
-The game is made for a desktop window. The
-[mobile plan](../working/mobile/plan.md) lists the rows that make it playable
-on a phone and a tablet, by
-[decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md).
+The game is played on a desktop, a tablet and a phone, also by touch alone. A
+phone has a table of its own, one pane at a time
+([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)); see
+[the phone table](./architecture.md#the-phone-table). The
+[mobile plan](../working/mobile/plan.md) lists what is left to check and to do.
 
 ## Problem reports and suggestions
 
@@ -121,5 +122,6 @@ image build commands read their location from the environment; see
 | `README.md` | Ownership, visibility, commands, settings |
 | `AGENTS.md`, `CLAUDE.md`, `.habit-hooks/config.toml` | Rules and generated coaching configuration for agents |
 | `LICENSE`, `THIRD-PARTY-NOTICES.md` | Copyright and third-party licences |
-| `docs/decisions/` | Decisions 0001 to 0009 |
+| `docs/decisions/` | Decisions 0001 to 0012 |
 | `docs/working/publication/plan.md` | The plan to publish the game |
+| `docs/working/mobile/plan.md` | The plan to play the game on a phone |

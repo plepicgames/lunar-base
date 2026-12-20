@@ -5,8 +5,9 @@ by touch alone. Every screen fits the screen. Every card can be opened by a
 touch to read it and closed by a touch, from every part of the table. The
 desktop table stays as it is.
 
-Status: proposed on 2026-12-20. No row has started. The operator approves the
-plan before M1 runs.
+Status on 2026-12-20: rows M1 to M13 are built as a stack of branches and not
+merged. Open before the merge: the game on real phones, by hand (see
+[Verification matrix](#verification-matrix)). M14 has not started.
 
 The operator's words: "Currently the game is not playable on mobile. Components
 don't fit screen. Deliver plan to build mobile view so that it is playable on
@@ -270,13 +271,14 @@ tests included.
 | M11 | The phone on its side, and the tablet | 650 | M10 | yes |
 | M12 | A whole game by touch | 450 | M11 | no |
 | M13 | Close: matrix, audit, documents | 350 | M12 | yes |
+| M14 | Low windows: a small tablet or phone on its side | 400 | M13 | yes |
 
 ### Rows in detail
 
-- [ ] **M0 This plan.** Files: `docs/working/mobile/plan.md`. Verify: the
+- [x] **M0 This plan.** Files: `docs/working/mobile/plan.md`. Verify: the
       link check and the format check of `bash scripts/validate` pass.
 
-- [ ] **M1 Decision record and the mobile test harness.** No client code
+- [x] **M1 Decision record and the mobile test harness.** No client code
       changes. Files: `docs/decisions/0012-play-on-a-phone-one-pane-at-a-time.md`
       (decisions 1 to 3 above), `e2e/mobile/devices.ts` (the seven viewports
       with their context options), `e2e/mobile/table.ts` (the scripted table,
@@ -290,7 +292,7 @@ tests included.
       and the budget written down.
       Tests: `npm run check`.
 
-- [ ] **M2 Foundations.** Files: `src/client/index.html` (`viewport-fit=cover`),
+- [x] **M2 Foundations.** Files: `src/client/index.html` (`viewport-fit=cover`),
       `src/client/styles/tokens.css` (layer tokens, `--tap-min`, safe-area
       tokens), `src/client/styles/tokens.test.ts`, `src/client/styles/global.css`
       (`dvh` after `vh`, safe-area padding, hover rules inside
@@ -305,7 +307,7 @@ tests included.
       every existing browser test passes unchanged.
       Tests: unit tests for `viewport.ts` and the tokens; the audit spec.
 
-- [ ] **M3 One zoom host.** Decision 4, with today's ways of opening.
+- [x] **M3 One zoom host.** Decision 4, with today's ways of opening.
       Files: `src/client/cards/ZoomHost.tsx` (context, portal, the one view),
       `ZoomHost.test.tsx`, `src/client/cards/Zoom.tsx` (`ZoomCard` asks the
       host), `Zoom.module.css` (fit by both sides, the `compact` arrangement,
@@ -323,7 +325,7 @@ tests included.
       order with other dialogs); `e2e/mobile-zoom.spec.ts` on the zoom
       harness at seven viewports.
 
-- [ ] **M4 Examine a card by touch.** Decision 3. Files:
+- [x] **M4 Examine a card by touch.** Decision 3. Files:
       `src/client/cards/Zoom.tsx` (the pointer rules by `pointerType`),
       `ZoomHost.tsx` (the action button, close on a tap outside),
       `Zoom.module.css`, `src/client/cards/Zoom.test.tsx`,
@@ -338,7 +340,7 @@ tests included.
       Tests: unit tests for each cell of decision 3's table; the browser spec
       with real taps on a scripted table at 390x844 and 768x1024.
 
-- [ ] **M5 Every card on the table opens; pinch on the Base.** Files:
+- [x] **M5 Every card on the table opens; pinch on the Base.** Files:
       `src/client/table/BaseView.tsx` (a tap or a click without a drag opens
       the card; a target option goes through the view on touch; pinch;
       controls at 44 px), `BaseView.module.css`, `BaseView.test.ts`,
@@ -354,7 +356,7 @@ tests included.
       Tests: unit tests for `gestures.ts` and `BaseView`; the browser spec
       with a two-finger pinch.
 
-- [ ] **M6 The phone table: panes and the tab bar.** Decision 2, the frame.
+- [x] **M6 The phone table: panes and the tab bar.** Decision 2, the frame.
       Files: `src/client/table/Panes.tsx` (the `tablist`), `Panes.module.css`,
       `src/client/table/panes.ts` and `panes.test.ts` (the pane a decision
       points at, and which tabs carry a mark: pure), `PictureTable.tsx`
@@ -373,7 +375,7 @@ tests included.
       has no box at one end as a ghost from its seat's panel; the row checks
       a Draft and a Build with the Supply pane hidden.
 
-- [ ] **M7 The phone table: players strip and Players pane.** Files:
+- [x] **M7 The phone table: players strip and Players pane.** Files:
       `src/client/table/Counters.tsx` (the chip), `Counters.module.css`,
       `PictureTable.tsx`, `PictureTable.module.css`, `src/client/table/Table.test.ts`,
       `e2e/mobile-table.spec.ts`, `docs/current/architecture.md`.
@@ -386,7 +388,7 @@ tests included.
       Tests: component tests for the chip; the browser spec with six seats
       and a target decision.
 
-- [ ] **M8 The phone table: decisions, Build and the hand.** Files:
+- [x] **M8 The phone table: decisions, Build and the hand.** Files:
       `src/client/table/Hand.tsx` (card width from the viewport class),
       `Hand.test.ts`, `PictureTable.tsx`, `PictureTable.module.css` (the bar:
       its own height up to 30% of the window, buttons at 44 px),
@@ -402,7 +404,7 @@ tests included.
       Tests: unit tests for the fan and the fit; `e2e/mobile-build.spec.ts`
       plays the Build of `e2e/build.spec.ts` by taps at 360x640 and 390x844.
 
-- [ ] **M9 The phone table: Menu.** Files: `src/client/table/Menu.tsx` and
+- [x] **M9 The phone table: Menu.** Files: `src/client/table/Menu.tsx` and
       `Menu.module.css`, `src/client/table/Table.tsx`, `Table.module.css`,
       `src/client/table/Help.tsx`, `Leave.tsx`, `Panes.tsx`,
       `e2e/mobile-table.spec.ts`, `docs/current/architecture.md`.
@@ -415,7 +417,7 @@ tests included.
       Tests: component tests for Menu; the browser spec; `e2e/report.spec.ts`
       still finds both links.
 
-- [ ] **M10 Dialogs and the screens outside the table.** Files:
+- [x] **M10 Dialogs and the screens outside the table.** Files:
       `src/client/table/Decisions.module.css`, `Help.module.css`,
       `Leave.module.css`, `Log.module.css`, `PictureTable.module.css` (the
       Discard dialog), `src/client/screens/Result.module.css`,
@@ -429,7 +431,7 @@ tests included.
       no input makes Safari zoom on focus (text at 16 px or more).
       Tests: the browser spec measures every screen of the matrix.
 
-- [ ] **M11 The phone on its side, and the tablet.** Files:
+- [x] **M11 The phone on its side, and the tablet.** Files:
       `PictureTable.module.css` (`short`: two columns; `medium`: the
       opponents row with five and six seats), `Panes.module.css` (the rail),
       `Counters.module.css`, `src/client/table/Hand.tsx`, `Hand.test.ts`,
@@ -443,7 +445,7 @@ tests included.
       Tests: the browser spec at 844x390, 768x1024 and 1024x768, and one that
       changes the viewport while a zoom view is open.
 
-- [ ] **M12 A whole game by touch.** Tests only. Files:
+- [x] **M12 A whole game by touch.** Tests only. Files:
       `e2e/mobile-game.spec.ts`, `e2e/mobile/table.ts`.
       Accept: at 390x844 with touch, against the real server and seeded
       non-human players, the test enters a name, creates a game, Drafts from
@@ -462,10 +464,25 @@ tests included.
       becomes a new row here before it is worked on.
       Accept: every cell of the matrix passes; the operator has played on
       real phones against the test environment.
+      State: the first holds. The second is open, and this row is ticked when
+      it is done.
+
+- [ ] **M14 Low windows.** Found by the audit of M13. At 960x600, a small
+      tablet on its side or a low desktop window, the table is `medium` and
+      the Base is below the fold of its scrolling column at four and at six
+      seats; nothing on screen says so. At 667x375 the last button of a Main
+      Action is cut by about 5 px, and at 568x320 the second by half; the bar
+      scrolls there. Files: `src/client/viewport.ts` (whether a window 501 to
+      800 px high is `short`), `PictureTable.module.css`, their tests,
+      `e2e/mobile/devices.ts`, decision 0012 if a limit changes.
+      Accept: at 960x600 with four and six seats, with a mouse and with a
+      finger, the Base is on screen; at 667x375 the three buttons of a
+      Station are whole.
 
 ## Verification matrix
 
-Every cell is a measurement in `e2e/mobile-audit.spec.ts`: the screen's
+Every cell is a measurement in `e2e/mobile-audit.spec.ts` or in the spec of the
+row it names (`e2e/mobile-*.spec.ts`): the screen's
 regions and controls lie inside the visible window, no two regions overlap,
 nothing scrolls sideways, and every control meets the 44 px rule. A table
 cell also holds: the decision can be read, a card of each pane opens and

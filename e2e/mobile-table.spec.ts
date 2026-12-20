@@ -634,6 +634,37 @@ test.describe("the panes at 390x844", () => {
   });
 });
 
+test.describe("a wide Base at 360x640", () => {
+  test.use(named("360x640").options);
+
+  test("its Station and the button for the other side can both be pressed", async ({ page }) => {
+    const state = tableView(2, { pending: null });
+    const [ann, bea] = state.players;
+    const modules = [-4, -3, -2, -1, 1, 2, 3].map((x) => ({
+      instance: `w${String(x)}`,
+      cardId: "mod-depot",
+      x,
+      y: 0,
+      q: 0 as const,
+    }));
+    await showTable(page, { ...state, players: [{ ...ann, base: { ...ann.base, modules } }, bea] });
+    const base = page.getByRole("region", { name: "Base", exact: true });
+    const scale = await base.getByTestId("base-viewport").getAttribute("data-scale");
+    expect(Number(scale), "a card is narrower than a finger").toBeLessThan(TAP_MIN_PX / 90);
+
+    const look = base.getByRole("button", { name: "Look at the other side of your Station" });
+    await expectLargeEnoughToPress(look);
+    await look.tap();
+    const other = page.getByRole("dialog", { name: "Shackleton" });
+    await other.getByRole("button", { name: "Close" }).tap();
+    await expect(other).toHaveCount(0);
+
+    const station = await boxOf(base.getByRole("img", { name: "Terran Outpost" }));
+    await page.touchscreen.tap((station.left + station.right) / 2, station.top + 10);
+    await expect(page.getByRole("dialog", { name: "Terran Outpost" })).toBeVisible();
+  });
+});
+
 test.describe("the Players pane at 360x640 with six seats", () => {
   test.use(DEVICES.filter(({ name }) => name === "360x640")[0].options);
 
