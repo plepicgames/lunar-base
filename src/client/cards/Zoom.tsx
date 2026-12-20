@@ -2,12 +2,13 @@
 // hovers to read and clicks to press the card. A touch examines: it opens the
 // view, and a button there presses the card. The view itself is the host's.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { Card, cardLabel } from "./Card.tsx";
 import type { CardProps } from "./Card.tsx";
 import { useCancelOnLock, useZoomView } from "./ZoomHost.tsx";
 import type { OpenedBy } from "./ZoomHost.tsx";
+import { isTouch } from "./touch.ts";
 import styles from "./Zoom.module.css";
 
 /** How long a touch is held, or a mouse rests, before the card opens. */
@@ -61,7 +62,7 @@ export function ZoomCard({
   const [open, setOpen] = useState<OpenedBy | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
-  // Of the press and not of its click: an older Safari's click has no `pointerType`.
+  // Whether a finger made the latest press on this card.
   const touched = useRef(false);
   // Where the layer of a modal view took a resting mouse from the card.
   const takenAt = useRef<string | null>(null);
@@ -89,6 +90,13 @@ export function ZoomCard({
       window.clearTimeout(timer.current);
     },
     [],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a touch held on the card that was here before does not open the next one
+  useLayoutEffect(
+    () => () => {
+      if (touched.current) window.clearTimeout(timer.current);
+    },
+    [card.cardId],
   );
   useCancelOnLock(() => {
     if (timer.current !== undefined && touched.current) dropClickOfThisTouch();
@@ -139,13 +147,13 @@ export function ZoomCard({
         type="button"
         className={actionLabel === undefined ? styles.trigger : `${styles.trigger} ${styles.glow}`}
         aria-haspopup="dialog"
-        data-zoom-card=""
+        data-zoom-card={card.cardId}
         data-card={instance}
         aria-label={label}
         aria-pressed={pressed}
         data-decision-option={actionLabel === undefined ? undefined : ""}
-        onClick={() => {
-          if (touched.current) examine();
+        onClick={(event) => {
+          if (isTouch(event.nativeEvent)) examine();
           else onPress?.();
         }}
         onContextMenu={(event) => {

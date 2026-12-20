@@ -784,12 +784,6 @@
   display: block;
 }
 
-/* Each box is named by its card: the picture would cost a button its place in
-   the row. */
-.table[data-pane] .decision [role="group"] > :not(ul) {
-  display: none;
-}
-
 /* Every step of a Build has the room of its longest text, so the Base does not
    move while a Module is placed. */
 .table[data-pane] .decision[data-kind="build"] > p:has(+ ul) {

@@ -56,8 +56,6 @@ export function useGestures({ onMove, onRead }: GestureHandlers) {
   };
 
   return {
-    /** Whether the latest press was a finger's. */
-    byTouch: () => press.current?.touch === true,
     handlers: {
       onPointerDown: (event: PointerEvent) => {
         stopHold();

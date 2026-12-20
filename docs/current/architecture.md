@@ -1733,14 +1733,15 @@ view.
 | The card's action | A view opened by a touch on a card that does something when pressed has one more button, with the label of the card: the engine's label of the option, "View Discard pile" for the pile. It closes the view, gives the focus back to the card and then presses the card, once. It goes when the card stops answering the decision. A press on it that starts less than 400 ms after the view opened does nothing, nor does a click whose press began elsewhere: it is the second half of a double tap on the card. Enter and the space bar need not wait |
 | Escape | The host hears it before every other listener and keeps it: one press closes the view, and not the dialog under it or a step of a Build |
 | Size | The whole card is always inside the window and the safe area. In `medium`, `short` and `wide` the card lies beside its text, as large as the height allows with 12rem left for the text. In `compact` it lies above the text, which takes what it needs up to 45% of the view |
-| Full width | Except in `wide`, a press on the image of a view opened by a press shows the card as wide as the view, at most 591 px, and scrolls it; another press shows the whole card again. A window that becomes `wide` shows the whole card |
+| Full width | Except in `wide`, a press on the image of a view opened by a press shows the card as wide as the view, at most 591 px, and scrolls it; another press shows the whole card again. The buttons stand below it, in one row in `short`, so the label of an option takes no width from the card. A window that becomes `wide` shows the whole card |
 
 #### Reading and pressing a card
 
 A mouse acts and a touch examines
 ([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)).
-`ZoomCard` reads the input from the `pointerType` of the press, never from the
-width of the window, so a laptop with a touch screen gets both.
+What made a click is read from its `pointerType`, or in an older Safari, whose
+click has none, from the press before it; never from the width of the window, so
+a laptop with a touch screen gets both.
 
 | Input | A card that answers no decision | A card that answers a decision |
 | --- | --- | --- |
@@ -1754,6 +1755,15 @@ width of the window, so a laptop with a touch screen gets both.
 - A touch that becomes a scroll opens nothing.
 - The click that can follow a held touch is dropped: the view lies under the
   finger by then, and only a new press may act in it.
+- A touch acts only on what it began on. The table can change under a finger:
+  Supply closes up, a Base is drawn again, a dialog opens, a button asks the next
+  question. `src/client/cards/touch.ts` keeps what the touch began on, for the
+  whole table, because a card that comes under the finger has seen no press. The
+  click of a touch that ends on another card or button is dropped, and a touch
+  held on a card that went opens nothing. A card drawn again in another element is
+  the same card. A touch that began beside every control can press one within 22
+  px, because a browser moves a tap to a button near the finger. A mouse, a pen, a
+  key and a screen reader are not held to this.
 - A held touch on a card does not open the menu of the browser.
 - The cards of a seen hand, the revealed Influences of the result and the card
   of a choice, a defence or a "now or later" are `ZoomCard`s. Each dialog still
@@ -1991,6 +2001,8 @@ a mouse none of it applies.
   card, and scrolls inside with the fading edge. So the Base is about 200 px high
   at 1024x768 whatever is printed in Supply, and never lower than its buttons.
   With a mouse the whole centre column scrolls instead.
+- The boxes of a Main Action stand without the small image of their card, as on a
+  phone: every button names the card, which opens on the Base.
 - Up to 72rem wide the gaps of Supply are 4 px, so that nine cards and the wider
   piles stay one row.
 - Help and Leave game, or Show result and Back to lobby, are in the footer band
@@ -2142,7 +2154,9 @@ Tab and Shift+Tab inside it, pulls back focus that lands outside, closes on
 Escape wherever the focus is, and gives the focus back to the control that had
 it. When that control is gone, disabled or in a pane out of view, a zoom view and
 a seen hand give the focus to the first control of the decision bar or the hand
-that takes it. `src/client/cards/modal-focus.ts` holds the rules.
+that takes it. When it went with a dialog of its own, because dialogs overlapped,
+the focus goes to the control that dialog was opened from.
+`src/client/cards/modal-focus.ts` holds the rules.
 Every dialog but the zoom view shares `src/client/styles/dialog.module.css`. It
 lies inside the window and its safe area, at least 1rem from the edges. Only its
 content scrolls: the cards of a pile or a hand, the players of the result, the
@@ -2152,11 +2166,13 @@ rulings, over Previous and Next.
 
 While the screen is locked (reconnecting, a replaced tab, a restarted server) a
 dialog on it stays in view but holds neither the focus nor a key, so the Tab key
-goes from Start again to the links of the footer where that is drawn.
+goes from Start again to the links of the footer where that is drawn. No key of
+Help acts then: `?` opens nothing and the arrows turn no page.
 
 When dialogs overlap, only the last dialog in document order traps focus and
 handles Escape. The leave confirmation follows the table dialogs, and Help
-follows both and stays active above them.
+follows both and stays active above them. Under an open card `?` does nothing: the
+card lies over every dialog, and Help would open behind it.
 
 ```
 +-------------+----------------------------------+---------------+
@@ -2409,10 +2425,22 @@ desktop are opened with touch, a device scale and a mobile user agent.
   On the scripted table at 390x844 and 768x1024 it opens and closes cards by
   real touches and reads what the client sends: a tap, a held touch, a mouse
   click on the same card, and a drag that scrolls the Discard pile.
+- The same spec opens a card that answers with the longest labels of the engine on
+  the scripted table, at the nine viewports that can show it at full width: it
+  grows, at least 150 px of its height is seen, the buttons are whole and 44 px,
+  and the next tap gives the whole card back as it was.
+- `e2e/mobile-touch.spec.ts` changes the table under a finger. At 390x844, 568x320
+  and 768x1024 it takes two views from the engine, one choice of the other player
+  apart, in which a card of Supply goes and the next one takes its place and
+  answers: a tap and a held touch send nothing and open nothing. At 768x1024 it
+  does so with a card of the hand, a Module to steal, the top of the Deck and a
+  choice. `src/client/cards/touch.test.tsx` has the click of an older Safari and
+  the tap beside a button, which Chromium's emulation does not make.
 - `e2e/zoom-modal.spec.ts` holds what a modal view keeps from the table and gives
   back. At 1280x800 a mouse presses, rests on and leaves a view that the space bar
   opened. At 390x844 the card of each dialog that asks is examined, and a view
-  whose card went out of view gives the focus to the decision. A tablet is turned
+  whose card went out of view gives the focus to the decision. The keys of Help do
+  nothing behind an open card or on a locked screen. A tablet is turned
   with a card at full width.
 - `e2e/shutdown.spec.ts` restarts a server under a table and, on a scripted one,
   restarts it and drops the connection while a card that answers is open, and
@@ -2498,6 +2526,7 @@ loads it once and sends the next state over the socket. With the cells of the ma
 the phone table then shared more of their loads, and it takes 314 s, 369 tests.
 With the fixes of the final review to the zoom it takes 318 s, 377 tests.
 With those to the layout it takes 346 s, 394 tests.
+With the fixes of the second review to touch and the zoom it takes 375 s, 409 tests.
 The budget was 180 s, 230 s since Menu and 290 s since the game by taps; it is
 395 s since the low windows, the measured time and a quarter.
 

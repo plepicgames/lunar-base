@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FocusEvent } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { Card } from "../cards/Card.tsx";
+import { isTouch } from "../cards/touch.ts";
 import { isPhone, useForFingers, useViewportClass } from "../viewport.ts";
 import { clampScale, follow, shiftInto, type Point } from "./gestures.ts";
 import { layoutOf, type Placement } from "./layout.ts";
@@ -128,7 +129,7 @@ export function BaseView({
     const shift = shiftInto(target.getBoundingClientRect(), currentTarget.getBoundingClientRect());
     setCamera(({ zoom, pan }) => ({ zoom, pan: { x: pan.x + shift.x, y: pan.y + shift.y } }));
   };
-  const { byTouch, handlers } = useGestures({
+  const { handlers } = useGestures({
     onMove: (before, after) => {
       setCamera((current) => {
         const camera = { scale: drawnAt(current.zoom), pan: current.pan };
@@ -284,7 +285,7 @@ export function BaseView({
                     className={styles.target}
                     aria-label={targets.get(card.instance)?.label}
                     onClick={(event) => {
-                      if (byTouch()) read(event.currentTarget);
+                      if (isTouch(event.nativeEvent)) read(event.currentTarget);
                       else targets.get(card.instance)?.onPress();
                     }}
                   />

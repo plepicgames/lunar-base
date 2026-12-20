@@ -31,7 +31,7 @@ export function Table({ game, onDecide, onLeave, interrupted = false }: TablePro
   const [showResult, setShowResult] = useState(true);
   const plain = new URLSearchParams(window.location.search).get("plain") === "1";
   const phone = isPhone(useViewportClass()) && !plain;
-  const help = useHelp();
+  const help = useHelp(interrupted);
   const leave = useLeave({ onLeave, interrupted });
   const history = game.history ?? game.events;
   const ended = game.view.result !== null;

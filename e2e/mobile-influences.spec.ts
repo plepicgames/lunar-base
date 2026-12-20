@@ -117,7 +117,8 @@ for (const device of [...DEVICES.filter((each) => each.class === "medium"), TABL
       expect(await supply.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
       update(socket, 9, engineBuild(0));
       await expect(supply.locator("p")).toHaveCount(0);
-      expect(await fade(), "all of it is in view").toBe("none");
+      // The fade follows the scroll of the row, which the browser works out a frame later.
+      await expect.poll(fade, "all of it is in view").toBe("none");
     });
   });
 }

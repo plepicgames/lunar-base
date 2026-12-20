@@ -25,8 +25,22 @@ function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
 }
 
+/** The control that had the focus when each dialog opened, also of a dialog that is gone. */
+const origins = new WeakMap<Element, HTMLElement | null>();
+
+/**
+ * Gives the focus back to the control a dialog was opened from. When that went with a dialog of its
+ * own, to the one that dialog was opened from.
+ */
+function giveBack(origin: HTMLElement | null): boolean {
+  if (origin === null || origin === document.body) return false;
+  if (takesFocus(origin)) return true;
+  const dialog = origin.closest('[role="dialog"]');
+  return dialog !== null && giveBack(origins.get(dialog) ?? null);
+}
+
 /** A dialog on a locked screen is inert: it cannot take the focus, so it must not hold it. */
-function isTopModal(root: HTMLElement): boolean {
+export function isTopModal(root: HTMLElement): boolean {
   if (root.closest("[inert]") !== null) return false;
   const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]');
   return dialogs[dialogs.length - 1] === root;
@@ -54,6 +68,7 @@ export function useModalFocus(
   useEffect(() => {
     const root = ref.current;
     if (!enabled || root === null) return;
+    origins.set(root, before);
     if (isTopModal(root) && !root.contains(document.activeElement))
       (focusables(root)[0] ?? root).focus();
 
@@ -93,7 +108,7 @@ export function useModalFocus(
     return () => {
       document.removeEventListener("focusin", keepIn);
       document.removeEventListener("keydown", onKey);
-      if (before !== null && before !== document.body && takesFocus(before)) return;
+      if (giveBack(before)) return;
       if (fallback) [...document.querySelectorAll<HTMLElement>(NEXT_CONTROL)].some(takesFocus);
     };
   }, [enabled]);

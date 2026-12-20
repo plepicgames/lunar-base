@@ -94,6 +94,34 @@ test.describe("a view opened by the space bar, and a mouse", () => {
   });
 });
 
+test.describe("the keys of Help behind an open card", () => {
+  test.use(named("1280x800").options);
+
+  test("do nothing, and the card of the hand has the focus again", async ({ page }) => {
+    const { socket } = await showTable(page, tableView(2));
+    const card = page.getByRole("region", { name: "Your hand" }).getByRole("button").first();
+    const help = page.getByRole("dialog", { name: "Rulebook help" });
+    await card.focus();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("dialog", { name: "Depot" })).toBeVisible();
+    await page.keyboard.press("?");
+    await waitForTwoFrames(page);
+    await expect.soft(help).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect.soft(card).toBeFocused();
+
+    await card.focus();
+    await page.keyboard.press("?");
+    await expect(help).toBeVisible();
+    socket.send(JSON.stringify({ type: "server.restart" }));
+    await expect(page.getByRole("button", { name: "Start again" })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await waitForTwoFrames(page);
+    await expect(page.getByAltText("Rulebook page 4")).toBeVisible();
+  });
+});
+
 test.describe("the cards of a dialog that asks", () => {
   test.use(named("390x844").options);
 

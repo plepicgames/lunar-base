@@ -20,6 +20,7 @@ import { cardTexts } from "../cards.ts";
 import { useViewportClass } from "../viewport.ts";
 import { DECK_BACK, cardLabel } from "./Card.tsx";
 import { useModalFocus } from "./modal-focus.ts";
+import { watchTouches } from "./touch.ts";
 import styles from "./Zoom.module.css";
 
 /** A press that starts sooner after the view opened is the second half of a double tap. */
@@ -159,6 +160,8 @@ export function ZoomHost({ children, locked = false }: ZoomHostProps) {
     };
   }, []);
 
+  useEffect(watchTouches, []);
+
   // Also a view that a held touch or a resting mouse asks for while it is locked.
   useLayoutEffect(() => {
     if (locked && shown !== null) host.close();
@@ -283,6 +286,7 @@ function ZoomView({
                 <button
                   type="button"
                   className={styles.action}
+                  data-asks={action.label}
                   onPointerDown={() => {
                     meant.current = performance.now() - openedAt >= SETTLE_MS;
                   }}

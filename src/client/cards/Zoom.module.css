@@ -221,7 +221,8 @@
 }
 
 /* The text takes what it needs, up to less than half; the card gets the rest. */
-.zoom[data-viewport="compact"] {
+.zoom[data-viewport="compact"],
+.zoom[data-enlarged] {
   width: calc(100vw - 2 * var(--edge-x));
   height: calc(var(--window-height) - 2 * var(--edge-y));
   flex-direction: column;
@@ -258,14 +259,11 @@
   font-size: 1rem;
 }
 
-/* The card at full width: it scrolls, and Close stays. */
-.zoom[data-enlarged] {
-  width: calc(100vw - 2 * var(--edge-x));
-}
-
+/* The card at full width: it scrolls above the buttons, so no label, however
+   long, takes width from it. */
 .zoom[data-enlarged] .frame {
   display: block;
-  max-height: var(--room-y);
+  min-height: 0;
   flex: 1 1 0;
   container-type: normal;
   overflow-y: auto;
@@ -287,5 +285,14 @@
 }
 
 .zoom[data-enlarged] .side {
+  width: min(591px, 100%);
+  max-width: none;
   flex: none;
+  align-self: center;
+  align-items: stretch;
+}
+
+/* In a low window a second row would take its height from the card. */
+.zoom[data-enlarged][data-viewport="short"] .buttons {
+  flex-wrap: nowrap;
 }

@@ -172,6 +172,7 @@ function Decision({ view, build, onDecide, onLobby, selectedStations }: Decision
       aria-label={yours ? "Your decision" : "Decision"}
       className={styles.decision}
       data-kind={pending?.kind}
+      data-asks={pending !== null && "id" in pending ? pending.id : undefined}
     >
       {body}
     </section>

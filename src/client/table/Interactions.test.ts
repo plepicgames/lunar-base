@@ -75,6 +75,16 @@ describe("D2 Main Action box", () => {
     expect(onDecide).toHaveBeenCalledWith("d2", "m-fr:0");
   });
 
+  test("for a finger it draws no picture, for that would be a card no tap opens", () => {
+    vi.stubGlobal("matchMedia", matchMediaWhere("(min-width: 1024px)", "(pointer: coarse)"));
+    mount(withPending(mainAction));
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    expect(within(bar).queryAllByRole("img")).toEqual([]);
+    expect(within(bar).getByRole("button", { name: "Terran Outpost: Draft" }).textContent).toBe(
+      "Terran Outpost: Draft",
+    );
+  });
+
   test("on a phone on its side a card is named once and its buttons keep their names", () => {
     vi.stubGlobal("matchMedia", matchMediaWhere("(max-height: 500px)"));
     const onDecide = mount(withPending(mainAction));

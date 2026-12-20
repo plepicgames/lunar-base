@@ -7,7 +7,7 @@ desktop table stays as it is.
 
 Status on 2026-12-20: rows M1 to M13 are built as a stack of branches and not
 merged. Open before the merge: the game on real phones, by hand (see
-[Verification matrix](#verification-matrix)). M14, M15 and M16 are built on top of
+[Verification matrix](#verification-matrix)). M14 to M17 are built on top of
 them.
 
 The operator's words: "Currently the game is not playable on mobile. Components
@@ -275,6 +275,7 @@ tests included.
 | M14 | Low windows: a small tablet or phone on its side | 400 | M13 | yes |
 | M15 | Final review fixes: the zoom and interaction | 600 | M14 | yes |
 | M16 | Final review fixes: layout and documents | 600 | M15 | yes |
+| M17 | Second review fixes: touch and the zoom | 600 | M16 | yes |
 
 ### Rows in detail
 
@@ -531,6 +532,25 @@ tests included.
       `wide` window the centre column still scrolls as a whole when the printed
       effects leave the Base no room, at 1280x800 from five of them on.
 
+- [x] **M17 Second review fixes: touch and the zoom.** The first part of the
+      second review of the whole stack. Files: `src/client/cards/touch.ts` (new),
+      `Zoom.tsx`, `ZoomHost.tsx`, `Zoom.module.css`, `modal-focus.ts`,
+      `BaseView.tsx`, `useGestures.ts`, `PictureTable.tsx` and its CSS, `Help.tsx`,
+      `Table.tsx`, `Decisions.tsx`, their tests, `e2e/mobile-touch.spec.ts` (new),
+      `e2e/mobile/engine-game.ts`, `e2e/mobile-zoom.spec.ts`,
+      `e2e/zoom-modal.spec.ts`, `docs/current/architecture.md`, this plan.
+      Accept: at 390x844, 568x320 and 768x1024, when a card of Supply goes between
+      the start and the end of a touch, the card in its place sends nothing and
+      does not open; the same holds for the hand, a Module, a pile and a choice; a
+      card that answers grows at full width beside the longest label, with an image
+      and buttons of at least 44 px, and is whole again after; the keys of Help do
+      nothing behind an open card and on a locked screen, and the focus returns
+      through dialogs that overlapped; a finger finds no card in the decision bar
+      that a tap does not open.
+      Done: each has a test that failed first. With a finger the decision bar has
+      no picture of the card of a Main Action, on a tablet as on a phone: the
+      buttons name the card, and it opens on the Base.
+
 ## Verification matrix
 
 Every cell is a measurement in `e2e/mobile-audit.spec.ts` or in the spec of the
@@ -578,12 +598,12 @@ menu, a double tap, pull to reload, the keyboard over the name field.
 
 ## Release
 
-- Rows M2 to M11 and M13 to M16 change files under `src/`. A merge of each to `main`
+- Rows M2 to M11 and M13 to M17 change files under `src/`. A merge of each to `main`
   builds the image, deploys to live and **ends every game in progress**. Each
   of those pull requests says so. M0, M1 and M12 change documents and tests
   only and deploy nothing.
-- That is twelve merges for M2 to M11, M13 and M14, and two more for the fixes of
-  the final review, M15 and M16: fourteen interruptions. The rows are reviewed one by one as
+- That is twelve merges for M2 to M11, M13 and M14, and three more for the fixes of
+  the two final reviews, M15 to M17: fifteen interruptions. The rows are reviewed one by one as
   a stack and merged from the bottom in one sitting at a quiet hour; the
   promotions queue and do not cancel each other
   (`.github/workflows/release.yml`). See open question 2.
@@ -606,7 +626,7 @@ assumed below. Questions 3 and 5 stand on their assumptions.
 2. **When the stack merges.** Assumed: all rows are reviewed first, then
    merged from the bottom in one sitting at an hour the operator picks. The
    other way: each row merges when it is ready, and live games end up to
-   fourteen times.
+   fifteen times.
 3. **"Zoom works regardless of panes."** Read as both: a card's zoom view
    opens the same from every pane and is never clipped or covered by one
    (decision 4), and the Base can be zoomed by pinch whichever pane it shares

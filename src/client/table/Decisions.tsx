@@ -8,7 +8,7 @@ import { cardTexts } from "../cards.ts";
 import { Card, cardLabel } from "../cards/Card.tsx";
 import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { useViewportClass } from "../viewport.ts";
+import { useForFingers, useViewportClass } from "../viewport.ts";
 import { cardIdOf } from "./card-options.ts";
 import dialogs from "../styles/dialog.module.css";
 import styles from "./Decisions.module.css";
@@ -44,12 +44,14 @@ export function boxCards(pending: Asked): ReadonlySet<string> {
 }
 
 /**
- * D2: one group per card, in the order the engine lists them, with its image. A
+ * D2: one group per card, in the order the engine lists them. With a mouse it has the card's image.
+ * For a finger it has none: a card that a tap does not open, in the place of a button. A
  * phone on its side has no width for the name of the card in every button: it
  * stands once before them, and stays in what each button is called.
  */
 export function MainActionBoxes({ view, pending, onDecide }: Props) {
   const short = useViewportClass() === "short";
+  const fingers = useForFingers();
   const groups = new Map<string | null, Option[]>();
   for (const option of pending.options) {
     const key = cardOf(option);
@@ -81,7 +83,7 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
               <ul className={styles.boxes}>{buttons}</ul>
             ) : (
               <div role="group" aria-label={cardLabel(cardId)} className={styles.group}>
-                <Card cardId={cardId} width={20} />
+                {!fingers && <Card cardId={cardId} width={20} />}
                 <ul className={styles.boxes}>
                   {once && <li aria-hidden="true">{prefix}</li>}
                   {buttons}

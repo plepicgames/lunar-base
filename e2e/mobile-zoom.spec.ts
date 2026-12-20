@@ -8,6 +8,7 @@ import {
   dragTouch,
   firstReachablePoint,
   outsideWindow,
+  partsOutOfReach,
   pinch,
   setSafeArea,
   showPane,
@@ -15,6 +16,7 @@ import {
   tableView,
   tapAnswer,
   touchAndHold,
+  update,
   waitForTwoFrames,
 } from "./mobile/table.ts";
 import { buildZoomHarness, openZoomHarness } from "./zoom-harness.ts";
@@ -253,6 +255,65 @@ for (const device of DEVICES) {
       expect(reached, "it scrolls to its lower edge").toBe(true);
       await image.tap();
       expect(await boxOf(image)).toEqual(whole.image);
+    });
+  });
+}
+
+// The longest that the engine names an option of a card, for Supply, the hand and a Base.
+const LONG_LABELS = {
+  draft: "Draft Underground Headquarters, pay 12",
+  steal_module: "Steal Underground Headquarters at -1,-1 from Player 6",
+};
+
+for (const device of DEVICES.filter(({ class: of }) => of !== "wide")) {
+  test.describe(`a card that answers, at full width at ${device.name}`, () => {
+    test.use(device.options);
+
+    test("is larger than before beside the longest label, and whole again after", async ({
+      page,
+    }) => {
+      const { socket } = await showTable(page, tableView(2));
+      await showPane(page, "Supply");
+      const cards = page.getByRole("region", { name: "Supply" }).locator("[data-card]");
+      for (const [i, [kind, label]] of Object.entries(LONG_LABELS).entries()) {
+        const options = [{ id: "s0", label, card: "s0" }];
+        // As a Draft: the length of the label is what is measured.
+        const pending = { id: kind, seat: 0, kind: "draft", options };
+        update(socket, i + 2, tableView(2, { pending }));
+        await expect(cards.first()).toHaveAccessibleName(label);
+        await cards.first().tap();
+        const view = page.getByRole("dialog", { name: "Depot", exact: true });
+        const image = view.locator("img");
+        const whole = await boxOf(image);
+        const width = whole.right - whole.left;
+        const buttons = () => ({
+          send: view.getByRole("button", { name: label }),
+          close: view.getByRole("button", { name: "Close" }),
+        });
+
+        await image.tap();
+        const large = await boxOf(image);
+        expect.soft(large.right - large.left, kind).toBeGreaterThan(width * 1.05);
+        const frame = await boxOf(
+          view
+            .locator("div")
+            .filter({ has: page.locator("img") })
+            .last(),
+        );
+        expect.soft(frame.bottom - frame.top, "what is seen of it").toBeGreaterThan(150);
+        for (const [name, button] of Object.entries(buttons())) {
+          const box = await boxOf(button);
+          expect.soft(outsideWindow(page, { [name]: box }), kind).toEqual([]);
+          expect.soft(box.bottom - box.top, name).toBeGreaterThanOrEqual(TAP_MIN_PX);
+          expect.soft(box.right - box.left, name).toBeGreaterThanOrEqual(TAP_MIN_PX);
+          expect.soft(await partsOutOfReach(button, 3), name).toEqual([]);
+        }
+
+        await image.tap();
+        expect.soft(await boxOf(image), kind).toEqual(whole);
+        await buttons().close.tap();
+        await expect(view).toHaveCount(0);
+      }
     });
   });
 }

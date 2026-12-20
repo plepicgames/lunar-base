@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { assetUrl } from "../base.ts";
-import { useModalFocus } from "../cards/modal-focus.ts";
+import { isTopModal, useModalFocus } from "../cards/modal-focus.ts";
 import dialogs from "../styles/dialog.module.css";
 import styles from "./Help.module.css";
 
@@ -24,6 +24,7 @@ function HelpDialog({ onClose }: { readonly onClose: () => void }) {
   useModalFocus(ref, { onEscape: onClose });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (ref.current === null || !isTopModal(ref.current)) return;
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
         setIndex((current) =>
@@ -103,13 +104,19 @@ interface Help {
   readonly dialog: ReactNode;
 }
 
-export function useHelp(): Help {
+/** An open card lies in the body, over every dialog: Help would open behind it. */
+const OPEN_CARD = 'body > [role="dialog"][aria-modal="true"]';
+
+/** `locked` is set while the screen is, and no key of Help acts then. */
+export function useHelp(locked = false): Help {
   const [shown, setShown] = useState(false);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target;
       if (
         event.key !== "?" ||
+        locked ||
+        document.querySelector(OPEN_CARD) !== null ||
         (target instanceof HTMLElement &&
           (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)))
       )
@@ -121,7 +128,7 @@ export function useHelp(): Help {
     return () => {
       document.removeEventListener("keydown", onKey);
     };
-  }, []);
+  }, [locked]);
   return {
     open: () => {
       setShown(true);
