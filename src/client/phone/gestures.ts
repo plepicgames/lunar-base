@@ -53,13 +53,22 @@ function distance(a: Point, b: Point): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
+/**
+ * A finger comes down. `primary` marks the first finger of a touch: any finger
+ * still held then is one whose lift the browser lost, and it is forgotten.
+ */
 export function pointerDown(
   state: GestureState,
   id: number,
   at: Point,
   time: number,
   zoomed: boolean,
+  primary = false,
 ): [GestureState, Effect] {
+  if (primary && state.fingers.size > 0) {
+    const [fresh] = pointerDown(IDLE, id, at, time, zoomed);
+    return [fresh, { kind: "settle" }];
+  }
   if (state.fingers.size >= 2) return [state, NONE];
   const fingers = new Map(state.fingers).set(id, { start: at, now: at });
   if (fingers.size === 1) return [{ mode: "press", fingers, downAt: time, zoomed }, NONE];

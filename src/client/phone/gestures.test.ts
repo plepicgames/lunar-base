@@ -175,3 +175,22 @@ describe("clampCamera", () => {
     expect(camera.y).toBe(-(160 + 24));
   });
 });
+
+describe("a finger the browser never lifted", () => {
+  test("a first finger down again forgets it: a tap, not a pinch", () => {
+    const [phantom] = pointerDown(IDLE, 1, at(0), 0, false);
+    const [state, effect] = pointerDown(phantom, 2, at(5), 1000, false, true);
+    expect(state.mode).toBe("press");
+    expect([...state.fingers.keys()]).toEqual([2]);
+    expect(effect).toEqual({ kind: "settle" });
+    const [rest, tap] = pointerUp(state, 2, at(5), 1100);
+    expect(rest).toBe(IDLE);
+    expect(tap).toEqual({ kind: "tap", at: at(5) });
+  });
+
+  test("a second finger that is not the first still pinches", () => {
+    const [one] = pointerDown(IDLE, 1, at(0), 0, false);
+    const [two] = pointerDown(one, 2, at(50), 10, false, false);
+    expect(two.mode).toBe("pinch");
+  });
+});

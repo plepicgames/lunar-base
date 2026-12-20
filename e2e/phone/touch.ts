@@ -1,0 +1,70 @@
+// Fingers on a phone's screen for the phone table's browser tests, sent through the browser's
+// touch input as a phone sends them.
+
+import type { CDPSession, Page } from "@playwright/test";
+
+export interface Finger {
+  readonly x: number;
+  readonly y: number;
+  readonly id: number;
+}
+
+/** Fingers on the screen through the browser's touch input, as a phone sends them. */
+export class Touch {
+  private readonly cdp: CDPSession;
+  private readonly page: Page;
+
+  private constructor(page: Page, cdp: CDPSession) {
+    this.page = page;
+    this.cdp = cdp;
+  }
+
+  static async on(page: Page): Promise<Touch> {
+    return new Touch(page, await page.context().newCDPSession(page));
+  }
+
+  /**
+   * Fingers lift. Chromium takes a tap that comes at once after a fast drag for the end of a
+   * fling and sends no click; a person's next tap comes later.
+   */
+  async lift() {
+    // The fingers rest a moment first, so they lift with no speed to fling.
+    await this.page.waitForTimeout(100);
+    await this.send("touchEnd", []);
+    await this.page.waitForTimeout(600);
+  }
+
+  async send(type: "touchStart" | "touchMove" | "touchEnd", fingers: readonly Finger[]) {
+    await this.cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [...fingers] });
+  }
+
+  /** One finger from `from` to `to` in steps, lifted unless `hold`. */
+  async drag(from: Finger, to: { x: number; y: number }, hold = false) {
+    await this.send("touchStart", [from]);
+    for (let step = 1; step <= 6; step += 1) {
+      const x = from.x + ((to.x - from.x) * step) / 6;
+      const y = from.y + ((to.y - from.y) * step) / 6;
+      await this.send("touchMove", [{ ...from, x, y }]);
+    }
+    if (!hold) await this.lift();
+  }
+
+  /** Two fingers either side of `centre`, from `from` apart to `to` apart. */
+  async pinch(centre: { x: number; y: number }, from: number, to: number) {
+    const at = (gap: number): Finger[] => [
+      { x: centre.x - gap / 2, y: centre.y, id: 1 },
+      { x: centre.x + gap / 2, y: centre.y, id: 2 },
+    ];
+    await this.send("touchStart", at(from));
+    for (let step = 1; step <= 8; step += 1) {
+      await this.send("touchMove", at(from + ((to - from) * step) / 8));
+    }
+    await this.lift();
+  }
+}
+
+export async function stageCentre(page: Page) {
+  const box = await page.getByTestId("phone-stage").boundingBox();
+  if (box === null) throw new Error("the stage is not drawn");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}

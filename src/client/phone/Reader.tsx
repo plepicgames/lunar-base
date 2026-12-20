@@ -1,0 +1,227 @@
+// The reader (architecture, Phone table): one card at reading size on a dark
+// screen. It opens on a card of a group, and a swipe, on the browser's own
+// scroll snapping, goes to the next card of that group. It holds the card by
+// instance: when an update takes the card out of its group, the reader keeps
+// it, says where it went, and never puts another card in its place. Close is
+// at the top and at the bottom; the row at the bottom keeps room for the
+// button that sends, which comes with the decisions.
+
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import source from "../../../docs/design/cards.json" with { type: "json" };
+import type { GameView } from "../../protocol/messages.ts";
+import { DECK_BACK } from "../cards/Card.tsx";
+import { useModalFocus } from "../cards/modal-focus.ts";
+import { cardName, cardTexts } from "../cards.ts";
+import { PhoneCard } from "./PhoneCard.tsx";
+import { groupCards, groupLabel, whereIs, type Group, type Reading } from "./ui.ts";
+import styles from "./Reader.module.css";
+
+const TYPES: ReadonlyMap<string, string> = new Map(
+  source.cards.map((card): [string, string] => [
+    card.id,
+    card.type.charAt(0).toUpperCase() + card.type.slice(1),
+  ]),
+);
+
+/** Slides further than this from the card in view are drawn empty, so 40 cards load 5 images. */
+const NEAR = 2;
+
+interface ReaderProps {
+  readonly view: GameView;
+  readonly reading: Reading;
+  /** Another card of the same group came into view. */
+  readonly onRead: (instance: string) => void;
+  readonly onClose: () => void;
+}
+
+/** Where a card lies, as the end of a sentence. */
+function placeOf(view: GameView, group: Group): string {
+  switch (group.kind) {
+    case "hand":
+      return "your hand";
+    case "supply":
+      return "the Supply";
+    case "discard":
+      return "the Discard";
+    case "base":
+      return groupLabel(view, group).replace(/^Your/, "your");
+  }
+}
+
+/** The other side of a Station that this view may know, or null. */
+function otherSide(view: GameView, group: Group, instance: string): string | null {
+  if (group.kind !== "base") return null;
+  const station = view.players[group.seat]?.base.station;
+  if (station?.instance !== instance) return null;
+  return station.side === "named" ? "stn-terran-outpost" : station.named;
+}
+
+export function Reader({ view, reading, onRead, onClose }: ReaderProps) {
+  const { group, instance } = reading;
+  const root = useRef<HTMLDivElement>(null);
+  const slides = useRef<HTMLUListElement>(null);
+  const titleId = useId();
+  useModalFocus(root, {
+    onEscape: onClose,
+    fallback: '[data-layout="phone"] [role="tab"][aria-selected="true"]',
+  });
+  const [text, setText] = useState(false);
+  const [flipped, setFlipped] = useState<string | null>(null);
+
+  // Every card the group has shown, so a card that leaves is still drawn as itself.
+  const seen = useRef(new Map<string, string>());
+  const cards = groupCards(view, group);
+  for (const card of cards) seen.current.set(card.instance, card.cardId);
+  const found = cards.findIndex((card) => card.instance === instance);
+  const gone = found < 0;
+  const list = gone ? [{ instance, cardId: seen.current.get(instance) ?? DECK_BACK }] : cards;
+  const index = gone ? 0 : found;
+  const current = list[index];
+  const other = otherSide(view, group, current.instance);
+  const faceOf = (card: { instance: string; cardId: string }) => {
+    const back = otherSide(view, group, card.instance);
+    return flipped === card.instance && back !== null ? back : card.cardId;
+  };
+  const face = faceOf(current);
+
+  let line: string;
+  if (gone) {
+    const now = whereIs(view, instance);
+    line =
+      now === null
+        ? `This card has left ${placeOf(view, group)}`
+        : `This card is now in ${placeOf(view, now)}`;
+  } else if (list.length > 1) {
+    line = `${String(index + 1)} of ${String(list.length)} · swipe for the next card`;
+  } else line = "The only card here";
+
+  // Keep the card in view under the scroll position, unless the scroll put it there.
+  const indexNow = useRef(index);
+  indexNow.current = index;
+  useLayoutEffect(() => {
+    const row = slides.current;
+    if (row === null || row.clientWidth === 0) return;
+    if (Math.round(row.scrollLeft / row.clientWidth) !== index) {
+      row.scrollLeft = index * row.clientWidth;
+    }
+  });
+  useLayoutEffect(() => {
+    const realign = () => {
+      const row = slides.current;
+      if (row !== null) row.scrollLeft = indexNow.current * row.clientWidth;
+    };
+    window.addEventListener("resize", realign);
+    return () => {
+      window.removeEventListener("resize", realign);
+    };
+  }, []);
+
+  const step = (by: 1 | -1) => {
+    const next = list[index + by];
+    if (!gone && next !== undefined) onRead(next.instance);
+  };
+
+  return createPortal(
+    <div
+      ref={root}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      className={styles.reader}
+      data-text={text ? "" : undefined}
+      onContextMenu={(event) => {
+        event.preventDefault();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowRight") step(1);
+        if (event.key === "ArrowLeft") step(-1);
+      }}
+    >
+      <header className={styles.head}>
+        <div className={styles.titles}>
+          <h2 id={titleId}>{cardName(face)}</h2>
+          <p>
+            {groupLabel(view, group)} · {TYPES.get(face) ?? "Card"}
+          </p>
+        </div>
+        <button
+          type="button"
+          className={styles.textButton}
+          aria-pressed={text}
+          onClick={() => {
+            setText(!text);
+          }}
+        >
+          Text
+        </button>
+        <button type="button" className={styles.round} aria-label="Close" onClick={onClose}>
+          <span aria-hidden="true">✕</span>
+        </button>
+      </header>
+      <ul
+        ref={slides}
+        className={styles.slides}
+        aria-label={groupLabel(view, group)}
+        onScroll={(event) => {
+          const row = event.currentTarget;
+          if (row.clientWidth === 0) return;
+          const at = list[Math.round(row.scrollLeft / row.clientWidth)];
+          if (!gone && at !== undefined && at.instance !== instance) onRead(at.instance);
+        }}
+      >
+        {list.map((card, at) => {
+          const near = Math.abs(at - index) <= NEAR;
+          const cardFace = faceOf(card);
+          return (
+            <li
+              key={card.instance}
+              className={styles.slide}
+              aria-current={at === index ? "true" : undefined}
+            >
+              {near && (
+                <>
+                  <figure className={styles.figure}>
+                    <PhoneCard cardId={cardFace} large />
+                  </figure>
+                  <article className={styles.article}>
+                    <h3>{cardName(cardFace)}</h3>
+                    <p className={styles.type}>{TYPES.get(cardFace) ?? "Card"}</p>
+                    {cardTexts(cardFace).map((paragraph) => (
+                      <p key={paragraph}>{paragraph}</p>
+                    ))}
+                  </article>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className={styles.count} data-note={gone ? "" : undefined} aria-live="polite">
+        {line}
+      </p>
+      <footer className={styles.foot}>
+        <button type="button" className={styles.close} onClick={onClose}>
+          Close
+        </button>
+        {/* The button that sends goes here when the card answers a decision. */}
+        <div className={styles.slot}>
+          {other !== null && (
+            <button
+              type="button"
+              className={styles.other}
+              aria-pressed={flipped === current.instance}
+              onClick={() => {
+                setFlipped(flipped === current.instance ? null : current.instance);
+              }}
+            >
+              Other side
+            </button>
+          )}
+        </div>
+      </footer>
+    </div>,
+    document.body,
+  );
+}

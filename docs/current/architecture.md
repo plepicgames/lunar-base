@@ -2058,30 +2058,41 @@ A phone gets its own table, `src/client/phone/`, which shares the data layer
 and none of the picture table's layout
 ([decision 0012](../decisions/0012-give-the-phone-its-own-table.md)). It is
 built row by row from the
-[take 2 plan](../working/mobile-take2/plan.md); so far it shows a game and
-sends nothing.
+[take 2 plan](../working/mobile-take2/plan.md); so far it shows a game, lets
+every card be read, and sends nothing.
 
 | Point | Behaviour |
 | --- | --- |
 | Which table | `shell.ts`: the phone table for a coarse pointer in a window under 768 px wide, or at most 500 px high (a phone on its side). `?shell=phone` and `?shell=desk` override it; `?plain=1` still wins. A tablet, a narrow desktop window with a mouse and a window without `matchMedia` keep the picture table, whose files and tests do not change. `Table.tsx` chooses |
 | Parts | Fixed, nothing scrolls up or down: seat tabs, the stage, the prompt, the hand, the bar. On a phone on its side the tabs and stage are the left column and the prompt, hand and bar a column of 330 px at the right |
 | Seat tabs | A tab list, you first, then the seats after you. Each tab shows the name and three numbers in their badge's colour: Credits, colonists, achievements. The badges and "you" show with up to four seats and one-digit counts, down to 360 px wide; otherwise the numbers stand alone. A dot marks the player who decides. A tab only shows that player's Base |
-| Stage | One whole Base, fitted with cells of at most 104 px, drawn with `layoutOf` and `Card`. The header names it: "Your Base" in a white frame on blue, "Cy's Base" in an orange frame on purple, with the counters against their targets, the Orbs, the achievements and the hand size. Dots under it show its place among the players; another player's stage has "Your Base" in that row |
-| Gestures | `gestures.ts` reads pointers on the stage, which has `touch-action: none`. Under 10 px and 500 ms is a tap, which does nothing yet. A sideways drag at the fitted size turns to the next or previous player after 60 px and stops at either end. Two fingers zoom up to three times about their middle; one finger pans while zoomed; "Fit" in the header returns, in the place of the counters, the hand size and the achievements, which give way while zoomed. The fit is held while fingers are down and worked out again when they lift, however they lift, so a new view never ends a gesture and a Base that grew meanwhile is fitted again |
+| Stage | One whole Base, fitted with cells of at most 104 px, drawn with `layoutOf` and `PhoneCard`. The header names it: "Your Base" in a white frame on blue, "Cy's Base" in an orange frame on purple, with the counters against their targets, the Orbs, the achievements and the hand size. Dots under it show its place among the players; another player's stage has "Your Base" in that row |
+| Gestures | `gestures.ts` reads pointers on the stage, which has `touch-action: none`. Under 10 px and 500 ms is a tap: on a card it opens the reader on that card, with the Base as its group. Each card is also a button that the keyboard opens. A sideways drag at the fitted size turns to the next or previous player after 60 px and stops at either end. Two fingers zoom up to three times about their middle; one finger pans while zoomed; "Fit" in the header returns, in the place of the counters, the hand size and the achievements, which give way while zoomed. The fit is held while fingers are down and worked out again when they lift, however they lift, so a new view never ends a gesture and a Base that grew meanwhile is fitted again. The first finger of a touch forgets any finger whose lift the browser lost, and a lost pointer capture counts as a cancel. A new size of the stage, as on rotation, returns it to the fit |
 | Prompt | Your decision: a cyan edge and one line per kind, such as "Your turn: main action". Another player's: "Cy is choosing a main action". Under it the newest log sentence, with player names for "Player N". No buttons yet |
-| Hand | Your cards in a row that scrolls sideways and never overlaps: the top 92 px of each card at 70 px wide, its name as text under it. A row that fits is centred; one that scrolls starts at its first card. "Swipe for more" shows when the row holds more than it shows |
-| Bar | The Supply and Discard counts. Help and Leave game, 44 px high, sit at its right until the More sheet takes them |
+| Hand | `HandDock`: your cards in a row that scrolls sideways and never overlaps: the top 92 px of each card at 70 px wide, its name as text under it. A row that fits is centred; one that scrolls starts at its first card. "Swipe for more" shows when the row holds more than it shows. Each card is a button that opens the reader |
+| Bar | `NavBar`: Supply and Discard, each a button with its count that opens its sheet. Help and Leave game, 44 px high, sit at its right until the More sheet takes them |
+| Cards | `PhoneCard` draws a card with the desktop's `Card.module.css`, from the w591 image when it is drawn wider than 120 px or in the reader and from the w240 one otherwise; it can also fill the width of its box. `Card.tsx` does not change. The table, the sheets and the reader have `-webkit-touch-callout: none`, card images take no pointer events and the table prevents `contextmenu`, so a long press opens no image menu. The table has `touch-action: manipulation`, so quick taps never zoom the page; the stage keeps `none` |
+| Reader | `Reader`: a modal dialog over the whole screen, in a portal above Help and Leave. One card at reading size: as wide as the screen less 24 px or half the height left by its header and its foot, 346 px at 390x844 and 242 at 360x640, from the w591 image and always upright. The header names the card, its group and its type ("Your hand · Module"), with "Text" and a round Close. Under the card "4 of 5 · swipe for the next card"; at the foot a Close button and the room of the button that sends, which comes with the decisions. It opens on a card of a group: your hand, Supply, the Discard from its top card down, or a Base, Station first. The browser's own scroll snapping turns through the group, one card a page, and the arrow keys do the same; only the cards next to the one in view load their image. "Text" shows the name, the type and the printed text as real text in place of the card. A Station of a Base has "Other side", shown when the view may know it. Both Close buttons and Escape close it, and the focus returns to the card it opened from. On a phone on its side the card stands at the left, its text beside it, and the header and buttons in a column at the right |
+| Held card | The reader holds its card by instance. When an update takes the card out of its group, the reader keeps showing that card alone, says where it went ("This card is now in the Discard", or "This card has left your hand" when the view cannot see it), and never puts another card in its place |
+| Sheets | `Sheet`: a bottom sheet in a portal, at most 70% of the height, with a handle, a title and a round Close. It closes by Close, a tap outside, Escape or a drag of 80 px down on the handle, and is a modal dialog with the focus rules of `modal-focus.ts`. `CardGrid` lays cards out at least 74 px wide, four columns on a phone held upright, each with its name as text, and a tap opens the reader. Supply shows its cards, the Deck's count and the Discard's top card with its count; the Discard's button opens the Discard's sheet in its place. The Discard's sheet lists the pile from its top card down; a face-down Discard shows a Deck back, its count and no list; an empty one says so |
 | Short screens | Under 700 px of height in portrait the stage's header is one line (name, Orbs, achievements), the row under another player's Base is 48 px, and the hand shows 62 px of each card |
-| State | `ui.ts`, a pure reducer local to the table: the seat shown and the camera. It never reaches the server |
+| State | `ui.ts`, a pure reducer local to the table: the seat shown, the camera, the open sheet, and the reader's group and card instance. It also names the cards of each group in the reader's order and finds the group a card lies in now. It never reaches the server |
 
 `e2e/phone-table.spec.ts` drives the table with touch input through the
-Chromium DevTools protocol against a stand-in server: tabs, swipes, a pinch,
-a pan, a new view during a drag, a Base that grows under a resting finger,
-and no `game.decide` from any tap.
+Chromium DevTools protocol (`e2e/phone/touch.ts`) against a stand-in server:
+tabs, swipes, a pinch, a pan, a new view during a drag, a Base that grows
+under a resting finger, and no `game.decide` from any tap, the reader and the
+sheets included. `e2e/phone-read.spec.ts` opens the reader from the hand, a
+Base, Supply and the Discard, swipes through a group, closes it each way with
+the focus returned, shows the text view and a Station's other side, keeps a
+card an update took away, shows a face-down Discard, and checks the long
+press and the fit on a new size.
 `e2e/phone-shots.spec.ts` draws your Base and an opponent's for the three
 fixed games of `e2e/phone/games.ts` (early, late, six players) at 360x640,
-390x664, 390x844 and 844x390, and the late game zoomed at 360x640 and
-390x844, into `test-results/phone-shots/`. The pictures
+390x664, 390x844 and 844x390, the late game zoomed at 360x640 and
+390x844, the reader on a Module, an Influence, a Station and an Agent and its
+text view, Supply with 5 and 12 cards and the Discard with 40 at the four
+sizes, into `test-results/phone-shots/`. The pictures
 are evidence for a reviewer, not a baseline. The games are played by the
 built-in players from fixed seeds; the late game is the game of the
 concept's mockups.

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { FIT, initialUi, seatOrder, uiReducer } from "./ui.ts";
+import { view } from "../testing/view-fixture.ts";
+import { FIT, groupCards, groupLabel, initialUi, seatOrder, uiReducer, whereIs } from "./ui.ts";
 
 describe("seatOrder", () => {
   test("you first, then the seats after you in turn order", () => {
@@ -17,12 +18,12 @@ describe("uiReducer", () => {
   const start = initialUi(2);
 
   test("starts on your Base, fitted", () => {
-    expect(start).toEqual({ shown: 2, camera: FIT });
+    expect(start).toEqual({ shown: 2, camera: FIT, sheet: null, reader: null });
   });
 
   test("show puts that seat's Base on the stage, fitted", () => {
     const zoomed = uiReducer(start, { type: "camera", camera: { scale: 2, x: 10, y: 0 } });
-    expect(uiReducer(zoomed, { type: "show", seat: 0 })).toEqual({ shown: 0, camera: FIT });
+    expect(uiReducer(zoomed, { type: "show", seat: 0 })).toMatchObject({ shown: 0, camera: FIT });
   });
 
   test("turn goes to the next or the previous player in the tab order", () => {
@@ -49,6 +50,109 @@ describe("uiReducer", () => {
 
   test("fit returns the fitted camera and keeps the Base", () => {
     const zoomed = uiReducer(start, { type: "camera", camera: { scale: 3, x: 50, y: -20 } });
-    expect(uiReducer(zoomed, { type: "fit" })).toEqual({ shown: 2, camera: FIT });
+    expect(uiReducer(zoomed, { type: "fit" })).toMatchObject({ shown: 2, camera: FIT });
+  });
+});
+
+describe("the overlays", () => {
+  const start = initialUi(0);
+
+  test("start closed", () => {
+    expect(start.sheet).toBeNull();
+    expect(start.reader).toBeNull();
+  });
+
+  test("a sheet opens and closes, and another takes its place", () => {
+    const supply = uiReducer(start, { type: "sheet", sheet: "supply" });
+    expect(supply.sheet).toBe("supply");
+    expect(uiReducer(supply, { type: "sheet", sheet: "discard" }).sheet).toBe("discard");
+    expect(uiReducer(supply, { type: "sheet", sheet: null }).sheet).toBeNull();
+  });
+
+  test("the reader opens over a sheet on a card of a group, and closing it keeps the sheet", () => {
+    const supply = uiReducer(start, { type: "sheet", sheet: "supply" });
+    const reading = uiReducer(supply, {
+      type: "read",
+      group: { kind: "supply" },
+      instance: "c7",
+    });
+    expect(reading.reader).toEqual({ group: { kind: "supply" }, instance: "c7" });
+    expect(reading.sheet).toBe("supply");
+    const closed = uiReducer(reading, { type: "close-reader" });
+    expect(closed.reader).toBeNull();
+    expect(closed.sheet).toBe("supply");
+  });
+
+  test("showing another Base keeps the overlays", () => {
+    const reading = uiReducer(start, { type: "read", group: { kind: "hand" }, instance: "c1" });
+    expect(uiReducer(reading, { type: "show", seat: 1 }).reader).toEqual(reading.reader);
+  });
+});
+
+describe("groupCards", () => {
+  const game = view({
+    hand: [
+      { instance: "h1", cardId: "mod-depot" },
+      { instance: "h2", cardId: "agt-investor" },
+    ],
+    supply: [{ instance: "s1", cardId: "mod-oort-dome" }],
+    discardCount: 2,
+    discard: [
+      { instance: "d1", cardId: "mod-rover-1" },
+      { instance: "d2", cardId: "mod-rover-2" },
+    ],
+  });
+
+  test("the hand and Supply in their order", () => {
+    expect(groupCards(game, { kind: "hand" }).map(({ instance }) => instance)).toEqual([
+      "h1",
+      "h2",
+    ]);
+    expect(groupCards(game, { kind: "supply" }).map(({ instance }) => instance)).toEqual(["s1"]);
+  });
+
+  test("the Discard from its top card down", () => {
+    expect(groupCards(game, { kind: "discard" }).map(({ instance }) => instance)).toEqual([
+      "d2",
+      "d1",
+    ]);
+  });
+
+  test("a Base: its Station, then its Modules, all upright", () => {
+    const cards = groupCards(game, { kind: "base", seat: 0 });
+    expect(cards).toEqual([
+      { instance: "station-0", cardId: "stn-terran-outpost" },
+      { instance: "m-depot", cardId: "mod-depot" },
+    ]);
+  });
+
+  test("a seat that is not in the game has no cards", () => {
+    expect(groupCards(game, { kind: "base", seat: 5 })).toEqual([]);
+  });
+});
+
+describe("groupLabel and whereIs", () => {
+  const game = view({
+    hand: [{ instance: "h1", cardId: "mod-depot" }],
+    supply: [{ instance: "s1", cardId: "mod-oort-dome" }],
+    discardCount: 1,
+    discard: [{ instance: "d1", cardId: "mod-rover-1" }],
+  });
+
+  test("a group is named for the reader's header", () => {
+    expect(groupLabel(game, { kind: "hand" })).toBe("Your hand");
+    expect(groupLabel(game, { kind: "supply" })).toBe("Supply");
+    expect(groupLabel(game, { kind: "discard" })).toBe("Discard");
+    expect(groupLabel(game, { kind: "base", seat: 0 })).toBe("Your Base");
+    expect(groupLabel(game, { kind: "base", seat: 1 })).toBe("Bea’s Base");
+  });
+
+  test("a card is found in the group it lies in now", () => {
+    expect(whereIs(game, "h1")).toEqual({ kind: "hand" });
+    expect(whereIs(game, "s1")).toEqual({ kind: "supply" });
+    expect(whereIs(game, "d1")).toEqual({ kind: "discard" });
+    expect(whereIs(game, "m-depot")).toEqual({ kind: "base", seat: 0 });
+    expect(whereIs(game, "station-1")).toEqual({ kind: "base", seat: 1 });
+    expect(whereIs(game, "gone")).toBeNull();
   });
 });

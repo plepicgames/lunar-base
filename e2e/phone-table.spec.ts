@@ -1,77 +1,12 @@
-import type { CDPSession, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { early, late, openTable, waitingOn, type Moment } from "./phone/games.ts";
+import { Touch, stageCentre } from "./phone/touch.ts";
 
 // Row P1 of docs/working/mobile-take2/plan.md: the phone table shows a game.
 // What a tap, a swipe and a pinch do, and that none of them sends.
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-
-interface Finger {
-  readonly x: number;
-  readonly y: number;
-  readonly id: number;
-}
-
-/** Fingers on the screen through the browser's touch input, as a phone sends them. */
-class Touch {
-  private readonly cdp: CDPSession;
-  private readonly page: Page;
-
-  private constructor(page: Page, cdp: CDPSession) {
-    this.page = page;
-    this.cdp = cdp;
-  }
-
-  static async on(page: Page): Promise<Touch> {
-    return new Touch(page, await page.context().newCDPSession(page));
-  }
-
-  /**
-   * Fingers lift. Chromium takes a tap that comes at once after a fast drag for the end of a
-   * fling and sends no click; a person's next tap comes later.
-   */
-  async lift() {
-    // The fingers rest a moment first, so they lift with no speed to fling.
-    await this.page.waitForTimeout(100);
-    await this.send("touchEnd", []);
-    await this.page.waitForTimeout(600);
-  }
-
-  async send(type: "touchStart" | "touchMove" | "touchEnd", fingers: readonly Finger[]) {
-    await this.cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [...fingers] });
-  }
-
-  /** One finger from `from` to `to` in steps, lifted unless `hold`. */
-  async drag(from: Finger, to: { x: number; y: number }, hold = false) {
-    await this.send("touchStart", [from]);
-    for (let step = 1; step <= 6; step += 1) {
-      const x = from.x + ((to.x - from.x) * step) / 6;
-      const y = from.y + ((to.y - from.y) * step) / 6;
-      await this.send("touchMove", [{ ...from, x, y }]);
-    }
-    if (!hold) await this.lift();
-  }
-
-  /** Two fingers either side of `centre`, from `from` apart to `to` apart. */
-  async pinch(centre: { x: number; y: number }, from: number, to: number) {
-    const at = (gap: number): Finger[] => [
-      { x: centre.x - gap / 2, y: centre.y, id: 1 },
-      { x: centre.x + gap / 2, y: centre.y, id: 2 },
-    ];
-    await this.send("touchStart", at(from));
-    for (let step = 1; step <= 8; step += 1) {
-      await this.send("touchMove", at(from + ((to - from) * step) / 8));
-    }
-    await this.lift();
-  }
-}
-
-async function stageCentre(page: Page) {
-  const box = await page.getByTestId("phone-stage").boundingBox();
-  if (box === null) throw new Error("the stage is not drawn");
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
 
 const title = (page: Page) => page.getByRole("heading", { level: 2 });
 
@@ -205,10 +140,24 @@ test.describe("on a phone", () => {
     for (const tab of await page.getByRole("tab").all()) await tab.tap();
     await page.getByRole("tab").first().tap();
     const stage = page.getByTestId("phone-stage");
+    const closeReader = () =>
+      page.getByRole("dialog").getByRole("button", { name: "Close" }).last();
     for (const card of await stage.locator("[data-instance]").all()) {
       await card.tap({ force: true });
+      await closeReader().tap();
     }
-    for (const card of await page.getByRole("listitem").all()) await card.tap();
+    const hand = page.getByRole("list", { name: "Your hand" }).getByRole("button");
+    for (const card of await hand.all()) {
+      await card.tap();
+      await page.getByRole("dialog").getByRole("button", { name: "Text" }).tap();
+      await closeReader().tap();
+    }
+    await page.getByRole("button", { name: /^Supply/ }).tap();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Discard/ })
+      .tap();
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).tap();
     await page.getByRole("region", { name: "Your decision" }).tap();
     await expect(title(page)).toHaveText("Your Base");
     expect(server.sent.filter(({ type }) => type === "game.decide")).toEqual([]);

@@ -1,0 +1,44 @@
+// A card on the phone table (architecture, Phone table). The same picture as
+// `Card`, which the desktop keeps, but it takes the w591 image when the card is
+// drawn wider than the w240 one can stay sharp on a dense screen, and it can
+// fill the box it is put in.
+
+import type { CSSProperties } from "react";
+import { assetUrl } from "../base.ts";
+import { cardLabel, type Turns } from "../cards/Card.tsx";
+import card from "../cards/Card.module.css";
+import styles from "./phone.module.css";
+
+/** Wider than this, the w240 image would be stretched on a phone's screen. */
+const SHARP_W240 = 120;
+
+interface PhoneCardProps {
+  readonly cardId: string;
+  /** Width in pixels; left out, the card fills the width of its box. */
+  readonly width?: number;
+  readonly turns?: Turns;
+  /** The reader's size: always the w591 image. */
+  readonly large?: boolean;
+}
+
+export function PhoneCard({ cardId, width, turns = 0, large = false }: PhoneCardProps) {
+  const wide = large || (width !== undefined && width > SHARP_W240);
+  const style = {
+    "--card-width": width === undefined ? undefined : `${String(width)}px`,
+    transform: turns === 0 ? undefined : `rotate(${String(turns * 90)}deg)`,
+  } as CSSProperties;
+  return (
+    <span
+      className={`${card.card} ${styles.card}`}
+      style={style}
+      data-fill={width === undefined ? "" : undefined}
+    >
+      <img
+        className={card.image}
+        src={assetUrl(`cards/${wide ? "w591" : "w240"}/${cardId}.webp`)}
+        alt={cardLabel(cardId)}
+        draggable={false}
+      />
+    </span>
+  );
+}

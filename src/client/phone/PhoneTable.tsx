@@ -1,16 +1,20 @@
 // The phone table (architecture, Phone table; docs/working/mobile-take2/concept.md).
 // Four fixed parts: the seat tabs, the stage with one whole Base, the prompt
 // and the hand, over the bar. It draws `view` and holds the interface state.
+// A tap on a card opens the reader; Supply and the Discard open as sheets.
 // Nothing on it sends a choice yet.
 
-import { useLayoutEffect, useReducer, useRef, useState } from "react";
-import type { KeyboardEvent, RefObject } from "react";
+import { useReducer } from "react";
+import type { KeyboardEvent } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
-import { Card } from "../cards/Card.tsx";
-import { cardName } from "../cards.ts";
 import { BaseCanvas } from "./BaseCanvas.tsx";
-import { initialUi, seatOrder, uiReducer } from "./ui.ts";
+import { DiscardBody, SupplyBody } from "./CardGrid.tsx";
+import { HandDock } from "./HandDock.tsx";
+import { NavBar } from "./NavBar.tsx";
+import { Reader } from "./Reader.tsx";
+import { Sheet } from "./Sheet.tsx";
+import { initialUi, seatOrder, uiReducer, type Group } from "./ui.ts";
 import styles from "./phone.module.css";
 
 type Player = GameView["players"][number];
@@ -228,53 +232,6 @@ function Prompt({ view, log }: PhoneTableProps) {
   );
 }
 
-/** Whether the row holds more than it shows, measured after each render and each resize. */
-function useOverflow(row: RefObject<HTMLElement | null>): boolean {
-  const [overflow, setOverflow] = useState(false);
-  const measure = () => {
-    const element = row.current;
-    if (element !== null) setOverflow(element.scrollWidth > element.clientWidth + 1);
-  };
-  useLayoutEffect(measure);
-  useLayoutEffect(() => {
-    const element = row.current;
-    if (element === null) return;
-    const observer = new ResizeObserver(() => {
-      setOverflow(element.scrollWidth > element.clientWidth + 1);
-    });
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-    };
-  }, [row]);
-  return overflow;
-}
-
-function HandDock({ view }: { readonly view: GameView }) {
-  const { hand } = view;
-  const row = useRef<HTMLUListElement>(null);
-  const more = useOverflow(row);
-  return (
-    <div className={styles.hand}>
-      <p className={styles.handLabel}>
-        <span>Your hand · {hand.length}</span>
-        {more && <span>Swipe for more →</span>}
-      </p>
-      <ul ref={row} className={styles.handRow} aria-label="Your hand">
-        {hand.map((card) => (
-          <li key={card.instance} className={styles.handCard}>
-            <span className={styles.crop}>
-              <Card cardId={card.cardId} width={70} />
-            </span>
-            <span className={styles.caption}>{cardName(card.cardId)}</span>
-          </li>
-        ))}
-        {hand.length === 0 && <li className={styles.empty}>No cards in your hand</li>}
-      </ul>
-    </div>
-  );
-}
-
 export function PhoneTable({ view, log }: PhoneTableProps) {
   const order = seatOrder(view.players.length, view.you);
   const [ui, dispatch] = useReducer(uiReducer, view.you, initialUi);
@@ -284,8 +241,20 @@ export function PhoneTable({ view, log }: PhoneTableProps) {
   const show = (seat: number) => {
     dispatch({ type: "show", seat });
   };
+  const reader = (group: Group) => (instance: string) => {
+    dispatch({ type: "read", group, instance });
+  };
+  const closeSheet = () => {
+    dispatch({ type: "sheet", sheet: null });
+  };
   return (
-    <div className={styles.table} data-layout="phone">
+    <div
+      className={styles.table}
+      data-layout="phone"
+      onContextMenu={(event) => {
+        event.preventDefault();
+      }}
+    >
       <SeatTabs view={view} order={order} shown={shown.seat} onShow={show} />
       <section
         id={STAGE_ID}
@@ -306,6 +275,7 @@ export function PhoneTable({ view, log }: PhoneTableProps) {
           onTurn={(by) => {
             dispatch({ type: "turn", by, order });
           }}
+          onRead={reader({ kind: "base", seat: shown.seat })}
         />
         {ui.camera.scale > 1 && (
           <button
@@ -338,15 +308,39 @@ export function PhoneTable({ view, log }: PhoneTableProps) {
         </div>
       </section>
       <Prompt view={view} log={log} />
-      <HandDock view={view} />
-      <footer className={styles.bar}>
-        <span>
-          <b>{view.supply.length}</b> Supply
-        </span>
-        <span>
-          <b>{view.discardCount}</b> Discard
-        </span>
-      </footer>
+      <HandDock view={view} onRead={reader({ kind: "hand" })} />
+      <NavBar
+        view={view}
+        onOpen={(sheet) => {
+          dispatch({ type: "sheet", sheet });
+        }}
+      />
+      {ui.sheet === "supply" && (
+        <Sheet title={`Supply · ${String(view.supply.length)}`} onClose={closeSheet}>
+          <SupplyBody
+            view={view}
+            onRead={reader({ kind: "supply" })}
+            onDiscard={() => {
+              dispatch({ type: "sheet", sheet: "discard" });
+            }}
+          />
+        </Sheet>
+      )}
+      {ui.sheet === "discard" && (
+        <Sheet title={`Discard · ${String(view.discardCount)}`} onClose={closeSheet}>
+          <DiscardBody view={view} onRead={reader({ kind: "discard" })} />
+        </Sheet>
+      )}
+      {ui.reader !== null && (
+        <Reader
+          view={view}
+          reading={ui.reader}
+          onRead={reader(ui.reader.group)}
+          onClose={() => {
+            dispatch({ type: "close-reader" });
+          }}
+        />
+      )}
     </div>
   );
 }

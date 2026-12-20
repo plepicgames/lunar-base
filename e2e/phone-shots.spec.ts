@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { early, late, openTable, six, waitingOn, type Moment } from "./phone/games.ts";
+import { early, late, openTable, six, waitingOn, withPiles, type Moment } from "./phone/games.ts";
 
 // The pictures a reviewer judges each row of docs/working/mobile-take2/plan.md by. They are
 // evidence for one review, not a baseline: nothing compares them. They are written to
@@ -97,6 +97,63 @@ for (const [width, height] of [
       await pinch(page);
       await expect(page.getByRole("button", { name: "Fit" })).toBeVisible();
       await shoot(page, `late-zoomed-${size}`);
+    });
+  });
+}
+
+// Row P2: the reader on each type of card, its text view, Supply and the Discard as sheets.
+for (const [width, height] of SIZES) {
+  const size = `${String(width)}x${String(height)}`;
+  test.describe(`${size} reading`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+    test(`the reader on each type of card, and its text view, at ${size}`, async ({ page }) => {
+      await openTable(page, games[1].moment);
+      const hand = page.getByRole("list", { name: "Your hand" }).getByRole("button");
+      const dialog = page.getByRole("dialog");
+      const close = () => dialog.getByRole("button", { name: "Close" }).last().tap();
+      const opened = async (name: string) => {
+        await expect(dialog.last().getByRole("heading", { level: 2 })).toHaveText(name);
+      };
+      await hand.nth(3).tap();
+      await opened("Oort Dome");
+      await shoot(page, `read-module-${size}`);
+      if (width < height) {
+        await dialog.getByRole("button", { name: "Text" }).tap();
+        await shoot(page, `read-text-${size}`);
+      }
+      await close();
+      await hand.first().tap();
+      await opened("Runaway Bureaucracy");
+      await shoot(page, `read-influence-${size}`);
+      await close();
+      await page.getByTestId("phone-stage").locator('[data-instance="c1"]').tap({ force: true });
+      await opened("Shackleton");
+      await shoot(page, `read-station-${size}`);
+      await close();
+      await page.getByRole("button", { name: /^Supply/ }).tap();
+      await page.getByRole("list", { name: "Supply" }).getByRole("button").first().tap();
+      await opened("Double Agent");
+      await shoot(page, `read-agent-${size}`);
+    });
+
+    test(`Supply with 5 and 12 cards, the Discard with 40, at ${size}`, async ({ page }) => {
+      const server = await openTable(page, games[1].moment);
+      const open = async (name: RegExp) => {
+        await page.getByRole("button", { name }).tap();
+        await page.waitForTimeout(100);
+      };
+      const close = () => page.getByRole("dialog").getByRole("button", { name: "Close" }).tap();
+      await open(/^Supply/);
+      await shoot(page, `supply-5-${size}`);
+      await close();
+      server.update(withPiles(games[1].moment, 12, 40));
+      await expect(page.getByRole("button", { name: "Supply, 12 cards" })).toBeVisible();
+      await open(/^Supply/);
+      await shoot(page, `supply-12-${size}`);
+      await close();
+      await open(/^Discard/);
+      await shoot(page, `discard-40-${size}`);
     });
   });
 }

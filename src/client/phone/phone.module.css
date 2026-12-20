@@ -31,6 +31,29 @@
   font: inherit;
 }
 
+/* No image menu on a long press, no callout, and quick taps never zoom the page. */
+.table,
+.card {
+  -webkit-touch-callout: none;
+}
+
+.table {
+  touch-action: manipulation;
+}
+
+/* A card as the desktop draws it (Card.module.css), or filling the width of its box. */
+.card[data-fill] {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--fill-radius, 6px);
+  aspect-ratio: 1 / 2;
+}
+
+.card img {
+  pointer-events: none;
+}
+
 .ellipsis {
   overflow: hidden;
   min-width: 0;
@@ -298,13 +321,25 @@
 
 .placed {
   position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
+.placed:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--action);
+  outline-offset: -3px;
+}
+
+/* The card stands upright in its box and is turned by a transform, so its own
+   box can reach over a neighbour's: only the placed box takes the finger. */
 .centred {
   position: absolute;
   top: 50%;
   left: 50%;
   line-height: 0;
+  pointer-events: none;
   transform: translate(-50%, -50%);
 }
 
@@ -441,6 +476,14 @@
   scroll-snap-align: start;
 }
 
+.handButton {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 /* Centred while the row fits; from its first card when it scrolls. */
 .handCard:first-child {
   margin-left: auto;
@@ -476,20 +519,36 @@
   opacity: 0.75;
 }
 
-/* The bar. Until the More sheet comes, Help and Leave game sit at its right. */
+/* The bar: Supply and Discard with their counts. Until the More sheet comes,
+   Help and Leave game sit at its right. */
 .bar {
   display: flex;
   height: calc(50px + env(safe-area-inset-bottom));
   align-items: center;
-  gap: 18px;
+  gap: 6px;
   margin: 4px -6px 0;
-  padding: 0 14px env(safe-area-inset-bottom);
+  padding: 0 6px env(safe-area-inset-bottom);
   border-top: 1px solid rgb(247 244 236 / 14%);
   background: rgb(10 13 36 / 92%);
   font-size: 12px;
 }
 
-.bar b {
+.barButton {
+  display: flex;
+  min-width: 76px;
+  height: 46px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 12px;
+  line-height: 1.1;
+}
+
+.barButton b {
   font-size: 16px;
 }
 

@@ -193,3 +193,23 @@ export async function openTable(page: Page, moment: Moment, query = ""): Promise
     },
   };
 }
+
+/** The same moment with a Supply of `supply` cards and a Discard of `discard`, from real cards. */
+export function withPiles({ view, events }: Moment, supply: number, discard: number): Moment {
+  const pool = [...view.supply, ...view.discard, ...view.hand];
+  const take = (count: number, prefix: string) =>
+    Array.from({ length: count }, (_, at) => ({
+      ...pool[at % pool.length],
+      instance: `${prefix}${String(at)}`,
+    }));
+  const more = take(Math.max(0, supply - view.supply.length), "sx");
+  return {
+    view: {
+      ...view,
+      supply: [...view.supply, ...more].slice(0, supply),
+      discard: take(discard, "dx"),
+      discardCount: discard,
+    },
+    events,
+  };
+}

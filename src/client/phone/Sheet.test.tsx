@@ -1,0 +1,113 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { view } from "../testing/view-fixture.ts";
+import { DiscardBody, SupplyBody } from "./CardGrid.tsx";
+import { Sheet } from "./Sheet.tsx";
+
+afterEach(cleanup);
+
+describe("the sheet", () => {
+  function mount() {
+    const onClose = vi.fn();
+    const origin = render(<button type="button">Origin</button>);
+    within(origin.container).getByRole("button").focus();
+    const sheet = render(
+      <Sheet title="Supply" onClose={onClose}>
+        <button type="button">Inside</button>
+      </Sheet>,
+    );
+    return { onClose, sheet, origin: within(origin.container).getByRole("button") };
+  }
+
+  test("is a dialog named by its title that takes the focus and gives it back", () => {
+    const { sheet, origin } = mount();
+    const dialog = screen.getByRole("dialog", { name: "Supply" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    sheet.unmount();
+    expect(document.activeElement).toBe(origin);
+  });
+
+  test("closes by its Close button, a tap outside and Escape", () => {
+    const { onClose } = mount();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    const outside = document.querySelector("[data-sheet-outside]");
+    if (outside === null) throw new Error("no backdrop");
+    fireEvent.click(outside);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  test("closes when its handle is dragged down, and not after a short drag", () => {
+    const { onClose } = mount();
+    const handle = document.querySelector("[data-sheet-handle]");
+    if (handle === null) throw new Error("no handle");
+    fireEvent.pointerDown(handle, { pointerId: 1, clientY: 300 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 330 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 330 });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.pointerDown(handle, { pointerId: 1, clientY: 300 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 420 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientY: 420 });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+const supply = [
+  { instance: "s1", cardId: "mod-oort-dome" },
+  { instance: "s2", cardId: "agt-investor" },
+];
+
+describe("Supply", () => {
+  test("every card with its name; a tap reads it; the piles with their counts", () => {
+    const onRead = vi.fn();
+    const onDiscard = vi.fn();
+    const game = view({
+      supply,
+      deck: 35,
+      discardCount: 2,
+      discard: [
+        { instance: "d1", cardId: "mod-rover-1" },
+        { instance: "d2", cardId: "mod-rover-2" },
+      ],
+    });
+    render(<SupplyBody view={game} onRead={onRead} onDiscard={onDiscard} />);
+    const cards = within(screen.getByRole("list", { name: "Supply" })).getAllByRole("button");
+    expect(cards.map((card) => card.textContent)).toEqual(["Oort Dome", "Investor"]);
+    fireEvent.click(cards[1]);
+    expect(onRead).toHaveBeenCalledWith("s2");
+    expect(document.body.textContent).toContain("35 cards");
+    fireEvent.click(screen.getByRole("button", { name: /^Discard, 2 cards/ }));
+    expect(onDiscard).toHaveBeenCalled();
+  });
+});
+
+describe("Discard", () => {
+  test("lists the pile from its top card down", () => {
+    const onRead = vi.fn();
+    const game = view({
+      discardCount: 2,
+      discard: [
+        { instance: "d1", cardId: "mod-rover-1" },
+        { instance: "d2", cardId: "mod-depot" },
+      ],
+    });
+    render(<DiscardBody view={game} onRead={onRead} />);
+    const cards = within(screen.getByRole("list", { name: "Discard" })).getAllByRole("button");
+    expect(cards.map((card) => card.textContent)).toEqual(["Depot", "Rover"]);
+    fireEvent.click(cards[0]);
+    expect(onRead).toHaveBeenCalledWith("d2");
+  });
+
+  test("a hidden Discard shows a Deck back and no list", () => {
+    render(<DiscardBody view={view({ discardCount: 7, discard: [] })} onRead={vi.fn()} />);
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.getByRole("img", { name: "Deck back" })).toBeDefined();
+    expect(document.body.textContent).toContain("7 cards");
+  });
+
+  test("an empty Discard says so", () => {
+    render(<DiscardBody view={view()} onRead={vi.fn()} />);
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(document.body.textContent).toContain("The Discard is empty");
+  });
+});
