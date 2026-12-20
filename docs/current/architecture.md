@@ -1782,7 +1782,7 @@ Base under them is dragged and pinched:
 | --- | --- |
 | No `welcome` yet | Name |
 | `game` set (a `game.update` arrived), `view.result` null | Table: the picture table, or the plain table at `?plain=1`, and, for a seated player, Leave game |
-| `game` set, `view.result` set | Table, with the Result dialog over it; once that is closed, Show result and Back to lobby in Leave game's place, on the phone table in Menu |
+| `game` set, `view.result` set | Table, with the Result dialog over it; once that is closed, Show result and Back to lobby in Leave game's place, on the phone table in Menu, with Back to lobby in the decision bar too |
 | `lobby` holds a game whose `humans` has the player's name | Waiting: seats in seat order (creator, non-human, joined humans, free), and Leave (`game.leave`) |
 | Otherwise | Lobby |
 
@@ -2009,6 +2009,12 @@ never scrolls; a pane scrolls inside.
   are at least 44 px high. The dialogs that Help and Leave game open are drawn
   by `Table`, outside the panes: one that is open stays when a decision moves
   the pane. The plain table keeps its buttons and its footer on a phone.
+- Once the result is closed, the decision bar says that the game is over and has
+  Back to lobby under that, so the way out is in view whichever pane is. Menu has
+  it as well.
+- Where the pointer is coarse, a line of the log that names a card is 44 px
+  high, so the names in neighbouring lines do not share room. Other lines keep
+  their height.
 - The Deck and the Discard pile are as wide as a Supply card, 44 px.
 - A choice about a card has the card above its buttons. In a low window the card
   gets smaller, so that the buttons stay in view. In `short` the card stands

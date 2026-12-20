@@ -43,6 +43,8 @@ interface PictureTableProps {
   readonly onDecide: (decision: string, option: string) => void;
   /** What the last tab of the phone table shows. A larger table does not draw it. */
   readonly menu?: ReactNode;
+  /** The way out of a game that is over, for the decision bar of the phone table. */
+  readonly onLobby?: () => void;
 }
 
 type Asked = NonNullable<ReturnType<typeof yourDecision>>;
@@ -51,19 +53,26 @@ function optionSeats(option: Option): readonly number[] {
   return Array.isArray(option.seats) ? (option.seats as number[]) : [];
 }
 
-interface DecisionProps extends Pick<PictureTableProps, "view" | "onDecide"> {
+interface DecisionProps extends Pick<PictureTableProps, "view" | "onDecide" | "onLobby"> {
   /** Your Build decision, when that is what is pending. */
   readonly build: Build | null;
   readonly selectedStations: ReadonlySet<number>;
 }
 
-function Decision({ view, build, onDecide, selectedStations }: DecisionProps) {
+function Decision({ view, build, onDecide, onLobby, selectedStations }: DecisionProps) {
   const { pending } = view;
   const yours = yourDecision(view) !== null;
   let body;
   if (pending === null) {
     body = (
-      <p role="status">{view.result === null ? "Nothing is pending." : "The game is over."}</p>
+      <>
+        <p role="status">{view.result === null ? "Nothing is pending." : "The game is over."}</p>
+        {onLobby && (
+          <button type="button" className={styles.option} onClick={onLobby}>
+            Back to lobby
+          </button>
+        )}
+      </>
     );
   } else if ("options" in pending && pending.seat === view.you) {
     // Options that name a card are buttons on the card, not here.
@@ -215,6 +224,7 @@ export function PictureTable({
   events = NO_EVENTS,
   onDecide,
   menu,
+  onLobby,
 }: PictureTableProps) {
   const root = useRef<HTMLElement>(null);
   const widths = useCardWidths();
@@ -368,7 +378,13 @@ export function PictureTable({
       data-viewport={viewport}
       data-pane={paned ? pane : undefined}
     >
-      <Decision view={view} build={build} onDecide={onDecide} selectedStations={selectedStations} />
+      <Decision
+        view={view}
+        build={build}
+        onDecide={onDecide}
+        onLobby={paned ? onLobby : undefined}
+        selectedStations={selectedStations}
+      />
       <div className={styles.mine}>
         <Hand cards={view.hand} actions={handActions} cardWidth={widths.hand} />
         {yourCounters && !paned && <div className={styles.you}>{yourCounters}</div>}

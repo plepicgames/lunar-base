@@ -34,13 +34,16 @@
   cursor: pointer;
   font: inherit;
 }
-/* A finger gets 44 px without moving the lines apart. Where the next line has
-   a card too, each has the room up to the other. */
+/* A finger gets 44 px of its own: the line is as high as the name, so the
+   names of two lines never share room. */
 @media (pointer: coarse) {
   .cardLink {
     min-width: var(--tap-min);
-    margin-block: -0.75rem;
-    padding-block: 0.75rem;
+    min-height: var(--tap-min);
+  }
+
+  .list li:has(> .cardLink) {
+    margin-bottom: 0;
   }
 }
 .backdrop {

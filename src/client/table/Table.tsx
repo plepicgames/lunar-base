@@ -25,6 +25,7 @@ interface TableProps {
  * the player closes the dialog they can look at the final table, open the
  * result again, or go back to the lobby. The phone table has the buttons in its
  * Menu; their dialogs stay out here, because a pane out of view hides all in it.
+ * Back to lobby is in its decision bar too, which is in view on every pane.
  */
 export function Table({ game, onDecide, onLeave, interrupted = false }: TableProps) {
   const [showResult, setShowResult] = useState(true);
@@ -76,6 +77,7 @@ export function Table({ game, onDecide, onLeave, interrupted = false }: TablePro
         <PictureTable
           {...table}
           events={game.events}
+          onLobby={ended && !showResult ? onLeave : undefined}
           menu={
             <Menu report={gameReport(game)}>
               {gameOver}

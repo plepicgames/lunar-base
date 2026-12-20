@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures.ts";
 import { DEVICES } from "./mobile/devices.ts";
 import {
   type Box,
+  boxOf,
   controlsTooSmallToPress,
   setSafeArea,
   showLobby,
@@ -93,6 +94,23 @@ async function cutParts(page: Page, unsafe: Box): Promise<string[]> {
 
 async function sidewaysScroll(page: Page): Promise<number> {
   return await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+}
+
+/** The corners and the middle of a control at which a press goes to something else. */
+async function partsOutOfReach(control: Locator): Promise<string[]> {
+  return await control.evaluate((element) => {
+    const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
+    const points = {
+      "top left": [left + 1, top + 1],
+      "top right": [right - 1, top + 1],
+      middle: [left + width / 2, top + height / 2],
+      "bottom left": [left + 1, bottom - 1],
+      "bottom right": [right - 1, bottom - 1],
+    };
+    return Object.entries(points)
+      .filter(([, [x, y]]) => !element.contains(document.elementFromPoint(x, y)))
+      .map(([name]) => name);
+  });
 }
 
 for (const device of DEVICES) {
@@ -205,6 +223,70 @@ for (const device of DEVICES) {
       send({ pending: null, result }, [revealed]);
       await expectToFit("Game result", "p");
       expect(await sidewaysScroll(page)).toBe(0);
+    });
+
+    if (!touch) return;
+
+    test("a finger anywhere on a card name in the log opens that card", async ({ page }) => {
+      const { socket } = await showTable(page, table());
+      const drafted = (cardId: string, name: string) => ({
+        type: "card_drafted",
+        seat: 1,
+        card: { instance: cardId, cardId },
+        text: `Bea drafted ${name}.`,
+      });
+      // Long enough to wrap on a phone: names above each other in one line.
+      const influences = {
+        "inf-quarantine": "Quarantine",
+        "inf-lunar-alliance": "Lunar Alliance",
+        "inf-entropic-cascade": "Entropic Cascade",
+        "inf-terran-embargo": "Terran Embargo",
+      };
+      const revealed = {
+        type: "influences_revealed",
+        seat: 1,
+        cards: Object.keys(influences).map((cardId) => ({ instance: cardId, cardId })),
+        text: `Bea revealed ${Object.values(influences).join(", ")}.`,
+      };
+      const depot = drafted("mod-depot", "Depot");
+      const reactor = drafted("mod-fusion-reactor", "Fusion Reactor");
+      update(socket, 2, table(), [revealed, depot, reactor, depot]);
+      await showPane(page, "Log");
+
+      const links = page.getByRole("region", { name: "Log" }).getByRole("button");
+      const sent = [...Object.values(influences), "Depot", "Fusion Reactor", "Depot"];
+      await expect.poll(async () => (await links.allTextContents()).slice(-7)).toEqual(sent);
+      for (const link of (await links.all()).slice(-7)) {
+        await link.scrollIntoViewIfNeeded();
+        expect(await partsOutOfReach(link), (await link.textContent()) ?? "").toEqual([]);
+      }
+
+      await links.nth(-3).scrollIntoViewIfNeeded();
+      const first = await boxOf(links.nth(-3));
+      await page.touchscreen.tap(first.left + 10, first.bottom - 4);
+      await expect(page.getByRole("dialog", { name: "Depot" })).toBeVisible();
+    });
+
+    if (device.class !== "compact" && device.class !== "short") return;
+
+    test("Back to lobby is in view on every pane once the result is closed", async ({ page }) => {
+      const result = { reason: "victory", winners: [1], scores: [0, 1, 0, 0, 0, 0] } as const;
+      const { sent, socket } = await showTable(page, table());
+      const back = page
+        .getByRole("region", { name: "Decision", exact: true })
+        .getByRole("button", { name: "Back to lobby" });
+      await expect(back).toHaveCount(0);
+      update(socket, 2, table({ pending: null, result }));
+      await page.getByRole("button", { name: "Explore the table" }).tap();
+
+      for (const pane of ["Base", "Supply", "Players", "Log", "Menu"]) {
+        await showPane(page, pane);
+        await expect(back, pane).toBeInViewport({ ratio: 1 });
+      }
+      expect(await controlsTooSmallToPress(page, '[aria-label="Decision"]')).toEqual([]);
+      await showPane(page, "Base");
+      await back.tap();
+      await expect.poll(() => sent.at(-1)?.type).toBe("game.leave");
     });
   });
 }
