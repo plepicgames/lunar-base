@@ -215,11 +215,12 @@ test("a choice dialog keeps the focus inside while it is open", async ({ page })
   const dialog = page.getByRole("dialog");
   await expect(page.getByRole("button", { name: "Draw x2" })).toBeFocused();
 
-  // Tab and Shift+Tab wrap inside the dialog.
+  // Tab and Shift+Tab wrap inside the dialog, over its card, which can be read.
+  const card = dialog.locator("[data-zoom-card]");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Discard" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Draw x2" })).toBeFocused();
+  await expect(card).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("button", { name: "Discard" })).toBeFocused();
   expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
@@ -445,10 +446,9 @@ for (const { width, height } of SIZES) {
       // Nothing in the board is cut off: it holds its content without a scrollbar.
       expect(
         await page.evaluate(() => {
-          const board = document.querySelector('section[aria-label="Base"]')?.parentElement;
-          return board === null || board === undefined
-            ? 0
-            : board.scrollHeight - board.clientHeight;
+          const board = document.querySelector("[data-board]");
+          if (board === null) throw new Error("no board");
+          return board.scrollHeight - board.clientHeight;
         }),
         "the board holds the Base and Supply",
       ).toBeLessThanOrEqual(1);

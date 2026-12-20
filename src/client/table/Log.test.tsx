@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import type { GameState } from "../connection.ts";
+import { ZoomHost } from "../cards/ZoomHost.tsx";
 import { Log } from "./Log.tsx";
 import { player } from "../testing/view-fixture.ts";
 type ViewEvent = GameState["events"][number];
@@ -64,6 +65,25 @@ test("private look opens once with every seen card and retains its sentence afte
   expect(screen.queryByRole("dialog", { name: "Bea's hand" })).toBeNull();
 });
 
+test("a card of a seen hand opens over the hand, which keeps Close focused until then", () => {
+  const players = [player(0), player(1)];
+  const { rerender } = render(<Log lines={[]} events={[]} players={players} />, {
+    wrapper: ZoomHost,
+  });
+  rerender(<Log lines={[seen.text]} events={[seen]} players={players} />);
+  const hand = screen.getByRole("dialog", { name: "Bea's hand" });
+  expect(document.activeElement).toBe(within(hand).getByRole("button", { name: "Close" }));
+  const card = within(hand).getByRole("button", { name: "Depot" });
+  fireEvent.pointerDown(card, { pointerType: "touch" });
+  fireEvent.pointerUp(card, { pointerType: "touch" });
+  fireEvent.click(card, { detail: 1 });
+  expect(screen.getByRole("dialog", { name: "Depot" })).toBeTruthy();
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: "Depot" })).toBeNull();
+  expect(screen.getByRole("dialog", { name: "Bea's hand" })).toBe(hand);
+  expect(document.activeElement).toBe(card);
+});
+
 test("a private look in restored history stays in the log without reopening its dialog", () => {
   const players = [player(0), player(1)];
   const { rerender } = render(<Log lines={[seen.text]} events={[seen]} players={players} />);
@@ -94,7 +114,9 @@ test("public look adds a sentence without opening a dialog", () => {
 });
 
 test("a named card in a sentence opens the zoom view", () => {
-  render(<Log lines={[seen.text]} events={[seen]} players={[player(0), player(1)]} />);
+  render(<Log lines={[seen.text]} events={[seen]} players={[player(0), player(1)]} />, {
+    wrapper: ZoomHost,
+  });
   fireEvent.click(
     within(screen.getByRole("region", { name: "Log" })).getByRole("button", { name: "Depot" }),
   );

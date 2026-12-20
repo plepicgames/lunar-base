@@ -3,8 +3,10 @@ import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "../App.tsx";
 import type { GameState } from "../connection.ts";
+import { Shell } from "../Shell.tsx";
 import { FakeWebSocket } from "../testing/fake-socket.ts";
 import { buildPending, player, view } from "../testing/view-fixture.ts";
+import { PlayerChip } from "./Counters.tsx";
 import { Table } from "./Table.tsx";
 
 type View = ReturnType<typeof view>;
@@ -165,6 +167,45 @@ describe("Opponents strip", () => {
     for (const name of ["Bea", "Cy"]) {
       expect(opponent(name).textContent).not.toMatch(/influence/i);
     }
+  });
+});
+
+describe("Player chip", () => {
+  const targets = { credits: 27, colonists: 14, achievements: 6 };
+  const bea = player(1, { credits: 7, colonists: 4, achievements: ["atom", "dog"], handSize: 5 });
+  function chip(each: View["players"][number], you = false) {
+    const onOpen = vi.fn();
+    const { container } = render(createElement(PlayerChip, { player: each, targets, you, onOpen }));
+    return { button: screen.getByRole("button"), onOpen, markup: () => container.innerHTML };
+  }
+
+  test("shows the name, the progress against the targets and the hand size", () => {
+    const { button } = chip(bea);
+    expect(button.getAttribute("aria-label")).toBe(
+      "Bea: Credits 7 of 27, Colonists 4 of 14, Achievements 2 of 6, Hand 5 cards",
+    );
+    const shown = [...button.querySelectorAll("span")]
+      .filter((each) => each.childElementCount === 0)
+      .map((each) => each.textContent);
+    expect(shown).toEqual(["Bea", "7/27", "4/14", "2/6", "5"]);
+  });
+
+  test("yours says so", () => {
+    const { button } = chip(player(0), true);
+    expect(button.textContent).toMatch(/^You/);
+    expect(button.getAttribute("aria-label")).toMatch(/^Ann \(you\): Credits 3 of 27,/);
+  });
+
+  test("a press opens the player", () => {
+    const { button, onOpen } = chip(bea);
+    fireEvent.click(button);
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  test("says nothing about Influences or the cards of a hand (R2.3)", () => {
+    const hand = [{ instance: "x1", cardId: "inf-power" }];
+    const { markup } = chip({ ...bea, hand } as View["players"][number]);
+    expect(markup()).not.toMatch(/influence|inf-|x1/i);
   });
 });
 
@@ -334,6 +375,63 @@ describe("Rulebook help", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Rulebook help" })).toBeNull();
     expect(document.activeElement).toBe(help);
+  });
+
+  const handCard = () =>
+    within(screen.getByRole("region", { name: "Your hand" })).getAllByRole("button")[0];
+  const help = () => screen.queryByRole("dialog", { name: "Rulebook help" });
+
+  test("? does nothing behind an open card, which gives the focus back to its own", () => {
+    mount(threeSeats());
+    const card = handCard();
+    card.focus();
+    fireEvent.keyDown(card, { key: " " });
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "?" });
+    expect(help()).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(card);
+    fireEvent.keyDown(card, { key: "?" });
+    expect(help()).not.toBeNull();
+  });
+
+  test("no key of Help acts on a locked screen", () => {
+    const draw = (interrupted: boolean) => {
+      const game: GameState = { game: "g1", seq: 1, view: threeSeats(), events: [], log: [] };
+      const table = { game, onDecide: vi.fn(), onLeave: vi.fn(), interrupted };
+      const interruption = interrupted ? "restarted" : "none";
+      return createElement(Shell, {
+        screen: "table",
+        interruption,
+        children: createElement(Table, table),
+      });
+    };
+    const { rerender } = render(draw(true));
+    fireEvent.keyDown(document, { key: "?" });
+    expect(help()).toBeNull();
+    rerender(draw(false));
+    fireEvent.keyDown(document, { key: "?" });
+    rerender(draw(true));
+    fireEvent.keyDown(document, { key: "ArrowRight" });
+    const pages = { name: /^Rulebook page/, hidden: true };
+    expect(screen.getByRole("img", pages).getAttribute("alt")).toBe("Rulebook page 4");
+  });
+
+  test("the focus returns through dialogs that overlapped to the control it began on", () => {
+    const { result } = mount(threeSeats());
+    const card = handCard();
+    card.focus();
+    fireEvent.keyDown(card, { key: "?" });
+    const show = (view: View) => {
+      const game: GameState = { game: "g1", seq: 2, view, events: [], log: [] };
+      result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() }));
+    };
+    show(threeSeats({ pending: defer }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(help()).toBeNull();
+    show(threeSeats());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(card);
   });
 
   test("all seven page images name their printed rulebook page", () => {

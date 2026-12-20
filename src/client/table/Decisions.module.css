@@ -50,27 +50,34 @@
 
 /* A dialog over the table: the decision cannot be missed and is not a page. */
 .backdrop {
-  position: fixed;
-  z-index: 20;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   background: color-mix(in srgb, var(--space-900) 70%, transparent);
 }
 
 .dialog {
-  display: flex;
-  max-width: min(32rem, calc(100vw - var(--spacing-8)));
-  max-height: calc(100vh - var(--spacing-8));
-  flex-direction: column;
+  max-width: min(32rem, 100%);
   align-items: center;
   gap: var(--spacing-3);
   padding: var(--spacing-4);
   border: 2px solid var(--action);
   border-radius: var(--radius-sm);
   background: var(--space-700);
-  overflow-y: auto;
+}
+
+/* Short of height, the card gets smaller before the choices scroll. */
+.picture {
+  width: 10rem;
+  min-height: 6rem;
+  flex: 0 1000 20rem;
+  container-type: size;
+  text-align: center;
+}
+
+.picture [data-rotation] {
+  --card-width: min(10rem, 50cqh) !important;
+}
+
+[data-pane] .dialog p {
+  margin: 0;
 }
 
 .title {
@@ -78,10 +85,45 @@
   font-size: 1rem;
 }
 
-.choices {
-  width: 100%;
+.dialog .choices {
+  align-self: stretch;
+  margin: -0.375rem;
+  padding: 0.375rem;
 }
 
 .choices .option {
   width: 100%;
+}
+
+/* A phone on its side: the card beside what is asked. */
+[data-viewport="short"] .dialog:has(.picture) {
+  display: grid;
+  width: min(100%, 40rem);
+  max-width: none;
+  min-height: min(22.25rem, 100%);
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--spacing-6);
+}
+
+@media (max-height: 400px) {
+  [data-viewport="short"] .dialog {
+    padding-block: var(--spacing-2);
+    row-gap: var(--spacing-2);
+  }
+}
+
+[data-viewport="short"] .picture {
+  grid-row: 1 / span 3;
+  align-self: stretch;
+}
+
+[data-viewport="short"] .picture ~ * {
+  grid-column: 2;
+}
+
+[data-viewport="short"] .picture ~ .choices {
+  max-height: calc(100% + 0.75rem);
+  grid-row-end: 4;
 }

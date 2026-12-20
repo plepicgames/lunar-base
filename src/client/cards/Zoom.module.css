@@ -9,6 +9,7 @@
   background: none;
   color: inherit;
   line-height: 0;
+  -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
   touch-action: manipulation;
   user-select: none;
@@ -55,54 +56,117 @@
     0 0 1rem 0.25rem var(--influence);
 }
 
+/* The card beside its text, or above it on a narrow phone (`compact`). The
+   image is as large as both sides of the window allow. */
 .zoom {
+  --window-height: 100vh;
+  --edge-x: max(var(--spacing-4), var(--safe-left), var(--safe-right));
+  --edge-y: max(var(--air-y, var(--spacing-4)), var(--safe-top), var(--safe-bottom));
+
+  /* What the margin, the padding and the border leave of the window. */
+  --room-x: calc(100vw - 2 * var(--edge-x) - 2 * var(--spacing-4) - 2px);
+  --room-y: calc(
+    var(--window-height) - 2 * var(--edge-y) - 2 * var(--air-y, var(--spacing-4)) - 2px
+  );
+
   position: fixed;
-  z-index: 10;
+  z-index: var(--layer-zoom);
   inset: 0;
   display: flex;
   width: fit-content;
-  max-width: calc(100vw - var(--spacing-8));
+  max-width: calc(100vw - 2 * var(--edge-x));
   height: fit-content;
-  max-height: calc(100vh - var(--spacing-8));
-  box-sizing: border-box;
+  max-height: calc(var(--window-height) - 2 * var(--edge-y));
   align-items: flex-start;
   margin: auto;
   gap: var(--spacing-6);
-  padding: var(--spacing-4);
+  padding: var(--air-y, var(--spacing-4)) var(--spacing-4);
   border: 1px solid color-mix(in srgb, var(--paper) 25%, transparent);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--space-900) 92%, transparent);
   box-shadow: 0 1rem 3rem color-mix(in srgb, var(--space-900) 70%, transparent);
   color: var(--paper);
 
-  /* The view must not take the pointer: it would cover a centred card and
-     end its hover. */
+  touch-action: manipulation;
+}
+
+/* A view that follows a hover must not take the pointer: it would cover a
+   centred card and end its hover. Every other view is modal and takes it. */
+.zoom[data-by="hover"] {
   pointer-events: none;
 }
 
-/* A control in a modal zoom (the log's Close) takes the pointer itself. */
-.zoom button {
-  pointer-events: auto;
+/* The lowest phones on their side: the height goes to the card. */
+@media (max-height: 400px) {
+  .zoom {
+    --air-y: var(--spacing-2);
+  }
+}
+
+@supports (height: 100dvh) {
+  .zoom {
+    --window-height: 100dvh;
+  }
+}
+
+/* Around a modal view: it takes the press that closes the view, so that press
+   does nothing on the table. */
+.outside {
+  position: fixed;
+  z-index: var(--layer-zoom);
+  inset: 0;
+  touch-action: manipulation;
+}
+
+/* Opened by a press: the table is dimmed. */
+.outside[data-by="press"] {
+  background: rgb(0 0 0 / 65%);
+}
+
+.zoom[data-by="press"] {
+  background: var(--space-900);
+}
+
+.frame {
+  flex: none;
+}
+
+.enlarge {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .image {
   display: block;
-  flex: none;
 
-  /* The card is twice as tall as wide; size it by height so it fits. */
+  /* The card is twice as tall as wide. 12rem is what its text needs. */
   width: auto;
-  height: min(1182px, calc(100vh - var(--spacing-8) - var(--spacing-8) - 2px));
+  height: min(1182px, var(--room-y), 2 * (var(--room-x) - var(--spacing-6) - 12rem));
   aspect-ratio: 1 / 2;
 
   /* Percentages follow the displayed box, so the 0.06 token holds at any size. */
   border-radius: calc(var(--card-radius-ratio) * 100%) / calc(var(--card-radius-ratio) * 50%);
 }
 
-.text {
+.side {
+  display: flex;
   min-width: 0;
-  flex: 1 1 12rem;
   max-width: 16rem;
+  max-height: var(--room-y);
+  flex: 1 1 12rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-3);
+}
+
+.text {
+  min-height: 0;
+  overflow-y: auto;
   overflow-wrap: anywhere;
+  overscroll-behavior: contain;
 }
 
 .name {
@@ -114,4 +178,131 @@
   margin: 0 0 var(--spacing-3);
   font-size: 1.125rem;
   line-height: 1.4;
+}
+
+.rules:last-child {
+  margin-bottom: 0;
+}
+
+/* Close, then the action in the room beside it: no label, however long, moves
+   Close, for a finger can be on its way to it when the action comes. */
+.buttons {
+  display: flex;
+  align-self: stretch;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--spacing-3);
+}
+
+/* In a window with little room the text can be cut. The buttons then stand at
+   the lower edge, which stays where it is; a label of more lines grows up. */
+.zoom[data-by="press"]:not([data-viewport="wide"]) .side {
+  align-self: stretch;
+}
+
+.zoom[data-by="press"]:not([data-viewport="wide"]) .buttons {
+  align-items: flex-end;
+  margin-top: auto;
+}
+
+.action,
+.close {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  padding: var(--spacing-2) var(--spacing-6);
+  border: 1px solid var(--action);
+  border-radius: var(--radius-sm);
+}
+
+.close {
+  flex: none;
+  background: var(--space-700);
+  color: var(--paper);
+}
+
+/* The one button that answers the decision. Its label does not make the view wider. */
+.action {
+  width: 0;
+  flex: 1 1 auto;
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--action);
+  color: var(--space-900);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.zoom[data-viewport="short"] .side {
+  max-width: 28rem;
+}
+
+/* The text takes what it needs, up to less than half; the card gets the rest. */
+.zoom[data-viewport="compact"],
+.zoom[data-enlarged] {
+  width: calc(100vw - 2 * var(--edge-x));
+  height: calc(var(--window-height) - 2 * var(--edge-y));
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--spacing-3);
+}
+
+.zoom[data-viewport="compact"] .frame {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 0;
+  place-items: center;
+  container-type: size;
+}
+
+.zoom[data-viewport="compact"] .image {
+  height: min(100cqh, 200cqw);
+}
+
+.zoom[data-viewport="compact"] .side {
+  max-width: none;
+  max-height: 45%;
+  flex: none;
+  align-items: stretch;
+}
+
+.zoom[data-viewport="compact"] .name {
+  margin-bottom: var(--spacing-2);
+  font-size: 1.25rem;
+}
+
+.zoom[data-viewport="compact"] .rules {
+  margin-bottom: var(--spacing-2);
+  font-size: 1rem;
+}
+
+/* The card at full width: it scrolls above the buttons, so no label, however
+   long, takes width from it. */
+.zoom[data-enlarged] .frame {
+  display: block;
+  min-height: 0;
+  flex: 1 1 0;
+  container-type: normal;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.zoom[data-enlarged] .enlarge {
+  width: min(591px, 100%);
+  margin: 0 auto;
+}
+
+.zoom[data-enlarged] .image {
+  width: 100%;
+  height: auto;
+}
+
+.zoom[data-enlarged] .text {
+  display: none;
+}
+
+.zoom[data-by="press"][data-enlarged] .side {
+  align-self: center;
+  width: min(591px, 100%);
+  max-width: none;
+  flex: none;
+  align-items: stretch;
 }

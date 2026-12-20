@@ -8,6 +8,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { GameView } from "../../../protocol/messages.ts";
 import { cardLabel } from "../../cards/Card.tsx";
+import { useScreenLocked } from "../../cards/ZoomHost.tsx";
+import { isPhone, useForFingers, useViewportClass } from "../../viewport.ts";
 import type { Offer } from "../BaseView.tsx";
 import { cardIdOf } from "../card-options.ts";
 import type { Asked } from "../Decisions.tsx";
@@ -90,8 +92,9 @@ export function useBuild(view: GameView, pending: Asked | null, onPick: () => vo
 
   const chosen = selection?.module ?? null;
   const placed = selection?.cell != null;
+  const locked = useScreenLocked();
   useEffect(() => {
-    if (chosen === null) return;
+    if (chosen === null || locked) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       // Escape belongs to an open dialog first, such as a card's zoom view.
@@ -172,11 +175,14 @@ interface BuildBarProps {
 /**
  * The bar of D6: what to do next, the price and Orbs of the preview, Confirm,
  * Back and skip. It is one line of text and one row of buttons, as tall as the
- * generic bar, so the Base above keeps its room.
+ * generic bar, so the Base above keeps its room. On a phone Confirm is one word
+ * to stay in that row: the Base shows the place and the text the price.
  */
 export function BuildBar({ build, lead, onDecide }: BuildBarProps) {
   const { pending, selection, name } = build;
   const { option, turns } = selection;
+  const phone = isPhone(useViewportClass());
+  const fingers = useForFingers();
   const send = (id: string) => () => {
     onDecide(pending.id, id);
   };
@@ -193,7 +199,7 @@ export function BuildBar({ build, lead, onDecide }: BuildBarProps) {
       <>
         {name}. <strong>Price: {credits(option.price)}.</strong>{" "}
         <strong>Orbs formed: {option.orbs.length === 0 ? "none" : option.orbs.join(", ")}.</strong>{" "}
-        {turns.length > 1 ? `${turn}: R or a click turns it.` : `${turn}.`}
+        {turns.length > 1 ? `${turn}: ${fingers ? "a tap" : "R or a click"} turns it.` : `${turn}.`}
       </>
     );
   }
@@ -205,8 +211,13 @@ export function BuildBar({ build, lead, onDecide }: BuildBarProps) {
       <ul className={styles.buttons}>
         {option === null ? null : (
           <li>
-            <button type="button" className={styles.confirm} onClick={send(option.id)}>
-              Confirm: {option.label}
+            <button
+              type="button"
+              className={styles.confirm}
+              aria-label={phone ? `Confirm: ${option.label}` : undefined}
+              onClick={send(option.id)}
+            >
+              {phone ? "Confirm" : `Confirm: ${option.label}`}
             </button>
           </li>
         )}

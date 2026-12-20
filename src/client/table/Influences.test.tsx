@@ -148,6 +148,25 @@ test("a public reveal appears in the log and winner's result cards", () => {
   ).toHaveLength(4);
 });
 
+test("a tap opens a revealed Influence over the result, which starts on Explore the table", () => {
+  const text = "Bea revealed 2 Influences: Quarantine, Lunar Alliance.";
+  mount(view({ result: { reason: "victory", winners: [1], scores: [0, 1] } }), [
+    { type: "influences_revealed", seat: 1, cards: held, text },
+  ]);
+  const result = screen.getByRole("dialog", { name: "Game result" });
+  expect(document.activeElement).toBe(
+    within(result).getByRole("button", { name: "Explore the table" }),
+  );
+  const card = within(result).getByRole("button", { name: "Quarantine" });
+  fireEvent.pointerDown(card, { pointerType: "touch" });
+  fireEvent.pointerUp(card, { pointerType: "touch" });
+  fireEvent.click(card, { detail: 1 });
+  const zoom = screen.getByRole("dialog", { name: "Quarantine" });
+  fireEvent.click(within(zoom).getByRole("button", { name: "Close" }));
+  expect(screen.getByRole("dialog")).toBe(result);
+  expect(document.activeElement).toBe(card);
+});
+
 test("the public reveal is written in the table log", () => {
   const reveal = {
     type: "influences_revealed",

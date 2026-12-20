@@ -1,13 +1,16 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
+import { matchMediaWhere } from "../testing/phone.ts";
 import { player, view } from "../testing/view-fixture.ts";
 import { Table } from "./Table.tsx";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 type Pending = NonNullable<GameView["pending"]>;
@@ -72,6 +75,32 @@ describe("D2 Main Action box", () => {
     expect(onDecide).toHaveBeenCalledWith("d2", "m-fr:0");
   });
 
+  test("for a finger it draws no picture, for that would be a card no tap opens", () => {
+    vi.stubGlobal("matchMedia", matchMediaWhere("(min-width: 1024px)", "(pointer: coarse)"));
+    mount(withPending(mainAction));
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    expect(within(bar).queryAllByRole("img")).toEqual([]);
+    expect(within(bar).getByRole("button", { name: "Terran Outpost: Draft" }).textContent).toBe(
+      "Terran Outpost: Draft",
+    );
+  });
+
+  test("on a phone on its side a card is named once and its buttons keep their names", () => {
+    vi.stubGlobal("matchMedia", matchMediaWhere("(max-height: 500px)"));
+    const onDecide = mount(withPending(mainAction));
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    const station = within(bar).getByRole("group", { name: "Terran Outpost" });
+    const buttons = within(station).getAllByRole("button");
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "Draft",
+      "Build",
+      "Resell x2, Draw",
+    ]);
+    expect(station.textContent).toContain("Terran Outpost:");
+    fireEvent.click(within(bar).getByRole("button", { name: "Terran Outpost: Build" }));
+    expect(onDecide).toHaveBeenCalledExactlyOnceWith("d2", "station-0:1");
+  });
+
   test("highlights exactly the cards of your Base that have a box", () => {
     mount(withPending(mainAction));
     const cards = within(screen.getByRole("region", { name: "Base" })).getAllByTestId("base-card");
@@ -89,6 +118,12 @@ describe("D2 Main Action box", () => {
   });
 });
 
+/** The card of a dialog, which is there to be read, and its choices. */
+const buttonNames = (dialog: HTMLElement) =>
+  within(dialog)
+    .getAllByRole("button")
+    .map((button) => button.textContent || within(button).getByRole("img").getAttribute("alt"));
+
 describe("D3 do one", () => {
   const choose: Pending = {
     id: "d3",
@@ -103,12 +138,26 @@ describe("D3 do one", () => {
   test("a dialog shows the card and one button per option, with focus inside", () => {
     const onDecide = mount(withPending(choose));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("img", { name: "Fusion Reactor" })).toBeTruthy();
-    expect(within(dialog).getAllByRole("button")).toHaveLength(2);
-    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(buttonNames(dialog)).toEqual(["Fusion Reactor", "Draw x2", "Discard"]);
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Draw x2" }));
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Discard" }));
     expect(onDecide).toHaveBeenCalledWith("d3", "1");
+  });
+
+  test("the card opens to be read, and neither a press on it nor its view sends a choice", () => {
+    const onDecide = mount(withPending(choose));
+    const asked = screen.getByRole("dialog", { name: "Choose one: Fusion Reactor" });
+    const card = within(asked).getByRole("button", { name: "Fusion Reactor" });
+    fireEvent.click(card);
+    fireEvent.pointerDown(card, { pointerType: "touch" });
+    fireEvent.click(card, { detail: 1 });
+    const zoom = screen.getByRole("dialog", { name: "Fusion Reactor" });
+    expect(buttonNames(zoom)).toEqual(["Close"]);
+    fireEvent.click(within(zoom).getByRole("button", { name: "Close" }));
+    expect(document.activeElement).toBe(card);
+    expect(asked.isConnected).toBe(true);
+    expect(onDecide).not.toHaveBeenCalled();
   });
 
   test("a card in the hand is found too", () => {
@@ -158,14 +207,14 @@ describe("D7 resolve now or later", () => {
     const onDecide = mount(withPending(defer));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("img", { name: "Depot" })).toBeTruthy();
-    const buttons = within(dialog).getAllByRole("button");
-    expect(buttons.map((button) => button.textContent)).toEqual([
+    expect(buttonNames(dialog)).toEqual([
+      "Depot",
       "Resolve the text of Depot now",
       "Resolve the text of Depot after the current card",
     ]);
-    fireEvent.click(buttons[0]);
+    fireEvent.click(within(dialog).getByRole("button", { name: /now$/ }));
     expect(onDecide).toHaveBeenCalledWith("d9", "now");
-    fireEvent.click(buttons[1]);
+    fireEvent.click(within(dialog).getByRole("button", { name: /after the current card$/ }));
     expect(onDecide).toHaveBeenLastCalledWith("d9", "later");
   });
 });
@@ -192,6 +241,67 @@ describe("Other decision kinds", () => {
     ).toEqual(["Alpha", "Beta"]);
     fireEvent.click(within(bar).getByRole("button", { name: "Beta" }));
     expect(onDecide).toHaveBeenCalledWith("d5", "b");
+  });
+});
+
+describe("A touch on a card of the table", () => {
+  const draft: Partial<GameView> = {
+    supply: [{ instance: "s-1", cardId: "mod-fusion-reactor" }],
+    discard: [{ instance: "x-1", cardId: "mod-depot" }],
+    discardCount: 1,
+    pending: {
+      id: "d4",
+      seat: 0,
+      kind: "draft",
+      options: [{ id: "s-1", label: "Draft Fusion Reactor", card: "s-1" }],
+    },
+  };
+
+  function tap(element: HTMLElement) {
+    fireEvent.pointerDown(element, { pointerType: "touch" });
+    fireEvent.pointerUp(element, { pointerType: "touch" });
+    fireEvent.click(element, { detail: 1 });
+  }
+
+  /** Past the time in which a press in the view counts as the end of a double tap. */
+  function settle() {
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+  }
+
+  test("reads a Supply card first; the button of its view sends the option once", () => {
+    vi.useFakeTimers();
+    const onDecide = mount(view(draft));
+    tap(screen.getByRole("button", { name: "Draft Fusion Reactor" }));
+    expect(onDecide).not.toHaveBeenCalled();
+    const zoom = screen.getByRole("dialog", { name: "Fusion Reactor" });
+    settle();
+    tap(within(zoom).getByRole("button", { name: "Draft Fusion Reactor" }));
+    expect(onDecide.mock.calls).toEqual([["d4", "s-1"]]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("a mouse click on the same card still sends at once", () => {
+    const onDecide = mount(view(draft));
+    const card = screen.getByRole("button", { name: "Draft Fusion Reactor" });
+    fireEvent.pointerDown(card, { pointerType: "mouse" });
+    fireEvent.click(card, { detail: 1 });
+    expect(onDecide.mock.calls).toEqual([["d4", "s-1"]]);
+  });
+
+  test("shows the top of the Discard pile, whose button opens the pile", () => {
+    vi.useFakeTimers();
+    mount(view(draft));
+    const pile = screen.getByRole("button", { name: "View Discard pile" });
+    tap(pile);
+    const zoom = screen.getByRole("dialog", { name: "Depot" });
+    settle();
+    tap(within(zoom).getByRole("button", { name: "View Discard pile" }));
+    const dialog = screen.getByRole("dialog", { name: "Discard pile" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(document.activeElement).toBe(pile);
   });
 });
 

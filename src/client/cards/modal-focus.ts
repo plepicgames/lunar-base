@@ -1,6 +1,6 @@
 // The focus rules of a modal dialog (architecture, Behaviour): focus goes in
 // when it opens, Tab and Shift+Tab stay inside, stray focus is pulled back, and
-// on close the focus returns to the control that had it.
+// on close the focus returns to the control that had it, or to the decision.
 
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
@@ -8,11 +8,15 @@ import type { RefObject } from "react";
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
+/** What the player goes on with: the buttons of the decision, then the cards of the hand. */
+const NEXT_CONTROL =
+  'section[aria-label="Your decision"] button:not([data-zoom-card]), section[aria-label="Your hand"] button';
+
 interface Options {
   /** Called for Escape pressed anywhere while the dialog is open. */
   readonly onEscape?: () => void;
-  /** A selector for the control to focus when the one that had focus is gone. */
-  readonly fallback?: string;
+  /** Focus the decision or the hand on close when the control that had the focus cannot take it. */
+  readonly fallback?: boolean;
   /** Set to false for a view that is not modal; nothing is trapped. */
   readonly enabled?: boolean;
 }
@@ -21,9 +25,31 @@ function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
 }
 
-function isTopModal(root: HTMLElement): boolean {
+/** The control that had the focus when each dialog opened, also of a dialog that is gone. */
+const origins = new WeakMap<Element, HTMLElement | null>();
+
+/**
+ * Gives the focus back to the control a dialog was opened from. When that went with a dialog of its
+ * own, to the one that dialog was opened from.
+ */
+function giveBack(origin: HTMLElement | null): boolean {
+  if (origin === null || origin === document.body) return false;
+  if (takesFocus(origin)) return true;
+  const dialog = origin.closest('[role="dialog"]');
+  return dialog !== null && giveBack(origins.get(dialog) ?? null);
+}
+
+/** A dialog on a locked screen is inert: it cannot take the focus, so it must not hold it. */
+export function isTopModal(root: HTMLElement): boolean {
+  if (root.closest("[inert]") !== null) return false;
   const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]');
   return dialogs[dialogs.length - 1] === root;
+}
+
+/** A control that is gone, disabled or in a pane out of view does not take the focus. */
+function takesFocus(control: HTMLElement): boolean {
+  control.focus();
+  return document.activeElement === control;
 }
 
 /**
@@ -33,7 +59,7 @@ function isTopModal(root: HTMLElement): boolean {
  */
 export function useModalFocus(
   ref: RefObject<HTMLElement | null>,
-  { onEscape, fallback, enabled = true }: Options = {},
+  { onEscape, fallback = false, enabled = true }: Options = {},
 ): void {
   const [before] = useState(() =>
     document.activeElement instanceof HTMLElement ? document.activeElement : null,
@@ -42,6 +68,7 @@ export function useModalFocus(
   useEffect(() => {
     const root = ref.current;
     if (!enabled || root === null) return;
+    origins.set(root, before);
     if (isTopModal(root) && !root.contains(document.activeElement))
       (focusables(root)[0] ?? root).focus();
 
@@ -81,8 +108,8 @@ export function useModalFocus(
     return () => {
       document.removeEventListener("focusin", keepIn);
       document.removeEventListener("keydown", onKey);
-      if (before?.isConnected === true && before !== document.body) before.focus();
-      else if (fallback !== undefined) document.querySelector<HTMLElement>(fallback)?.focus();
+      if (giveBack(before)) return;
+      if (fallback) [...document.querySelectorAll<HTMLElement>(NEXT_CONTROL)].some(takesFocus);
     };
   }, [enabled]);
 }

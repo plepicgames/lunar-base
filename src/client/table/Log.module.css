@@ -4,6 +4,7 @@
   padding: var(--spacing-3);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--space-900) 80%, transparent);
+  overflow-wrap: anywhere;
   overflow-y: auto;
 }
 .heading {
@@ -34,17 +35,53 @@
   cursor: pointer;
   font: inherit;
 }
+/* A finger gets 44 px of its own: the line is as high as the name, so the
+   names of two lines never share room. */
+@media (pointer: coarse) {
+  .cardLink {
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+  }
+
+  .list li:has(> .cardLink) {
+    margin-bottom: 0;
+  }
+}
+.backdrop {
+  background: rgb(0 0 0 / 65%);
+}
 .dialog {
-  position: fixed;
-  z-index: 20;
-  inset: 10% 15%;
-  overflow: auto;
+  width: 70vw;
+  height: 80vh;
+  align-items: flex-start;
   padding: var(--spacing-4);
   border: 2px solid var(--action);
   border-radius: var(--radius-sm);
   background: var(--space-900);
   color: var(--paper);
-  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 65%);
+  overflow-wrap: anywhere;
+}
+:is([data-viewport="compact"], [data-viewport="short"]) .dialog {
+  width: auto;
+  height: auto;
+  gap: var(--spacing-3);
+}
+:is([data-viewport="compact"], [data-viewport="short"]) .dialog h2 {
+  margin: 0;
+}
+/* The lowest phones on their side: Close beside the title, so a card is whole. */
+@media (max-height: 400px) {
+  [data-viewport="short"] .dialog {
+    display: grid;
+    padding-block: var(--spacing-2);
+    grid-template: auto minmax(0, 1fr) / 1fr auto;
+    align-items: center;
+  }
+
+  [data-viewport="short"] .dialog .cards {
+    align-self: stretch;
+    grid-area: 2 / 1 / auto / -1;
+  }
 }
 .cards {
   display: flex;

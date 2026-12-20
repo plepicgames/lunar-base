@@ -36,8 +36,10 @@ for (const kickstarter of [false, true]) {
           [...root.querySelectorAll<HTMLButtonElement>("button")].find(
             (button) => button.textContent.trim() === text && !button.disabled,
           );
+        // A card that answers nothing is a button too, and a click on it does nothing.
+        const pressable = "button:not([data-zoom-card]), button[data-decision-option]";
         const enabled = (root: ParentNode | null) =>
-          [...(root?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
+          [...(root?.querySelectorAll<HTMLButtonElement>(pressable) ?? [])].find(
             (button) => !button.disabled,
           );
         const dialog = document.querySelector('[role="dialog"]');

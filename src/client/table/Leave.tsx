@@ -1,5 +1,7 @@
 import { useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import dialogs from "../styles/dialog.module.css";
 import styles from "./Leave.module.css";
 
 interface LeaveDialogProps {
@@ -13,16 +15,16 @@ function LeaveDialog({ onStay, onLeave }: LeaveDialogProps) {
   // Stay is first in the document: it gets the focus, so Enter does not leave.
   useModalFocus(ref, { onEscape: onStay });
   return (
-    <div className={styles.backdrop}>
+    <div className={`${dialogs.backdrop} ${styles.backdrop}`}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={styles.dialog}
+        className={`${dialogs.dialog} ${styles.dialog}`}
       >
         <h2 id={titleId}>Leave game?</h2>
-        <p>
+        <p className={dialogs.scroll}>
           You cannot come back to this game. If other people are still playing, a non-human player
           takes your seat and plays it to the end.
         </p>
@@ -39,45 +41,43 @@ function LeaveDialog({ onStay, onLeave }: LeaveDialogProps) {
   );
 }
 
-interface LeaveProps {
+interface LeaveOptions {
   /** Called after the player confirmed: once, unless the connection dropped since. */
   readonly onLeave: () => void;
-  /** The picture table: a wide window has the button in the footer band, off the table. */
-  readonly below: boolean;
   /** The connection is down, so a `game.leave` sent on it may be lost. */
   readonly interrupted: boolean;
 }
 
-/** The way out of a running game for a seated player: a button and one confirmation. */
-export function Leave({ onLeave, below, interrupted }: LeaveProps) {
+interface Leave {
+  /** Opens the confirmation. */
+  readonly ask: () => void;
+  /** The table stays until lobby.state answers; a second game.leave would be refused. */
+  readonly sent: boolean;
+  /** The confirmation while it is open. */
+  readonly dialog: ReactNode;
+}
+
+/** The way out of a running game for a seated player: one confirmation. */
+export function useLeave({ onLeave, interrupted }: LeaveOptions): Leave {
   const [open, setOpen] = useState(false);
-  // The table stays until lobby.state answers; a second game.leave would be refused.
   const [sent, setSent] = useState(false);
   if (sent && interrupted) setSent(false);
-  return (
-    <>
-      <button
-        type="button"
-        className={`${styles.leaveButton} ${below ? styles.below : ""}`}
-        disabled={sent}
-        onClick={() => {
-          setOpen(true);
+  return {
+    ask: () => {
+      setOpen(true);
+    },
+    sent,
+    dialog: open && (
+      <LeaveDialog
+        onStay={() => {
+          setOpen(false);
         }}
-      >
-        Leave game
-      </button>
-      {open && (
-        <LeaveDialog
-          onStay={() => {
-            setOpen(false);
-          }}
-          onLeave={() => {
-            setOpen(false);
-            setSent(true);
-            onLeave();
-          }}
-        />
-      )}
-    </>
-  );
+        onLeave={() => {
+          setOpen(false);
+          setSent(true);
+          onLeave();
+        }}
+      />
+    ),
+  };
 }

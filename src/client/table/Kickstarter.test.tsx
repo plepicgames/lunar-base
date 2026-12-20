@@ -1,13 +1,14 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { player, view } from "../testing/view-fixture.ts";
+import { ZoomHost } from "../cards/ZoomHost.tsx";
 import { PictureTable } from "./PictureTable.tsx";
 
 afterEach(cleanup);
 
 function mount(gameView: ReturnType<typeof view>) {
   const onDecide = vi.fn();
-  render(<PictureTable view={gameView} log={[]} onDecide={onDecide} />);
+  render(<PictureTable view={gameView} log={[]} onDecide={onDecide} />, { wrapper: ZoomHost });
   return onDecide;
 }
 

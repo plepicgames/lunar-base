@@ -20,6 +20,12 @@
   text-underline-offset: 0.2em;
 }
 
+@media (pointer: coarse) {
+  .link {
+    min-height: var(--tap-min);
+  }
+}
+
 .link:hover {
   color: var(--action);
 }

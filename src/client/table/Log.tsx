@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
 import type { GameState } from "../connection.ts";
-import { Card } from "../cards/Card.tsx";
+import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { ZoomView } from "../cards/Zoom.tsx";
+import { useZoomView, type ZoomAction } from "../cards/ZoomHost.tsx";
+import dialogs from "../styles/dialog.module.css";
 import styles from "./Log.module.css";
 
 interface LogProps {
+  /** What makes the element around the log the panel of a tab. The dialogs stay outside it. */
+  readonly panel?: HTMLAttributes<HTMLDivElement>;
+  /** What the panel has above the log. */
+  readonly children?: ReactNode;
   readonly lines: readonly string[];
   /** The seat-projected events, in the same order as lines. */
   readonly events: readonly ViewEvent[];
@@ -71,9 +77,6 @@ function Sentence({
   return <>{parts}</>;
 }
 
-const RETURN_TO =
-  'section[aria-label="Your decision"] button, section[aria-label="Your hand"] button';
-
 /** Another player's hand, seen through a private look. A modal dialog. */
 function HandDialog({
   name,
@@ -85,53 +88,50 @@ function HandDialog({
   readonly onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useModalFocus(ref, { onEscape: onClose, fallback: RETURN_TO });
+  useModalFocus(ref, { onEscape: onClose, fallback: true });
   return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${name}'s hand`}
-      tabIndex={-1}
-      className={styles.dialog}
-    >
-      <h2>{name}'s hand</h2>
-      <div className={styles.cards}>
-        {cards.map((card) => (
-          <Card key={card.instance} cardId={card.cardId} width={110} />
-        ))}
+    <div className={`${dialogs.backdrop} ${styles.backdrop}`}>
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${name}'s hand`}
+        tabIndex={-1}
+        className={`${dialogs.dialog} ${styles.dialog}`}
+      >
+        <h2>{name}'s hand</h2>
+        <div className={`${dialogs.scroll} ${styles.cards}`}>
+          {cards.map((card) => (
+            <ZoomCard key={card.instance} cardId={card.cardId} width={110} />
+          ))}
+        </div>
+        <button type="button" autoFocus className={dialogs.close} onClick={onClose}>
+          Close
+        </button>
       </div>
-      <button type="button" onClick={onClose}>
-        Close
-      </button>
     </div>
   );
 }
 
 /**
- * A card in the zoom view with a Close button: one named in a log line, or a
- * Station's other side. A modal dialog.
+ * Asks the host for a card with a Close button while it is mounted: one named
+ * in a log line, one of a Base, or a Station's other side.
  */
 export function ZoomDialog({
   cardId,
+  action,
   onClose,
 }: {
   readonly cardId: string;
+  readonly action?: ZoomAction;
   readonly onClose: () => void;
 }) {
-  return (
-    <div className={styles.dialog}>
-      <ZoomView cardId={cardId} focusOnOpen modal returnTo={RETURN_TO} onEscape={onClose}>
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
-      </ZoomView>
-    </div>
-  );
+  useZoomView({ cardId, by: "press", action }, onClose);
+  return null;
 }
 
 /** The visible, seat-projected event history. */
-export function Log({ lines, events, players = [] }: LogProps) {
+export function Log({ panel, children, lines, events, players = [] }: LogProps) {
   const region = useRef<HTMLElement>(null);
   const pinned = useRef(true);
   const seenCount = useRef(events.length);
@@ -148,6 +148,19 @@ export function Log({ lines, events, players = [] }: LogProps) {
     if (pinned.current && region.current) region.current.scrollTop = region.current.scrollHeight;
   }, [lines.length]);
 
+  // A log that is not drawn cannot scroll: it catches up when it gets its height.
+  useEffect(() => {
+    const element = region.current;
+    if (element === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
   useEffect(() => {
     for (const event of events.slice(seenCount.current)) {
       if (event.type === "hand_seen" && "cards" in event) setLook(event);
@@ -162,31 +175,34 @@ export function Log({ lines, events, players = [] }: LogProps) {
         `Player ${String(look.opponent + 1)}`);
   return (
     <>
-      <section
-        ref={region}
-        aria-label="Log"
-        aria-live="polite"
-        className={styles.log}
-        onScroll={(event) => {
-          const node = event.currentTarget;
-          pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight <= 24;
-        }}
-      >
-        <h3 className={styles.heading}>Log</h3>
-        <ul className={styles.list}>
-          {lines.map((line, index) => {
-            const event = index < events.length ? events[index] : undefined;
-            return (
-              <li key={index}>
-                {event?.type === "turn_started" && (
-                  <div className={styles.turn}>Turn {event.turn}</div>
-                )}
-                <Sentence text={line} event={event} onZoom={setZoom} />
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <div {...panel}>
+        {children}
+        <section
+          ref={region}
+          aria-label="Log"
+          aria-live="polite"
+          className={styles.log}
+          onScroll={(event) => {
+            const node = event.currentTarget;
+            pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight <= 24;
+          }}
+        >
+          <h3 className={styles.heading}>Log</h3>
+          <ul className={styles.list}>
+            {lines.map((line, index) => {
+              const event = index < events.length ? events[index] : undefined;
+              return (
+                <li key={index}>
+                  {event?.type === "turn_started" && (
+                    <div className={styles.turn}>Turn {event.turn}</div>
+                  )}
+                  <Sentence text={line} event={event} onZoom={setZoom} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
       {look === null ? null : (
         <HandDialog
           name={name}
