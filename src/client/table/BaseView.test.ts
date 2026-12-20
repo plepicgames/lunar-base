@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import source from "../../../docs/design/cards.json" with { type: "json" };
 import { player, view } from "../testing/view-fixture.ts";
+import { ZoomHost } from "../cards/ZoomHost.tsx";
 import { PictureTable } from "./PictureTable.tsx";
 
 afterEach(cleanup);
@@ -46,6 +47,7 @@ function mountStations(ann: Partial<Station>, bea: Partial<Station> = {}) {
       log: [],
       onDecide,
     }),
+    { wrapper: ZoomHost },
   );
   return onDecide;
 }

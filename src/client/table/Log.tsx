@@ -4,7 +4,7 @@ import { cardName } from "../cards.ts";
 import type { GameState } from "../connection.ts";
 import { Card } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { ZoomView } from "../cards/Zoom.tsx";
+import { useZoomView } from "../cards/ZoomHost.tsx";
 import styles from "./Log.module.css";
 
 interface LogProps {
@@ -109,8 +109,8 @@ function HandDialog({
 }
 
 /**
- * A card in the zoom view with a Close button: one named in a log line, or a
- * Station's other side. A modal dialog.
+ * Asks the host for a card with a Close button while it is mounted: one named
+ * in a log line, or a Station's other side.
  */
 export function ZoomDialog({
   cardId,
@@ -119,15 +119,8 @@ export function ZoomDialog({
   readonly cardId: string;
   readonly onClose: () => void;
 }) {
-  return (
-    <div className={styles.dialog}>
-      <ZoomView cardId={cardId} focusOnOpen modal returnTo={RETURN_TO} onEscape={onClose}>
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
-      </ZoomView>
-    </div>
-  );
+  useZoomView({ cardId, by: "press", returnTo: RETURN_TO }, onClose);
+  return null;
 }
 
 /** The visible, seat-projected event history. */

@@ -326,7 +326,6 @@ export function BaseView({
           ))}
         </div>
       </div>
-      {/* Beside the viewport: the scaled stage would hold a fixed dialog in its own box. */}
       {looking && other !== null && (
         <ZoomDialog
           cardId={other}

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { Card } from "./Card.tsx";
 import { ZoomCard } from "./Zoom.tsx";
+import { ZoomHost } from "./ZoomHost.tsx";
 
 afterEach(() => {
   cleanup();
@@ -40,7 +41,7 @@ describe("Card", () => {
 
 describe("ZoomCard", () => {
   function open() {
-    render(createElement(ZoomCard, { cardId: "mod-depot", width: 110 }));
+    render(createElement(ZoomCard, { cardId: "mod-depot", width: 110 }), { wrapper: ZoomHost });
     return screen.getByRole("button", { name: "Depot" });
   }
 

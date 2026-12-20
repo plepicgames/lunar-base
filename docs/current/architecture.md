@@ -1691,8 +1691,8 @@ The glow on hover applies only where the device hovers (`@media (hover: hover)`)
 
 | Tokens | Use |
 | --- | --- |
-| `--layer-table`, `--layer-controls`, `--layer-dialogs`, `--layer-zoom`, `--layer-notices` | What is drawn over what, lowest first. The hand and the notices use them; the other components still write their own `z-index` |
-| `--tap-min` (44 px) | The shortest side of a control that a finger presses. No component uses it yet |
+| `--layer-table`, `--layer-controls`, `--layer-dialogs`, `--layer-zoom`, `--layer-notices` | What is drawn over what, lowest first. The hand, the zoom view and the notices use them; the other components still write their own `z-index` |
+| `--tap-min` (44 px) | The shortest side of a control that a finger presses. Close of the zoom view uses it |
 | `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left` | What the notch, the rounded corners and the home bar take of each edge; 0 in a window without them |
 
 The Shell uses the hero nebula and logo for Name, Lobby and Waiting; the
@@ -1708,8 +1708,26 @@ Beside the wordmark the footer holds the links "Report a problem" and
 | --- | --- |
 | `Card` (`src/client/cards/Card.tsx`) | Draws a catalogue id, or `back-deck`, at a pixel width with 0 to 3 quarter turns, from `/cards/w240/<id>.webp`. The card's name is the alternative text; the Deck back is "Deck back". Height is twice the width |
 | Corners | CSS rounds them: `--card-radius-ratio` (0.06) times the width. Measured once from the cutline: 3.0 mm on 50 mm |
-| `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. Hover for 500 ms with a mouse or pen, a touch held for 500 ms, or the space bar opens a dialog with the `w591` image, the name and the printed rules, defence and footer text from `cards.json` as real text. Escape closes it and returns focus to the card; moving away or ending the press closes it |
+| `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. Hover for 500 ms with a mouse or pen, a touch held for 500 ms, or the space bar asks the host for the zoom view. Escape closes it and returns focus to the card; moving away or ending the press closes it |
+| `ZoomHost` (`src/client/cards/ZoomHost.tsx`) | Mounted once, by `Table`, around the table and its dialogs. It draws the one zoom view: a dialog with the `w591` image, the name and the printed rules, defence and footer text from `cards.json` as real text. See [The zoom view](#the-zoom-view) |
 | Data | The client imports `cards.json` for names and texts only (`src/client/cards.ts`) |
+
+#### The zoom view
+
+`ZoomCard`, a card named in the log and the button for a Station's other side
+ask the host with `useZoomView`; none of them draws the view.
+
+| Point | Rule |
+| --- | --- |
+| Place | A portal puts the view into the `body`, on `--layer-zoom`. The overflow, `transform` and `z-index` of a pane cannot clip, scale or cover it, and it lies over Help, Leave game and every dialog |
+| Focus | A modal view has the focus from the moment it is drawn, so no key goes to the table behind it |
+| One at a time | A new request takes the view over and its former owner is told. A hover never takes it from a view opened by the keyboard or a press |
+| Opened by a hover or a held touch | Not modal and takes no pointer, so that it cannot end the hover it follows |
+| Opened by the space bar | Modal, closed by Escape |
+| Opened by a press (the log, a Station's other side) | Modal, the table is dimmed, and a Close button of 44 px. Text that does not fit scrolls beside the card and Close stays |
+| Escape | The host hears it before every other listener and keeps it: one press closes the view, and not the dialog under it or a step of a Build |
+| Size | The whole card is always inside the window and the safe area. In `medium`, `short` and `wide` the card lies beside its text, as large as the height allows with 12rem left for the text. In `compact` it lies above the text, which takes what it needs up to 45% of the view |
+| Full width | Except in `wide`, a press on the image of a view opened by a press shows the card as wide as the view, at most 591 px, and scrolls it; another press shows the whole card again |
 
 ### Screens
 
@@ -2064,7 +2082,7 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
 - `src/client/viewport.ts` names the class of the window, `compact`, `short`,
   `medium` or `wide`
   ([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)),
-  and holds the limits of the classes. No component reads it yet.
+  and holds the limits of the classes. The zoom view reads it.
 - Designed for a desktop window of 1280 x 720 or larger and usable down to
   1024 wide. The picture table uses the whole width of a wider window. No
   phone layout.
@@ -2135,7 +2153,7 @@ desktop are opened with touch, a device scale and a mobile user agent.
 | F3 | The decision bar shows its lead and its first button whole |
 | F4 | The hand is drawn whole, nothing lies over it and its cards are at least 24 px apart |
 | F5 | By touch only: a tap opens the zoom view, and the view of a held card stays when the finger lifts |
-| F6 | The zoom view has the whole card and its name in the window, with room for the text |
+| F6 | The zoom view of a hand card has the whole card and its name in the window, with room for the text |
 | F7 | The zoom view opened from the log has its Close button in the window |
 | F10 | By touch only: after a tap no card of the hand stays raised, and keyboard focus still raises one; the table takes no double-tap zoom and no pull to reload |
 | F11 | By touch only, on the table, the plain table and the lobby: a button is at least 44x44 px, any other control 44 px one way and 24 px the other |
@@ -2148,13 +2166,18 @@ desktop are opened with touch, a device scale and a mobile user agent.
   the suite until its entry is deleted.
 - The mark is set after the table is drawn and measured. A harness that breaks
   before that fails its test; it is not taken for the expected failure.
+- `e2e/mobile-zoom.spec.ts` measures the zoom view at the same viewports on a
+  page of a few components (`e2e/zoom-harness.ts`, shared with
+  `e2e/zoom.spec.ts`): the card with the most text, a card in a pane that clips
+  and scales it, Help under the view, the safe area, and the card at full width.
 - Chromium's emulation is not a phone. It has no browser bars, so F12 also
   reads the rules the browser keeps; it takes the insets of the safe area from
   the test. The bars, a real notch and Safari are checked by hand.
 
 On 2026-12-20 the browser step took 64 s before the audit and 118 s with it,
-187 tests with one worker. The budget of 180 s leaves room for the mobile
-rows that follow.
+187 tests with one worker. With the zoom view at seven viewports it takes about
+130 s, 228 tests. The budget of 180 s leaves room for the mobile rows that
+follow.
 
 ### The check commands
 

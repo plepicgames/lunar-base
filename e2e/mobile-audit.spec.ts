@@ -19,7 +19,7 @@ import {
   tableView,
 } from "./mobile/table.ts";
 
-// F1 to F11 are the findings of docs/working/mobile/plan.md, M3 to M11 its rows.
+// F1 to F12 are the findings of docs/working/mobile/plan.md, M4 to M11 the rows still to come.
 
 const PHONES = ["360x640", "375x667", "390x844", "412x915"];
 const ON_ITS_SIDE = "844x390";
@@ -36,8 +36,6 @@ const OPEN: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   F3: { ...at(PHONES, "M8"), [ON_ITS_SIDE]: "M11" },
   F4: { ...at(PHONES, "M6"), [ON_ITS_SIDE]: "M11" },
   F5: at([...PHONES, ON_ITS_SIDE, TABLET], "M4"),
-  F6: at(PHONES, "M3"),
-  F7: at(PHONES, "M3"),
   F11: { ...at(PHONES, "M10"), ...at([ON_ITS_SIDE, TABLET], "M11") },
   "F11 plain table": at([...PHONES, ON_ITS_SIDE, TABLET], "M10"),
   "F11 lobby": at([...PHONES, ON_ITS_SIDE, TABLET], "M10"),
@@ -141,7 +139,6 @@ for (const device of DEVICES) {
       await expect(zoomView(page)).toBeAttached();
       const image = await boxOf(zoomView(page).locator("img"));
       const name = await boxOf(zoomView(page).getByRole("heading"));
-      expectFailureWhileOpen("F6", device);
       expect(outsideWindow(page, { image, name })).toEqual([]);
       expect(name.right - name.left, "room for the text").toBeGreaterThan(150);
     });
@@ -156,7 +153,6 @@ for (const device of DEVICES) {
         .first()
         .dispatchEvent("click");
       const close = await boxOf(zoomView(page).getByRole("button", { name: "Close" }));
-      expectFailureWhileOpen("F7", device);
       expect(outsideWindow(page, { close })).toEqual([]);
     });
 

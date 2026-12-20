@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import type { GameState } from "../connection.ts";
+import { ZoomHost } from "../cards/ZoomHost.tsx";
 import { Log } from "./Log.tsx";
 import { player } from "../testing/view-fixture.ts";
 type ViewEvent = GameState["events"][number];
@@ -94,7 +95,9 @@ test("public look adds a sentence without opening a dialog", () => {
 });
 
 test("a named card in a sentence opens the zoom view", () => {
-  render(<Log lines={[seen.text]} events={[seen]} players={[player(0), player(1)]} />);
+  render(<Log lines={[seen.text]} events={[seen]} players={[player(0), player(1)]} />, {
+    wrapper: ZoomHost,
+  });
   fireEvent.click(
     within(screen.getByRole("region", { name: "Log" })).getByRole("button", { name: "Depot" }),
   );

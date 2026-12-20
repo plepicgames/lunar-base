@@ -1,92 +1,13 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import react from "@vitejs/plugin-react";
-import { build } from "vite";
 import { expect, test } from "./fixtures.ts";
-
-// No screen shows a card yet (T051), so the spec builds a one-card page from
-// the real components into the ignored .cache and serves it under /__harness/.
-// The build copies `assets/`, so the card images sit beside the page.
-const root = join(import.meta.dirname, "..");
-const harness = join(root, ".cache", "zoom-harness");
-const out = join(harness, "out");
-const BASE = "/__harness/";
-const TYPES: Record<string, string> = {
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".css": "text/css",
-  ".woff2": "font/woff2",
-  ".webp": "image/webp",
-};
-
-const PAGE = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8" /><title>Zoom harness</title></head>
-<body><div id="root"></div><script type="module" src="./main.tsx"></script></body></html>
-`;
-
-const ENTRY = `import { createElement } from "react";
-import { createRoot } from "react-dom/client";
-import ${JSON.stringify(join(root, "src/client/styles/global.css"))};
-import { ZoomCard } from ${JSON.stringify(join(root, "src/client/cards/Zoom.tsx"))};
-import { Hand } from ${JSON.stringify(join(root, "src/client/table/Hand.tsx"))};
-
-const centre = {
-  display: "grid",
-  placeItems: "center",
-  minHeight: "100vh",
-};
-const root = createRoot(document.getElementById("root"));
-if (location.search === "?hand") {
-  // The hand sits at the bottom of a window-high shell that must not scroll.
-  const cards = Array.from({ length: 12 }, (_, index) => ({ instance: "h-" + index, cardId: "mod-depot" }));
-  const shell = {
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "flex-end",
-    height: "100vh",
-    overflow: "hidden",
-  };
-  root.render(
-    createElement(
-      "main",
-      { id: "shell", style: shell },
-      createElement("p", { id: "counters" }, "Opponent counters"),
-      createElement(Hand, { cards, actions: new Map() }),
-    ),
-  );
-} else {
-  root.render(
-    createElement("main", { style: centre }, createElement(ZoomCard, { cardId: "mod-depot", width: 110 })),
-  );
-}
-`;
+import { buildZoomHarness, openZoomHarness } from "./zoom-harness.ts";
 
 test.beforeAll(async () => {
   test.setTimeout(60_000);
-  await rm(harness, { recursive: true, force: true });
-  await mkdir(harness, { recursive: true });
-  await writeFile(join(harness, "index.html"), PAGE);
-  await writeFile(join(harness, "main.tsx"), ENTRY);
-  await build({
-    configFile: false,
-    root: harness,
-    base: BASE,
-    logLevel: "silent",
-    publicDir: join(root, "assets"),
-    plugins: [react()],
-    build: { outDir: out, emptyOutDir: true },
-  });
+  await buildZoomHarness();
 });
 
 test("a card without an instance keeps its unlit hover state", async ({ page }) => {
-  await page.route(`**${BASE}**`, async (route) => {
-    const { pathname } = new URL(route.request().url());
-    const file = pathname.slice(BASE.length) || "index.html";
-    const path = join(out, file);
-    const type = TYPES[path.slice(path.lastIndexOf("."))] ?? "application/octet-stream";
-    await route.fulfill({ body: await readFile(path), contentType: type });
-  });
-  await page.goto(`${BASE}index.html`);
+  await openZoomHarness(page);
   const card = page.getByRole("button", { name: "Depot" });
   await expect(card).toBeVisible();
   expect(await card.getAttribute("data-card")).toBeNull();
@@ -98,14 +19,7 @@ test("the zoom of a centred card stays open while the pointer rests and moves wi
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.route(`**${BASE}**`, async (route) => {
-    const { pathname } = new URL(route.request().url());
-    const file = pathname.slice(BASE.length) || "index.html";
-    const path = join(out, file);
-    const type = TYPES[path.slice(path.lastIndexOf("."))] ?? "application/octet-stream";
-    await route.fulfill({ body: await readFile(path), contentType: type });
-  });
-  await page.goto(`${BASE}index.html`);
+  await openZoomHarness(page);
 
   const card = page
     .getByRole("button")
@@ -159,14 +73,7 @@ test("the zoom of a card in the raised hand is centred, readable and leaves the 
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.route(`**${BASE}**`, async (route) => {
-    const { pathname } = new URL(route.request().url());
-    const file = pathname.slice(BASE.length) || "index.html";
-    const path = join(out, file);
-    const type = TYPES[path.slice(path.lastIndexOf("."))] ?? "application/octet-stream";
-    await route.fulfill({ body: await readFile(path), contentType: type });
-  });
-  await page.goto(`${BASE}index.html?hand`);
+  await openZoomHarness(page, "?hand");
 
   const cards = page.getByRole("region", { name: "Your hand" }).getByRole("button");
   await expect(cards).toHaveCount(12);
@@ -197,4 +104,18 @@ test("the zoom of a card in the raised hand is centred, readable and leaves the 
   expect(scroll).toBe(0);
   const after = await counters.boundingBox();
   expect(after).toEqual(before);
+});
+
+test("the zoom has the focus from the moment it is drawn", async ({ page }) => {
+  await openZoomHarness(page);
+  await page.getByRole("button", { name: "Depot" }).focus();
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      const view = document.querySelector('[role="dialog"]');
+      if (view === null) return;
+      document.body.dataset["focusedAtOnce"] ??= String(view.contains(document.activeElement));
+    }).observe(document.body, { childList: true });
+  });
+  await page.keyboard.press("Space");
+  await expect(page.locator("body")).toHaveAttribute("data-focused-at-once", "true");
 });

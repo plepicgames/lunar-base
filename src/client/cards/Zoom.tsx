@@ -1,75 +1,16 @@
-// The zoom view: hover for half a second, a long press, or the space bar on a
-// focused card opens the w591 image with the card's name and rules text as
-// real text beside it. Escape or moving away closes it (architecture,
-// Behaviour).
+// What opens a card's zoom view: hover for half a second, a long press, or the
+// space bar on the focused card. Escape or moving away closes it (architecture,
+// Behaviour). The view itself is the host's.
 
-import { useEffect, useId, useRef, useState } from "react";
-import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
-import { assetUrl } from "../base.ts";
-import { cardTexts } from "../cards.ts";
-import { Card, DECK_BACK, cardLabel } from "./Card.tsx";
+import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent, PointerEvent } from "react";
+import { Card } from "./Card.tsx";
 import type { CardProps } from "./Card.tsx";
-import { useModalFocus } from "./modal-focus.ts";
+import { useZoomView } from "./ZoomHost.tsx";
+import type { OpenedBy } from "./ZoomHost.tsx";
 import styles from "./Zoom.module.css";
 
 const DELAY_MS = 500;
-
-interface ZoomViewProps {
-  readonly cardId: string;
-  readonly onEscape: () => void;
-  readonly focusOnOpen: boolean;
-  /** Set when the view is a modal dialog of its own: focus is kept in it. */
-  readonly modal?: boolean;
-  /** A selector for where the focus goes on close when its origin is gone. */
-  readonly returnTo?: string;
-  /** Controls inside the dialog, after the card's text. */
-  readonly children?: ReactNode;
-}
-
-export function ZoomView({
-  cardId,
-  onEscape,
-  focusOnOpen,
-  modal = false,
-  returnTo,
-  children,
-}: ZoomViewProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  useModalFocus(ref, { enabled: modal, fallback: returnTo });
-  const titleId = useId();
-  const name = cardLabel(cardId);
-  useEffect(() => {
-    if (focusOnOpen) ref.current?.focus();
-  }, [focusOnOpen]);
-  return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-modal={modal ? true : undefined}
-      aria-labelledby={titleId}
-      tabIndex={-1}
-      className={styles.zoom}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onEscape();
-      }}
-    >
-      <img className={styles.image} src={assetUrl(`cards/w591/${cardId}.webp`)} alt="" />
-      <div className={styles.text}>
-        <h2 id={titleId} className={styles.name}>
-          {name}
-        </h2>
-        {cardId === DECK_BACK
-          ? null
-          : cardTexts(cardId).map((text) => (
-              <p key={text} className={styles.rules}>
-                {text}
-              </p>
-            ))}
-        {children}
-      </div>
-    </div>
-  );
-}
 
 export interface ZoomCardProps extends CardProps {
   /** Called when the card is pressed; the zoom view does not use it. */
@@ -93,7 +34,7 @@ export function ZoomCard({
   instance,
   ...card
 }: ZoomCardProps) {
-  const [open, setOpen] = useState<"hover" | "keyboard" | null>(null);
+  const [open, setOpen] = useState<OpenedBy | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
 
@@ -118,19 +59,7 @@ export function ZoomCard({
     [],
   );
 
-  // Escape also closes it when focus is on the card and not in the dialog.
-  useEffect(() => {
-    if (open === null) return;
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(null);
-      trigger.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  useZoomView({ cardId: card.cardId, by: open, origin: trigger }, close);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== " ") return;
@@ -170,17 +99,6 @@ export function ZoomCard({
       >
         <Card {...card} />
       </button>
-      {open === null ? null : (
-        <ZoomView
-          cardId={card.cardId}
-          focusOnOpen={open === "keyboard"}
-          modal={open === "keyboard"}
-          onEscape={() => {
-            close();
-            trigger.current?.focus();
-          }}
-        />
-      )}
     </span>
   );
 }

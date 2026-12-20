@@ -1,0 +1,115 @@
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Page } from "@playwright/test";
+import react from "@vitejs/plugin-react";
+import { build } from "vite";
+
+// Pages of a few real components around the zoom view, built into the ignored
+// .cache and served under /__harness/.
+// The build copies `assets/`, so the card images sit beside the page.
+const root = join(import.meta.dirname, "..");
+const harness = join(root, ".cache", "zoom-harness");
+const out = join(harness, "out");
+const BASE = "/__harness/";
+const TYPES: Record<string, string> = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".woff2": "font/woff2",
+  ".webp": "image/webp",
+};
+
+const PAGE = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><title>Zoom harness</title></head>
+<body><div id="root"></div><script type="module" src="./main.tsx"></script></body></html>
+`;
+
+const ENTRY = `import { createElement } from "react";
+import { createRoot } from "react-dom/client";
+import ${JSON.stringify(join(root, "src/client/styles/global.css"))};
+import { ZoomCard } from ${JSON.stringify(join(root, "src/client/cards/Zoom.tsx"))};
+import { ZoomHost } from ${JSON.stringify(join(root, "src/client/cards/ZoomHost.tsx"))};
+import { Hand } from ${JSON.stringify(join(root, "src/client/table/Hand.tsx"))};
+import { Help } from ${JSON.stringify(join(root, "src/client/table/Help.tsx"))};
+import { Log } from ${JSON.stringify(join(root, "src/client/table/Log.tsx"))};
+
+const centre = {
+  display: "grid",
+  placeItems: "center",
+  minHeight: "100vh",
+};
+const root = createRoot(document.getElementById("root"));
+const draw = (...children) => root.render(createElement(ZoomHost, null, ...children));
+if (location.search === "?hand") {
+  // The hand sits at the bottom of a window-high shell that must not scroll.
+  const cards = Array.from({ length: 12 }, (_, index) => ({ instance: "h-" + index, cardId: "mod-depot" }));
+  const shell = {
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "flex-end",
+    height: "100vh",
+    overflow: "hidden",
+  };
+  draw(
+    createElement(
+      "main",
+      { id: "shell", style: shell },
+      createElement("p", { id: "counters" }, "Opponent counters"),
+      createElement(Hand, { cards, actions: new Map() }),
+    ),
+  );
+} else if (location.search === "?panes") {
+  // A pane that clips, scales and stacks its card, and the card with the most text in a log.
+  const pane = {
+    position: "relative",
+    zIndex: 1,
+    width: 120,
+    height: 100,
+    overflow: "hidden",
+    transform: "scale(0.5)",
+  };
+  const event = {
+    type: "card_drafted",
+    seat: 0,
+    card: { instance: "c1", cardId: "ks-inf-blood-moon" },
+    text: "Ann drafted Blood Moon.",
+  };
+  draw(
+    createElement(ZoomCard, { cardId: "mod-depot", width: 60 }),
+    createElement("div", { id: "pane", style: pane }, createElement(ZoomCard, { cardId: "mod-depot", width: 110 })),
+    createElement(Log, { lines: [event.text], events: [event] }),
+    createElement(Help),
+  );
+} else {
+  draw(
+    createElement("main", { style: centre }, createElement(ZoomCard, { cardId: "mod-depot", width: 110 })),
+  );
+}
+`;
+
+export async function buildZoomHarness(): Promise<void> {
+  await rm(harness, { recursive: true, force: true });
+  await mkdir(harness, { recursive: true });
+  await writeFile(join(harness, "index.html"), PAGE);
+  await writeFile(join(harness, "main.tsx"), ENTRY);
+  await build({
+    configFile: false,
+    root: harness,
+    base: BASE,
+    logLevel: "silent",
+    publicDir: join(root, "assets"),
+    plugins: [react()],
+    build: { outDir: out, emptyOutDir: true },
+  });
+}
+
+export async function openZoomHarness(page: Page, query = ""): Promise<void> {
+  await page.route(`**${BASE}**`, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    const file = pathname.slice(BASE.length) || "index.html";
+    const path = join(out, file);
+    const type = TYPES[path.slice(path.lastIndexOf("."))] ?? "application/octet-stream";
+    await route.fulfill({ body: await readFile(path), contentType: type });
+  });
+  await page.goto(`${BASE}index.html${query}`);
+}

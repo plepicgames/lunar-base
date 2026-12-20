@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { GameState } from "../connection.ts";
+import { ZoomHost } from "../cards/ZoomHost.tsx";
 import { ResultDialog } from "../screens/Result.tsx";
 import { PictureTable } from "./PictureTable.tsx";
 import { PlainTable } from "./PlainTable.tsx";
@@ -28,7 +29,7 @@ export function Table({ game, onDecide, onLeave, interrupted = false }: TablePro
   const history = game.history ?? game.events;
   const ended = game.view.result !== null;
   return (
-    <>
+    <ZoomHost>
       <Chosen
         view={game.view}
         log={game.log}
@@ -71,6 +72,6 @@ export function Table({ game, onDecide, onLeave, interrupted = false }: TablePro
         )
       )}
       <Help />
-    </>
+    </ZoomHost>
   );
 }
