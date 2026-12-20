@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, FocusEvent } from "react";
+import type { FocusEvent } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { Card } from "../cards/Card.tsx";
 import { isPhone, useForFingers, useViewportClass } from "../viewport.ts";
@@ -39,13 +39,6 @@ interface BaseViewProps {
   /** Names the button that shows the side of the Station that is down, when the view carries it. */
   readonly lookLabel?: string;
 }
-
-/**
- * Does nothing: the viewport hears the click. Chromium gives a tap to the nearest element
- * that takes clicks, so without it a tap on a small Station goes to the button at its foot.
- * On the image and not on the box, which holds that button and so would not count.
- */
-const takesTaps = () => undefined;
 
 const FITTED = { zoom: null, pan: { x: 0, y: 0 } };
 
@@ -163,21 +156,18 @@ export function BaseView({
       element.removeEventListener("wheel", onWheel);
     };
   }, [fit, least, small]);
-  // The pane of an upright phone is too low for a fourth button in the lane, so it
-  // stays on the card there, and `--drawn` keeps it as large as a finger needs.
-  const lookInLane = fingers && windowClass !== "compact";
+  // For a finger it stands in the lane: on the card, its 44 px would cover a small Station.
   const lookButton = (className: string) =>
     small || lookLabel === undefined || other === null ? null : (
       <button
         type="button"
         className={className}
         aria-label={lookLabel}
-        style={{ "--drawn": scale } as CSSProperties}
         onClick={() => {
           setLooking(true);
         }}
       >
-        <span>Other side</span>
+        Other side
       </button>
     );
   return (
@@ -214,7 +204,7 @@ export function BaseView({
           >
             Fit
           </button>
-          {lookInLane && lookButton(styles.lookInLane)}
+          {fingers && lookButton(styles.lookInLane)}
         </div>
       )}
       <div
@@ -285,7 +275,7 @@ export function BaseView({
                   height: box.height,
                 }}
               >
-                <span className={styles.center} onClick={small ? undefined : takesTaps}>
+                <span className={styles.center}>
                   <Card cardId={card.cardId} width={CELL} turns={(card as Placement).q} />
                 </span>
                 {!small && targets?.has(card.instance) && (
@@ -299,7 +289,7 @@ export function BaseView({
                     }}
                   />
                 )}
-                {!lookInLane && card.instance === station.instance && lookButton(styles.look)}
+                {!fingers && card.instance === station.instance && lookButton(styles.look)}
               </div>
             );
           })}

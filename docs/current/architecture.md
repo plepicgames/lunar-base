@@ -2029,11 +2029,11 @@ scrolls; a pane scrolls inside.
   image of their card, whose name each button has, so the three of a Station
   are two rows.
 - The Base's +, - and Fit stand in a lane at its right and cover no card and no
-  place. The Base is fitted with 8 px around it, not 18 px. In `short` the button
-  for the other side of the Station stands in that lane too; in `compact` the
-  lane is too low for it, so it is the foot of the card: 44 px high and as wide as
-  the card, never under 44 px however small the Base is drawn. The rest of the card
-  opens the Station itself.
+  place. The Base is fitted with 8 px around it, not 18 px. The button for the
+  other side of the Station stands in that lane too, so a tap anywhere on the
+  Station opens the Station, however small the Base is drawn. In a pane under
+  188 px high, such as another player's Base at 360x640, the four buttons stand
+  two by two.
 - The tab bar is a `tablist` and one stop of the Tab key; the arrow keys, Home
   and End move in it and show the pane at once. As a rail it is announced as
   vertical, and the arrows up and down move in it as well.
@@ -2149,9 +2149,9 @@ does is in [Reading and pressing a card](#reading-and-pressing-a-card).
 
 A Station lies with one side up, and R2.4 lets its owner know the other. While
 the Terran Outpost side is up and the view carries `base.station.named`, the
-full-size view puts a button on the Station, named "Look at the other side of
-your Station", or "Look at the other side of Bea's Station" on another
-player's Base. It opens the zoom view of the named side as a modal dialog with
+full-size view has a button, on the Station or, for a finger, in the lane beside
+the Base. It is named "Look at the other side of your Station", or "Look at the
+other side of Bea's Station" on another player's Base. It opens the zoom view of the named side as a modal dialog with
 a Close button. The grid still draws the side that is up, and Orbs, colonists
 and achievements still count that side. There is no button when `named` is
 `null` (another player's never-Flipped Station), when the named side is up
@@ -2419,7 +2419,7 @@ tablet it takes 217 s, 358 tests. The game by taps adds about 17 s; with it and
 with the audit's shared table the step takes 229 s, 335 tests. Most tests spend
 their time on loading a page, so a spec that measures several states of one table
 loads it once and sends the next state over the socket. With the cells of the matrix it takes
-260 s, 333 tests. The budget was 180 s, and 230 s since Menu; it is 290 s since
+268 s, 334 tests. The budget was 180 s, and 230 s since Menu; it is 290 s since
 the game by taps, then the measured time and a quarter.
 
 ### The check commands

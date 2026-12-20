@@ -149,30 +149,6 @@
   outline: 3px solid var(--paper);
   outline-offset: 2px;
 }
-/* On an upright phone it is the foot of the card and never under 44 px, however
-   small the Base is drawn: the stage scales it and it scales itself back. What
-   is seen stays a label. */
-.view[data-fingers="phone"] .look {
-  bottom: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  width: max(var(--tap-min), calc(90px * var(--drawn)));
-  height: var(--tap-min);
-  padding: 0 0 4px;
-  border: 0;
-  background: none;
-  transform: translateX(-50%) scale(calc(1 / var(--drawn)));
-  transform-origin: bottom center;
-  line-height: 1.1;
-  white-space: normal;
-}
-.view[data-fingers="phone"] .look span {
-  padding: 0.125rem 0.25rem;
-  border: 1px solid var(--action);
-  border-radius: var(--radius-sm);
-  background: var(--space-900);
-}
 .controls {
   position: absolute;
   z-index: 1;
@@ -209,6 +185,20 @@
 .view[data-fingers="tablet"] .controls {
   width: calc(2 * var(--tap-min) + var(--spacing-1));
   flex-flow: row wrap;
+}
+/* Four buttons of 44 px with their gaps are 188 px high. A lower pane of a phone
+   has them two by two, as a tablet does. */
+.view[data-fingers="phone"] {
+  container-type: size;
+}
+@container (height < 188px) {
+  .view[data-fingers="phone"]:has(.lookInLane) .viewport {
+    right: calc(2 * var(--tap-min) + var(--spacing-1) + var(--spacing-2));
+  }
+  .view[data-fingers="phone"]:has(.lookInLane) .controls {
+    width: calc(2 * var(--tap-min) + var(--spacing-1));
+    flex-flow: row wrap;
+  }
 }
 .controls .lookInLane {
   width: var(--tap-min);

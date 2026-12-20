@@ -634,10 +634,30 @@ test.describe("the panes at 390x844", () => {
   });
 });
 
-test.describe("a wide Base at 360x640", () => {
+test.describe("the two sides of a Station at 360x640", () => {
   test.use(named("360x640").options);
 
-  test("its Station and the button for the other side can both be pressed", async ({ page }) => {
+  const pane = (page: Page) => page.getByRole("region", { name: "Base", exact: true });
+
+  /** Each side opens by a tap, the Station at its top, its middle and its foot. */
+  async function expectBothSidesOpen(page: Page, label: string): Promise<void> {
+    const look = pane(page).getByRole("button", { name: label });
+    await expectLargeEnoughToPress(look);
+    await look.tap();
+    const other = page.getByRole("dialog", { name: "Shackleton" });
+    await other.getByRole("button", { name: "Close" }).tap();
+    await expect(other).toHaveCount(0);
+
+    const card = await boxOf(pane(page).getByRole("img", { name: "Terran Outpost" }));
+    for (const y of [card.top + 1, (card.top + card.bottom) / 2, card.bottom - 1]) {
+      await page.touchscreen.tap((card.left + card.right) / 2, y);
+      const front = page.getByRole("dialog", { name: "Terran Outpost" });
+      await front.getByRole("button", { name: "Close" }).tap();
+      await expect(front).toHaveCount(0);
+    }
+  }
+
+  test("both open on a wide Base, fitted and at the smallest scale", async ({ page }) => {
     const state = tableView(2, { pending: null });
     const [ann, bea] = state.players;
     const modules = [-4, -3, -2, -1, 1, 2, 3].map((x) => ({
@@ -648,20 +668,36 @@ test.describe("a wide Base at 360x640", () => {
       q: 0 as const,
     }));
     await showTable(page, { ...state, players: [{ ...ann, base: { ...ann.base, modules } }, bea] });
-    const base = page.getByRole("region", { name: "Base", exact: true });
-    const scale = await base.getByTestId("base-viewport").getAttribute("data-scale");
-    expect(Number(scale), "a card is narrower than a finger").toBeLessThan(TAP_MIN_PX / 90);
+    const viewport = pane(page).getByTestId("base-viewport");
+    const scale = Number(await viewport.getAttribute("data-scale"));
+    expect(scale, "a card is narrower than a finger").toBeLessThan(TAP_MIN_PX / 90);
+    await expectBothSidesOpen(page, "Look at the other side of your Station");
 
-    const look = base.getByRole("button", { name: "Look at the other side of your Station" });
-    await expectLargeEnoughToPress(look);
-    await look.tap();
-    const other = page.getByRole("dialog", { name: "Shackleton" });
-    await other.getByRole("button", { name: "Close" }).tap();
-    await expect(other).toHaveCount(0);
+    for (let i = 0; i < 6; i++) await pane(page).getByRole("button", { name: "Zoom out" }).tap();
+    await expect(viewport).toHaveAttribute("data-scale", "0.15");
+    await expectBothSidesOpen(page, "Look at the other side of your Station");
+  });
 
-    const station = await boxOf(base.getByRole("img", { name: "Terran Outpost" }));
-    await page.touchscreen.tap((station.left + station.right) / 2, station.top + 10);
-    await expect(page.getByRole("dialog", { name: "Terran Outpost" })).toBeVisible();
+  test("both open on another player's Base, whose pane is lower", async ({ page }) => {
+    const state = tableView(2);
+    const [ann, bea] = state.players;
+    const station = { ...bea.base.station, named: "stn-shackleton", revealed: true };
+    await showTable(page, { ...state, players: [ann, { ...bea, base: { ...bea.base, station } }] });
+    await showPane(page, "Players");
+    await rail(page).getByRole("button", { name: "View Bea's Base" }).tap();
+
+    const boxes: Record<string, Box> = {
+      cards: await boxOf(pane(page).getByTestId("base-viewport")),
+    };
+    const names = ["Zoom in", "Zoom out", "Fit Base", "Look at the other side of Bea's Station"];
+    for (const name of names) {
+      const button = pane(page).getByRole("button", { name });
+      await expectLargeEnoughToPress(button);
+      boxes[name] = await boxOf(button);
+      expect(boxes[name].bottom, `${name} is whole`).toBeLessThanOrEqual(boxes.cards.bottom + 0.5);
+    }
+    expect(overlaps(boxes)).toEqual([]);
+    await expectBothSidesOpen(page, "Look at the other side of Bea's Station");
   });
 });
 
