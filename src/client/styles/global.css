@@ -10,10 +10,15 @@
 html {
   min-width: 320px;
   background: var(--space-900);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
+/* On a phone `100vh` is the height without the browser bars, so each rule as
+   tall as the window says `dvh` after it. */
 body {
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   color: var(--paper);
   font-family: "Outfit Variable", sans-serif;
@@ -29,11 +34,18 @@ button {
   cursor: pointer;
 }
 
-button:not(:disabled):not([data-zoom-card]):not([data-card]):not([data-offer-preview]):is(
-    :hover,
-    :focus-visible
-  ) {
+button:not(:disabled):not([data-zoom-card]):not([data-card]):not(
+    [data-offer-preview]
+  ):focus-visible {
   box-shadow: 0 0 0.75rem color-mix(in srgb, var(--action) 55%, transparent);
+}
+
+/* A touch leaves `:hover` on what it pressed, so only a device that hovers has
+   hover effects. */
+@media (hover: hover) {
+  button:not(:disabled):not([data-zoom-card]):not([data-card]):not([data-offer-preview]):hover {
+    box-shadow: 0 0 0.75rem color-mix(in srgb, var(--action) 55%, transparent);
+  }
 }
 
 button:disabled {
@@ -50,7 +62,9 @@ button:disabled {
 .shell {
   display: flex;
   min-height: 100vh;
+  min-height: 100dvh;
   flex-direction: column;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   background-color: var(--space-900);
   background-position: center top;
   background-size: cover;
@@ -66,7 +80,10 @@ button:disabled {
     url("/brand/hero-nebula.webp");
 }
 
+/* A double tap on the table presses twice and does not zoom the page. A pinch
+   still does. */
 .table {
+  touch-action: manipulation;
   background-image:
     linear-gradient(
       color-mix(in srgb, var(--space-900) 78%, transparent),
@@ -81,12 +98,19 @@ button:disabled {
  */
 .shell.table:has([data-layout="picture"]) {
   height: 100vh;
+  height: 100dvh;
   min-height: 0;
   overflow: hidden;
 }
 
 .shell.table:has([data-layout="picture"]) .main {
   min-height: 0;
+}
+
+/* A drag down on the Base does not pull the page to reload it. Only the root
+   passes this on to the window. */
+html:has([data-layout="picture"]) {
+  overscroll-behavior-y: none;
 }
 
 /* Three columns from 1024 px wide: the picture table is as wide as the window. */
@@ -161,7 +185,7 @@ button:disabled {
 .connectionBanner,
 .serverNotice {
   position: fixed;
-  z-index: 100;
+  z-index: var(--layer-notices);
   left: 50%;
   transform: translateX(-50%);
   max-width: min(90vw, 32rem);
@@ -173,13 +197,13 @@ button:disabled {
 }
 
 .connectionBanner {
-  top: var(--spacing-3);
+  top: max(var(--spacing-3), var(--safe-top));
 }
 
 .restartNotice {
   position: fixed;
-  z-index: 100;
-  top: var(--spacing-3);
+  z-index: var(--layer-notices);
+  top: max(var(--spacing-3), var(--safe-top));
   left: 50%;
   display: flex;
   width: min(90vw, 32rem);
@@ -207,5 +231,5 @@ button:disabled {
   font-weight: 700;
 }
 .serverNotice {
-  bottom: var(--spacing-3);
+  bottom: max(var(--spacing-3), var(--safe-bottom));
 }

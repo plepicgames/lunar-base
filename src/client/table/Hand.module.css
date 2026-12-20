@@ -21,8 +21,17 @@
   transition: top 120ms ease-out;
 }
 
-.slot:hover,
-.slot:focus-within {
-  z-index: 1;
+/* A tap leaves both hover and focus on the card, and would leave it raised.
+   Without a mouse only the focus of a keyboard raises it. */
+.slot:has(:focus-visible) {
+  z-index: var(--layer-table);
   top: calc(-1 * var(--spacing-6));
+}
+
+@media (hover: hover) {
+  .slot:hover,
+  .slot:focus-within {
+    z-index: var(--layer-table);
+    top: calc(-1 * var(--spacing-6));
+  }
 }

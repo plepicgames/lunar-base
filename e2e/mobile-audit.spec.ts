@@ -5,12 +5,14 @@ import { DEVICES, type Device } from "./mobile/devices.ts";
 import {
   TAP_MIN_PX,
   boxOf,
+  rulesAsTallAsVh,
   touchAndHold,
   outsideWindow,
   overlaps,
   firstReachablePoint,
   visibleRegions,
   waitForTwoFrames,
+  setSafeArea,
   showLobby,
   showTable,
   controlsTooSmallToPress,
@@ -158,7 +160,55 @@ for (const device of DEVICES) {
       expect(outsideWindow(page, { close })).toEqual([]);
     });
 
+    test("F12: the table is as tall as what can be seen", async ({ page }) => {
+      await showTable(page, tableView(4));
+      expect(await rulesAsTallAsVh(page)).toEqual([]);
+      const shell = await boxOf(page.locator(".shell"));
+      expect(shell).toMatchObject({ top: 0, bottom: device.options.viewport.height });
+      const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+      expect(tall, "the page does not scroll").toBe(device.options.viewport.height);
+    });
+
     if (!touch) return;
+
+    test("F12: the notch and the home bar cover nothing of the table", async ({ page }) => {
+      await showTable(page, tableView(4));
+      await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+        "content",
+        /viewport-fit=cover/,
+      );
+      await setSafeArea(page, { left: 21, top: 47, right: 13, bottom: 34 });
+      const { width, height } = device.options.viewport;
+      const main = await boxOf(page.getByRole("main"));
+      expect(main.left).toBeGreaterThanOrEqual(21);
+      expect(main.top).toBeGreaterThanOrEqual(47);
+      expect(main.right).toBeLessThanOrEqual(width - 13);
+      const footer = await boxOf(page.getByRole("contentinfo"));
+      expect(footer.bottom).toBeLessThanOrEqual(height - 34);
+    });
+
+    test("F10: a card of the hand does not stay raised after a tap", async ({ page }) => {
+      const point = await reachableHandCardPoint(page);
+      await page.addStyleTag({ content: "* { transition: none !important }" });
+      const tops = () =>
+        page
+          .getByRole("region", { name: "Your hand" })
+          .getByRole("listitem")
+          .evaluateAll((slots) => slots.map((slot) => slot.getBoundingClientRect().top));
+      const rest = await tops();
+      await page.touchscreen.tap(point.x, point.y);
+      await waitForTwoFrames(page);
+      expect(await tops()).toEqual(rest);
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      expect(Math.min(...(await tops())), "the keyboard raises it").toBeLessThan(rest[0]);
+    });
+
+    test("F10: a touch on the table neither zooms nor reloads the page", async ({ page }) => {
+      await showTable(page, tableView(4));
+      await expect(page.locator(".shell")).toHaveCSS("touch-action", "manipulation");
+      await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "none");
+    });
 
     test("F5: a tap on a card opens its zoom view", async ({ page }) => {
       const point = await reachableHandCardPoint(page);

@@ -1,6 +1,5 @@
 import { devices, type PlaywrightTestOptions } from "@playwright/test";
-
-export type ViewportClass = "compact" | "short" | "medium" | "wide";
+import type { ViewportClass } from "../../src/client/viewport.ts";
 
 export interface Device {
   readonly name: string;

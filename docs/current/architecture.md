@@ -1685,6 +1685,16 @@ separate licence (Q41). The card images already carry the brand lettering.
 radius scales. `global.css` loads Outfit locally and sets the page defaults.
 Paper body text has at least 4.5:1 contrast on each of the three space colours.
 Available plain controls glow on hover and keyboard focus; card buttons keep their legal or selected highlight, and disabled buttons are muted.
+The glow on hover applies only where the device hovers (`@media (hover: hover)`), because a touch leaves `:hover` on what it pressed.
+
+`tokens.css` also holds three sets of tokens for the window and for touch:
+
+| Tokens | Use |
+| --- | --- |
+| `--layer-table`, `--layer-controls`, `--layer-dialogs`, `--layer-zoom`, `--layer-notices` | What is drawn over what, lowest first. The hand and the notices use them; the other components still write their own `z-index` |
+| `--tap-min` (44 px) | The shortest side of a control that a finger presses. No component uses it yet |
+| `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left` | What the notch, the rounded corners and the home bar take of each edge; 0 in a window without them |
+
 The Shell uses the hero nebula and logo for Name, Lobby and Waiting; the
 table uses the darkened footer nebula. It credits Plepic with a 160 px
 wordmark on every screen. Name's contour panel is the model for later panels.
@@ -1804,7 +1814,8 @@ it, if that is still on the table. Every button is named by the engine's label.
 
 Your hand (`src/client/table/Hand.tsx`) is a fan: the cards share the
 width of the region, overlapping only as much as the hand needs, and the
-hovered or focused card rises. For D1, D4, D5 and D8 (kinds `agent`,
+hovered or focused card rises. Without a mouse only keyboard focus raises a
+card, so a tap does not leave it raised. For D1, D4, D5 and D8 (kinds `agent`,
 `draft`, `discard`, `resell`) an option's `card` is an instance id. The card
 with that instance, in your hand or the Supply, glows in the action colour
 and is a button whose accessible name is the option's label; pressing it
@@ -2045,6 +2056,15 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   carries a "Pick" tag ("✓ Picked" once chosen, "Placing" on the preview of a
   Build), a place is a dashed outline, and a chosen Station has a double
   border.
+- The page draws to the edges of the screen (`viewport-fit=cover`) and the
+  Shell keeps its content inside the safe area. The page and the picture table
+  are as tall as what can be seen (`100dvh`): on a phone `100vh` also counts
+  the part under the browser bars. A double tap on the table does not zoom the
+  page, a pinch does, and a drag down on the picture table does not reload it.
+- `src/client/viewport.ts` names the class of the window, `compact`, `short`,
+  `medium` or `wide`
+  ([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)),
+  and holds the limits of the classes. No component reads it yet.
 - Designed for a desktop window of 1280 x 720 or larger and usable down to
   1024 wide. The picture table uses the whole width of a wider window. No
   phone layout.
@@ -2096,7 +2116,7 @@ test, and no page can register a service worker.
 
 ### Mobile audit
 
-`e2e/mobile-audit.spec.ts` holds the findings F1 to F7 and F11 of the
+`e2e/mobile-audit.spec.ts` holds the findings F1 to F7 and F10 to F12 of the
 [mobile plan](../working/mobile/plan.md#findings) as measurements of boxes,
 not of pixels. `e2e/mobile/devices.ts` lists the viewports. All but the
 desktop are opened with touch, a device scale and a mobile user agent.
@@ -2117,7 +2137,9 @@ desktop are opened with touch, a device scale and a mobile user agent.
 | F5 | By touch only: a tap opens the zoom view, and the view of a held card stays when the finger lifts |
 | F6 | The zoom view has the whole card and its name in the window, with room for the text |
 | F7 | The zoom view opened from the log has its Close button in the window |
+| F10 | By touch only: after a tap no card of the hand stays raised, and keyboard focus still raises one; the table takes no double-tap zoom and no pull to reload |
 | F11 | By touch only, on the table, the plain table and the lobby: a button is at least 44x44 px, any other control 44 px one way and 24 px the other |
+| F12 | The table is as tall as the window and no rule in use is `100vh` tall; by touch only, the table and the footer lie inside the safe area |
 
 - `e2e/mobile/table.ts` answers the socket with a scripted view, so a table
   costs no game. It also holds the touches and the measurements.
@@ -2126,11 +2148,12 @@ desktop are opened with touch, a device scale and a mobile user agent.
   the suite until its entry is deleted.
 - The mark is set after the table is drawn and measured. A harness that breaks
   before that fails its test; it is not taken for the expected failure.
-- Chromium's emulation is not a phone: the browser bars, the safe area and
-  Safari are checked by hand.
+- Chromium's emulation is not a phone. It has no browser bars, so F12 also
+  reads the rules the browser keeps; it takes the insets of the safe area from
+  the test. The bars, a real notch and Safari are checked by hand.
 
-On 2026-12-20 the browser step took 64 s before the audit and 113 s with it,
-162 tests with one worker. The budget of 180 s leaves room for the mobile
+On 2026-12-20 the browser step took 64 s before the audit and 118 s with it,
+187 tests with one worker. The budget of 180 s leaves room for the mobile
 rows that follow.
 
 ### The check commands

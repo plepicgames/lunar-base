@@ -217,6 +217,23 @@ export async function touchAndHold(page: Page, point: Point): Promise<() => Prom
   };
 }
 
+// The emulated browser has no bars, so no box shows the difference between `vh` and `dvh`.
+// A `vh` that a later `dvh` overrides is not in the rule the browser keeps.
+export async function rulesAsTallAsVh(page: Page): Promise<string[]> {
+  return await page.evaluate(() =>
+    [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules])
+      .filter((rule) => rule instanceof CSSStyleRule)
+      .filter(({ style }) => [style.height, style.minHeight].includes("100vh"))
+      .map((rule) => rule.selectorText),
+  );
+}
+
+export async function setSafeArea(page: Page, insets: Box): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setSafeAreaInsetsOverride", { insets });
+}
+
 export async function waitForTwoFrames(page: Page): Promise<void> {
   await page.evaluate(
     () =>
