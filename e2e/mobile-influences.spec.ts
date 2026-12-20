@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures.ts";
 import { DEVICES, TABLET_ON_ITS_SIDE } from "./mobile/devices.ts";
 import { engineBuild, engineDoubleAgent, engineFlip } from "./mobile/engine-game.ts";
 import {
+  LONGEST_NAME,
   TAP_MIN_PX,
   boxOf,
   dragTouch,
@@ -13,9 +14,11 @@ import {
   setSafeArea,
   showPane,
   showTable,
+  sidewaysScroll,
   tapAnswer,
   update,
   visibleRegions,
+  withLongestNames,
 } from "./mobile/table.ts";
 
 // Row M16 of docs/working/mobile/plan.md: six seats in a game with Influences, whose names stand
@@ -146,6 +149,28 @@ async function expectTheHandInReach(page: Page, at: string): Promise<void> {
   }
 }
 
+/** Each player's name lies in their panel, and none makes the players scroll sideways. */
+async function expectTheNamesInTheirPanels(page: Page, at: string): Promise<void> {
+  const opponents = region(page, "Opponents");
+  const you = opponents.getByText(`${LONGEST_NAME} (you)`, { exact: true });
+  await expect(you, at).toBeAttached();
+  expect.soft(await sidewaysScroll(page), at).toEqual([]);
+  const lost = await opponents.evaluate((players) =>
+    [...players.children].flatMap((panel, seat) => {
+      const { left, right } = panel.getBoundingClientRect();
+      const range = document.createRange();
+      return [...panel.querySelectorAll("span")].flatMap((part) => {
+        range.selectNodeContents(part);
+        const cut = getComputedStyle(part).overflowX !== "visible";
+        const box = (cut ? part : range).getBoundingClientRect();
+        const out = box.width > 0 && (box.left < left - 1 || box.right > right + 1);
+        return out ? [`${String(seat)}: ${String(Math.round(box.width))}`] : [];
+      });
+    }),
+  );
+  expect.soft(lost, `${at}: wider than the panel`).toEqual([]);
+}
+
 for (const device of [...DEVICES.filter((each) => each.class === "medium"), TABLET_ON_ITS_SIDE]) {
   test.describe(`six players to choose from at ${device.name}`, () => {
     test.use(device.options);
@@ -175,6 +200,10 @@ for (const device of [...DEVICES.filter((each) => each.class === "medium"), TABL
           await target.scrollIntoViewIfNeeded();
           await expectPressable(target, `${at}, Double Agent`);
         }
+        seq += 1;
+        update(socket, seq, withLongestNames(engineDoubleAgent(printed, kickstarter)));
+        await expectTheNamesInTheirPanels(page, `${at}, long names`);
+        await expectTheHandInReach(page, `${at}, long names`);
 
         seq += 1;
         update(socket, seq, engineFlip(printed, kickstarter));
@@ -195,6 +224,15 @@ for (const device of [...DEVICES.filter((each) => each.class === "medium"), TABL
     });
   });
 }
+
+test.describe("six players to choose from with a mouse", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("a long name stays in its panel", async ({ page }) => {
+    await showTable(page, withLongestNames(engineDoubleAgent(3)));
+    await expectTheNamesInTheirPanels(page, "Double Agent");
+  });
+});
 
 /** The chip of each player, as tall as a finger, with the name and both lines of numbers in it. */
 async function expectThePlayers(page: Page, state: GameView, at: string): Promise<void> {

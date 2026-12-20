@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
+import { buildView } from "../src/client/testing/build-fixture.ts";
 import { startServer, type RunningServer } from "../src/server/http.ts";
 import { expect, test } from "./fixtures.ts";
 import { DEVICES } from "./mobile/devices.ts";
@@ -72,6 +73,26 @@ test("a restart under a choice leaves the Tab key to Start again and the links",
   await expect(again).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("textbox", { name: "Name" })).toBeVisible();
+});
+
+test("a restart under a Build leaves its preview as it is", async ({ page }) => {
+  const { hand, pending } = buildView();
+  const { sent, socket } = await showTable(page, tableView(2, { hand, pending }));
+  await page.getByRole("button", { name: "Build Depot" }).click();
+  await page.getByRole("button", { name: "Place Depot at 1,0" }).click();
+  const preview = page.locator("[data-offer-preview]");
+  await page.keyboard.press("r");
+  await expect(preview).toHaveAttribute("data-turns", "2");
+  socket.send(JSON.stringify({ type: "server.restart" }));
+  const again = page.getByRole("button", { name: "Start again" });
+  await expect(again).toBeFocused();
+  for (const key of ["r", "Escape"]) {
+    await page.keyboard.press(key);
+    await waitForTwoFrames(page);
+    await expect.soft(preview, key).toHaveAttribute("data-turns", "2", { timeout: 1000 });
+  }
+  await expect(again).toBeFocused();
+  expect(sent.filter(({ type }) => type === "game.decide")).toEqual([]);
 });
 
 test.describe("a card that answers is open when the connection goes", () => {

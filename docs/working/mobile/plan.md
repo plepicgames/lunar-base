@@ -7,7 +7,7 @@ desktop table stays as it is.
 
 Status on 2026-12-20: rows M1 to M13 are built as a stack of branches and not
 merged. Open before the merge: the game on real phones, by hand (see
-[Verification matrix](#verification-matrix)). M14 to M18 are built on top of
+[Verification matrix](#verification-matrix)). M14 to M19 are built on top of
 them.
 
 The operator's words: "Currently the game is not playable on mobile. Components
@@ -277,6 +277,7 @@ tests included.
 | M16 | Final review fixes: layout and documents | 600 | M15 | yes |
 | M17 | Second review fixes: touch and the zoom | 600 | M16 | yes |
 | M18 | Second review fixes: crowded tables and documents | 400 | M17 | yes |
+| M19 | Third review fixes: an action that appears under the finger | 450 | M18 | yes |
 
 ### Rows in detail
 
@@ -570,6 +571,24 @@ tests included.
       first few buttons are a drag away. The browser step took 408 s of its 395 s: the
       budget is now 510 s.
 
+- [x] **M19 Third review fixes: an action that appears under the finger.** Files:
+      `ZoomHost.tsx`, `Zoom.module.css`, `Table.tsx`, `build/Build.tsx`,
+      `PictureTable.tsx` and its CSS, their tests, `e2e/mobile/engine-game.ts`,
+      `e2e/mobile-touch.spec.ts`, `e2e/mobile-zoom.spec.ts`,
+      `e2e/mobile-influences.spec.ts`, `e2e/shutdown.spec.ts`, `e2e/build.spec.ts`,
+      `e2e/mobile-table.spec.ts`, `docs/current/architecture.md`, this plan.
+      Accept: at 390x844, 568x320, 768x1024 and 1024x768, when an update of the
+      engine makes the open card answer, a tap at Close that begins before or after
+      the update closes the view and sends nothing, and a later press on the button
+      sends once; Close has the same box with and without the button at every
+      viewport, at full width too, with the shortest and the longest label; a name of
+      20 letters stays in its panel when a Double Agent can name you, at the tablets
+      and at 1280x800; after a restart R and Escape leave the preview of a Build as it
+      is; no spec reads the socket in the same moment as the press that sends.
+      Done: each has a test that failed first, but the last, a race that did not come
+      up here. Close now stands before the action, and outside `wide` at the lower
+      edge of the view.
+
 ## Verification matrix
 
 Every cell is a measurement in `e2e/mobile-audit.spec.ts` or in the spec of the
@@ -618,12 +637,12 @@ menu, a double tap, pull to reload, the keyboard over the name field.
 
 ## Release
 
-- Rows M2 to M11 and M13 to M18 change files under `src/`. A merge of each to `main`
+- Rows M2 to M11 and M13 to M19 change files under `src/`. A merge of each to `main`
   builds the image, deploys to live and **ends every game in progress**. Each
   of those pull requests says so. M0, M1 and M12 change documents and tests
   only and deploy nothing.
-- That is twelve merges for M2 to M11, M13 and M14, and four more for the fixes of
-  the two final reviews, M15 to M18: sixteen interruptions. The rows are reviewed one by one as
+- That is twelve merges for M2 to M11, M13 and M14, and five more for the fixes of
+  the three final reviews, M15 to M19: seventeen interruptions. The rows are reviewed one by one as
   a stack and merged from the bottom in one sitting at a quiet hour; the
   promotions queue and do not cancel each other
   (`.github/workflows/release.yml`). See open question 2.
@@ -646,7 +665,7 @@ assumed below. Questions 3 and 5 stand on their assumptions.
 2. **When the stack merges.** Assumed: all rows are reviewed first, then
    merged from the bottom in one sitting at an hour the operator picks. The
    other way: each row merges when it is ready, and live games end up to
-   sixteen times.
+   seventeen times.
 3. **"Zoom works regardless of panes."** Read as both: a card's zoom view
    opens the same from every pane and is never clipped or covered by one
    (decision 4), and the Base can be zoomed by pinch whichever pane it shares

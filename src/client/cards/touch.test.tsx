@@ -108,6 +108,7 @@ test("a touch on the button of an open card does not send what the button asks b
   rerender(card("Resell Depot"));
   click(button("Resell Depot"), "touch");
   expect(onPress).not.toHaveBeenCalled();
+  wait(400);
   fireEvent.pointerDown(button("Resell Depot"), { pointerType: "touch" });
   click(button("Resell Depot"), "touch");
   expect(onPress).toHaveBeenCalledOnce();

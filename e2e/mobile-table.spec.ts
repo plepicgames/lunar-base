@@ -505,7 +505,7 @@ for (const device of [named("768x1024"), TABLET_ON_ITS_SIDE]) {
       await expect(rail(page).getByRole("button", { name: /^Rob / })).toHaveCount(5);
       await expectATableForFingers(page, "a target");
       await rail(page).getByRole("button", { name: "Rob Player 6" }).tap();
-      expect(sent.at(-1)?.option).toBe("rob-5");
+      await expect.poll(() => sent.at(-1)?.option).toBe("rob-5");
 
       const result = { reason: "victory", winners: [1], scores: [0, 1, 0, 0, 0, 0] } as const;
       update(socket, 4, sixWithLongNames({ result, pending: null } as Partial<GameView>));
@@ -765,7 +765,7 @@ test.describe("the Players pane at 360x640 with six seats", () => {
     const swap = rail(page).getByRole("button", { name: "Swap with Player 4" });
     await expectLargeEnoughToPress(swap);
     await swap.tap();
-    expect(decided(sent)).toEqual(["Rob-5", "Swap with-3"]);
+    await expect.poll(() => decided(sent)).toEqual(["Rob-5", "Swap with-3"]);
   });
 
   test("a Flip of two Stations is picked on the players and confirmed", async ({ page }) => {
@@ -788,7 +788,7 @@ test.describe("the Players pane at 360x640 with six seats", () => {
     const confirm = page.getByRole("button", { name: "Confirm Stations" });
     await expectLargeEnoughToPress(confirm);
     await confirm.tap();
-    expect(decided(sent)).toEqual(["0+4"]);
+    await expect.poll(() => decided(sent)).toEqual(["0+4"]);
   });
 
   test("a card an opponent Drafts flies from Supply to their chip", async ({ page }) => {

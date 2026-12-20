@@ -1,6 +1,6 @@
 import { supplyInfluenceText } from "../../src/client/cards.ts";
 import { eventFor, viewFor, type GameState, type ViewEvent } from "../../src/engine/index.ts";
-import { play, seededPicker } from "../../src/engine/testing/play.ts";
+import { play, seededPicker, type Played } from "../../src/engine/testing/play.ts";
 import type { GameView } from "../../src/protocol/messages.ts";
 import { NAMES } from "./table.ts";
 
@@ -90,30 +90,40 @@ interface SupplyChange {
   readonly place: number;
 }
 
+/** The step of a game before `index` and the one at it, as the player who decides then sees them. */
+function changeAt(game: Played, index: number, place: number): SupplyChange | null {
+  const you = game.states[index].pending?.seat;
+  if (index === 0 || you === undefined || game.states[index - 1].pending?.seat === you) return null;
+  const [before, after] = [seenBy(game.states[index - 1], you), seenBy(game.states[index], you)];
+  const next = after.supply.at(place)?.instance;
+  if (next === undefined || next === before.supply.at(place)?.instance) return null;
+  if (!game.states[index].pending?.options.some(({ card }) => card === next)) return null;
+  const seen = game.events[index].map((event) => eventFor(event, you));
+  return { before, after, place, events: seen.filter((event) => event !== null) };
+}
+
+const playTwo = (seed: string): Played =>
+  play({ seats: 2, influences: true, kickstarter: false }, seed, seededPicker(seed), TURNS);
+
 /**
  * Two views of one player, one choice of the other player apart: a card of Supply goes, the next
  * one moves into its place and answers the decision that is now this player's.
  */
 export function engineSupplyChange(): SupplyChange {
   for (let game = 0; game < GAMES; game += 1) {
-    const seed = `table-${String(game)}`;
-    const config = { seats: 2, influences: true, kickstarter: false };
-    const { states, events } = play(config, seed, seededPicker(seed), TURNS);
-    for (const [index, state] of states.entries()) {
-      const you = state.pending?.seat;
-      if (index === 0 || you === undefined || states[index - 1].pending?.seat === you) continue;
-      const before = seenBy(states[index - 1], you);
-      const after = seenBy(state, you);
-      const answers = new Set(state.pending?.options.map(({ card }) => card));
-      const place = before.supply.findIndex(({ instance }, at) => {
-        const next = after.supply.at(at)?.instance;
-        return next !== undefined && next !== instance && answers.has(next);
-      });
+    const played = playTwo(`table-${String(game)}`);
+    for (const index of played.states.keys()) {
       // One of the first two, which the lowest phone shows without a scroll.
-      if (place !== 0 && place !== 1) continue;
-      const seen = events[index].map((event) => eventFor(event, you));
-      return { before, after, place, events: seen.filter((event) => event !== null) };
+      const change = changeAt(played, index, 0) ?? changeAt(played, index, 1);
+      if (change !== null) return change;
     }
   }
   throw new Error(`No card of Supply makes room for one that answers in ${String(GAMES)} games`);
+}
+
+/** The same where the next card has a short label: Rover is Resold and Laika Memorial can be. */
+export function engineLaikaAnswers(): SupplyChange {
+  const change = changeAt(playTwo("137"), 72, 3);
+  if (change?.after.supply[3].cardId !== "mod-laika-memorial") throw new Error("Another game");
+  return change;
 }

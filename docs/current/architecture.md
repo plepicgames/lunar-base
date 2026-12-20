@@ -1728,12 +1728,12 @@ view.
 | One at a time | A new request takes the view over and its former owner is told. A hover never takes it from a view opened by the keyboard or a press |
 | Opened by a hover | Not modal and the only one that takes no pointer, so that it cannot end the hover it follows |
 | Opened by the space bar | Modal, closed by Escape or a press outside. A mouse that rests on the card or leaves it does not change the view, and one that still rests there when the view closes opens no other |
-| Opened by a press (a touch on a card, a card of a Base, the log, a Station's other side) | Modal, the table is dimmed, and a Close button of 44 px. Text that does not fit scrolls beside the card and the buttons stay |
+| Opened by a press (a touch on a card, a card of a Base, the log, a Station's other side) | Modal, the table is dimmed, and a Close button of 44 px. Text that does not fit scrolls beside the card and the buttons stay. Close comes first and the card's action beside it, and Close does not move when the action comes, goes or changes, however long its label: the label wraps and adds no width. Under the text in `wide`, at the lower edge of the view in the other classes, where the text can be cut |
 | While the screen is locked (reconnecting, a replaced tab, a restarted server) | The view closes with the lock and none opens: it is outside the part of the page that the lock disables. It stays closed when the game is back. A touch that is on a card when the lock comes opens nothing, neither held on nor lifted, also when the game is back before its 500 ms are over. A mouse that rests on a card when the game is back starts a new hover |
-| The card's action | A view opened by a touch on a card that does something when pressed has one more button, with the label of the card: the engine's label of the option, "View Discard pile" for the pile. It closes the view, gives the focus back to the card and then presses the card, once. It goes when the card stops answering the decision. A press on it that starts less than 400 ms after the view opened does nothing, nor does a click whose press began elsewhere: it is the second half of a double tap on the card. Enter and the space bar need not wait |
+| The card's action | A view opened by a touch on a card that does something when pressed has one more button, with the label of the card: the engine's label of the option, "View Discard pile" for the pile. It closes the view, gives the focus back to the card and then presses the card, once. It goes when the card stops answering the decision. A press on it that starts less than 400 ms after the view opened does nothing, nor does a click whose press began elsewhere: it is the second half of a double tap on the card. The 400 ms start again when an update brings the action to an open view or makes it another one (another label, card or decision), and a press from before that counts for nothing: it was aimed at what was there. Enter and the space bar need not wait |
 | Escape | The host hears it before every other listener and keeps it: one press closes the view, and not the dialog under it or a step of a Build |
 | Size | The whole card is always inside the window and the safe area. In `medium`, `short` and `wide` the card lies beside its text, as large as the height allows with 12rem left for the text. In `compact` it lies above the text, which takes what it needs up to 45% of the view |
-| Full width | Except in `wide`, a press on the image of a view opened by a press shows the card as wide as the view, at most 591 px, and scrolls it; another press shows the whole card again. The buttons stand below it, in one row in `short`, so the label of an option takes no width from the card. A window that becomes `wide` shows the whole card |
+| Full width | Except in `wide`, a press on the image of a view opened by a press shows the card as wide as the view, at most 591 px, and scrolls it; another press shows the whole card again. The buttons stand below it, so the label of an option takes no width from the card. A window that becomes `wide` shows the whole card |
 
 #### Reading and pressing a card
 
@@ -1874,12 +1874,13 @@ an interaction of their own (`src/client/table/Decisions.tsx`;
 
 | Decision | Interaction |
 | --- | --- |
-| D2 `main_action` | Every card of the Base that has a box is highlighted. The bar lists the boxes in one group per card, named by the card and with its small image. A button sends its option |
+| D2 `main_action` | Every card of the Base that has a box is highlighted. The bar lists the boxes in one group per card, named by the card and, for a mouse in a `medium` or `wide` window, with its small image: a finger, and the phone table, have [no image there](#a-finger-on-a-larger-table). A button sends its option |
 | D3 `choose_one` | A dialog over the table shows the card named by the options' `card` and one button per printed option. With no `card` it shows the buttons alone |
 | D6 `build` | Module, place, turn, Confirm: [Build](#build-interaction) below |
 | D7 `defer` | The same dialog shows the built Module and the two buttons, resolve now or after the current card |
 
-The dialog moves focus to its first button and keeps it inside: Tab wraps,
+The dialog moves focus to its first choice, not to its card, which is a button
+too and comes before it, and keeps it inside: Tab wraps,
 and focus that lands outside is pulled back. It has no close control, because
 the choice has to be made. When it goes, focus returns to the control that had
 it, if that is still on the table. Every button is named by the engine's label.
@@ -1923,6 +1924,7 @@ the hand, the Base and the bar their parts.
 | --- | --- |
 | Skip | An option that names no placement (`skip`) is a button in the bar with the engine's label at every step. An option whose `card`, `x`, `y`, `q`, `price` or `orbs` is missing is treated the same way, so no option is ever lost |
 | Back | Escape, or the Back button, steps from the turn to the places and from the places to the Modules. Escape belongs to an open dialog, such as a zoom view, first |
+| Locked screen | R and Escape do nothing while the screen is locked (reconnecting, a replaced tab, a restarted server). The preview stays, and goes on when the game is back |
 | Keyboard | Tab, Enter and R are enough. Picking a Module moves focus to its first place, the first row by row; picking a place moves it to the preview; stepping back returns it to the place or the Module that was left. R with Ctrl, Alt or Meta is left to the browser |
 | Nothing computed | The client reads the places, turns, price and Orb colours from the options. Each placement is reached from both of its cells and from no other. The client adds no option, checks no placement and works out no price or Orb; the second cell of a placement is the only thing it derives |
 | On a phone | The text says "a tap turns it", and Confirm is one word whose accessible name is the whole "Confirm: " and label, so it shares a row with Back and skip. The text keeps the room of three lines at every step, so the Base does not move. A place is never drawn under 44 px: the fit, the buttons and a pinch stop there while places are offered, and a drag brings the places that do not fit. A place that gets the keyboard's focus is panned into view |
@@ -1980,10 +1982,12 @@ Where the players, Supply or the Influences are cut, the edge fades until their 
 
 A name can be 20 letters with no place to break it. In the lobby, the waiting
 screen, the result, the log, the decision bar, the title of a Base and that of a
-seen hand it breaks anywhere, and on the plain table; in a player's counters it can be cut.
+seen hand it breaks anywhere, and on the plain table; in a player's counters it can be cut,
+and so can your own over the buttons of a decision that can name you.
 
 The lobby, waiting, result and plain-table screens keep a width of
-72rem; the plain table and the result scroll as an ordinary page.
+72rem. The plain table scrolls as an ordinary page. The result is a dialog: it stays
+in the window and scrolls inside, as under Dialogs below.
 
 #### A finger on a larger table
 
@@ -2176,7 +2180,7 @@ rulings, over Previous and Next.
 While the screen is locked (reconnecting, a replaced tab, a restarted server) a
 dialog on it stays in view but holds neither the focus nor a key, so the Tab key
 goes from Start again to the links of the footer where that is drawn. No key of
-Help acts then: `?` opens nothing and the arrows turn no page.
+Help acts then: `?` opens nothing and the arrows turn no page. Nor does a key of a Build.
 
 When dialogs overlap, only the last dialog in document order traps focus and
 handles Escape. The leave confirmation follows the table dialogs, and Help
@@ -2437,11 +2441,15 @@ desktop are opened with touch, a device scale and a mobile user agent.
 - The same spec opens a card that answers with the longest labels of the engine on
   the scripted table, at the ten viewports that can show it at full width: it
   grows, at least 150 px of its height is seen, the buttons are whole and 44 px,
-  and the next tap gives the whole card back as it was.
-- `e2e/mobile-touch.spec.ts` changes the table under a finger. At 390x844, 568x320
-  and 768x1024 it takes two views from the engine, one choice of the other player
+  and the next tap gives the whole card back as it was. With the shortest label too,
+  Close has the same box when the button goes and comes back, whole and at full width.
+- `e2e/mobile-touch.spec.ts` changes the table under a finger. At 390x844, 568x320,
+  768x1024 and 1024x768 it takes two views from the engine, one choice of the other player
   apart, in which a card of Supply goes and the next one takes its place and
-  answers: a tap and a held touch send nothing and open nothing. At 768x1024 it
+  answers: a tap and a held touch send nothing and open nothing. With two more such
+  views it has the next card open and being read when it begins to answer: a tap at
+  Close, begun before or after the update, closes the view and sends nothing, Close
+  keeps its box, and a later press on the button sends once. At 768x1024 it
   does so with a card of the hand, a Module to steal, the top of the Deck and a
   choice. `src/client/cards/touch.test.tsx` has the click of an older Safari and
   the tap beside a button, which Chromium's emulation does not make.
@@ -2453,7 +2461,7 @@ desktop are opened with touch, a device scale and a mobile user agent.
   with a card at full width.
 - `e2e/shutdown.spec.ts` restarts a server under a table and, on a scripted one,
   restarts it and drops the connection while a card that answers is open, and
-  restarts it under a choice.
+  restarts it under a choice and under the preview of a Build, which R and Escape leave.
 - `e2e/mobile-zoom.spec.ts` holds F9: at all eleven viewports a press opens the cards of a
   Base and a drag pans it, a pinch changes its scale and Fit restores it, and
   the cards of a seen hand and the revealed Influences open. The Base is drawn in
@@ -2512,7 +2520,8 @@ desktop are opened with touch, a device scale and a mobile user agent.
   games, with three effects printed, and with four and the Kickstarter cards. All six
   players can be chosen. At 768x1024, 640x900 and 1024x768 every region is whole, no two
   overlap, each card of the hand answers a press, each button on a player can be scrolled to
-  and pressed, and two Stations are confirmed.
+  and pressed, and two Stations are confirmed. There, and with a mouse at 1280x800, the names
+  of 20 letters stay in the panels of a Double Agent, yours too.
 - `e2e/mobile-game.spec.ts` plays a game against the real server and one
   built-in player. At 390x844 it enters a name, creates the game, Drafts, opens
   and closes a card from Base, Supply, Players (an opponent's Base) and Log,
@@ -2544,6 +2553,7 @@ With the fixes of the final review to the zoom it takes 318 s, 377 tests.
 With those to the layout it takes 346 s, 394 tests.
 With the fixes of the second review to touch and the zoom it takes 375 s, 409 tests.
 With the crowded tables and 640x900 it takes 408 s, 434 tests.
+With the fixes of the third review it takes 420 s, 437 tests.
 The budget was 180 s, 230 s since Menu, 290 s since the game by taps and 395 s since
 the low windows; it is 510 s since 640x900, the measured time and a quarter.
 

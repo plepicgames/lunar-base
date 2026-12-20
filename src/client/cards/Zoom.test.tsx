@@ -145,7 +145,7 @@ describe("a card that answers a decision", () => {
   test("a tap sends nothing and opens the view with the label of the option", () => {
     const { card, onPress } = showAnswer();
     tap(card);
-    expect(buttonsOfView()).toEqual([LABEL, "Close"]);
+    expect(buttonsOfView()).toEqual(["Close", LABEL]);
     expect(onPress).not.toHaveBeenCalled();
   });
 
@@ -220,7 +220,7 @@ describe("a card that answers a decision", () => {
     const { card, onPress } = showAnswer();
     hold(card);
     lift(card);
-    expect(buttonsOfView()).toEqual([LABEL, "Close"]);
+    expect(buttonsOfView()).toEqual(["Close", LABEL]);
     expect(onPress).not.toHaveBeenCalled();
   });
 

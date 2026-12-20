@@ -3,23 +3,27 @@ import type { GameView } from "../src/protocol/messages.ts";
 import { player } from "../src/client/testing/view-fixture.ts";
 import { cardName } from "../src/client/cards.ts";
 import { expect, test } from "./fixtures.ts";
-import { DEVICES } from "./mobile/devices.ts";
-import { engineSupplyChange } from "./mobile/engine-game.ts";
+import { DEVICES, TABLET_ON_ITS_SIDE } from "./mobile/devices.ts";
+import { engineLaikaAnswers, engineSupplyChange } from "./mobile/engine-game.ts";
 import {
   boxOf,
   firstReachablePoint,
+  partsOutOfReach,
   showPane,
   showTable,
   tableView,
+  tapAnswer,
   touchAndHold,
   update,
   waitForTwoFrames,
 } from "./mobile/table.ts";
 
-// Row M17 of docs/working/mobile/plan.md: the table changes while a finger is down.
+// Rows M17 and M19 of docs/working/mobile/plan.md: the table changes under a finger.
 
 const decided = (sent: readonly { type: string }[]) =>
   sent.filter(({ type }) => type === "game.decide");
+
+const RESELL = "Resell Laika Memorial";
 
 /** Longer than a held touch needs to open a card. */
 const HELD_MS = 600;
@@ -37,9 +41,10 @@ const cardAt = async (page: Page, at: { x: number; y: number }) =>
     at,
   );
 
-for (const device of DEVICES.filter(({ name }) =>
-  ["390x844", "568x320", "768x1024"].includes(name),
-)) {
+for (const device of [
+  ...DEVICES.filter(({ name }) => ["390x844", "568x320", "768x1024"].includes(name)),
+  TABLET_ON_ITS_SIDE,
+]) {
   test.describe(`a card of Supply that goes under the finger at ${device.name}`, () => {
     test.use(device.options);
 
@@ -78,6 +83,59 @@ for (const device of DEVICES.filter(({ name }) =>
       const view = page.getByRole("dialog", { name: cardName(next.cardId), exact: true });
       await expect(view).toBeVisible();
       expect(decided(sent)).toEqual([]);
+
+      await view.getByRole("button", { name: "Close" }).tap();
+      await expect(view).toHaveCount(0);
+
+      // Row M19: a card that is open and being read begins to answer.
+      const laika = engineLaikaAnswers();
+      const { instance, cardId } = laika.after.supply[laika.place];
+      const read = page.getByRole("dialog", { name: cardName(cardId), exact: true });
+      const close = read.getByRole("button", { name: "Close" });
+      const answer = read.getByRole("button", { name: RESELL });
+      const openToRead = async () => {
+        await draw(laika.before);
+        await page.locator(`[data-card="${instance}"]`).scrollIntoViewIfNeeded();
+        const at = await middleOf(page, instance);
+        await page.touchscreen.tap(at.x, at.y);
+        await expect(close).toBeVisible();
+        await expect(answer).toHaveCount(0);
+        await page.waitForTimeout(HELD_MS);
+        return await boxOf(close);
+      };
+      const beginToAnswer = () => {
+        seq += 1;
+        update(socket, seq, laika.after, [...laika.events]);
+      };
+
+      for (const began of ["before", "after"]) {
+        const { left, top, right, bottom } = await openToRead();
+        const aim = { x: (left + right) / 2, y: (top + bottom) / 2 };
+        const lift = began === "before" ? await touchAndHold(page, aim) : null;
+        beginToAnswer();
+        if (lift) {
+          await expect(answer).toBeVisible();
+          await lift();
+        } else await page.touchscreen.tap(aim.x, aim.y);
+        await waitForTwoFrames(page);
+        expect.soft(decided(sent), `a tap at Close that began ${began} the update`).toEqual([]);
+        await expect.soft(read, `${began}: it closes the view`).toHaveCount(0, { timeout: 1000 });
+        await page.keyboard.press("Escape");
+        sent.length = 0;
+      }
+
+      const still = await openToRead();
+      beginToAnswer();
+      await expect(answer).toBeVisible();
+      expect.soft(await boxOf(close), "Close stays when the button comes").toEqual(still);
+      expect.soft(await partsOutOfReach(answer, 3)).toEqual([]);
+      await draw(laika.before);
+      await expect(answer).toHaveCount(0);
+      expect.soft(await boxOf(close), "and when it goes").toEqual(still);
+      beginToAnswer();
+      await tapAnswer(page, RESELL);
+      await waitForTwoFrames(page);
+      expect(decided(sent), "a later press sends once").toHaveLength(1);
     });
   });
 }

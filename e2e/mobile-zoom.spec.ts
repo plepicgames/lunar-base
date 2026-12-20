@@ -259,8 +259,10 @@ for (const device of DEVICES) {
   });
 }
 
-// The longest that the engine names an option of a card, for Supply, the hand and a Base.
-const LONG_LABELS = {
+// The longest that the engine names an option of a card, for Supply, the hand and a Base, and a
+// short one, which has room beside Close.
+const LABELS = {
+  resell: "Resell Depot",
   draft: "Draft Underground Headquarters, pay 12",
   steal_module: "Steal Underground Headquarters at -1,-1 from Player 6",
 };
@@ -275,7 +277,7 @@ for (const device of DEVICES.filter(({ class: of }) => of !== "wide")) {
       const { socket } = await showTable(page, tableView(2));
       await showPane(page, "Supply");
       const cards = page.getByRole("region", { name: "Supply" }).locator("[data-card]");
-      for (const [i, [kind, label]] of Object.entries(LONG_LABELS).entries()) {
+      for (const [i, [kind, label]] of Object.entries(LABELS).entries()) {
         const options = [{ id: "s0", label, card: "s0" }];
         // As a Draft: the length of the label is what is measured.
         const pending = { id: kind, seat: 0, kind: "draft", options };
@@ -291,9 +293,30 @@ for (const device of DEVICES.filter(({ class: of }) => of !== "wide")) {
           close: view.getByRole("button", { name: "Close" }),
         });
 
+        /** The card stops answering and answers again: Close stays where the finger goes. */
+        const expectCloseStays = async (at: string) => {
+          const before = await boxOf(buttons().close);
+          update(socket, i + 2, tableView(2, { pending: null }));
+          await expect(buttons().send).toHaveCount(0);
+          expect.soft(await boxOf(buttons().close), `${kind}, ${at}: gone`).toEqual(before);
+          update(socket, i + 2, tableView(2, { pending }));
+          await expect(buttons().send).toBeVisible();
+          expect.soft(await boxOf(buttons().close), `${kind}, ${at}: back`).toEqual(before);
+        };
+        await expectCloseStays("whole");
+
         await image.tap();
+        await expectCloseStays("at full width");
         const large = await boxOf(image);
-        expect.soft(large.right - large.left, kind).toBeGreaterThan(width * 1.05);
+        // On a tall phone the whole card can be as wide as the view already.
+        const room = await view.evaluate((element) => {
+          const { paddingLeft, paddingRight } = getComputedStyle(element);
+          return (
+            element.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight)
+          );
+        });
+        const least = Math.min(width * 1.05, room - 1);
+        expect.soft(large.right - large.left, kind).toBeGreaterThan(least);
         const frame = await boxOf(
           view
             .locator("div")

@@ -23,7 +23,10 @@ import { useModalFocus } from "./modal-focus.ts";
 import { watchTouches } from "./touch.ts";
 import styles from "./Zoom.module.css";
 
-/** A press that starts sooner after the view opened is the second half of a double tap. */
+/**
+ * A press on the action that starts sooner after the view opened is the second half of a double
+ * tap; one that starts sooner after the action came was aimed at what was there before.
+ */
 const SETTLE_MS = 400;
 
 /**
@@ -67,12 +70,17 @@ const HostContext = createContext<Host>({
 
 const LockedContext = createContext(false);
 
+/** Whether the screen is locked. A listener on the document hears the keys of a locked screen too. */
+export function useScreenLocked(): boolean {
+  return useContext(LockedContext);
+}
+
 /**
  * Calls `cancel` when the screen locks. A touch or a resting mouse that has not
  * opened a view yet is unknown to the host, and the game can be back before it does.
  */
 export function useCancelOnLock(cancel: () => void): void {
-  const locked = useContext(LockedContext);
+  const locked = useScreenLocked();
   const cancelled = useEffectEvent(cancel);
   useLayoutEffect(() => {
     if (locked) cancelled();
@@ -125,10 +133,12 @@ interface ZoomHostProps {
   readonly children?: ReactNode;
   /** The screen is locked. The view is outside it, so the host has to close it. */
   readonly locked?: boolean;
+  /** The decision that is asked: the same label on the same card asks another thing in the next. */
+  readonly decision?: string;
 }
 
 /** Mounted once, around the table and its dialogs. */
-export function ZoomHost({ children, locked = false }: ZoomHostProps) {
+export function ZoomHost({ children, locked = false, decision }: ZoomHostProps) {
   const [shown, setShown] = useState<Shown | null>(null);
   // Read by the requests of one render, which come before the state is drawn.
   const current = useRef<Shown | null>(null);
@@ -191,7 +201,12 @@ export function ZoomHost({ children, locked = false }: ZoomHostProps) {
         !locked &&
         createPortal(
           // A view that changes hands is a new one: the focus goes back to its own origin.
-          <ZoomView key={`${shown.owner} ${shown.by}`} shown={shown} onClose={host.close} />,
+          <ZoomView
+            key={`${shown.owner} ${shown.by}`}
+            shown={shown}
+            decision={decision}
+            onClose={host.close}
+          />,
           document.body,
         )}
     </HostContext>
@@ -200,9 +215,11 @@ export function ZoomHost({ children, locked = false }: ZoomHostProps) {
 
 function ZoomView({
   shown: { cardId, by, action },
+  decision,
   onClose,
 }: {
   readonly shown: Shown;
+  readonly decision: string | undefined;
   readonly onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -220,8 +237,14 @@ function ZoomView({
     if (modal) ref.current?.focus();
   }, [modal]);
 
-  const [openedAt] = useState(() => performance.now());
+  const label = action?.label;
+  const settlesAt = useRef(0);
   const meant = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: an action that comes or becomes another one waits again, and no press before that was meant for it
+  useLayoutEffect(() => {
+    settlesAt.current = performance.now() + SETTLE_MS;
+    meant.current = false;
+  }, [decision, cardId, label]);
   const act = (event: MouseEvent) => {
     // The keyboard's click has no `detail` and cannot hit the button by accident.
     if (event.detail > 0 && !meant.current) return;
@@ -282,22 +305,23 @@ function ZoomView({
           </div>
           {pressed && (
             <div className={styles.buttons}>
+              {/* First, so that it stays where it is when the action comes or goes. */}
+              <button type="button" className={styles.close} onClick={onClose}>
+                Close
+              </button>
               {action !== undefined && (
                 <button
                   type="button"
                   className={styles.action}
                   data-asks={action.label}
                   onPointerDown={() => {
-                    meant.current = performance.now() - openedAt >= SETTLE_MS;
+                    meant.current = performance.now() >= settlesAt.current;
                   }}
                   onClick={act}
                 >
                   {action.label}
                 </button>
               )}
-              <button type="button" className={styles.close} onClick={onClose}>
-                Close
-              </button>
             </div>
           )}
         </div>

@@ -526,7 +526,13 @@ export function PictureTable({
               className={styles.opponent}
               data-targeted={offered(me.seat) ? "" : undefined}
             >
-              {paned ? yourCounters : <span>{me.name} (you)</span>}
+              {paned ? (
+                yourCounters
+              ) : (
+                <p className={styles.self}>
+                  <span>{me.name}</span> (you)
+                </p>
+              )}
               {targetOptions.has(me.seat) && (
                 <button
                   type="button"

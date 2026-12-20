@@ -96,7 +96,7 @@ test("Build with the mouse: Module, place, a click to turn, Confirm", async ({ p
   const confirm = bar.getByRole("button", { name: /^Confirm: / });
   await expect(confirm).toBeInViewport({ ratio: 1 });
   await confirm.click();
-  expect(sent).toEqual([decide("c-1:1,0,2")]);
+  await expect.poll(() => sent).toEqual([decide("c-1:1,0,2")]);
 });
 
 test("the report's position: the place above the Station takes Lunar Capital lying across", async ({
@@ -116,7 +116,7 @@ test("the report's position: the place above the Station takes Lunar Capital lyi
   const bar = page.getByRole("region", { name: "Your decision" });
   await expect(bar.getByRole("status")).toContainText("Orbs formed: red, blue.");
   await bar.getByRole("button", { name: /^Confirm: / }).click();
-  expect(sent).toEqual([decide("c-4:-1,-1,3")]);
+  await expect.poll(() => sent).toEqual([decide("c-4:-1,-1,3")]);
 });
 
 // The bar is at its fullest with a preview: text, Confirm, Back and skip.
@@ -164,11 +164,11 @@ test("Build with Tab, Enter, R and Escape only", async ({ page }) => {
 
   await tabTo(page, /^Confirm: /);
   await page.keyboard.press("Enter");
-  expect(sent).toEqual([decide("c-1:1,0,3")]);
+  await expect.poll(() => sent).toEqual([decide("c-1:1,0,3")]);
 });
 
 test("Skip sends the skip option", async ({ page }) => {
   const sent = await showBuild(page);
   await page.getByRole("button", { name: "Do not Build", exact: true }).click();
-  expect(sent).toEqual([decide("skip")]);
+  await expect.poll(() => sent).toEqual([decide("skip")]);
 });

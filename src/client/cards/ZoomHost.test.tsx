@@ -195,3 +195,93 @@ describe("the card at full width", () => {
     expect(enlarge()).toBeNull();
   });
 });
+
+describe("an action that comes to an open view", () => {
+  const LABEL = "Resell Depot";
+
+  /** The card opened by a touch, its view read for a while; `draw` is an update of the table. */
+  function openCard(first?: { decision: string; label: string }) {
+    const onPress = vi.fn();
+    const table = (asked?: { decision: string; label: string }) => (
+      <ZoomHost decision={asked?.decision}>
+        <ZoomCard
+          cardId="mod-depot"
+          width={90}
+          actionLabel={asked?.label}
+          onPress={asked && onPress}
+        />
+      </ZoomHost>
+    );
+    const { rerender } = render(table(first));
+    const trigger = screen.getByRole("button");
+    fireEvent.pointerDown(trigger, { pointerType: "touch" });
+    fireEvent.pointerUp(trigger, { pointerType: "touch" });
+    fireEvent.click(trigger, { detail: 1 });
+    wait(1000);
+    return {
+      onPress,
+      draw: (asked?: { decision: string; label: string }) => {
+        rerender(table(asked));
+      },
+    };
+  }
+
+  const wait = (ms: number) => {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+  const button = (name: string) =>
+    within(screen.getByRole("dialog", { name: "Depot" })).getByRole("button", { name });
+  const down = (name: string) => fireEvent.pointerDown(button(name), { pointerType: "touch" });
+  const click = (name: string) => fireEvent.click(button(name), { detail: 1 });
+
+  test("takes no press for 400 ms, and then sends once", () => {
+    const { onPress, draw } = openCard();
+    draw({ decision: "d8", label: LABEL });
+    wait(399);
+    down(LABEL);
+    click(LABEL);
+    expect(onPress).not.toHaveBeenCalled();
+    wait(1);
+    down(LABEL);
+    click(LABEL);
+    expect(onPress).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test.each([
+    ["another label", { decision: "d8", label: "Draft Depot" }],
+    ["the same label for the next decision", { decision: "d9", label: LABEL }],
+  ])("waits again when it becomes another one: %s", (_, next) => {
+    const { onPress, draw } = openCard({ decision: "d8", label: LABEL });
+    down(LABEL);
+    draw(next);
+    click(next.label);
+    expect(onPress, "the press was meant for the one before").not.toHaveBeenCalled();
+    down(next.label);
+    click(next.label);
+    expect(onPress, "a press right after the change").not.toHaveBeenCalled();
+    wait(400);
+    down(next.label);
+    click(next.label);
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+
+  test("waits again when it went and came back", () => {
+    const { onPress, draw } = openCard({ decision: "d8", label: LABEL });
+    down(LABEL);
+    draw();
+    draw({ decision: "d8", label: LABEL });
+    click(LABEL);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  test("does not wait again when the same one is drawn again", () => {
+    const { onPress, draw } = openCard({ decision: "d8", label: LABEL });
+    down(LABEL);
+    draw({ decision: "d8", label: LABEL });
+    click(LABEL);
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+});

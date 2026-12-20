@@ -184,13 +184,25 @@
   margin-bottom: 0;
 }
 
-/* One row where both fit; a long label gets a row of its own above Close. */
+/* Close, then the action in the room beside it: no label, however long, moves
+   Close, for a finger can be on its way to it when the action comes. */
 .buttons {
   display: flex;
-  max-width: 100%;
+  align-self: stretch;
   flex: none;
-  flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--spacing-3);
+}
+
+/* In a window with little room the text can be cut. The buttons then stand at
+   the lower edge, which stays where it is; a label of more lines grows up. */
+.zoom[data-by="press"]:not([data-viewport="wide"]) .side {
+  align-self: stretch;
+}
+
+.zoom[data-by="press"]:not([data-viewport="wide"]) .buttons {
+  align-items: flex-end;
+  margin-top: auto;
 }
 
 .action,
@@ -203,13 +215,16 @@
 }
 
 .close {
+  flex: none;
   background: var(--space-700);
   color: var(--paper);
 }
 
-/* The one button that answers the decision. */
+/* The one button that answers the decision. Its label does not make the view wider. */
 .action {
+  width: 0;
   flex: 1 1 auto;
+  padding: var(--spacing-2) var(--spacing-3);
   background: var(--action);
   color: var(--space-900);
   font-weight: 600;
@@ -284,15 +299,10 @@
   display: none;
 }
 
-.zoom[data-enlarged] .side {
+.zoom[data-by="press"][data-enlarged] .side {
+  align-self: center;
   width: min(591px, 100%);
   max-width: none;
   flex: none;
-  align-self: center;
   align-items: stretch;
-}
-
-/* In a low window a second row would take its height from the card. */
-.zoom[data-enlarged][data-viewport="short"] .buttons {
-  flex-wrap: nowrap;
 }

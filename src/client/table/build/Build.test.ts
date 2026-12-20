@@ -20,10 +20,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function tableOf(gameView: GameState["view"], onDecide = vi.fn(), interrupted = false) {
+  const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log: [] };
+  return createElement(Table, { game, onDecide, onLeave: vi.fn(), interrupted });
+}
+
 function mount(gameView = buildView()) {
   const onDecide = vi.fn();
-  const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log: [] };
-  render(createElement(Table, { game, onDecide, onLeave: vi.fn() }));
+  render(tableOf(gameView, onDecide));
   return onDecide;
 }
 
@@ -310,6 +314,24 @@ describe("Build: Skip and Escape", () => {
     key("Escape");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(base().getByRole("button", { name: "Turn Depot" })).toBeTruthy();
+  });
+
+  test("on a locked screen R and Escape leave the preview as it is", () => {
+    const gameView = buildView();
+    const { rerender } = render(tableOf(gameView));
+    pick("Depot", "1,0");
+    const turns = () =>
+      base().getByRole("button", { name: "Turn Depot" }).getAttribute("data-turns");
+    const before = turns();
+    rerender(tableOf(gameView, vi.fn(), true));
+    expect(key("r"), "the key is the browser's").toBe(true);
+    expect(turns()).toBe(before);
+    key("Escape");
+    expect(turns()).toBe(before);
+
+    rerender(tableOf(gameView));
+    key("r");
+    expect(turns(), "it goes on when the game is back").not.toBe(before);
   });
 
   test("a new decision starts with nothing chosen", () => {

@@ -37,6 +37,9 @@ export function Table({ game, onDecide, onLeave, interrupted = false }: TablePro
   const ended = game.view.result !== null;
   const playing = !ended && game.view.you !== null;
   const below = plain ? "" : styles.below;
+  // Of another player it has no id, and no card answers it.
+  const { pending } = game.view;
+  const decision = pending !== null && "id" in pending ? pending.id : undefined;
   const table = { view: game.view, log: game.log, history, onDecide };
 
   const gameOver = ended && !showResult && (
@@ -70,7 +73,7 @@ export function Table({ game, onDecide, onLeave, interrupted = false }: TablePro
     </button>
   );
   return (
-    <ZoomHost locked={interrupted}>
+    <ZoomHost locked={interrupted} decision={decision}>
       {plain ? (
         <PlainTable {...table} />
       ) : (

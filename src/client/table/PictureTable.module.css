@@ -47,6 +47,18 @@
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
+/* Your name, when you can be chosen: cut as the names of the others are. */
+.self {
+  display: flex;
+  margin: 0;
+  gap: 1ch;
+}
+.self span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .preview {
   display: block;
   width: 100%;

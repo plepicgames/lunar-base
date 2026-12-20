@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { GameView } from "../../../protocol/messages.ts";
 import { cardLabel } from "../../cards/Card.tsx";
+import { useScreenLocked } from "../../cards/ZoomHost.tsx";
 import { isPhone, useForFingers, useViewportClass } from "../../viewport.ts";
 import type { Offer } from "../BaseView.tsx";
 import { cardIdOf } from "../card-options.ts";
@@ -91,8 +92,9 @@ export function useBuild(view: GameView, pending: Asked | null, onPick: () => vo
 
   const chosen = selection?.module ?? null;
   const placed = selection?.cell != null;
+  const locked = useScreenLocked();
   useEffect(() => {
-    if (chosen === null) return;
+    if (chosen === null || locked) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       // Escape belongs to an open dialog first, such as a card's zoom view.
