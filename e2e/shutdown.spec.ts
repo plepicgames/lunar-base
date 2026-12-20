@@ -54,7 +54,26 @@ test("a player at the table is told that the server restarted and can start agai
   await expect(again).toHaveCount(0);
 });
 
-// These two answer the socket themselves: the server of the test above is gone.
+// These answer the socket themselves: the server of the test above is gone.
+// In a window that draws the footer: on a phone table Start again is the one stop.
+test("a restart under a choice leaves the Tab key to Start again and the links", async ({
+  page,
+}) => {
+  const options = ["Now", "Later"].map((label, i) => ({ id: String(i), label, card: "h0" }));
+  const pending = { id: "choice", seat: 0, kind: "choose_one", options };
+  const { socket } = await showTable(page, tableView(2, { pending }));
+  await expect(page.getByRole("button", { name: "Now" })).toBeFocused();
+  socket.send(JSON.stringify({ type: "server.restart" }));
+  const again = page.getByRole("button", { name: "Start again" });
+  await expect(again).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("footer :focus")).toHaveCount(1);
+  await page.keyboard.press("Shift+Tab");
+  await expect(again).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Name" })).toBeVisible();
+});
+
 test.describe("a card that answers is open when the connection goes", () => {
   test.use(DEVICES.filter(({ name }) => name === "390x844")[0].options);
 

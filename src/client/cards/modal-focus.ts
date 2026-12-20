@@ -25,7 +25,9 @@ function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
 }
 
+/** A dialog on a locked screen is inert: it cannot take the focus, so it must not hold it. */
 function isTopModal(root: HTMLElement): boolean {
+  if (root.closest("[inert]") !== null) return false;
   const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]');
   return dialogs[dialogs.length - 1] === root;
 }

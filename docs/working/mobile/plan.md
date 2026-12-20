@@ -514,14 +514,17 @@ tests included.
       `Log.module.css`, `Lobby.module.css`, `Waiting.module.css`,
       `Result.module.css`, `tokens.css`, `e2e/mobile-influences.spec.ts`,
       `e2e/mobile/engine-game.ts`, `e2e/mobile/table.ts`, `e2e/mobile-screens.spec.ts`,
-      `docs/current/architecture.md`, this plan (Release).
+      `modal-focus.ts`, `e2e/shutdown.spec.ts`, `docs/current/architecture.md`,
+      this plan (Release).
       Accept: in a six-seat game of the engine with one, three and six effects
       printed in Supply, a Build is played by taps to Confirm at 768x1024 and
       1024x768, and at each step the lead, the buttons of the bar and those over
       the Base are whole and answer; a name of 20 letters with no break makes
       nothing scroll sideways at any viewport; at 568x320 with six seats and the
       Log open each chip is whole; at 360x640 with 47 px and 34 px of safe area
-      every button of a Build is whole.
+      every button of a Build is whole; with a choice open when the server
+      restarts in a `wide` window, the Tab key goes from Start again to the links
+      of the footer.
       Done: each has a test that failed first. The helper that measured sideways
       scroll compared the page with `innerWidth`, which a phone widens with the
       page, and so passed whatever it measured. Left as it is: with a mouse in a

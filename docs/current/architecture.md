@@ -2150,6 +2150,10 @@ rulings of Help, or a long list of choices. The title and the buttons stay in
 view. In a window up to 700 px wide the page of the rulebook scrolls with the
 rulings, over Previous and Next.
 
+While the screen is locked (reconnecting, a replaced tab, a restarted server) a
+dialog on it stays in view but holds neither the focus nor a key, so the Tab key
+goes from Start again to the links of the footer where that is drawn.
+
 When dialogs overlap, only the last dialog in document order traps focus and
 handles Escape. The leave confirmation follows the table dialogs, and Help
 follows both and stays active above them.
@@ -2411,7 +2415,8 @@ desktop are opened with touch, a device scale and a mobile user agent.
   whose card went out of view gives the focus to the decision. A tablet is turned
   with a card at full width.
 - `e2e/shutdown.spec.ts` restarts a server under a table and, on a scripted one,
-  restarts it and drops the connection while a card that answers is open.
+  restarts it and drops the connection while a card that answers is open, and
+  restarts it under a choice.
 - The same spec holds F9: at all ten viewports a press opens the cards of a
   Base and a drag pans it, a pinch changes its scale and Fit restores it, and
   the cards of a seen hand and the revealed Influences open. The Base is drawn in
