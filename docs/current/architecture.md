@@ -1722,15 +1722,17 @@ view.
 | Point | Rule |
 | --- | --- |
 | Place | A portal puts the view into the `body`, on `--layer-zoom`. The overflow, `transform` and `z-index` of a pane cannot clip, scale or cover it, and it lies over Help, Leave game and every dialog |
-| Focus | A modal view has the focus from the moment it is drawn, so no key goes to the table behind it |
+| Focus | A modal view has the focus from the moment it is drawn, so no key goes to the table behind it. On close the focus goes back to the card or, when that is gone or out of view, to the decision or the hand |
+| Pointer | Every modal view lies on a layer over the whole window that takes the pointer. A press outside the card closes the view and does nothing on the table: around the view, or in the empty room beside the image |
 | One at a time | A new request takes the view over and its former owner is told. A hover never takes it from a view opened by the keyboard or a press |
-| Opened by a hover | Not modal and takes no pointer, so that it cannot end the hover it follows |
-| Opened by the space bar | Modal, closed by Escape |
-| Opened by a press (a touch on a card, a card of a Base, the log, a Station's other side) | Modal, the table is dimmed, and a Close button of 44 px. Text that does not fit scrolls beside the card and the buttons stay. A press outside the card closes it and does nothing on the table: around the view, or in the empty room beside the image |
+| Opened by a hover | Not modal and the only one that takes no pointer, so that it cannot end the hover it follows |
+| Opened by the space bar | Modal, closed by Escape or a press outside. A mouse that rests on the card or leaves it does not change the view, and one that still rests there when the view closes opens no other |
+| Opened by a press (a touch on a card, a card of a Base, the log, a Station's other side) | Modal, the table is dimmed, and a Close button of 44 px. Text that does not fit scrolls beside the card and the buttons stay |
+| While the screen is locked (reconnecting, a replaced tab, a restarted server) | The view closes with the lock and none opens: it is outside the part of the page that the lock disables. It stays closed when the game is back |
 | The card's action | A view opened by a touch on a card that does something when pressed has one more button, with the label of the card: the engine's label of the option, "View Discard pile" for the pile. It closes the view, gives the focus back to the card and then presses the card, once. It goes when the card stops answering the decision. A press on it that starts less than 400 ms after the view opened does nothing, nor does a click whose press began elsewhere: it is the second half of a double tap on the card. Enter and the space bar need not wait |
 | Escape | The host hears it before every other listener and keeps it: one press closes the view, and not the dialog under it or a step of a Build |
 | Size | The whole card is always inside the window and the safe area. In `medium`, `short` and `wide` the card lies beside its text, as large as the height allows with 12rem left for the text. In `compact` it lies above the text, which takes what it needs up to 45% of the view |
-| Full width | Except in `wide`, a press on the image of a view opened by a press shows the card as wide as the view, at most 591 px, and scrolls it; another press shows the whole card again |
+| Full width | Except in `wide`, a press on the image of a view opened by a press shows the card as wide as the view, at most 591 px, and scrolls it; another press shows the whole card again. A window that becomes `wide` shows the whole card |
 
 #### Reading and pressing a card
 
@@ -1752,8 +1754,10 @@ width of the window, so a laptop with a touch screen gets both.
 - The click that can follow a held touch is dropped: the view lies under the
   finger by then, and only a new press may act in it.
 - A held touch on a card does not open the menu of the browser.
-- The cards of a seen hand and the revealed Influences of the result are
-  `ZoomCard`s. Each dialog still opens with the focus on its button.
+- The cards of a seen hand, the revealed Influences of the result and the card
+  of a choice, a defence or a "now or later" are `ZoomCard`s. Each dialog still
+  opens with the focus on its button, a choice on the first option. The card of
+  a choice is there to be read: no press on it or in its view sends anything.
 
 The cards of a Base follow the same table, with these differences, because the
 Base under them is dragged and pinched:
@@ -2052,6 +2056,11 @@ scrolls; a pane scrolls inside.
 - The tab bar is a `tablist` and one stop of the Tab key; the arrow keys, Home
   and End move in it and show the pane at once. As a rail it is announced as
   vertical, and the arrows up and down move in it as well.
+- Each tab controls one `tabpanel`, which it names, around the regions of its
+  pane; that of Log has the Influences too. The element has no box of its own
+  (`display: contents`) and is there at every size, so a window that changes its
+  class starts nothing again; on a larger table it has no role (`panelProps` in
+  `Panes.tsx`). The dialog of a seen hand is outside it: it opens over any pane.
 - An open Discard pile stays open when a decision moves the pane. The log
   follows its newest line while it is out of view, and keeps the place of a
   reader who has scrolled up.
@@ -2113,8 +2122,9 @@ other side, the leave confirmation, the result) takes the
 focus when it opens, keeps
 Tab and Shift+Tab inside it, pulls back focus that lands outside, closes on
 Escape wherever the focus is, and gives the focus back to the control that had
-it. When that control is gone, the focus goes to the first control of the
-decision bar or the hand. `src/client/cards/modal-focus.ts` holds the rules.
+it. When that control is gone, disabled or in a pane out of view, a zoom view and
+a seen hand give the focus to the first control of the decision bar or the hand
+that takes it. `src/client/cards/modal-focus.ts` holds the rules.
 Every dialog but the zoom view shares `src/client/styles/dialog.module.css`. It
 lies inside the window and its safe area, at least 1rem from the edges. Only its
 content scrolls: the cards of a pile or a hand, the players of the result, the
@@ -2230,7 +2240,7 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   revealed cards.
 - Events drive motion (`src/client/table/motion.ts`): a card moves from where
   it was to where it is in about 250 ms. `prefers-reduced-motion` turns motion
-  off. No motion blocks input.
+  off, the rise of a card of the hand included. No motion blocks input.
 
   | Event | Motion |
   | --- | --- |
@@ -2377,6 +2387,13 @@ desktop are opened with touch, a device scale and a mobile user agent.
   On the scripted table at 390x844 and 768x1024 it opens and closes cards by
   real touches and reads what the client sends: a tap, a held touch, a mouse
   click on the same card, and a drag that scrolls the Discard pile.
+- `e2e/zoom-modal.spec.ts` holds what a modal view keeps from the table and gives
+  back. At 1280x800 a mouse presses, rests on and leaves a view that the space bar
+  opened. At 390x844 the card of each dialog that asks is examined, and a view
+  whose card went out of view gives the focus to the decision. A tablet is turned
+  with a card at full width.
+- `e2e/shutdown.spec.ts` restarts a server under a table and, on a scripted one,
+  restarts it and drops the connection while a card that answers is open.
 - The same spec holds F9: at all ten viewports a press opens the cards of a
   Base and a drag pans it, a pinch changes its scale and Fit restores it, and
   the cards of a seen hand and the revealed Influences open. The Base is drawn in
@@ -2442,6 +2459,7 @@ their time on loading a page, so a spec that measures several states of one tabl
 loads it once and sends the next state over the socket. With the cells of the matrix it takes
 268 s, 334 tests. With the three low windows it took 341 s, 432 tests; the audit and
 the phone table then shared more of their loads, and it takes 314 s, 369 tests.
+With the fixes of the final review to the zoom it takes 318 s, 377 tests.
 The budget was 180 s, 230 s since Menu and 290 s since the game by taps; it is
 395 s since the low windows, the measured time and a quarter.
 

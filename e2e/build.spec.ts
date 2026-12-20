@@ -35,8 +35,8 @@ async function showBuild(page: Page, view = buildView()): Promise<Record<string,
 
 async function boardHeight(page: Page) {
   return await page.evaluate(() => {
-    const element = document.querySelector('section[aria-label="Base"]')?.parentElement;
-    if (element === null || element === undefined) throw new Error("no board");
+    const element = document.querySelector("[data-board]");
+    if (element === null) throw new Error("no board");
     return {
       height: element.clientHeight,
       page: document.documentElement.scrollHeight,

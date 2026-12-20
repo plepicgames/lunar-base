@@ -1,6 +1,6 @@
 // The focus rules of a modal dialog (architecture, Behaviour): focus goes in
 // when it opens, Tab and Shift+Tab stay inside, stray focus is pulled back, and
-// on close the focus returns to the control that had it.
+// on close the focus returns to the control that had it, or to the decision.
 
 import { useEffect, useState } from "react";
 import type { RefObject } from "react";
@@ -8,11 +8,15 @@ import type { RefObject } from "react";
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
+/** What the player goes on with: the buttons of the decision, then the cards of the hand. */
+const NEXT_CONTROL =
+  'section[aria-label="Your decision"] button:not([data-zoom-card]), section[aria-label="Your hand"] button';
+
 interface Options {
   /** Called for Escape pressed anywhere while the dialog is open. */
   readonly onEscape?: () => void;
-  /** A selector for the control to focus when the one that had focus is gone. */
-  readonly fallback?: string;
+  /** Focus the decision or the hand on close when the control that had the focus cannot take it. */
+  readonly fallback?: boolean;
   /** Set to false for a view that is not modal; nothing is trapped. */
   readonly enabled?: boolean;
 }
@@ -26,6 +30,12 @@ function isTopModal(root: HTMLElement): boolean {
   return dialogs[dialogs.length - 1] === root;
 }
 
+/** A control that is gone, disabled or in a pane out of view does not take the focus. */
+function takesFocus(control: HTMLElement): boolean {
+  control.focus();
+  return document.activeElement === control;
+}
+
 /**
  * Makes `ref` a modal dialog while it is mounted. The element that has the
  * focus at the first render is read before any effect can move it, so a
@@ -33,7 +43,7 @@ function isTopModal(root: HTMLElement): boolean {
  */
 export function useModalFocus(
   ref: RefObject<HTMLElement | null>,
-  { onEscape, fallback, enabled = true }: Options = {},
+  { onEscape, fallback = false, enabled = true }: Options = {},
 ): void {
   const [before] = useState(() =>
     document.activeElement instanceof HTMLElement ? document.activeElement : null,
@@ -81,8 +91,8 @@ export function useModalFocus(
     return () => {
       document.removeEventListener("focusin", keepIn);
       document.removeEventListener("keydown", onKey);
-      if (before?.isConnected === true && before !== document.body) before.focus();
-      else if (fallback !== undefined) document.querySelector<HTMLElement>(fallback)?.focus();
+      if (before !== null && before !== document.body && takesFocus(before)) return;
+      if (fallback) [...document.querySelectorAll<HTMLElement>(NEXT_CONTROL)].some(takesFocus);
     };
   }, [enabled]);
 }

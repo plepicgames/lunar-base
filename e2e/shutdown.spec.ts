@@ -1,8 +1,11 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
 import { startServer, type RunningServer } from "../src/server/http.ts";
 import { expect, test } from "./fixtures.ts";
+import { DEVICES } from "./mobile/devices.ts";
+import { showPane, showTable, tableView, waitForTwoFrames } from "./mobile/table.ts";
 
 // This spec shuts a server down, so it starts its own in this process, as
 // base-path.spec.ts does. It never touches the server the other specs share.
@@ -49,4 +52,48 @@ test("a player at the table is told that the server restarted and can start agai
   await page.keyboard.press("Enter");
   await expect(page.getByRole("textbox", { name: "Name" })).toBeVisible();
   await expect(again).toHaveCount(0);
+});
+
+// These two answer the socket themselves: the server of the test above is gone.
+test.describe("a card that answers is open when the connection goes", () => {
+  test.use(DEVICES.filter(({ name }) => name === "390x844")[0].options);
+
+  const openCard = async (page: Page) => {
+    const options = [{ id: "s0", label: "Draft Depot", card: "s0" }];
+    const pending = { id: "d4", seat: 0, kind: "draft", options };
+    const connection = await showTable(page, tableView(2, { pending }));
+    await showPane(page, "Supply");
+    await page.getByRole("button", { name: "Draft Depot" }).tap();
+    const view = page.getByRole("dialog", { name: "Depot" });
+    await expect(view.getByRole("button", { name: "Draft Depot" })).toBeVisible();
+    return { ...connection, view };
+  };
+
+  test("a restart closes it and Start again has the focus", async ({ page }) => {
+    const { sent, socket, view } = await openCard(page);
+    socket.send(JSON.stringify({ type: "server.restart" }));
+    const again = page.getByRole("button", { name: "Start again" });
+    await expect(again).toBeFocused();
+    await expect(view).toHaveCount(0);
+    await page.keyboard.press("Tab");
+    await expect(page.locator("[inert] :focus, [role=dialog] :focus")).toHaveCount(0);
+    // The finger that was about to press the button of the view.
+    await page.touchscreen.tap(195, 700);
+    await waitForTwoFrames(page);
+    expect(sent.filter(({ type }) => type === "game.decide")).toEqual([]);
+    await again.tap();
+    await expect(page.getByRole("textbox", { name: "Name" })).toBeVisible();
+  });
+
+  test("a drop closes it, and it stays closed when the game is back", async ({ page }) => {
+    const { sent, socket, view } = await openCard(page);
+    await socket.close({ code: 1001 });
+    await expect(view).toHaveCount(0);
+    await expect.poll(() => sent.filter(({ type }) => type === "hello")).toHaveLength(2);
+    await expect(page.getByText("Reconnecting")).toHaveCount(0);
+    await waitForTwoFrames(page);
+    await expect(view).toHaveCount(0);
+    await page.getByRole("button", { name: "Draft Depot" }).tap();
+    await expect(view).toBeVisible();
+  });
 });

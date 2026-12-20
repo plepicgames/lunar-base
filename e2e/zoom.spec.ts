@@ -119,3 +119,15 @@ test("the zoom has the focus from the moment it is drawn", async ({ page }) => {
   await page.keyboard.press("Space");
   await expect(page.locator("body")).toHaveAttribute("data-focused-at-once", "true");
 });
+
+test("a card of the hand rises at once for a player who asked for less motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openZoomHarness(page, "?hand");
+  const slot = page.getByRole("region", { name: "Your hand" }).getByRole("listitem").first();
+  await expect(slot).toBeVisible();
+  expect(await slot.evaluate((each) => getComputedStyle(each).transitionDuration)).toBe("0s");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  expect(await slot.evaluate((each) => getComputedStyle(each).transitionDuration)).toBe("0.12s");
+});

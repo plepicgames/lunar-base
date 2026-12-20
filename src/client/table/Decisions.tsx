@@ -6,6 +6,7 @@ import { useEffect, useId, useRef } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { cardTexts } from "../cards.ts";
 import { Card, cardLabel } from "../cards/Card.tsx";
+import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { useViewportClass } from "../viewport.ts";
 import { cardIdOf } from "./card-options.ts";
@@ -94,9 +95,13 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
   );
 }
 
-/** D3 and D7: the card in question and one button per option. Focus stays inside. */
+/**
+ * D3 and D7: the card in question, to be read and not pressed, and one button per
+ * option. Focus stays inside.
+ */
 export function ChoiceDialog({ view, pending, onDecide, agentCardId }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const choices = useRef<HTMLUListElement>(null);
   const titleId = useId();
   const instance = pending.options.map(cardOf).find((card) => card !== null) ?? null;
   const cardId =
@@ -117,9 +122,9 @@ export function ChoiceDialog({ view, pending, onDecide, agentCardId }: Props) {
           : "Choose one";
   useModalFocus(ref);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new decision moves the focus to its first button
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new decision moves the focus to its first choice
   useEffect(() => {
-    ref.current?.querySelector("button")?.focus();
+    choices.current?.querySelector("button")?.focus();
   }, [pending.id]);
 
   return (
@@ -137,7 +142,7 @@ export function ChoiceDialog({ view, pending, onDecide, agentCardId }: Props) {
         </h2>
         {cardId === null ? null : (
           <div className={styles.picture}>
-            <Card cardId={cardId} width={160} />
+            <ZoomCard cardId={cardId} width={160} />
           </div>
         )}
         {pending.kind === "defence" ? (
@@ -147,7 +152,7 @@ export function ChoiceDialog({ view, pending, onDecide, agentCardId }: Props) {
               : `Agent actions: ${cardTexts(cardId)[0] ?? "An Agent action is about to affect you or your Base."}`}
           </p>
         ) : null}
-        <ul className={`${dialogs.scroll} ${styles.choices}`}>
+        <ul ref={choices} className={`${dialogs.scroll} ${styles.choices}`}>
           {pending.options.map((option) => (
             <li key={option.id}>
               <button

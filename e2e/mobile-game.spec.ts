@@ -137,7 +137,7 @@ async function build(page: Page, shoot: Shoot): Promise<void> {
 
 /** Answers with the first thing to press. A kind that it has no tap for stops the test. */
 async function answerFirst(page: Page, kind: string): Promise<void> {
-  const choice = page.getByRole("dialog").getByRole("button");
+  const choice = page.getByRole("dialog").locator("button:not([data-zoom-card])");
   const cards = page.locator("button[data-decision-option]:visible");
   const buttons = bar(page).locator("button:enabled");
   if (kind === "build") await bar(page).getByRole("button", { name: "Do not Build" }).tap();
@@ -173,10 +173,14 @@ for (const { name: device, options, player, end } of [
         const modules = region(page, "Your hand").getByRole("button", { name: /^Build / });
         await shoot(kind);
         if (kind === "main_action") {
-          const box = drafted && !built ? /: Build/ : /Draft/;
-          const boxes = bar(page).getByRole("button");
-          const wanted = boxes.filter({ hasText: box });
-          await ((await wanted.count()) > 0 ? wanted : boxes).first().tap();
+          // By its name: on its side a phone shows the box without the card.
+          const boxNamed = (name: RegExp) => bar(page).getByRole("button", { name });
+          const toDraft = boxNamed(/: Draft/);
+          if (drafted && !built)
+            await boxNamed(/: Build/)
+              .first()
+              .tap();
+          else await ((await toDraft.count()) > 0 ? toDraft : boxNamed(/: /)).first().tap();
         } else if (kind === "draft" && !drafted) {
           await pickCard(page, region(page, "Supply").getByRole("button", { name: /^Draft / }));
           await expect(log(page)).toContainText("Player 1 drafted");

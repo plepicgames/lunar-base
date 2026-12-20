@@ -28,8 +28,8 @@ import {
 import { Hand, useCardWidths, type HandAction } from "./Hand.tsx";
 import { Log, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
-import { PaneTabs, usePane } from "./Panes.tsx";
-import { panesWithOptions } from "./panes.ts";
+import { PaneTabs, panelProps, usePane } from "./Panes.tsx";
+import { panesWithOptions, type Pane } from "./panes.ts";
 import dialogs from "../styles/dialog.module.css";
 import styles from "./PictureTable.module.css";
 
@@ -235,13 +235,7 @@ export function PictureTable({
   const pileWidth = useForFingers() ? widths.supply : Math.min(56, Math.round(widths.supply * 0.7));
   const [pane, setPane] = usePane(view);
   const id = useId();
-  const paneIds = {
-    base: `${id}base`,
-    supply: `${id}supply`,
-    players: `${id}players`,
-    log: `${id}log`,
-    menu: `${id}menu`,
-  };
+  const panel = (name: Pane) => panelProps(id, name, paned ? pane : undefined);
   const [pileOpen, setPileOpen] = useState(false);
   if (pileOpen && view.discard.length === 0) setPileOpen(false);
   const [focus, setFocus] = useState<{ decision: string | undefined; seat: number | null }>({
@@ -268,18 +262,18 @@ export function PictureTable({
       }
     />
   );
-  const panelId = (seat: number) => `${paneIds.players}-${String(seat)}`;
+  const playerId = (seat: number) => `${id}player-${String(seat)}`;
   const openPlayer = (seat: number) => {
     // A pane out of view has no boxes: show it before scrolling it.
     flushSync(() => {
       setPane("players");
     });
-    const panel = document.getElementById(panelId(seat));
-    const list = panel?.parentElement;
+    const opened = document.getElementById(playerId(seat));
+    const list = opened?.parentElement;
     const first = list?.firstElementChild;
-    if (!panel || !list || !(first instanceof HTMLElement)) return;
-    list.scrollTop = panel.offsetTop - first.offsetTop;
-    panel.focus({ preventScroll: true });
+    if (!opened || !list || !(first instanceof HTMLElement)) return;
+    list.scrollTop = opened.offsetTop - first.offsetTop;
+    opened.focus({ preventScroll: true });
   };
   const options = cardOptions(view);
   const asked = yourDecision(view);
@@ -404,103 +398,108 @@ export function PictureTable({
           ))}
         </section>
       )}
-      <div className={styles.board}>
-        <section id={paneIds.base} aria-label="Base" className={styles.base}>
-          {shown === undefined ? null : (
-            <>
-              <div className={styles.baseHeading}>
-                <h3 className={styles.heading}>
-                  {shown.seat === view.you ? "Your Base" : `${shown.name}'s Base`}
-                </h3>
-                {shown.seat !== view.you && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFocus({ decision: asked?.id, seat: view.you });
-                    }}
-                  >
-                    Your Base
-                  </button>
+      <div className={styles.board} data-board="">
+        <div {...panel("base")}>
+          <section aria-label="Base" className={styles.base}>
+            {shown === undefined ? null : (
+              <>
+                <div className={styles.baseHeading}>
+                  <h3 className={styles.heading}>
+                    {shown.seat === view.you ? "Your Base" : `${shown.name}'s Base`}
+                  </h3>
+                  {shown.seat !== view.you && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFocus({ decision: asked?.id, seat: view.you });
+                      }}
+                    >
+                      Your Base
+                    </button>
+                  )}
+                </div>
+                <BaseView
+                  key={JSON.stringify(shown.base)}
+                  base={shown.base}
+                  highlighted={
+                    shown.seat === view.you || candidateSeats.has(shown.seat)
+                      ? highlighted
+                      : undefined
+                  }
+                  offer={shown.seat === view.you ? build?.offer : undefined}
+                  lookLabel={
+                    shown.seat === view.you
+                      ? "Look at the other side of your Station"
+                      : `Look at the other side of ${shown.name}'s Station`
+                  }
+                  targets={
+                    new Map(
+                      moduleOptions
+                        .filter(
+                          (option) =>
+                            option.target === shown.seat && typeof option.card === "string",
+                        )
+                        .map((option) => [
+                          option.card as string,
+                          {
+                            label: option.label,
+                            onPress: () => {
+                              if (asked) onDecide(asked.id, option.id);
+                            },
+                          },
+                        ]),
+                    )
+                  }
+                />
+              </>
+            )}
+          </section>
+        </div>
+        <div {...panel("supply")}>
+          <section aria-label="Supply" className={styles.supply}>
+            {view.supply.map((card) => (
+              <div key={card.instance} className={styles.supplyCard}>
+                <ZoomCard
+                  cardId={card.cardId}
+                  instance={card.instance}
+                  width={widths.supply}
+                  actionLabel={options.get(card.instance)?.label}
+                  onPress={
+                    options.has(card.instance)
+                      ? () => {
+                          decide(card.instance);
+                        }
+                      : undefined
+                  }
+                />
+                {supplyInfluenceText(card.cardId) === null ? null : (
+                  <p className={styles.influenceEffect}>{supplyInfluenceText(card.cardId)}</p>
                 )}
               </div>
-              <BaseView
-                key={JSON.stringify(shown.base)}
-                base={shown.base}
-                highlighted={
-                  shown.seat === view.you || candidateSeats.has(shown.seat)
-                    ? highlighted
-                    : undefined
-                }
-                offer={shown.seat === view.you ? build?.offer : undefined}
-                lookLabel={
-                  shown.seat === view.you
-                    ? "Look at the other side of your Station"
-                    : `Look at the other side of ${shown.name}'s Station`
-                }
-                targets={
-                  new Map(
-                    moduleOptions
-                      .filter(
-                        (option) => option.target === shown.seat && typeof option.card === "string",
-                      )
-                      .map((option) => [
-                        option.card as string,
-                        {
-                          label: option.label,
-                          onPress: () => {
-                            if (asked) onDecide(asked.id, option.id);
-                          },
-                        },
-                      ]),
-                  )
-                }
-              />
-            </>
-          )}
-        </section>
-        <section id={paneIds.supply} aria-label="Supply" className={styles.supply}>
-          {view.supply.map((card) => (
-            <div key={card.instance} className={styles.supplyCard}>
-              <ZoomCard
-                cardId={card.cardId}
-                instance={card.instance}
-                width={widths.supply}
-                actionLabel={options.get(card.instance)?.label}
-                onPress={
-                  options.has(card.instance)
-                    ? () => {
-                        decide(card.instance);
-                      }
-                    : undefined
-                }
-              />
-              {supplyInfluenceText(card.cardId) === null ? null : (
-                <p className={styles.influenceEffect}>{supplyInfluenceText(card.cardId)}</p>
-              )}
+            ))}
+            <div className={styles.piles}>
+              <span data-pile="deck" aria-label={`Deck ${String(view.deck)} cards`}>
+                <ZoomCard cardId={view.deckTop?.cardId ?? DECK_BACK} width={pileWidth} />
+                <span>Deck {view.deck}</span>
+              </span>
+              <span data-pile="discard" aria-label={`Discard ${String(view.discardCount)} cards`}>
+                {view.discard.length > 0 ? (
+                  <ZoomCard
+                    cardId={view.discard.at(-1)?.cardId ?? DECK_BACK}
+                    width={pileWidth}
+                    pressLabel="View Discard pile"
+                    onPress={() => {
+                      setPileOpen(true);
+                    }}
+                  />
+                ) : (
+                  <Card cardId={DECK_BACK} width={pileWidth} />
+                )}
+                <span>Discard {view.discardCount}</span>
+              </span>
             </div>
-          ))}
-          <div className={styles.piles}>
-            <span data-pile="deck" aria-label={`Deck ${String(view.deck)} cards`}>
-              <ZoomCard cardId={view.deckTop?.cardId ?? DECK_BACK} width={pileWidth} />
-              <span>Deck {view.deck}</span>
-            </span>
-            <span data-pile="discard" aria-label={`Discard ${String(view.discardCount)} cards`}>
-              {view.discard.length > 0 ? (
-                <ZoomCard
-                  cardId={view.discard.at(-1)?.cardId ?? DECK_BACK}
-                  width={pileWidth}
-                  pressLabel="View Discard pile"
-                  onPress={() => {
-                    setPileOpen(true);
-                  }}
-                />
-              ) : (
-                <Card cardId={DECK_BACK} width={pileWidth} />
-              )}
-              <span>Discard {view.discardCount}</span>
-            </span>
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
       {/* Beside the panes: it stays open when a decision moves them. */}
       {pileOpen && (
@@ -511,132 +510,139 @@ export function PictureTable({
           }}
         />
       )}
-      {view.influencesInGame.length > 0 && (
-        <section aria-label="Influences in this game" className={styles.influences}>
-          <h3 className={styles.heading}>Influences in this game</h3>
-          <ul>
-            {view.influencesInGame.map((name) => (
-              <li key={name}>{name}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section id={paneIds.players} aria-label="Opponents" className={styles.opponents}>
-        {me && (paned || offered(me.seat)) && (
-          <div
-            id={panelId(me.seat)}
-            tabIndex={paned ? -1 : undefined}
-            className={styles.opponent}
-            data-targeted={offered(me.seat) ? "" : undefined}
-          >
-            {paned ? yourCounters : <span>{me.name} (you)</span>}
-            {targetOptions.has(me.seat) && (
-              <button
-                type="button"
-                className={styles.option}
-                onClick={() => {
-                  const option = targetOptions.get(me.seat);
-                  if (asked && option) onDecide(asked.id, option.id);
-                }}
-              >
-                {targetOptions.get(me.seat)?.label}
-              </button>
-            )}
-            {stationSeats.has(me.seat) && (
-              <button
-                type="button"
-                className={styles.option}
-                aria-pressed={selectedStations.has(me.seat)}
-                onClick={() => {
-                  stationPress(me.seat);
-                }}
-              >
-                {stationLabel(me.seat)}
-              </button>
-            )}
-            {exchangeOptions.has(me.seat) && (
-              <button
-                type="button"
-                className={styles.option}
-                onClick={() => {
-                  const option = exchangeOptions.get(me.seat);
-                  if (asked && option) onDecide(asked.id, option.id);
-                }}
-              >
-                {exchangeOptions.get(me.seat)?.label}
-              </button>
-            )}
-          </div>
-        )}
-        {opponents.map((player) => (
-          <div
-            key={player.seat}
-            id={panelId(player.seat)}
-            tabIndex={paned ? -1 : undefined}
-            className={styles.opponent}
-            data-targeted={offered(player.seat) || candidateSeats.has(player.seat) ? "" : undefined}
-          >
-            <Counters player={player} targets={view.targets} />
-            {targetOptions.has(player.seat) && (
-              <button
-                type="button"
-                className={styles.option}
-                onClick={() => {
-                  const option = targetOptions.get(player.seat);
-                  if (asked && option) onDecide(asked.id, option.id);
-                }}
-              >
-                {targetOptions.get(player.seat)?.label}
-              </button>
-            )}
-            {stationSeats.has(player.seat) && (
-              <button
-                type="button"
-                className={styles.option}
-                aria-pressed={selectedStations.has(player.seat)}
-                onClick={() => {
-                  stationPress(player.seat);
-                }}
-              >
-                {stationLabel(player.seat)}
-              </button>
-            )}
-            {exchangeOptions.has(player.seat) && (
-              <button
-                type="button"
-                className={styles.option}
-                onClick={() => {
-                  const option = exchangeOptions.get(player.seat);
-                  if (asked && option) onDecide(asked.id, option.id);
-                }}
-              >
-                {exchangeOptions.get(player.seat)?.label}
-              </button>
-            )}
-            <button
-              type="button"
-              className={styles.preview}
-              aria-label={`View ${player.name}'s Base`}
-              onClick={() => {
-                setFocus({ decision: asked?.id, seat: player.seat });
-                setPane("base");
-              }}
+      <div {...panel("players")}>
+        <section aria-label="Opponents" className={styles.opponents}>
+          {me && (paned || offered(me.seat)) && (
+            <div
+              id={playerId(me.seat)}
+              tabIndex={paned ? -1 : undefined}
+              className={styles.opponent}
+              data-targeted={offered(me.seat) ? "" : undefined}
             >
-              <BaseView base={player.base} small />
-            </button>
-          </div>
-        ))}
-      </section>
-      <Log id={paneIds.log} lines={log} events={history} players={view.players} />
+              {paned ? yourCounters : <span>{me.name} (you)</span>}
+              {targetOptions.has(me.seat) && (
+                <button
+                  type="button"
+                  className={styles.option}
+                  onClick={() => {
+                    const option = targetOptions.get(me.seat);
+                    if (asked && option) onDecide(asked.id, option.id);
+                  }}
+                >
+                  {targetOptions.get(me.seat)?.label}
+                </button>
+              )}
+              {stationSeats.has(me.seat) && (
+                <button
+                  type="button"
+                  className={styles.option}
+                  aria-pressed={selectedStations.has(me.seat)}
+                  onClick={() => {
+                    stationPress(me.seat);
+                  }}
+                >
+                  {stationLabel(me.seat)}
+                </button>
+              )}
+              {exchangeOptions.has(me.seat) && (
+                <button
+                  type="button"
+                  className={styles.option}
+                  onClick={() => {
+                    const option = exchangeOptions.get(me.seat);
+                    if (asked && option) onDecide(asked.id, option.id);
+                  }}
+                >
+                  {exchangeOptions.get(me.seat)?.label}
+                </button>
+              )}
+            </div>
+          )}
+          {opponents.map((player) => (
+            <div
+              key={player.seat}
+              id={playerId(player.seat)}
+              tabIndex={paned ? -1 : undefined}
+              className={styles.opponent}
+              data-targeted={
+                offered(player.seat) || candidateSeats.has(player.seat) ? "" : undefined
+              }
+            >
+              <Counters player={player} targets={view.targets} />
+              {targetOptions.has(player.seat) && (
+                <button
+                  type="button"
+                  className={styles.option}
+                  onClick={() => {
+                    const option = targetOptions.get(player.seat);
+                    if (asked && option) onDecide(asked.id, option.id);
+                  }}
+                >
+                  {targetOptions.get(player.seat)?.label}
+                </button>
+              )}
+              {stationSeats.has(player.seat) && (
+                <button
+                  type="button"
+                  className={styles.option}
+                  aria-pressed={selectedStations.has(player.seat)}
+                  onClick={() => {
+                    stationPress(player.seat);
+                  }}
+                >
+                  {stationLabel(player.seat)}
+                </button>
+              )}
+              {exchangeOptions.has(player.seat) && (
+                <button
+                  type="button"
+                  className={styles.option}
+                  onClick={() => {
+                    const option = exchangeOptions.get(player.seat);
+                    if (asked && option) onDecide(asked.id, option.id);
+                  }}
+                >
+                  {exchangeOptions.get(player.seat)?.label}
+                </button>
+              )}
+              <button
+                type="button"
+                className={styles.preview}
+                aria-label={`View ${player.name}'s Base`}
+                onClick={() => {
+                  setFocus({ decision: asked?.id, seat: player.seat });
+                  setPane("base");
+                }}
+              >
+                <BaseView base={player.base} small />
+              </button>
+            </div>
+          ))}
+        </section>
+      </div>
+      <Log panel={panel("log")} lines={log} events={history} players={view.players}>
+        {view.influencesInGame.length > 0 && (
+          <section aria-label="Influences in this game" className={styles.influences}>
+            <h3 className={styles.heading}>Influences in this game</h3>
+            <ul>
+              {view.influencesInGame.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </Log>
       {paned && (
         <>
-          <section id={paneIds.menu} aria-label="Menu" className={styles.menu}>
-            {menu}
-          </section>
+          <div {...panel("menu")}>
+            <section aria-label="Menu" className={styles.menu}>
+              {menu}
+            </section>
+          </div>
           <PaneTabs
+            id={id}
             pane={pane}
             marked={panesWithOptions(view)}
-            controls={paneIds}
             onPane={setPane}
             rail={viewport === "short"}
           />

@@ -104,6 +104,8 @@ for (const device of PHONES) {
         for (const [name, regions] of Object.entries(PANES)) {
           const at = `${String(seats)} seats, ${name}`;
           await showPane(page, name);
+          await expect(page.getByRole("tabpanel"), at).toHaveCount(1);
+          await expect(page.getByRole("tabpanel", { name })).toBeAttached();
           const found = await visibleRegions(page);
           expect(Object.keys(found).sort(), at).toEqual([...regions, ...ALWAYS].sort());
           expect(

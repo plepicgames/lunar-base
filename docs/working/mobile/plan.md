@@ -7,7 +7,8 @@ desktop table stays as it is.
 
 Status on 2026-12-20: rows M1 to M13 are built as a stack of branches and not
 merged. Open before the merge: the game on real phones, by hand (see
-[Verification matrix](#verification-matrix)). M14 is built on top of them.
+[Verification matrix](#verification-matrix)). M14 and M15 are built on top of
+them.
 
 The operator's words: "Currently the game is not playable on mobile. Components
 don't fit screen. Deliver plan to build mobile view so that it is playable on
@@ -272,6 +273,7 @@ tests included.
 | M12 | A whole game by touch | 450 | M11 | no |
 | M13 | Close: matrix, audit, documents | 350 | M12 | yes |
 | M14 | Low windows: a small tablet or phone on its side | 400 | M13 | yes |
+| M15 | Final review fixes: the zoom and interaction | 600 | M14 | yes |
 
 ### Rows in detail
 
@@ -485,6 +487,25 @@ tests included.
       are whole and the Station is in view. The three are in the matrix of
       every mobile spec. Left as it is: a hand of 12 leaves about 17 px of each
       card at 667x375 and 568x320.
+
+- [x] **M15 Final review fixes: the zoom and interaction.** The review of the
+      whole stack found faults in what M3 to M6 and M12 built. Files:
+      `src/client/cards/` (the zoom view and the focus rules), `Decisions.tsx`,
+      `Panes.tsx`, `PictureTable.tsx`, `Log.tsx`, `Hand.module.css`, their
+      tests, `e2e/zoom-modal.spec.ts`, `e2e/mobile-zoom.spec.ts`,
+      `e2e/shutdown.spec.ts`, `e2e/mobile-game.spec.ts`.
+      Accept: no press goes through a view that the space bar opened, and no
+      mouse changes or closes it but by a press outside; a locked screen has no
+      zoom view, and Start again has the focus; the card of a choice, a defence
+      and a "now or later" opens by a tap and sends nothing; a card at full
+      width is whole again when the window becomes `wide`; a view whose card
+      went out of view gives the focus to the decision; each tab has its
+      `tabpanel`, that of Log with the Influences; a card of the hand does not
+      glide up under reduced motion; the game by taps presses Build by its name.
+      Done: each has a test that failed first. `keyboard.spec.ts` changed, for
+      the card of a choice is one more stop of the Tab key. It,
+      `table-layout.spec.ts` and `build.spec.ts` find the board by `data-board`,
+      for the Base has one more element around it.
 
 ## Verification matrix
 

@@ -197,16 +197,32 @@ describe("the panes of the phone table", () => {
     }
   });
 
-  test("each tab names the regions it shows", () => {
+  test("each tab names its panel, and the panel its tab and its regions", () => {
     open(view({ influencesInGame: ["Blood Moon"] }));
-    const regions = (name: string) =>
-      (tab(name).getAttribute("aria-controls") ?? "")
-        .split(" ")
-        .map((id) => document.getElementById(id)?.getAttribute("aria-label"));
-    expect(regions("Base")).toEqual(["Base"]);
-    expect(regions("Supply")).toEqual(["Supply"]);
-    expect(regions("Players")).toEqual(["Opponents"]);
-    expect(regions("Log")).toEqual(["Log"]);
-    expect(regions("Menu")).toEqual(["Menu"]);
+    const regions = {
+      Base: ["Base"],
+      Supply: ["Supply"],
+      Players: ["Opponents"],
+      Log: ["Influences in this game", "Log"],
+      Menu: ["Menu"],
+    };
+    expect(screen.getAllByRole("tabpanel")).toHaveLength(5);
+    for (const [name, expected] of Object.entries(regions)) {
+      const panel = document.getElementById(tab(name).getAttribute("aria-controls") ?? "");
+      if (panel === null) throw new Error(`${name} controls nothing`);
+      expect(panel.getAttribute("role")).toBe("tabpanel");
+      expect(panel.getAttribute("aria-labelledby")).toBe(tab(name).id);
+      const held = [...panel.children].map((each) => each.getAttribute("aria-label"));
+      expect(held).toEqual(expected);
+    }
+  });
+
+  test("a wide table has regions and no panel", () => {
+    width = 1280;
+    open(view({ influencesInGame: ["Blood Moon"] }));
+    expect(screen.queryAllByRole("tabpanel")).toEqual([]);
+    for (const name of ["Base", "Supply", "Opponents", "Influences in this game", "Log"])
+      expect(screen.getByRole("region", { name })).toBeTruthy();
+    expect(document.querySelectorAll("[aria-labelledby$=tab]")).toHaveLength(0);
   });
 });

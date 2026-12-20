@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
 import type { GameState } from "../connection.ts";
@@ -9,7 +10,10 @@ import dialogs from "../styles/dialog.module.css";
 import styles from "./Log.module.css";
 
 interface LogProps {
-  readonly id?: string;
+  /** What makes the element around the log the panel of a tab. The dialogs stay outside it. */
+  readonly panel?: HTMLAttributes<HTMLDivElement>;
+  /** What the panel has above the log. */
+  readonly children?: ReactNode;
   readonly lines: readonly string[];
   /** The seat-projected events, in the same order as lines. */
   readonly events: readonly ViewEvent[];
@@ -73,9 +77,6 @@ function Sentence({
   return <>{parts}</>;
 }
 
-const RETURN_TO =
-  'section[aria-label="Your decision"] button, section[aria-label="Your hand"] button';
-
 /** Another player's hand, seen through a private look. A modal dialog. */
 function HandDialog({
   name,
@@ -87,7 +88,7 @@ function HandDialog({
   readonly onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useModalFocus(ref, { onEscape: onClose, fallback: RETURN_TO });
+  useModalFocus(ref, { onEscape: onClose, fallback: true });
   return (
     <div className={`${dialogs.backdrop} ${styles.backdrop}`}>
       <div
@@ -125,12 +126,12 @@ export function ZoomDialog({
   readonly action?: ZoomAction;
   readonly onClose: () => void;
 }) {
-  useZoomView({ cardId, by: "press", returnTo: RETURN_TO, action }, onClose);
+  useZoomView({ cardId, by: "press", action }, onClose);
   return null;
 }
 
 /** The visible, seat-projected event history. */
-export function Log({ id, lines, events, players = [] }: LogProps) {
+export function Log({ panel, children, lines, events, players = [] }: LogProps) {
   const region = useRef<HTMLElement>(null);
   const pinned = useRef(true);
   const seenCount = useRef(events.length);
@@ -174,32 +175,34 @@ export function Log({ id, lines, events, players = [] }: LogProps) {
         `Player ${String(look.opponent + 1)}`);
   return (
     <>
-      <section
-        ref={region}
-        id={id}
-        aria-label="Log"
-        aria-live="polite"
-        className={styles.log}
-        onScroll={(event) => {
-          const node = event.currentTarget;
-          pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight <= 24;
-        }}
-      >
-        <h3 className={styles.heading}>Log</h3>
-        <ul className={styles.list}>
-          {lines.map((line, index) => {
-            const event = index < events.length ? events[index] : undefined;
-            return (
-              <li key={index}>
-                {event?.type === "turn_started" && (
-                  <div className={styles.turn}>Turn {event.turn}</div>
-                )}
-                <Sentence text={line} event={event} onZoom={setZoom} />
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <div {...panel}>
+        {children}
+        <section
+          ref={region}
+          aria-label="Log"
+          aria-live="polite"
+          className={styles.log}
+          onScroll={(event) => {
+            const node = event.currentTarget;
+            pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight <= 24;
+          }}
+        >
+          <h3 className={styles.heading}>Log</h3>
+          <ul className={styles.list}>
+            {lines.map((line, index) => {
+              const event = index < events.length ? events[index] : undefined;
+              return (
+                <li key={index}>
+                  {event?.type === "turn_started" && (
+                    <div className={styles.turn}>Turn {event.turn}</div>
+                  )}
+                  <Sentence text={line} event={event} onZoom={setZoom} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
       {look === null ? null : (
         <HandDialog
           name={name}

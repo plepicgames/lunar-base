@@ -45,6 +45,10 @@ export function dropClickOfThisTouch() {
   );
 }
 
+function placeOf({ clientX, clientY }: PointerEvent): string {
+  return `${String(clientX)} ${String(clientY)}`;
+}
+
 /** A card that opens its zoom view; the card is one button named by the card. */
 export function ZoomCard({
   onPress,
@@ -59,6 +63,8 @@ export function ZoomCard({
   const timer = useRef<number | undefined>(undefined);
   // Of the press and not of its click: an older Safari's click has no `pointerType`.
   const touched = useRef(false);
+  // Where the layer of a modal view took a resting mouse from the card.
+  const takenAt = useRef<string | null>(null);
 
   const cancel = () => {
     window.clearTimeout(timer.current);
@@ -98,11 +104,14 @@ export function ZoomCard({
     setOpen("keyboard");
   };
   const onPointerEnter = (event: PointerEvent) => {
-    if (event.pointerType === "mouse" || event.pointerType === "pen") {
-      later(() => {
-        setOpen("hover");
-      });
-    }
+    if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+    const givenBack = takenAt.current === placeOf(event);
+    takenAt.current = null;
+    // The view closed and the mouse has not moved: that asks for nothing.
+    if (givenBack) return;
+    later(() => {
+      setOpen((by) => by ?? "hover");
+    });
   };
   const onPointerDown = (event: PointerEvent) => {
     touched.current = event.pointerType === "touch";
@@ -113,8 +122,10 @@ export function ZoomCard({
     });
   };
   const onPointerLeave = (event: PointerEvent) => {
-    if (event.pointerType === "touch") cancel();
-    else if (open !== "press") close();
+    cancel();
+    if (event.pointerType === "touch") return;
+    if (open === "hover") setOpen(null);
+    else if (open !== null) takenAt.current = placeOf(event);
   };
 
   return (

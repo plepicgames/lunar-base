@@ -108,6 +108,12 @@ describe("D2 Main Action box", () => {
   });
 });
 
+/** The card of a dialog, which is there to be read, and its choices. */
+const buttonNames = (dialog: HTMLElement) =>
+  within(dialog)
+    .getAllByRole("button")
+    .map((button) => button.textContent || within(button).getByRole("img").getAttribute("alt"));
+
 describe("D3 do one", () => {
   const choose: Pending = {
     id: "d3",
@@ -122,12 +128,26 @@ describe("D3 do one", () => {
   test("a dialog shows the card and one button per option, with focus inside", () => {
     const onDecide = mount(withPending(choose));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("img", { name: "Fusion Reactor" })).toBeTruthy();
-    expect(within(dialog).getAllByRole("button")).toHaveLength(2);
-    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(buttonNames(dialog)).toEqual(["Fusion Reactor", "Draw x2", "Discard"]);
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Draw x2" }));
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Discard" }));
     expect(onDecide).toHaveBeenCalledWith("d3", "1");
+  });
+
+  test("the card opens to be read, and neither a press on it nor its view sends a choice", () => {
+    const onDecide = mount(withPending(choose));
+    const asked = screen.getByRole("dialog", { name: "Choose one: Fusion Reactor" });
+    const card = within(asked).getByRole("button", { name: "Fusion Reactor" });
+    fireEvent.click(card);
+    fireEvent.pointerDown(card, { pointerType: "touch" });
+    fireEvent.click(card, { detail: 1 });
+    const zoom = screen.getByRole("dialog", { name: "Fusion Reactor" });
+    expect(buttonNames(zoom)).toEqual(["Close"]);
+    fireEvent.click(within(zoom).getByRole("button", { name: "Close" }));
+    expect(document.activeElement).toBe(card);
+    expect(asked.isConnected).toBe(true);
+    expect(onDecide).not.toHaveBeenCalled();
   });
 
   test("a card in the hand is found too", () => {
@@ -177,14 +197,14 @@ describe("D7 resolve now or later", () => {
     const onDecide = mount(withPending(defer));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("img", { name: "Depot" })).toBeTruthy();
-    const buttons = within(dialog).getAllByRole("button");
-    expect(buttons.map((button) => button.textContent)).toEqual([
+    expect(buttonNames(dialog)).toEqual([
+      "Depot",
       "Resolve the text of Depot now",
       "Resolve the text of Depot after the current card",
     ]);
-    fireEvent.click(buttons[0]);
+    fireEvent.click(within(dialog).getByRole("button", { name: /now$/ }));
     expect(onDecide).toHaveBeenCalledWith("d9", "now");
-    fireEvent.click(buttons[1]);
+    fireEvent.click(within(dialog).getByRole("button", { name: /after the current card$/ }));
     expect(onDecide).toHaveBeenLastCalledWith("d9", "later");
   });
 });

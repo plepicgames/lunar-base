@@ -27,7 +27,7 @@ const SETTLE_MS = 400;
 
 /**
  * What opened the view. One that follows a hover is not modal and takes no
- * pointer; one opened by a press has a Close button.
+ * pointer; the others are modal, and one opened by a press has a Close button.
  */
 export type OpenedBy = "hover" | "keyboard" | "press";
 
@@ -43,8 +43,6 @@ interface ZoomRequest {
   readonly by: OpenedBy | null;
   /** Gets the focus when Escape closes a view that never had it. */
   readonly origin?: RefObject<HTMLElement | null>;
-  /** A selector for where the focus goes on close when its origin is gone. */
-  readonly returnTo?: string;
   readonly action?: ZoomAction;
 }
 
@@ -72,7 +70,7 @@ const HostContext = createContext<Host>({
  * view that takes its place.
  */
 export function useZoomView(
-  { cardId, by, origin, returnTo, action }: ZoomRequest,
+  { cardId, by, origin, action }: ZoomRequest,
   onClose: () => void,
 ): void {
   const host = useContext(HostContext);
@@ -88,7 +86,6 @@ export function useZoomView(
       cardId,
       by,
       origin,
-      returnTo,
       action:
         label === undefined
           ? undefined
@@ -106,11 +103,17 @@ export function useZoomView(
     return () => {
       host.hide(owner);
     };
-  }, [host, owner, cardId, by, origin, returnTo, label]);
+  }, [host, owner, cardId, by, origin, label]);
+}
+
+interface ZoomHostProps {
+  readonly children?: ReactNode;
+  /** The screen is locked. The view is outside it, so the host has to close it. */
+  readonly locked?: boolean;
 }
 
 /** Mounted once, around the table and its dialogs. */
-export function ZoomHost({ children }: { readonly children?: ReactNode }) {
+export function ZoomHost({ children, locked = false }: ZoomHostProps) {
   const [shown, setShown] = useState<Shown | null>(null);
   // Read by the requests of one render, which come before the state is drawn.
   const current = useRef<Shown | null>(null);
@@ -142,6 +145,11 @@ export function ZoomHost({ children }: { readonly children?: ReactNode }) {
     };
   }, []);
 
+  // Also a view that a held touch or a resting mouse asks for while it is locked.
+  useLayoutEffect(() => {
+    if (locked && shown !== null) host.close();
+  }, [locked, shown, host]);
+
   useEffect(() => {
     if (shown === null) return;
     // On the window and before every other listener: one Escape closes the view
@@ -162,6 +170,8 @@ export function ZoomHost({ children }: { readonly children?: ReactNode }) {
     <HostContext value={host}>
       {children}
       {shown !== null &&
+        // Not drawn from the first moment: its focus trap would take the focus from Start again.
+        !locked &&
         createPortal(
           // A view that changes hands is a new one: the focus goes back to its own origin.
           <ZoomView key={`${shown.owner} ${shown.by}`} shown={shown} onClose={host.close} />,
@@ -172,7 +182,7 @@ export function ZoomHost({ children }: { readonly children?: ReactNode }) {
 }
 
 function ZoomView({
-  shown: { cardId, by, returnTo, action },
+  shown: { cardId, by, action },
   onClose,
 }: {
   readonly shown: Shown;
@@ -182,10 +192,13 @@ function ZoomView({
   const frame = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const viewport = useViewportClass();
-  const [enlarged, setEnlarged] = useState(false);
+  const [wantsLarge, setWantsLarge] = useState(false);
   const modal = by !== "hover";
   const pressed = by === "press";
-  useModalFocus(ref, { enabled: modal, fallback: returnTo });
+  // A wide window has no such switch, also when the view was enlarged before it was turned.
+  const canEnlarge = pressed && viewport !== "wide";
+  const enlarged = canEnlarge && wantsLarge;
+  useModalFocus(ref, { enabled: modal, fallback: true });
   useEffect(() => {
     if (modal) ref.current?.focus();
   }, [modal]);
@@ -207,27 +220,28 @@ function ZoomView({
   const image = <img className={styles.image} src={assetUrl(`cards/w591/${cardId}.webp`)} alt="" />;
   return (
     <>
-      {pressed && <div className={styles.outside} onClick={onClose} />}
+      {modal && <div className={styles.outside} data-by={by} onClick={onClose} />}
       <div
         ref={ref}
         role="dialog"
         aria-modal={modal ? true : undefined}
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={pressed ? `${styles.zoom} ${styles.pressed}` : styles.zoom}
+        className={styles.zoom}
+        data-by={by}
         data-viewport={viewport}
         data-enlarged={enlarged ? "" : undefined}
-        onClick={pressed ? closeBesideCard : undefined}
+        onClick={modal ? closeBesideCard : undefined}
       >
         <div ref={frame} className={styles.frame}>
-          {pressed && viewport !== "wide" ? (
+          {canEnlarge ? (
             <button
               type="button"
               className={styles.enlarge}
               aria-label="Card at full width"
               aria-pressed={enlarged}
               onClick={() => {
-                setEnlarged(!enlarged);
+                setWantsLarge(!enlarged);
               }}
             >
               {image}

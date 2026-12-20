@@ -64,7 +64,7 @@ describe("Menu", () => {
       open(view({ turn: { number: 9, seat: 0, step: "main_action" } }));
       const tab = screen.getByRole("tab", { name: "Menu" });
       expect(screen.getAllByRole("tab").at(-1)).toBe(tab);
-      expect(tab.getAttribute("aria-controls")).toBe(menu().id);
+      expect(tab.getAttribute("aria-controls")).toBe(menu().parentElement?.id);
       fireEvent.click(tab);
       expect(screen.getByRole("region", { name: "Table" }).dataset["pane"]).toBe("menu");
       expect(buttons(menu())).toEqual(["Leave game", "Help"]);

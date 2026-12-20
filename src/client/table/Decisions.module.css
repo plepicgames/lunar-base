@@ -72,7 +72,7 @@
   text-align: center;
 }
 
-.picture > * {
+.picture [data-rotation] {
   --card-width: min(10rem, 50cqh) !important;
 }
 

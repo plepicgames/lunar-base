@@ -87,8 +87,12 @@
   box-shadow: 0 1rem 3rem color-mix(in srgb, var(--space-900) 70%, transparent);
   color: var(--paper);
 
-  /* A view that follows a hover must not take the pointer: it would cover a
-     centred card and end its hover. */
+  touch-action: manipulation;
+}
+
+/* A view that follows a hover must not take the pointer: it would cover a
+   centred card and end its hover. Every other view is modal and takes it. */
+.zoom[data-by="hover"] {
   pointer-events: none;
 }
 
@@ -105,21 +109,22 @@
   }
 }
 
-/* Around a view opened by a press: it dims the table and takes the press that
-   closes the view, so that press does nothing on the table. */
+/* Around a modal view: it takes the press that closes the view, so that press
+   does nothing on the table. */
 .outside {
   position: fixed;
   z-index: var(--layer-zoom);
   inset: 0;
-  background: rgb(0 0 0 / 65%);
   touch-action: manipulation;
 }
 
-/* Opened by a press: it stays until it is closed, so it takes the pointer. */
-.pressed {
+/* Opened by a press: the table is dimmed. */
+.outside[data-by="press"] {
+  background: rgb(0 0 0 / 65%);
+}
+
+.zoom[data-by="press"] {
   background: var(--space-900);
-  pointer-events: auto;
-  touch-action: manipulation;
 }
 
 .frame {

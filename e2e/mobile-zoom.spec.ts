@@ -95,9 +95,6 @@ for (const device of DEVICES) {
     test("the view is drawn over Help", async ({ page }) => {
       await openZoomHarness(page, "?panes");
       // Help is moved under the view: where it lies depends on the window.
-      await page.addStyleTag({
-        content: "[role=dialog] { pointer-events: auto !important }",
-      });
       await page.getByRole("button", { name: "Help" }).evaluate((help) => {
         help.style.inset = "50% auto auto 50%";
       });

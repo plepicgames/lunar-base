@@ -115,8 +115,10 @@ describe("zoom view layout", () => {
   const css = readFileSync("src/client/cards/Zoom.module.css", "utf8");
   const rule = (name: string) => new RegExp(`\\.${name} \\{([^}]*)\\}`).exec(css)?.[1] ?? "";
 
-  test("the view does not intercept the pointer", () => {
-    expect(rule("zoom")).toMatch(/pointer-events:\s*none/);
+  test("only the view that follows a hover lets the pointer through", () => {
+    expect(rule('zoom\\[data-by="hover"\\]')).toMatch(/pointer-events:\s*none/);
+    expect(css.match(/pointer-events:\s*none/g)).toHaveLength(2);
+    expect(rule("glow::after"), "the other is the tag of a card").toMatch(/pointer-events/);
   });
 
   test("the view is centred by margin, not by a half-viewport offset", () => {

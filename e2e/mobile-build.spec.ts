@@ -300,7 +300,10 @@ test.describe("a choice asked in a dialog at 360x640", () => {
     await showTable(page, tableView(2, { pending: { id: "d7", seat: 0, kind: "defer", options } }));
     const dialog = page.getByRole("dialog", { name: /^Resolve the text/ });
     expect(await boxOf(dialog.locator(".."))).toEqual({ left: 0, top: 0, right: 360, bottom: 640 });
-    await expect(dialog.getByRole("button")).toHaveCSS("font-size", "16px");
+    await expect(dialog.getByRole("button", { name: "Resolve it now" })).toHaveCSS(
+      "font-size",
+      "16px",
+    );
   });
 });
 

@@ -281,6 +281,51 @@ describe("a card that answers a decision", () => {
   });
 });
 
+describe("a view opened by the space bar, and a mouse", () => {
+  const mouse = { pointerType: "mouse", clientX: 10, clientY: 10 };
+  const openBySpace = (card: HTMLElement) => {
+    card.focus();
+    fireEvent.keyDown(card, { key: " " });
+  };
+  const isModal = () => view().getAttribute("aria-modal") === "true";
+
+  test("a mouse that rests on the card or leaves it does not change the view", () => {
+    const card = showPlainCard();
+    openBySpace(card);
+    fireEvent.pointerEnter(card, mouse);
+    wait(500);
+    expect(isModal()).toBe(true);
+    fireEvent.pointerLeave(card, mouse);
+    expect(isModal()).toBe(true);
+  });
+
+  test("the mouse that the view gives back to the card opens nothing until it has moved", () => {
+    const card = showPlainCard();
+    fireEvent.pointerEnter(card, mouse);
+    wait(500);
+    openBySpace(card);
+    // The layer of the view lies over the card now.
+    fireEvent.pointerLeave(card, mouse);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    fireEvent.pointerEnter(card, mouse);
+    wait(500);
+    expect(noView()).toBe(true);
+    fireEvent.pointerLeave(card, { ...mouse, clientX: 90 });
+    fireEvent.pointerEnter(card, mouse);
+    wait(500);
+    expect(noView()).toBe(false);
+  });
+
+  test("a press outside closes it, gives the focus back and presses nothing", () => {
+    const { card, onPress } = showAnswer();
+    openBySpace(card);
+    clickWithMouse(view().previousElementSibling as HTMLElement);
+    expect(noView()).toBe(true);
+    expect(document.activeElement).toBe(card);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+});
+
 describe("a press outside the card", () => {
   const outside = () => view().previousElementSibling as HTMLElement;
 

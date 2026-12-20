@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useRef } from "react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { ZoomCard } from "./Zoom.tsx";
 import { ZoomHost, useZoomView } from "./ZoomHost.tsx";
@@ -125,6 +126,31 @@ describe("ZoomHost", () => {
     expect(zoomOf("Space Elevator")?.contains(document.activeElement)).toBe(true);
     rerender(<p>No card</p>);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("the focus goes to the decision when the card is gone or cannot take it", () => {
+    const table = (card: ReactNode) => (
+      <>
+        <section aria-label="Your decision">
+          <button disabled>Confirm Stations</button>
+          <button>Do not Build</button>
+        </section>
+        {card}
+      </>
+    );
+    const depot = <ZoomCard cardId="mod-depot" width={90} />;
+    const { rerender } = render(table(<fieldset>{depot}</fieldset>), { wrapper: ZoomHost });
+    const next = screen.getByRole("button", { name: "Do not Build" });
+    pressSpace("Depot");
+    rerender(table(<fieldset disabled>{depot}</fieldset>));
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(document.activeElement).toBe(next);
+
+    rerender(table(<fieldset>{depot}</fieldset>));
+    pressSpace("Depot");
+    rerender(table(null));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(next);
   });
 
   test("a pressed view has a Close button that tells its owner", () => {

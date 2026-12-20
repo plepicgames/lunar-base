@@ -22,6 +22,12 @@
   transition: top 120ms ease-out;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .slot {
+    transition: none;
+  }
+}
+
 /* A tap leaves both hover and focus on the card, and would leave it raised.
    Without a mouse only the focus of a keyboard raises it. */
 .slot:has(:focus-visible) {

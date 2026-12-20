@@ -283,3 +283,25 @@ test("stale_decision shows a temporary notice and leaves the decision usable", (
   });
   expect(screen.queryByText("That choice is stale.")).toBeNull();
 });
+
+test.each([
+  ["a drop", 1006],
+  ["a replaced tab", 4001],
+  ["a restart", 1012],
+])("%s closes an open card, and a touch held through it opens none", (_, code) => {
+  const socket = startGame();
+  const card = within(screen.getByRole("region", { name: "Your hand" })).getByRole("button");
+  const touch = () => fireEvent.pointerDown(card, { pointerType: "touch" });
+  touch();
+  fireEvent.click(card, { detail: 1 });
+  expect(screen.getByRole("dialog", { name: "Depot" })).toBeTruthy();
+  touch();
+  act(() => {
+    socket.drop(code);
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  act(() => {
+    vi.advanceTimersByTime(500);
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

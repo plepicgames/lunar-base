@@ -17,7 +17,7 @@
 }
 
 /* The Influences of the game lie above the log, when there are any. */
-.table:has(> .influences) {
+.table:has(.influences) {
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   grid-template-areas:
     "opponents opponents"
@@ -274,7 +274,7 @@
       "opponents hand log";
   }
 
-  .table:has(> .influences) {
+  .table:has(.influences) {
     grid-template-rows: auto auto minmax(0, 1fr) auto auto;
     grid-template-areas:
       "opponents board you"
@@ -417,7 +417,7 @@
     "hand hand";
 }
 
-.table[data-viewport="medium"]:has(> .influences) {
+.table[data-viewport="medium"]:has(.influences) {
   grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
   grid-template-areas:
     "opponents opponents"
@@ -566,7 +566,7 @@
 
 /* The Influences are a part of the Log pane: the log under them gives up the
    height they take, and not the bar. */
-.table[data-pane="log"]:has(> .influences) {
+.table[data-pane="log"]:has(.influences) {
   --pane-row: minmax(6rem, 1fr);
 
   grid-template-rows: auto auto var(--pane-row) var(--decision-row) auto auto;
@@ -579,7 +579,7 @@
     "tabs";
 }
 
-.table[data-viewport="short"][data-pane="log"]:has(> .influences) {
+.table[data-viewport="short"][data-pane="log"]:has(.influences) {
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
     "strip strip strip"
@@ -599,7 +599,7 @@
       "tabs decision hand";
   }
 
-  .table[data-viewport="short"][data-pane="log"]:has(> .influences) {
+  .table[data-viewport="short"][data-pane="log"]:has(.influences) {
     grid-template-areas:
       "strip strip strip"
       "tabs above above"
@@ -638,7 +638,7 @@
 
 .table[data-pane] .board,
 .table[data-pane] .opponents,
-.table[data-pane] > [aria-label="Log"],
+.table[data-pane] [aria-label="Log"],
 .table[data-pane] .menu {
   grid-area: pane;
 }
@@ -647,14 +647,8 @@
   grid-area: above;
 }
 
-.table[data-pane]:not([data-pane="base"]) .base,
-.table[data-pane]:not([data-pane="supply"]) .supply,
 .table[data-pane="players"] .board,
 .table[data-pane="log"] .board,
-.table[data-pane]:not([data-pane="players"]) .opponents,
-.table[data-pane]:not([data-pane="log"]) .influences,
-.table[data-pane]:not([data-pane="log"]) > [aria-label="Log"],
-.table[data-pane]:not([data-pane="menu"]) .menu,
 .table[data-pane="menu"] .board {
   display: none;
 }

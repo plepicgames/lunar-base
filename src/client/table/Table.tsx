@@ -15,7 +15,7 @@ interface TableProps {
   readonly game: GameState;
   readonly onDecide: (decision: string, option: string) => void;
   readonly onLeave: () => void;
-  /** The connection is down. Leave game may be confirmed again after it. */
+  /** The connection is down and the screen locked. Leave game may be confirmed again after it. */
   readonly interrupted?: boolean;
 }
 
@@ -70,7 +70,7 @@ export function Table({ game, onDecide, onLeave, interrupted = false }: TablePro
     </button>
   );
   return (
-    <ZoomHost>
+    <ZoomHost locked={interrupted}>
       {plain ? (
         <PlainTable {...table} />
       ) : (
