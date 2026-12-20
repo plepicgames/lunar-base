@@ -1987,9 +1987,11 @@ hand and the tab bar. The page never scrolls; a pane scrolls inside.
   Main Action marks none, because its buttons are in the bar.
 - The decision bar is as tall as its content, at most 30% of the window, and
   scrolls inside past that. The pane keeps 13rem, or a third of a lower window,
-  before the bar grows. Its buttons are at least 44 px high. The boxes of a
-  Main Action stand without the small image of their card, whose name each
-  button has, so the three of a Station are two rows.
+  before the bar grows. In a game with Influences their names stand above the
+  log, which then keeps 6rem, so that the bar has its room. The bar's buttons
+  are at least 44 px high. The boxes of a Main Action stand without the small
+  image of their card, whose name each button has, so the three of a Station
+  are two rows.
 - The Base's +, - and Fit stand in a lane at its right and cover no card and no
   place. The Base is fitted with 8 px around it, not 18 px.
 - The tab bar is a `tablist` and one stop of the Tab key; the arrow keys, Home
@@ -2302,10 +2304,10 @@ desktop are opened with touch, a device scale and a mobile user agent.
   least 300x200 px and draws a Station with four Modules at a scale of 0.3 or
   more. At 390x844 it follows a Draft and a Build with Supply out of view.
 - `e2e/mobile-build.spec.ts` asks each kind of decision at the same four
-  viewports and measures the bar, its buttons and a hand of 12. At 360x640 and
-  390x844 it plays a Build by taps: every place is 44 px, no button covers one
-  and the Base stays where it is. With places far apart it drags to one and
-  goes to one by keyboard.
+  viewports and measures the bar, its buttons and a hand of 12, also with the
+  Log open under eight Influences. At 360x640 and 390x844 it plays a Build by
+  taps: every place is 44 px, no button covers one and the Base stays where it
+  is. With places far apart it drags to one and goes to one by keyboard.
 - Chromium's emulation is not a phone. It has no browser bars, so F12 also
   reads the rules the browser keeps; it takes the insets of the safe area from
   the test. The bars, a real notch and Safari are checked by hand.
@@ -2315,7 +2317,7 @@ On 2026-12-20 the browser step took 64 s before the audit and 118 s with it,
 130 s, 228 tests, and with the touches on a card as long, 238 tests. With the
 cards of a Base and the pinch it takes about 146 s, 269 tests, and with the
 phone table about 154 s, 294 tests. With the Build by taps it takes about
-177 s, 317 tests: the budget of 180 s has no room left for the mobile rows that
+179 s, 317 tests: the budget of 180 s has no room left for the mobile rows that
 follow.
 
 ### The check commands

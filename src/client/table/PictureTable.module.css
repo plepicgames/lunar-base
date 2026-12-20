@@ -415,7 +415,11 @@
   padding: 2px var(--spacing-3) 0;
 }
 
+/* The Influences are a part of the Log pane: the log under them gives up the
+   height they take, and not the bar. */
 .table[data-pane="log"]:has(> .influences) {
+  --pane-row: minmax(6rem, 1fr);
+
   grid-template-rows: auto auto var(--pane-row) var(--decision-row) auto auto;
   grid-template-areas:
     "strip"

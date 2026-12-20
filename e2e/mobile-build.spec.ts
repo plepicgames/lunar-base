@@ -30,6 +30,21 @@ const twelve = [
   ...Array.from({ length: 9 }, (_, i) => ({ instance: `t${String(i)}`, cardId: "mod-depot" })),
 ];
 
+/** The eight longest names: they take the most lines above the Log. */
+const influences = {
+  config: { seats: 4, influences: true, kickstarter: true },
+  influencesInGame: [
+    "Space Cowboy Capitalism",
+    "Runaway Bureaucracy",
+    "Terran Crackdown",
+    "Laika's Paradise",
+    "Entropic Cascade",
+    "Moonstone Cops",
+    "Terran Embargo",
+    "Lunar Alliance",
+  ],
+};
+
 /** More boxes than the bar has room for. */
 const manyBoxes: Pending = {
   id: "many",
@@ -60,6 +75,19 @@ const flip: Pending = {
   options: [{ id: "0+1", label: "Flip", seats: [0, 1] }],
 };
 
+/** The Influences of the game share the Log pane, and the bar keeps its lead and a row of buttons. */
+const expectARowBesideTheLog = async (page: Page, kind: string) => {
+  await showPane(page, "Log");
+  const message = `${kind}, with the Log open`;
+  await expect(page.getByRole("region", { name: "Influences in this game" })).toBeVisible();
+  await expect(bar(page).getByText(`You decide: ${kind}`), message).toBeInViewport({ ratio: 1 });
+  await expect(bar(page).getByRole("button").first(), message).toBeInViewport({ ratio: 1 });
+  const regions = await visibleRegions(page);
+  expect(overlaps(regions), message).toEqual([]);
+  expect(regions["Your hand"].cut, message).toBe(false);
+  expect(regions.Log.bottom - regions.Log.top, message).toBeGreaterThanOrEqual(96);
+};
+
 for (const device of DEVICES.filter((each) => each.class === "compact")) {
   test.describe(device.name, () => {
     test.use(device.options);
@@ -67,7 +95,7 @@ for (const device of DEVICES.filter((each) => each.class === "compact")) {
     test("12 cards lie in the window, and the bar asks each kind of decision in 30% of it", async ({
       page,
     }) => {
-      const { socket } = await showTable(page, tableView(4, { hand: twelve }));
+      const { socket } = await showTable(page, tableView(4, { ...influences, hand: twelve }));
       const cards = page.getByRole("region", { name: "Your hand" }).getByRole("button");
       await expect(cards).toHaveCount(12);
       const hand = await Promise.all((await cards.all()).map(boxOf));
@@ -79,7 +107,7 @@ for (const device of DEVICES.filter((each) => each.class === "compact")) {
 
       const buttons = bar(page).getByRole("button");
       const ask = async (pending: GameView["pending"], count: number, seq: number) => {
-        const state = tableView(4, { pending, hand: twelve });
+        const state = tableView(4, { ...influences, pending, hand: twelve });
         const update = { type: "game.update", game: "g1", seq, view: state, events: [] };
         socket.send(JSON.stringify(update));
         const kind = pending?.kind ?? "";
@@ -98,6 +126,7 @@ for (const device of DEVICES.filter((each) => each.class === "compact")) {
           const short = Math.min(box.right - box.left, box.bottom - box.top);
           expect(short, kind).toBeGreaterThanOrEqual(TAP_MIN_PX);
         }
+        await expectARowBesideTheLog(page, kind);
         return boxes.filter((box) => box.bottom <= bottom).length;
       };
       expect(await ask(tableView(4).pending, 3, 2), "every box of a Station is in view").toBe(3);
