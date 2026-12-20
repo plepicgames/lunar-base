@@ -13,8 +13,8 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ReactNode, RefObject } from "react";
-import { createPortal } from "react-dom";
+import type { MouseEvent, ReactNode, RefObject } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { assetUrl } from "../base.ts";
 import { cardTexts } from "../cards.ts";
 import { useViewportClass } from "../viewport.ts";
@@ -28,6 +28,12 @@ import styles from "./Zoom.module.css";
  */
 export type OpenedBy = "hover" | "keyboard" | "press";
 
+/** What the card's button does, offered in a view opened by a press. */
+interface ZoomAction {
+  readonly label: string;
+  readonly onPress: () => void;
+}
+
 interface ZoomRequest {
   readonly cardId: string;
   /** Null while nothing is shown. */
@@ -36,6 +42,7 @@ interface ZoomRequest {
   readonly origin?: RefObject<HTMLElement | null>;
   /** A selector for where the focus goes on close when its origin is gone. */
   readonly returnTo?: string;
+  readonly action?: ZoomAction;
 }
 
 interface Shown extends ZoomRequest {
@@ -62,12 +69,14 @@ const HostContext = createContext<Host>({
  * view that takes its place.
  */
 export function useZoomView(
-  { cardId, by, origin, returnTo }: ZoomRequest,
+  { cardId, by, origin, returnTo, action }: ZoomRequest,
   onClose: () => void,
 ): void {
   const host = useContext(HostContext);
   const owner = useId();
   const closed = useEffectEvent(onClose);
+  const acted = useEffectEvent(() => action?.onPress());
+  const label = action?.label;
   // Before the browser paints: the view is drawn and has the focus in the same
   // task as the key or press that asked for it, so no key goes to the table.
   useLayoutEffect(() => {
@@ -77,6 +86,15 @@ export function useZoomView(
       by,
       origin,
       returnTo,
+      action:
+        label === undefined
+          ? undefined
+          : {
+              label,
+              onPress: () => {
+                acted();
+              },
+            },
       owner,
       onClose: () => {
         closed();
@@ -85,7 +103,7 @@ export function useZoomView(
     return () => {
       host.hide(owner);
     };
-  }, [host, owner, cardId, by, origin, returnTo]);
+  }, [host, owner, cardId, by, origin, returnTo, label]);
 }
 
 /** Mounted once, around the table and its dialogs. */
@@ -151,13 +169,14 @@ export function ZoomHost({ children }: { readonly children?: ReactNode }) {
 }
 
 function ZoomView({
-  shown: { cardId, by, returnTo },
+  shown: { cardId, by, returnTo, action },
   onClose,
 }: {
   readonly shown: Shown;
   readonly onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const viewport = useViewportClass();
   const [enlarged, setEnlarged] = useState(false);
@@ -168,54 +187,75 @@ function ZoomView({
     if (modal) ref.current?.focus();
   }, [modal]);
 
+  const act = () => {
+    // Closed first: the card has the focus again when its action moves it or
+    // opens a dialog, and a second press finds no button.
+    flushSync(onClose);
+    action?.onPress();
+  };
+  const closeBesideCard = (event: MouseEvent) => {
+    if (event.target === ref.current || event.target === frame.current) onClose();
+  };
+
   const image = <img className={styles.image} src={assetUrl(`cards/w591/${cardId}.webp`)} alt="" />;
   return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-modal={modal ? true : undefined}
-      aria-labelledby={titleId}
-      tabIndex={-1}
-      className={pressed ? `${styles.zoom} ${styles.pressed}` : styles.zoom}
-      data-viewport={viewport}
-      data-enlarged={enlarged ? "" : undefined}
-    >
-      <div className={styles.frame}>
-        {pressed && viewport !== "wide" ? (
-          <button
-            type="button"
-            className={styles.enlarge}
-            aria-label="Card at full width"
-            aria-pressed={enlarged}
-            onClick={() => {
-              setEnlarged(!enlarged);
-            }}
-          >
-            {image}
-          </button>
-        ) : (
-          image
-        )}
-      </div>
-      <div className={styles.side}>
-        <div className={styles.text}>
-          <h2 id={titleId} className={styles.name}>
-            {cardLabel(cardId)}
-          </h2>
-          {cardId === DECK_BACK
-            ? null
-            : cardTexts(cardId).map((text) => (
-                <p key={text} className={styles.rules}>
-                  {text}
-                </p>
-              ))}
+    <>
+      {pressed && <div className={styles.outside} onClick={onClose} />}
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal={modal ? true : undefined}
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className={pressed ? `${styles.zoom} ${styles.pressed}` : styles.zoom}
+        data-viewport={viewport}
+        data-enlarged={enlarged ? "" : undefined}
+        onClick={pressed ? closeBesideCard : undefined}
+      >
+        <div ref={frame} className={styles.frame}>
+          {pressed && viewport !== "wide" ? (
+            <button
+              type="button"
+              className={styles.enlarge}
+              aria-label="Card at full width"
+              aria-pressed={enlarged}
+              onClick={() => {
+                setEnlarged(!enlarged);
+              }}
+            >
+              {image}
+            </button>
+          ) : (
+            image
+          )}
         </div>
-        {pressed && (
-          <button type="button" className={styles.close} onClick={onClose}>
-            Close
-          </button>
-        )}
+        <div className={styles.side}>
+          <div className={styles.text}>
+            <h2 id={titleId} className={styles.name}>
+              {cardLabel(cardId)}
+            </h2>
+            {cardId === DECK_BACK
+              ? null
+              : cardTexts(cardId).map((text) => (
+                  <p key={text} className={styles.rules}>
+                    {text}
+                  </p>
+                ))}
+          </div>
+          {pressed && (
+            <div className={styles.buttons}>
+              {action !== undefined && (
+                <button type="button" className={styles.action} onClick={act}>
+                  {action.label}
+                </button>
+              )}
+              <button type="button" className={styles.close} onClick={onClose}>
+                Close
+              </button>
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

@@ -1708,7 +1708,7 @@ Beside the wordmark the footer holds the links "Report a problem" and
 | --- | --- |
 | `Card` (`src/client/cards/Card.tsx`) | Draws a catalogue id, or `back-deck`, at a pixel width with 0 to 3 quarter turns, from `/cards/w240/<id>.webp`. The card's name is the alternative text; the Deck back is "Deck back". Height is twice the width |
 | Corners | CSS rounds them: `--card-radius-ratio` (0.06) times the width. Measured once from the cutline: 3.0 mm on 50 mm |
-| `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. Hover for 500 ms with a mouse or pen, a touch held for 500 ms, or the space bar asks the host for the zoom view. Escape closes it and returns focus to the card; moving away or ending the press closes it |
+| `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. It asks the host for the zoom view; what each input does is in [Reading and pressing a card](#reading-and-pressing-a-card) |
 | `ZoomHost` (`src/client/cards/ZoomHost.tsx`) | Mounted once, by `Table`, around the table and its dialogs. It draws the one zoom view: a dialog with the `w591` image, the name and the printed rules, defence and footer text from `cards.json` as real text. See [The zoom view](#the-zoom-view) |
 | Data | The client imports `cards.json` for names and texts only (`src/client/cards.ts`) |
 
@@ -1722,12 +1722,34 @@ ask the host with `useZoomView`; none of them draws the view.
 | Place | A portal puts the view into the `body`, on `--layer-zoom`. The overflow, `transform` and `z-index` of a pane cannot clip, scale or cover it, and it lies over Help, Leave game and every dialog |
 | Focus | A modal view has the focus from the moment it is drawn, so no key goes to the table behind it |
 | One at a time | A new request takes the view over and its former owner is told. A hover never takes it from a view opened by the keyboard or a press |
-| Opened by a hover or a held touch | Not modal and takes no pointer, so that it cannot end the hover it follows |
+| Opened by a hover | Not modal and takes no pointer, so that it cannot end the hover it follows |
 | Opened by the space bar | Modal, closed by Escape |
-| Opened by a press (the log, a Station's other side) | Modal, the table is dimmed, and a Close button of 44 px. Text that does not fit scrolls beside the card and Close stays |
+| Opened by a press (a touch on a card, the log, a Station's other side) | Modal, the table is dimmed, and a Close button of 44 px. Text that does not fit scrolls beside the card and the buttons stay. A press outside the card closes it and does nothing on the table: around the view, or in the empty room beside the image |
+| The card's action | A view opened by a touch on a card that does something when pressed has one more button, with the label of the card: the engine's label of the option, "View Discard pile" for the pile. It closes the view, gives the focus back to the card and then presses the card, once. It goes when the card stops answering the decision |
 | Escape | The host hears it before every other listener and keeps it: one press closes the view, and not the dialog under it or a step of a Build |
 | Size | The whole card is always inside the window and the safe area. In `medium`, `short` and `wide` the card lies beside its text, as large as the height allows with 12rem left for the text. In `compact` it lies above the text, which takes what it needs up to 45% of the view |
 | Full width | Except in `wide`, a press on the image of a view opened by a press shows the card as wide as the view, at most 591 px, and scrolls it; another press shows the whole card again |
+
+#### Reading and pressing a card
+
+A mouse acts and a touch examines
+([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)).
+`ZoomCard` reads the input from the `pointerType` of the press, never from the
+width of the window, so a laptop with a touch screen gets both.
+
+| Input | A card that answers no decision | A card that answers a decision |
+| --- | --- | --- |
+| Touch: tap | Opens the view, with Close | Opens the view, with the option's button and Close. Sends nothing |
+| Touch: hold 500 ms | The same view. It stays when the finger lifts | The same |
+| Mouse or pen: hover 500 ms | Opens a view that closes when the pointer leaves | The same |
+| Mouse or pen: click | Nothing | Sends the option at once |
+| Enter | Nothing | Sends the option at once |
+| Space bar | Opens the view, closed by Escape | The same |
+
+- A touch that becomes a scroll opens nothing.
+- The click that can follow a held touch is dropped: the view lies under the
+  finger by then, and only a new press may act in it.
+- A held touch on a card does not open the menu of the browser.
 
 ### Screens
 
@@ -1836,8 +1858,8 @@ hovered or focused card rises. Without a mouse only keyboard focus raises a
 card, so a tap does not leave it raised. For D1, D4, D5 and D8 (kinds `agent`,
 `draft`, `discard`, `resell`) an option's `card` is an instance id. The card
 with that instance, in your hand or the Supply, glows in the action colour
-and is a button whose accessible name is the option's label; pressing it
-sends that option. Such an option is not in the decision bar. Options with
+and is a button whose accessible name is the option's label; a click or Enter
+sends that option, and a touch opens the zoom view, whose button sends it. Such an option is not in the decision bar. Options with
 no card (`go_on`) stay in the bar, and so does every option of D2, whose
 `card` names a box and not a card to pick. Every other card is a zoom
 trigger named by the card. While another seat decides, no card glows.
@@ -1934,8 +1956,8 @@ reached: an option that no card, Station or Module carries (its card is in no
 hand or Supply, its target has no seat) is a button in the decision bar.
 
 **Dialogs.** A modal dialog (a choice, a private look at a hand, a zoom view
-opened by the space bar, from the log or by the button for a Station's other
-side, the leave confirmation, the result) takes the
+opened by a touch, the space bar, from the log or by the button for a Station's
+other side, the leave confirmation, the result) takes the
 focus when it opens, keeps
 Tab and Shift+Tab inside it, pulls back focus that lands outside, closes on
 Escape wherever the focus is, and gives the focus back to the control that had
@@ -1991,7 +2013,8 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   picked at setup.
   The Kickstarter checkbox is enabled and defaults off.
 - The Deck shows `deckTop` when public, otherwise a back. The Discard pile
-  shows its last public card and opens the complete public pile in a dialog;
+  shows its last public card and opens the complete public pile in a dialog (by
+  touch, from the button of that card's zoom view);
   when the list is hidden it shows a back. Public pile cards use the same zoom
   view as other cards. A hidden pile closes its dialog. The two piles share
   Supply's row, drawn smaller than its cards, so they do not push the Base
@@ -2013,7 +2036,7 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   Module (D11) marks candidate Bases, focuses the first one, and puts each
   candidate Module's named option button on its card.
 - Cards are small on the table (the hand about 110 px wide, Supply 44 px, 66
-  px in a large window). Hover, long press or the space bar opens the `w591`
+  px in a large window). Hover, a touch or the space bar opens the `w591`
   image, with the card's name and rules text from `cards.json` as real text
   beside it.
 - Progress toward the three public victory conditions (Credits, colonists,
@@ -2170,14 +2193,17 @@ desktop are opened with touch, a device scale and a mobile user agent.
   page of a few components (`e2e/zoom-harness.ts`, shared with
   `e2e/zoom.spec.ts`): the card with the most text, a card in a pane that clips
   and scales it, Help under the view, the safe area, and the card at full width.
+  On the scripted table at 390x844 and 768x1024 it opens and closes cards by
+  real touches and reads what the client sends: a tap, a held touch, a mouse
+  click on the same card, and a drag that scrolls the Discard pile.
 - Chromium's emulation is not a phone. It has no browser bars, so F12 also
   reads the rules the browser keeps; it takes the insets of the safe area from
   the test. The bars, a real notch and Safari are checked by hand.
 
 On 2026-12-20 the browser step took 64 s before the audit and 118 s with it,
 187 tests with one worker. With the zoom view at seven viewports it takes about
-130 s, 228 tests. The budget of 180 s leaves room for the mobile rows that
-follow.
+130 s, 228 tests, and with the touches on a card as long, 238 tests. The budget
+of 180 s leaves room for the mobile rows that follow.
 
 ### The check commands
 

@@ -195,6 +195,56 @@ describe("Other decision kinds", () => {
   });
 });
 
+describe("A touch on a card of the table", () => {
+  const draft: Partial<GameView> = {
+    supply: [{ instance: "s-1", cardId: "mod-fusion-reactor" }],
+    discard: [{ instance: "x-1", cardId: "mod-depot" }],
+    discardCount: 1,
+    pending: {
+      id: "d4",
+      seat: 0,
+      kind: "draft",
+      options: [{ id: "s-1", label: "Draft Fusion Reactor", card: "s-1" }],
+    },
+  };
+
+  function tap(element: HTMLElement) {
+    fireEvent.pointerDown(element, { pointerType: "touch" });
+    fireEvent.pointerUp(element, { pointerType: "touch" });
+    fireEvent.click(element, { detail: 1 });
+  }
+
+  test("reads a Supply card first; the button of its view sends the option once", () => {
+    const onDecide = mount(view(draft));
+    tap(screen.getByRole("button", { name: "Draft Fusion Reactor" }));
+    expect(onDecide).not.toHaveBeenCalled();
+    const zoom = screen.getByRole("dialog", { name: "Fusion Reactor" });
+    tap(within(zoom).getByRole("button", { name: "Draft Fusion Reactor" }));
+    expect(onDecide.mock.calls).toEqual([["d4", "s-1"]]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("a mouse click on the same card still sends at once", () => {
+    const onDecide = mount(view(draft));
+    const card = screen.getByRole("button", { name: "Draft Fusion Reactor" });
+    fireEvent.pointerDown(card, { pointerType: "mouse" });
+    fireEvent.click(card, { detail: 1 });
+    expect(onDecide.mock.calls).toEqual([["d4", "s-1"]]);
+  });
+
+  test("shows the top of the Discard pile, whose button opens the pile", () => {
+    mount(view(draft));
+    const pile = screen.getByRole("button", { name: "View Discard pile" });
+    tap(pile);
+    const zoom = screen.getByRole("dialog", { name: "Depot" });
+    tap(within(zoom).getByRole("button", { name: "View Discard pile" }));
+    const dialog = screen.getByRole("dialog", { name: "Discard pile" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(document.activeElement).toBe(pile);
+  });
+});
+
 describe("Target decisions", () => {
   test("D9 marks only offered players, including yourself, and sends the chosen option", () => {
     const onDecide = mount(

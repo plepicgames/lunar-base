@@ -54,10 +54,18 @@ function logWithCardLinks(seats: number) {
   ]);
 }
 
-async function enter(page: Page, query: string, after: readonly object[]): Promise<void> {
+interface Sent {
+  readonly type: string;
+  readonly option?: string;
+}
+
+async function enter(page: Page, query: string, after: readonly object[]): Promise<Sent[]> {
+  const sent: Sent[] = [];
   await page.routeWebSocket("**/ws", (socket) => {
     socket.onMessage((raw) => {
-      if ((JSON.parse(String(raw)) as { type: string }).type !== "hello") return;
+      const message = JSON.parse(String(raw)) as Sent;
+      sent.push(message);
+      if (message.type !== "hello") return;
       const welcome = {
         type: "welcome",
         protocol: 1,
@@ -71,6 +79,7 @@ async function enter(page: Page, query: string, after: readonly object[]): Promi
   await page.goto(`./${query}`);
   await page.getByRole("textbox", { name: "Name" }).fill("Ann");
   await page.getByRole("button", { name: "Enter the lobby" }).click();
+  return sent;
 }
 
 export async function showLobby(page: Page): Promise<void> {
@@ -78,12 +87,15 @@ export async function showLobby(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Create game" })).toBeVisible();
 }
 
-export async function showTable(page: Page, state: GameView, query = ""): Promise<void> {
+/** Draws the table and returns the list that everything the client sends is added to. */
+export async function showTable(page: Page, state: GameView, query = ""): Promise<Sent[]> {
   const events = logWithCardLinks(state.players.length);
-  await enter(page, query, [{ type: "game.update", game: "g1", seq: 1, view: state, events }]);
+  const update = { type: "game.update", game: "g1", seq: 1, view: state, events };
+  const sent = await enter(page, query, [update]);
   // Attached and not visible: on a phone some of the table has no room to be seen.
   await expect(page.getByRole("button", { name: "Leave game", exact: true })).toBeAttached();
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
+  return sent;
 }
 
 export interface Box {
@@ -215,6 +227,22 @@ export async function touchAndHold(page: Page, point: Point): Promise<() => Prom
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await session.detach();
   };
+}
+
+export async function dragTouch(page: Page, from: Point, to: Point): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: Point[]) =>
+    session.send("Input.dispatchTouchEvent", { type, touchPoints });
+  const steps = 8;
+  await touch("touchStart", [from]);
+  for (let step = 1; step <= steps; step += 1) {
+    const part = step / steps;
+    const x = from.x + (to.x - from.x) * part;
+    const y = from.y + (to.y - from.y) * part;
+    await touch("touchMove", [{ x, y }]);
+  }
+  await touch("touchEnd", []);
+  await session.detach();
 }
 
 // The emulated browser has no bars, so no box shows the difference between `vh` and `dvh`.

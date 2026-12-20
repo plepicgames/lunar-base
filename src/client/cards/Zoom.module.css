@@ -9,6 +9,7 @@
   background: none;
   color: inherit;
   line-height: 0;
+  -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
   touch-action: manipulation;
   user-select: none;
@@ -95,11 +96,19 @@
   }
 }
 
-/* Opened by a press: it stays until it is closed, so the table is dimmed and
-   the view takes the pointer itself. */
+/* Around a view opened by a press: it dims the table and takes the press that
+   closes the view, so that press does nothing on the table. */
+.outside {
+  position: fixed;
+  z-index: var(--layer-zoom);
+  inset: 0;
+  background: rgb(0 0 0 / 65%);
+  touch-action: manipulation;
+}
+
+/* Opened by a press: it stays until it is closed, so it takes the pointer. */
 .pressed {
   background: var(--space-900);
-  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 65%);
   pointer-events: auto;
   touch-action: manipulation;
 }
@@ -161,15 +170,36 @@
   margin-bottom: 0;
 }
 
+/* One row where both fit; a long label gets a row of its own above Close. */
+.buttons {
+  display: flex;
+  max-width: 100%;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--spacing-3);
+}
+
+.action,
 .close {
   min-width: var(--tap-min);
   min-height: var(--tap-min);
-  flex: none;
   padding: var(--spacing-2) var(--spacing-6);
   border: 1px solid var(--action);
   border-radius: var(--radius-sm);
+}
+
+.close {
   background: var(--space-700);
   color: var(--paper);
+}
+
+/* The one button that answers the decision. */
+.action {
+  flex: 1 1 auto;
+  background: var(--action);
+  color: var(--space-900);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .zoom[data-viewport="short"] .side {

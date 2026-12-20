@@ -19,7 +19,7 @@ import {
   tableView,
 } from "./mobile/table.ts";
 
-// F1 to F12 are the findings of docs/working/mobile/plan.md, M4 to M11 the rows still to come.
+// F1 to F12 are the findings of docs/working/mobile/plan.md, M6 to M11 the rows still to come.
 
 const PHONES = ["360x640", "375x667", "390x844", "412x915"];
 const ON_ITS_SIDE = "844x390";
@@ -35,7 +35,6 @@ const OPEN: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   F2: { ...at(PHONES, "M8"), [ON_ITS_SIDE]: "M11" },
   F3: { ...at(PHONES, "M8"), [ON_ITS_SIDE]: "M11" },
   F4: { ...at(PHONES, "M6"), [ON_ITS_SIDE]: "M11" },
-  F5: at([...PHONES, ON_ITS_SIDE, TABLET], "M4"),
   F11: { ...at(PHONES, "M10"), ...at([ON_ITS_SIDE, TABLET], "M11") },
   "F11 plain table": at([...PHONES, ON_ITS_SIDE, TABLET], "M10"),
   "F11 lobby": at([...PHONES, ON_ITS_SIDE, TABLET], "M10"),
@@ -195,6 +194,9 @@ for (const device of DEVICES) {
       await page.touchscreen.tap(point.x, point.y);
       await waitForTwoFrames(page);
       expect(await tops()).toEqual(rest);
+      await zoomView(page).getByRole("button", { name: "Close" }).tap();
+      await expect(zoomView(page)).toHaveCount(0);
+      expect(await tops(), "nor when its view has closed").toEqual(rest);
       await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Tab");
       expect(Math.min(...(await tops())), "the keyboard raises it").toBeLessThan(rest[0]);
@@ -209,7 +211,6 @@ for (const device of DEVICES) {
     test("F5: a tap on a card opens its zoom view", async ({ page }) => {
       const point = await reachableHandCardPoint(page);
       await page.touchscreen.tap(point.x, point.y);
-      expectFailureWhileOpen("F5", device);
       await expect(zoomView(page)).toBeVisible({ timeout: 1000 });
     });
 
@@ -218,9 +219,7 @@ for (const device of DEVICES) {
       await expect(zoomView(page)).toBeAttached();
       await lift();
       await waitForTwoFrames(page);
-      const open = await zoomView(page).count();
-      expectFailureWhileOpen("F5", device);
-      expect(open).toBe(1);
+      await expect(zoomView(page)).toHaveCount(1);
     });
 
     for (const [id, show] of [

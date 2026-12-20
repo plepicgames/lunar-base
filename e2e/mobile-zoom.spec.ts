@@ -1,7 +1,18 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { DEVICES } from "./mobile/devices.ts";
-import { TAP_MIN_PX, boxOf, outsideWindow, setSafeArea } from "./mobile/table.ts";
+import {
+  TAP_MIN_PX,
+  boxOf,
+  dragTouch,
+  firstReachablePoint,
+  outsideWindow,
+  setSafeArea,
+  showTable,
+  tableView,
+  touchAndHold,
+  waitForTwoFrames,
+} from "./mobile/table.ts";
 import { buildZoomHarness, openZoomHarness } from "./zoom-harness.ts";
 
 test.beforeAll(async () => {
@@ -129,6 +140,116 @@ for (const device of DEVICES) {
       expect(reached, "it scrolls to its lower edge").toBe(true);
       await image.tap();
       expect(await boxOf(image)).toEqual(whole.image);
+    });
+  });
+}
+
+const LABEL = "Discard Depot";
+
+for (const device of DEVICES.filter(({ name }) => ["390x844", "768x1024"].includes(name))) {
+  test.describe(`a touch on the table at ${device.name}`, () => {
+    test.use(device.options);
+
+    const view = (page: Page) => page.getByRole("dialog", { name: "Depot" });
+
+    const showHand = async (page: Page, asked: boolean) => {
+      const pending = {
+        id: "d5",
+        seat: 0,
+        kind: "discard",
+        options: ["h0", "h1", "h2"].map((card) => ({ id: card, label: LABEL, card })),
+      };
+      // Two seats: with more the hand has no room on a phone yet.
+      const sent = await showTable(page, tableView(2, asked ? { pending } : {}));
+      const cards = page.getByRole("region", { name: "Your hand" }).getByRole("button");
+      const point = await firstReachablePoint(cards);
+      if (point === null) throw new Error("no card of the hand can be reached");
+      const decided = () => sent.filter(({ type }) => type === "game.decide");
+      return { point, decided };
+    };
+
+    test("a tap opens a card of the hand, and Close or a tap outside closes it", async ({
+      page,
+    }) => {
+      const { point } = await showHand(page, false);
+      await page.touchscreen.tap(point.x, point.y);
+      await expect(view(page).getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });
+      await view(page).getByRole("button", { name: "Close" }).tap();
+      await expect(view(page)).toHaveCount(0);
+      await page.touchscreen.tap(point.x, point.y);
+      await expect(view(page)).toBeVisible();
+      await page.touchscreen.tap(4, 4);
+      await expect(view(page)).toHaveCount(0);
+    });
+
+    test("a tap on a card that answers sends nothing; the button sends it once", async ({
+      page,
+    }) => {
+      const { point, decided } = await showHand(page, true);
+      await page.touchscreen.tap(point.x, point.y);
+      const send = view(page).getByRole("button", { name: LABEL });
+      const box = await boxOf(send);
+      expect(outsideWindow(page, { send: box })).toEqual([]);
+      expect(box.bottom - box.top).toBeGreaterThanOrEqual(TAP_MIN_PX);
+      expect(decided()).toEqual([]);
+      await page.touchscreen.tap((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+      await expect(view(page)).toHaveCount(0);
+      await expect.poll(decided).toHaveLength(1);
+    });
+
+    test("a held card that answers stays open and sends nothing when the finger lifts", async ({
+      page,
+    }) => {
+      const { point, decided } = await showHand(page, true);
+      const lift = await touchAndHold(page, point);
+      await expect(view(page)).toBeVisible();
+      await lift();
+      await waitForTwoFrames(page);
+      await expect(view(page).getByRole("button", { name: LABEL })).toBeVisible();
+      expect(decided()).toEqual([]);
+    });
+
+    test("a mouse click on the same card sends at once", async ({ page }) => {
+      const { point, decided } = await showHand(page, true);
+      await page.mouse.click(point.x, point.y);
+      await expect.poll(decided).toHaveLength(1);
+      await expect(view(page)).toHaveCount(0);
+    });
+
+    test("a touch that scrolls the Discard pile opens no card, and a tap there does", async ({
+      page,
+    }) => {
+      const discard = Array.from({ length: 60 }, (_, i) => ({
+        instance: `x${String(i)}`,
+        cardId: "mod-depot",
+      }));
+      await showTable(page, tableView(2, { discard, discardCount: discard.length }));
+      // Sent to the button: whether the pile can be pressed is F1's matter.
+      await page.getByRole("button", { name: "View Discard pile" }).dispatchEvent("click");
+      const pile = page.getByRole("dialog", { name: "Discard pile" });
+      const { left, right } = await boxOf(pile);
+      const { height } = device.options.viewport;
+      const from = { x: (left + right) / 2, y: height * 0.7 };
+      // The way into the table left a mouse here, which would hover over a card.
+      await page.mouse.move(0, 0);
+      await dragTouch(page, from, { x: from.x, y: height * 0.3 });
+      // It glides on after the finger lifts, and a tap then only stops it.
+      let last = 0;
+      await expect
+        .poll(async () => {
+          const before = last;
+          last = await pile.evaluate((dialog) => dialog.scrollTop);
+          return last > 100 && last === before;
+        })
+        .toBe(true);
+      await expect(view(page)).toHaveCount(0);
+      const card = await firstReachablePoint(pile.getByRole("button", { name: "Depot" }));
+      if (card === null) throw new Error("no card of the pile can be reached");
+      await page.touchscreen.tap(card.x, card.y);
+      await expect(view(page)).toBeVisible();
+      await page.touchscreen.tap(4, 4);
+      await expect(view(page)).toHaveCount(0);
+      await expect(pile).toBeVisible();
     });
   });
 }

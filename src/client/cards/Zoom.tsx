@@ -1,10 +1,10 @@
-// What opens a card's zoom view: hover for half a second, a long press, or the
-// space bar on the focused card. Escape or moving away closes it (architecture,
-// Behaviour). The view itself is the host's.
+// What opens a card's zoom view (architecture, The zoom view). A mouse acts: it
+// hovers to read and clicks to press the card. A touch examines: it opens the
+// view, and a button there presses the card. The view itself is the host's.
 
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
-import { Card } from "./Card.tsx";
+import { Card, cardLabel } from "./Card.tsx";
 import type { CardProps } from "./Card.tsx";
 import { useZoomView } from "./ZoomHost.tsx";
 import type { OpenedBy } from "./ZoomHost.tsx";
@@ -13,7 +13,7 @@ import styles from "./Zoom.module.css";
 const DELAY_MS = 500;
 
 export interface ZoomCardProps extends CardProps {
-  /** Called when the card is pressed; the zoom view does not use it. */
+  /** Called when the card is pressed: by a click, or by the button of the view a touch opens. */
   readonly onPress?: () => void;
   /** Set when pressing the card answers a decision: the card glows and this names the button. */
   readonly actionLabel?: string;
@@ -23,6 +23,25 @@ export interface ZoomCardProps extends CardProps {
   readonly pressed?: boolean;
   /** The instance id; the card's motion finds its button by it. */
   readonly instance?: string;
+}
+
+/**
+ * The end of a held touch can still be a click, and the view that the hold
+ * opened now lies under the finger. Only a new press may act there. A click
+ * without a `detail` is the keyboard's.
+ */
+function dropClickOfThisTouch() {
+  const drop = (event: MouseEvent) => {
+    if (event.detail > 0) event.stopPropagation();
+  };
+  window.addEventListener("click", drop, true);
+  window.addEventListener(
+    "pointerdown",
+    () => {
+      window.removeEventListener("click", drop, true);
+    },
+    { capture: true, once: true },
+  );
 }
 
 /** A card that opens its zoom view; the card is one button named by the card. */
@@ -37,16 +56,22 @@ export function ZoomCard({
   const [open, setOpen] = useState<OpenedBy | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  // Of the press and not of its click: an older Safari's click has no `pointerType`.
+  const touched = useRef(false);
 
   const cancel = () => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
   };
-  const later = () => {
+  const later = (show: () => void) => {
     cancel();
-    timer.current = window.setTimeout(() => {
-      setOpen("hover");
-    }, DELAY_MS);
+    timer.current = window.setTimeout(show, DELAY_MS);
+  };
+  const examine = () => {
+    cancel();
+    // Safari does not focus a button on a tap, and the focus returns to what had it.
+    trigger.current?.focus();
+    setOpen("press");
   };
   const close = () => {
     cancel();
@@ -59,19 +84,36 @@ export function ZoomCard({
     [],
   );
 
-  useZoomView({ cardId: card.cardId, by: open, origin: trigger }, close);
+  const label = pressLabel ?? actionLabel;
+  const action =
+    onPress === undefined ? undefined : { label: label ?? cardLabel(card.cardId), onPress };
+  useZoomView({ cardId: card.cardId, by: open, origin: trigger, action }, close);
 
   const onKeyDown = (event: KeyboardEvent) => {
+    touched.current = false;
     if (event.key !== " ") return;
     event.preventDefault();
     cancel();
     setOpen("keyboard");
   };
   const onPointerEnter = (event: PointerEvent) => {
-    if (event.pointerType === "mouse" || event.pointerType === "pen") later();
+    if (event.pointerType === "mouse" || event.pointerType === "pen") {
+      later(() => {
+        setOpen("hover");
+      });
+    }
   };
   const onPointerDown = (event: PointerEvent) => {
-    if (event.pointerType === "touch") later();
+    touched.current = event.pointerType === "touch";
+    if (!touched.current) return;
+    later(() => {
+      dropClickOfThisTouch();
+      examine();
+    });
+  };
+  const onPointerLeave = (event: PointerEvent) => {
+    if (event.pointerType === "touch") cancel();
+    else if (open !== "press") close();
   };
 
   return (
@@ -83,18 +125,24 @@ export function ZoomCard({
         aria-haspopup="dialog"
         data-zoom-card=""
         data-card={instance}
-        aria-label={pressLabel ?? actionLabel}
+        aria-label={label}
         aria-pressed={pressed}
         data-decision-option={actionLabel === undefined ? undefined : ""}
-        onClick={onPress}
+        onClick={() => {
+          if (touched.current) examine();
+          else onPress?.();
+        }}
+        onContextMenu={(event) => {
+          if (touched.current) event.preventDefault();
+        }}
         onKeyDown={onKeyDown}
         onPointerEnter={onPointerEnter}
-        onPointerLeave={close}
+        onPointerLeave={onPointerLeave}
         onPointerDown={onPointerDown}
         onPointerUp={cancel}
         onPointerCancel={cancel}
         onBlur={() => {
-          if (open !== "keyboard") close();
+          if (open === null || open === "hover") close();
         }}
       >
         <Card {...card} />
