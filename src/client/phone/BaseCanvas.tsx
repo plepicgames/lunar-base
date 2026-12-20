@@ -1,0 +1,217 @@
+// One Base on the phone's stage (architecture, Phone table): fitted whole,
+// never larger than cells of 104 px. A sideways drag at the fitted size turns
+// to the next player, two fingers zoom up to three times, one finger pans
+// while zoomed. Nothing here sends: it changes the interface state only.
+
+import { useLayoutEffect, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import type { GameView } from "../../protocol/messages.ts";
+import { Card } from "../cards/Card.tsx";
+import { layoutOf, type Placement } from "../table/layout.ts";
+import {
+  IDLE,
+  clampCamera,
+  follow,
+  pointerCancel,
+  pointerDown,
+  pointerMove,
+  pointerUp,
+  type Effect,
+  type Point,
+} from "./gestures.ts";
+import { FIT, type Camera } from "./ui.ts";
+import styles from "./phone.module.css";
+
+type Base = GameView["players"][number]["base"];
+
+/** The largest cell: one card width. */
+const MOST_CELL = 104;
+const PAD = 8;
+
+interface BaseCanvasProps {
+  readonly base: Base;
+  readonly camera: Camera;
+  readonly onCamera: (camera: Camera) => void;
+  readonly onTurn: (by: 1 | -1) => void;
+  /** Whether a player lies before and after this one: a swipe that way can turn. */
+  readonly ends: { readonly before: boolean; readonly after: boolean };
+}
+
+interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The cards of a Base as placements: the Station lies at the origin, upright. */
+function cardsOf(
+  base: Base,
+): (Placement & { readonly instance: string; readonly cardId: string })[] {
+  const { station } = base;
+  return [
+    { instance: station.instance, cardId: station.cardId, x: 0, y: 0, q: 0 },
+    ...base.modules,
+  ];
+}
+
+export function BaseCanvas({ base, camera, onCamera, onTurn, ends }: BaseCanvasProps) {
+  const element = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<Size>({ width: 0, height: 0 });
+  const [slide, setSlide] = useState(0);
+  const gesture = useRef(IDLE);
+  // The camera of the latest move, before React draws it: moves come faster than renders.
+  const latest = useRef(camera);
+  latest.current = gesture.current === IDLE ? camera : latest.current;
+  // While fingers are down the fit stays as it was when they came down (concept, rule 7).
+  const frozen = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    const canvas = element.current;
+    if (canvas === null) return;
+    const measure = () => {
+      setRoom({ width: canvas.clientWidth, height: canvas.clientHeight });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(canvas);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
+  const cards = cardsOf(base);
+  const unit = cards.map((card) => layoutOf(card, 1));
+  const left = Math.min(...unit.map((box) => box.x));
+  const top = Math.min(...unit.map((box) => box.y));
+  const columns = Math.max(...unit.map((box) => box.x + box.width)) - left;
+  const rows = Math.max(...unit.map((box) => box.y + box.height)) - top;
+  const fitted = Math.max(
+    1,
+    Math.floor(
+      Math.min(MOST_CELL, (room.width - PAD * 2) / columns, (room.height - PAD * 2) / rows),
+    ),
+  );
+  const fit = frozen.current ?? fitted;
+  const cell = fit * camera.scale;
+
+  const point = (event: ReactPointerEvent): Point => {
+    const box = event.currentTarget.getBoundingClientRect();
+    return {
+      x: event.clientX - box.left - box.width / 2,
+      y: event.clientY - box.top - box.height / 2,
+    };
+  };
+
+  const apply = (effect: Effect) => {
+    switch (effect.kind) {
+      case "slide": {
+        const open = effect.dx < 0 ? ends.after : ends.before;
+        setSlide(effect.dx * (open ? 0.6 : 0.2));
+        return;
+      }
+      case "turn":
+        setSlide(0);
+        if (effect.by === 1 ? ends.after : ends.before) onTurn(effect.by);
+        return;
+      case "settle":
+        setSlide(0);
+        return;
+      case "move": {
+        const size = { width: columns * fit, height: rows * fit };
+        const next = clampCamera(follow(latest.current, effect.before, effect.after), size, room);
+        latest.current = next;
+        onCamera(next);
+        return;
+      }
+      case "end":
+        frozen.current = null;
+        if (latest.current.scale < 1.05) onCamera(FIT);
+        return;
+      case "tap":
+      case "none":
+        return;
+    }
+  };
+
+  const settled = () => {
+    if (gesture.current === IDLE) frozen.current = null;
+  };
+
+  return (
+    <div
+      ref={element}
+      className={styles.canvas}
+      data-testid="phone-stage"
+      data-scale={Math.round(camera.scale * 100) / 100}
+      data-pan={`${String(Math.round(camera.x))},${String(Math.round(camera.y))}`}
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        if (gesture.current === IDLE) frozen.current = fitted;
+        const zoomed = latest.current.scale > 1;
+        const [next, effect] = pointerDown(
+          gesture.current,
+          event.pointerId,
+          point(event),
+          event.timeStamp,
+          zoomed,
+        );
+        gesture.current = next;
+        apply(effect);
+      }}
+      onPointerMove={(event) => {
+        const [next, effect] = pointerMove(gesture.current, event.pointerId, point(event));
+        gesture.current = next;
+        apply(effect);
+      }}
+      onPointerUp={(event) => {
+        const [next, effect] = pointerUp(
+          gesture.current,
+          event.pointerId,
+          point(event),
+          event.timeStamp,
+        );
+        gesture.current = next;
+        apply(effect);
+        settled();
+      }}
+      onPointerCancel={(event) => {
+        const [next, effect] = pointerCancel(gesture.current, event.pointerId);
+        gesture.current = next;
+        apply(effect);
+        settled();
+      }}
+    >
+      {room.width > 0 && (
+        <div
+          className={styles.base}
+          style={{
+            width: columns * cell,
+            height: rows * cell,
+            left: `calc(50% + ${String(camera.x + slide)}px)`,
+            top: `calc(50% + ${String(camera.y)}px)`,
+          }}
+        >
+          {cards.map((card) => {
+            const box = layoutOf(card, cell);
+            return (
+              <div
+                key={card.instance}
+                className={styles.placed}
+                data-instance={card.instance}
+                style={{
+                  left: box.x - left * cell,
+                  top: box.y - top * cell,
+                  width: box.width,
+                  height: box.height,
+                }}
+              >
+                <span className={styles.centred}>
+                  <Card cardId={card.cardId} width={cell} turns={card.q} />
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

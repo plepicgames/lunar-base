@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { GameState } from "../connection.ts";
 import { ResultDialog } from "../screens/Result.tsx";
+import { PhoneTable } from "../phone/PhoneTable.tsx";
+import { useShell } from "../phone/shell.ts";
 import { PictureTable } from "./PictureTable.tsx";
 import { PlainTable } from "./PlainTable.tsx";
 import { Help } from "./Help.tsx";
@@ -16,7 +18,8 @@ interface TableProps {
 }
 
 /**
- * The picture table, or the plain table at `?plain=1`. Once the game has a
+ * The picture table, the phone table on a phone (`useShell`), or the plain
+ * table at `?plain=1`. Once the game has a
  * result the table stays drawn and the result opens over it as a dialog. When
  * the player closes the dialog they can look at the final table, open the
  * result again, or go back to the lobby.
@@ -24,18 +27,23 @@ interface TableProps {
 export function Table({ game, onDecide, onLeave, interrupted = false }: TableProps) {
   const [showResult, setShowResult] = useState(true);
   const plain = new URLSearchParams(window.location.search).get("plain") === "1";
+  const phone = useShell() === "phone" && !plain;
   const Chosen = plain ? PlainTable : PictureTable;
   const history = game.history ?? game.events;
   const ended = game.view.result !== null;
   return (
     <>
-      <Chosen
-        view={game.view}
-        log={game.log}
-        history={history}
-        events={game.events}
-        onDecide={onDecide}
-      />
+      {phone ? (
+        <PhoneTable view={game.view} log={game.log} />
+      ) : (
+        <Chosen
+          view={game.view}
+          log={game.log}
+          history={history}
+          events={game.events}
+          onDecide={onDecide}
+        />
+      )}
       {ended ? (
         showResult ? (
           <ResultDialog

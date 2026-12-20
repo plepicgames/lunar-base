@@ -1716,7 +1716,7 @@ Beside the wordmark the footer holds the links "Report a problem" and
 | State | Screen |
 | --- | --- |
 | No `welcome` yet | Name |
-| `game` set (a `game.update` arrived), `view.result` null | Table: the picture table, or the plain table at `?plain=1`, and, for a seated player, Leave game |
+| `game` set (a `game.update` arrived), `view.result` null | Table: the picture table, the [phone table](#phone-table) on a phone, or the plain table at `?plain=1`, and, for a seated player, Leave game |
 | `game` set, `view.result` set | Table, with the Result dialog over it; once that is closed, Show result and Back to lobby in Leave game's place |
 | `lobby` holds a game whose `humans` has the player's name | Waiting: seats in seat order (creator, non-human, joined humans, free), and Leave (`game.leave`) |
 | Otherwise | Lobby |
@@ -2046,11 +2046,43 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   Build), a place is a dashed outline, and a chosen Station has a double
   border.
 - Designed for a desktop window of 1280 x 720 or larger and usable down to
-  1024 wide. The picture table uses the whole width of a wider window. No
-  phone layout.
+  1024 wide. The picture table uses the whole width of a wider window. A
+  phone gets the [phone table](#phone-table) instead.
 - A plain table at `?plain=1` draws the same view as text, with one button
   per option and no images. It stays as a
   debugging aid; it needs no change when the engine gains a decision kind.
+
+### Phone table
+
+A phone gets its own table, `src/client/phone/`, which shares the data layer
+and none of the picture table's layout
+([decision 0012](../decisions/0012-give-the-phone-its-own-table.md)). It is
+built row by row from the
+[take 2 plan](../working/mobile-take2/plan.md); so far it shows a game and
+sends nothing.
+
+| Point | Behaviour |
+| --- | --- |
+| Which table | `shell.ts`: the phone table for a coarse pointer in a window under 768 px wide, or at most 500 px high (a phone on its side). `?shell=phone` and `?shell=desk` override it; `?plain=1` still wins. A tablet, a narrow desktop window with a mouse and a window without `matchMedia` keep the picture table, whose files and tests do not change. `Table.tsx` chooses |
+| Parts | Fixed, nothing scrolls up or down: seat tabs, the stage, the prompt, the hand, the bar. On a phone on its side the tabs and stage are the left column and the prompt, hand and bar a column of 330 px at the right |
+| Seat tabs | A tab list, you first, then the seats after you. Each tab shows the name and three numbers in their badge's colour: Credits, colonists, achievements; the badges show while the tab has room. A dot marks the player who decides. A tab only shows that player's Base |
+| Stage | One whole Base, fitted with cells of at most 104 px, drawn with `layoutOf` and `Card`. The header names it: "Your Base" in a white frame on blue, "Cy's Base" in an orange frame on purple, with the counters against their targets, the Orbs, the achievements and the hand size. Dots under it show its place among the players; another player's stage has "Your Base" in that row |
+| Gestures | `gestures.ts` reads pointers on the stage, which has `touch-action: none`. Under 10 px and 500 ms is a tap, which does nothing yet. A sideways drag at the fitted size turns to the next or previous player after 60 px and stops at either end. Two fingers zoom up to three times about their middle; one finger pans while zoomed; "Fit" in the header returns. The fit is held while fingers are down and worked out again when they lift, so a new view never ends a gesture |
+| Prompt | Your decision: a cyan edge and one line per kind, such as "Your turn: main action". Another player's: "Cy is choosing a main action". Under it the newest log sentence, with player names for "Player N". No buttons yet |
+| Hand | Your cards in a row that scrolls sideways and never overlaps: the top 92 px of each card at 70 px wide, its name as text under it. "Swipe for more" shows when the row holds more than it shows |
+| Bar | The Supply and Discard counts. Help and Leave game sit at its right until the More sheet takes them |
+| Short screens | Under 700 px of height in portrait the stage's header is one line (name, Orbs, achievements) and the hand shows 62 px of each card |
+| State | `ui.ts`, a pure reducer local to the table: the seat shown and the camera. It never reaches the server |
+
+`e2e/phone-table.spec.ts` drives the table with touch input through the
+Chromium DevTools protocol against a stand-in server: tabs, swipes, a pinch,
+a pan, a new view during a drag, and no `game.decide` from any tap.
+`e2e/phone-shots.spec.ts` draws your Base and an opponent's for the three
+fixed games of `e2e/phone/games.ts` (early, late, six players) at 360x640,
+390x664, 390x844 and 844x390 into `test-results/phone-shots/`. The pictures
+are evidence for a reviewer, not a baseline. The games are played by the
+built-in players from fixed seeds; the late game is the game of the
+concept's mockups.
 
 ## Tests
 
@@ -2266,6 +2298,6 @@ write `deploys` at the same time.
 | Games that survive a server restart | The game log makes it possible later |
 | Spectators, chat, rematch button | Not asked for. The engine already takes `startingSeat` for a rematch (R3.2) |
 | Timers for human players | Friends at one table. Only disconnects have a limit |
-| Phone layout | A Base of tall cards needs room |
+| Choices on the phone table | The phone table shows a game; the rows after P1 of the [take 2 plan](../working/mobile-take2/plan.md) let it read every card and answer every decision |
 | Hidden timing | See [Hidden information](#hidden-information) |
 | The all-16-Influences variant | A game uses exactly 8 Influences (Q23) |

@@ -1,0 +1,195 @@
+// The fixed games of the phone table's pictures and tests (docs/working/mobile-take2/plan.md).
+// Each is a real game of the built-in players, the same each time: a seed names it. The late
+// game is the game of the concept's mockups.
+
+import type { Page, WebSocketRoute } from "@playwright/test";
+import { builtinMaker } from "../../src/bots/builtin/index.ts";
+import {
+  applyChoice,
+  eventFor,
+  startGame,
+  viewFor,
+  type GameConfig,
+  type GameState,
+  type ViewEvent,
+} from "../../src/engine/index.ts";
+import type { GameView } from "../../src/protocol/messages.ts";
+import { expect } from "../fixtures.ts";
+
+export const NAMES = ["Ann", "Bea", "Cy", "Dee", "Eve", "Flo"];
+
+/** One moment of a game as seat 0 sees it, with the events seat 0 was sent. */
+export interface Moment {
+  readonly view: GameView;
+  readonly events: readonly ViewEvent[];
+}
+
+type Player = GameView["players"][number];
+
+function named(state: GameState): GameView {
+  const seen = viewFor(state, 0);
+  const players = seen.players.map((player, seat): Player => ({
+    ...player,
+    name: NAMES[seat],
+    kind: seat === 0 ? "human" : "bot",
+    connected: true,
+  }));
+  return { ...seen, players, result: null };
+}
+
+/** Plays a game with the built-in players until `stop` holds for a view of seat 0. */
+async function playUntil(
+  config: GameConfig,
+  seed: string,
+  stop: (state: GameState) => boolean,
+): Promise<Moment> {
+  const makers = Array.from({ length: config.seats }, (_, seat) => builtinMaker(seed, seat));
+  const history: ViewEvent[][] = makers.map(() => []);
+  let current = startGame(config, seed);
+  for (;;) {
+    const { state } = current;
+    for (const [seat, seen] of history.entries()) {
+      const fresh = current.events.flatMap((event) => eventFor(event, seat) ?? []);
+      history[seat] = [...seen, ...fresh].slice(-200);
+    }
+    if (stop(state)) return { view: named(state), events: history[0] };
+    const pending = state.pending;
+    if (pending === null || state.result !== null)
+      throw new Error(`${seed} ended before its moment`);
+    const option = await makers[pending.seat].decide(
+      {
+        view: viewFor(state, pending.seat),
+        decision: pending,
+        seat: pending.seat,
+        events: history[pending.seat],
+      },
+      AbortSignal.abort(),
+    );
+    const next = applyChoice(state, { seat: pending.seat, decision: pending.id, option });
+    if (!next.ok) throw new Error(`${seed}: ${next.error.code}`);
+    current = next;
+  }
+}
+
+const FOUR: GameConfig = { seats: 4, influences: true, kickstarter: false };
+const MOCKUP_SEED = "st-4-10";
+
+const yourMainAction = (state: GameState) =>
+  state.pending?.seat === 0 && state.pending.kind === "main_action";
+
+/** Turn 5: every Base has a Module or none. */
+export const early = (): Promise<Moment> =>
+  playUntil(FOUR, MOCKUP_SEED, (state) => yourMainAction(state) && state.turn.number >= 5);
+
+/** Turn 21, the game of the mockups: your Base has seven Modules, your hand five cards. */
+export const late = (): Promise<Moment> =>
+  playUntil(
+    FOUR,
+    MOCKUP_SEED,
+    (state) => yourMainAction(state) && viewFor(state, 0).players[0].base.modules.length === 7,
+  );
+
+/** A Base of ten Modules over 6x7 cells, the largest the 60 measured games made. */
+async function largestBase(): Promise<Player["base"]> {
+  const config = { seats: 3, influences: true, kickstarter: false };
+  const { view } = await playUntil(
+    config,
+    "st-3-9",
+    (state) => viewFor(state, 0).players[2].base.modules.length === 10,
+  );
+  return view.players[2].base;
+}
+
+function renamed(base: Player["base"], prefix: string): Player["base"] {
+  return {
+    ...base,
+    station: { ...base.station, instance: `${prefix}${base.station.instance}` },
+    modules: base.modules.map((module) => ({ ...module, instance: `${prefix}${module.instance}` })),
+  };
+}
+
+/**
+ * Six players, as mockup 09: the late game with Eve and Flo added, your Base the largest one
+ * measured, and ten cards in your hand. Eve decides.
+ */
+export async function six(): Promise<Moment> {
+  const { view, events } = await late();
+  const [ann, bea, , dee] = view.players;
+  const extra = (from: Player, seat: number, credits: number, colonists: number): Player => ({
+    ...from,
+    seat,
+    name: NAMES[seat],
+    credits,
+    colonists,
+    base: renamed(from.base, `p${String(seat)}-`),
+  });
+  const players = [
+    { ...ann, base: renamed(await largestBase(), "big-"), handSize: 10 },
+    ...view.players.slice(1),
+    extra(bea, 4, 11, 7),
+    extra(dee, 5, 14, 5),
+  ];
+  const more = [...view.supply, ...view.discard].slice(0, 5);
+  const hand = [...view.hand, ...more.map((card) => ({ ...card, instance: `h-${card.instance}` }))];
+  return {
+    view: {
+      ...view,
+      players,
+      hand,
+      config: { ...view.config, seats: 6 },
+      turn: { ...view.turn, seat: 4 },
+      pending: { seat: 4, kind: "main_action" },
+    },
+    events,
+  };
+}
+
+/** The same moment while another player decides. */
+export function waitingOn({ view, events }: Moment, seat: number): Moment {
+  return {
+    view: { ...view, turn: { ...view.turn, seat }, pending: { seat, kind: "main_action" } },
+    events,
+  };
+}
+
+interface Sent {
+  readonly type: string;
+}
+
+export interface FakeServer {
+  /** Everything the page sent, in order. */
+  readonly sent: Sent[];
+  /** Sends the next update of the game, as the server does after a choice. */
+  readonly update: (moment: Moment) => void;
+}
+
+/** Opens the table on `moment` with a stand-in for the server, and waits for its images. */
+export async function openTable(page: Page, moment: Moment, query = ""): Promise<FakeServer> {
+  const sent: Sent[] = [];
+  const open: { socket?: WebSocketRoute } = {};
+  let seq = 1;
+  const message = ({ view, events }: Moment) =>
+    JSON.stringify({ type: "game.update", game: "g1", seq: seq++, view, events });
+  await page.routeWebSocket("**/ws", (socket) => {
+    open.socket = socket;
+    socket.onMessage((raw) => {
+      const received = JSON.parse(String(raw)) as Sent;
+      sent.push(received);
+      if (received.type !== "hello") return;
+      const token = "0123456789abcdef0123456789abcdef";
+      socket.send(JSON.stringify({ type: "welcome", protocol: 1, token, name: "Ann", jev: false }));
+      socket.send(message(moment));
+    });
+  });
+  await page.goto(`./${query}`);
+  await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+  await page.getByRole("button", { name: "Enter the lobby" }).click();
+  await expect(page.getByRole("button", { name: "Leave game" })).toBeAttached();
+  await page.waitForFunction(() => [...document.images].every((image) => image.complete));
+  return {
+    sent,
+    update: (next) => {
+      open.socket?.send(message(next));
+    },
+  };
+}
