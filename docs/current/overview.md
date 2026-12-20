@@ -33,7 +33,7 @@ change the label at triage; see [`AGENTS.md`](../../AGENTS.md).
 
 | Part | Does |
 | --- | --- |
-| `src/client/ReportLink.tsx` | Shows "Report a problem", "Suggest a change" and "Version …" in the footer of every screen. Each link opens its issue form in a new tab. In a narrow footer the version takes a second line |
+| `src/client/ReportLink.tsx` | Shows "Report a problem", "Suggest a change" and "Version …" in the footer of every screen but the phone table, which has no footer. Each link opens its issue form in a new tab. In a narrow footer the version takes a second line |
 | `src/client/report.ts` | Builds both links: `reportUrl(facts, kind)`, where `kind` is `problem` or `idea` and no other template name can reach the link. It fills the fields `game-id`, `turn`, `screen`, `build` and `browser`, the same for both. Every value is percent-encoded, and the user agent is cut so the link stays below 2,000 characters |
 | `.github/ISSUE_TEMPLATE/game-problem.yml` | The form "Report a problem in the online game". It asks what happened and what the player expected. It adds the label `game-problem` and the title prefix `[game] ` |
 | `.github/ISSUE_TEMPLATE/feature-request.yml` | The form "Suggest a change to the online game". It asks what the game should do and why. It adds the label `feature-request` and the title prefix `[idea] ` |

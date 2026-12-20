@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, WebSocketRoute } from "@playwright/test";
 import type { GameView } from "../../src/protocol/messages.ts";
 import { player, view } from "../../src/client/testing/view-fixture.ts";
 import { expect } from "../fixtures.ts";
@@ -59,9 +59,17 @@ interface Sent {
   readonly option?: string;
 }
 
-async function enter(page: Page, query: string, after: readonly object[]): Promise<Sent[]> {
+interface Connection {
+  /** Everything the client sends is added to it. */
+  readonly sent: Sent[];
+  readonly socket: WebSocketRoute;
+}
+
+async function enter(page: Page, query: string, after: readonly object[]): Promise<Connection> {
   const sent: Sent[] = [];
+  const open: { socket?: WebSocketRoute } = {};
   await page.routeWebSocket("**/ws", (socket) => {
+    open.socket = socket;
     socket.onMessage((raw) => {
       const message = JSON.parse(String(raw)) as Sent;
       sent.push(message);
@@ -79,7 +87,9 @@ async function enter(page: Page, query: string, after: readonly object[]): Promi
   await page.goto(`./${query}`);
   await page.getByRole("textbox", { name: "Name" }).fill("Ann");
   await page.getByRole("button", { name: "Enter the lobby" }).click();
-  return sent;
+  await expect.poll(() => open.socket).toBeDefined();
+  if (open.socket === undefined) throw new Error("the client never connected");
+  return { sent, socket: open.socket };
 }
 
 export async function showLobby(page: Page): Promise<void> {
@@ -87,15 +97,21 @@ export async function showLobby(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Create game" })).toBeVisible();
 }
 
-/** Draws the table and returns the list that everything the client sends is added to. */
-export async function showTable(page: Page, state: GameView, query = ""): Promise<Sent[]> {
+/** Brings a pane of the phone table into view; a larger table shows them all at once. */
+export async function showPane(page: Page, name: string): Promise<void> {
+  if ((await page.getByRole("tablist").count()) === 0) return;
+  await page.getByRole("tab", { name }).tap();
+  await expect(page.getByRole("tab", { name, selected: true })).toBeVisible();
+}
+
+export async function showTable(page: Page, state: GameView, query = ""): Promise<Connection> {
   const events = logWithCardLinks(state.players.length);
   const update = { type: "game.update", game: "g1", seq: 1, view: state, events };
-  const sent = await enter(page, query, [update]);
+  const connection = await enter(page, query, [update]);
   // Attached and not visible: on a phone some of the table has no room to be seen.
   await expect(page.getByRole("button", { name: "Leave game", exact: true })).toBeAttached();
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
-  return sent;
+  return connection;
 }
 
 export interface Box {

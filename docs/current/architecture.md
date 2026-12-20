@@ -1697,7 +1697,8 @@ The glow on hover applies only where the device hovers (`@media (hover: hover)`)
 
 The Shell uses the hero nebula and logo for Name, Lobby and Waiting; the
 table uses the darkened footer nebula. It credits Plepic with a 160 px
-wordmark on every screen. Name's contour panel is the model for later panels.
+wordmark on every screen but the [phone table](#the-phone-table), which has no
+footer. Name's contour panel is the model for later panels.
 Beside the wordmark the footer holds the links "Report a problem" and
 "Suggest a change" and the build version (`src/client/ReportLink.tsx`); see
 [Overview, Problem reports and suggestions](./overview.md#problem-reports-and-suggestions).
@@ -1935,11 +1936,51 @@ Nothing is left out. The rail scrolls inside itself only when even that does
 not fit, as when five opponents each carry a decision button in a window
 720 px high.
 
-Under 1,024 px wide the table keeps the stacked arrangement: the opponents in
+Under 1,024 px wide, and not a phone upright, the table keeps the stacked
+arrangement: the opponents in
 a row on top, Supply and Base (one scrolling column) beside the Influences of
 the game and the log, the decision bar, then your hand with your counters at
 its right. The lobby, waiting, result and plain-table screens keep a width of
 72rem; the plain table and the result scroll as an ordinary page.
+
+#### The phone table
+
+In a window of the class `compact` the table shows one pane at a time
+([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)).
+From top to bottom: the pane in view, the decision bar, your hand and the tab
+bar. The page never scrolls; a pane scrolls inside.
+
+| Tab | Its pane |
+| --- | --- |
+| Base | Your Base, or the Base of the player you look at |
+| Supply | Supply, the Deck and the Discard pile |
+| Players | Your counters, then the opponents with their counters, the buttons of a decision and the control that shows their Base |
+| Log | The Influences of the game, when there are any, and the log |
+
+- The table carries the class as `data-viewport` and the pane as `data-pane`;
+  `PictureTable.module.css` hides the other panes. The elements, their order,
+  roles and names are those of the desktop, and the tab bar comes last.
+- `src/client/table/panes.ts` says where a decision points: a Draft at Supply;
+  a Build, a Main Action and a Module to steal at the Base; a target, a Flip and
+  an exchange of Stations at Players. A decision that is answered in the hand,
+  the bar or a dialog points at no pane.
+- A new decision of yours brings its pane into view (`usePane` in `Panes.tsx`).
+  A press on a tab then wins until your next decision. Without a decision the
+  pane stays. Picking a Module to Build and View Base bring the Base.
+- A tab whose pane holds an option carries the tag "Pick", as the cards do. A
+  Main Action marks none, because its buttons are in the bar.
+- The tab bar is a `tablist` and one stop of the Tab key; the arrow keys, Home
+  and End move in it and show the pane at once.
+- An open Discard pile stays open when a decision moves the pane. The log
+  follows its newest line while it is out of view, and keeps the place of a
+  reader who has scrolled up.
+- Help and Leave game lie in a row of their own above the pane. The footer band
+  is not drawn, so the report links, the version and the wordmark are not on
+  the phone table; row M9 of the [mobile plan](../working/mobile/plan.md) puts
+  them, with Help and Leave game, into a fifth tab, Menu.
+
+`e2e/mobile-table.spec.ts` holds this at the four phone viewports with two,
+four and six seats.
 
 `e2e/table-layout.spec.ts` holds the three columns at 1280x720 and 1024x768
 and the stacked arrangement at 1000x720; the fit at 1280x720 and 1024x720 with
@@ -1963,7 +2004,8 @@ bar's buttons lie inside the window and no two regions overlap
 (`e2e/keyboard.spec.ts`). The zoom view shows the full card.
 
 **Tab order.** The document order is the tab order: the decision bar, your
-hand and counters, the Base, Supply, the opponents, the log. The grid places
+hand and counters, the Base, Supply, the opponents, the log, and on the phone
+table the tab bar. The grid places
 the regions, so the order does not change what is seen: your counters follow
 your hand in the order and are drawn in the right column. Every option can be
 reached: an option that no card, Station or Module carries (its card is in no
@@ -2105,7 +2147,8 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   The real card waits, hidden, until the ghost arrives. The boxes used as
   "where it was" are re-measured whenever the layout settles. A newer update
   ends the running motion and removes every inline style it set before it
-  measures.
+  measures. A pane of the phone table that is out of view gives no place: a
+  card that would start or end there does not move.
 - The table log keeps seat-projected events in arrival order and announces new
   lines politely. It separates turns, follows the newest line until the reader
   scrolls up, and opens a named card in the zoom view. A private `hand_seen`
@@ -2128,10 +2171,11 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
 - `src/client/viewport.ts` names the class of the window, `compact`, `short`,
   `medium` or `wide`
   ([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)),
-  and holds the limits of the classes. The zoom view reads it.
+  and holds the limits of the classes. The table and the zoom view read it.
 - Designed for a desktop window of 1280 x 720 or larger and usable down to
-  1024 wide. The picture table uses the whole width of a wider window. No
-  phone layout.
+  1024 wide. The picture table uses the whole width of a wider window. A phone
+  held upright has [a table of its own](#the-phone-table); on its side it still
+  has the stacked one, which does not fit.
 - A plain table at `?plain=1` draws the same view as text, with one button
   per option and no images. It stays as a
   debugging aid; it needs no change when the engine gains a decision kind.
@@ -2203,7 +2247,7 @@ desktop are opened with touch, a device scale and a mobile user agent.
 | F7 | The zoom view opened from the log has its Close button in the window |
 | F10 | By touch only: after a tap no card of the hand stays raised, and keyboard focus still raises one; the table takes no double-tap zoom and no pull to reload |
 | F11 | By touch only, on the table, the plain table and the lobby: a button is at least 44x44 px, any other control 44 px one way and 24 px the other |
-| F12 | The table is as tall as the window and no rule in use is `100vh` tall; by touch only, the table and the footer lie inside the safe area |
+| F12 | The table is as tall as the window and no rule in use is `100vh` tall; by touch only, the table and the footer, or the tab bar of a phone, lie inside the safe area |
 
 - `e2e/mobile/table.ts` answers the socket with a scripted view, so a table
   costs no game. It also holds the touches and the measurements.
@@ -2222,9 +2266,14 @@ desktop are opened with touch, a device scale and a mobile user agent.
 - The same spec holds F9: at all seven viewports a press opens the cards of a
   Base and a drag pans it, a pinch changes its scale and Fit restores it, and
   the cards of a seen hand and the revealed Influences open. The Base is drawn in
-  a pane of 320x240 px there, because the table gives it no room on a phone yet.
+  a pane of 320x240 px there.
   At 768x1024 and 1280x800 it also opens the cards of both Bases on the scripted
   table and steals a Module.
+- `e2e/mobile-table.spec.ts` holds [the phone table](#the-phone-table): at the
+  four `compact` viewports with two, four and six seats each tab shows its pane,
+  every region lies whole in the window and no two overlap; the Base pane is at
+  least 300x200 px and draws a Station with four Modules at a scale of 0.3 or
+  more. At 390x844 it follows a Draft and a Build with Supply out of view.
 - Chromium's emulation is not a phone. It has no browser bars, so F12 also
   reads the rules the browser keeps; it takes the insets of the safe area from
   the test. The bars, a real notch and Safari are checked by hand.
@@ -2232,8 +2281,9 @@ desktop are opened with touch, a device scale and a mobile user agent.
 On 2026-12-20 the browser step took 64 s before the audit and 118 s with it,
 187 tests with one worker. With the zoom view at seven viewports it takes about
 130 s, 228 tests, and with the touches on a card as long, 238 tests. With the
-cards of a Base and the pinch it takes about 146 s, 269 tests. The budget of
-180 s leaves room for the mobile rows that follow.
+cards of a Base and the pinch it takes about 146 s, 269 tests, and with the
+phone table about 154 s, 294 tests. The budget of 180 s leaves room for the
+mobile rows that follow.
 
 ### The check commands
 
@@ -2407,6 +2457,5 @@ write `deploys` at the same time.
 | Games that survive a server restart | The game log makes it possible later |
 | Spectators, chat, rematch button | Not asked for. The engine already takes `startingSeat` for a rematch (R3.2) |
 | Timers for human players | Friends at one table. Only disconnects have a limit |
-| Phone layout | A Base of tall cards needs room |
 | Hidden timing | See [Hidden information](#hidden-information) |
 | The all-16-Influences variant | A game uses exactly 8 Influences (Q23) |

@@ -131,6 +131,15 @@ html:has([data-layout="picture"]) {
   width: 100px;
 }
 
+/* The phone table ends in its own tab bar and has no room for the footer. */
+.shell.table:has([data-viewport="compact"]) .main {
+  padding: 0;
+}
+
+.shell.table:has([data-viewport="compact"]) .footer {
+  display: none;
+}
+
 .header {
   display: flex;
   justify-content: center;

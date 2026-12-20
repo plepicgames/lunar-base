@@ -1,0 +1,148 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { GameView } from "../../protocol/messages.ts";
+import { buildView } from "../testing/build-fixture.ts";
+import { player, view } from "../testing/view-fixture.ts";
+import { Table } from "./Table.tsx";
+
+let width = 390;
+
+beforeEach(() => {
+  width = 390;
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === `(min-width: ${width >= 1024 ? "1024" : "none"}px)`,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function open(first: GameView) {
+  const table = (state: GameView) => (
+    <Table
+      game={{ game: "g1", seq: 1, view: state, events: [], log: [] }}
+      onDecide={vi.fn()}
+      onLeave={vi.fn()}
+    />
+  );
+  const { rerender } = render(table(first));
+  return (next: GameView) => {
+    rerender(table(next));
+  };
+}
+
+const tab = (name: string) => screen.getByRole("tab", { name: new RegExp(`^${name}`) });
+const inView = () => screen.getByRole("tab", { selected: true }).textContent;
+const pane = () => screen.getByRole("region", { name: "Table" }).dataset["pane"];
+
+const supply = [{ instance: "s-1", cardId: "mod-depot" }];
+function draft(id: string): GameView {
+  const options = [{ id: "s-1", label: "Draft Depot", card: "s-1" }];
+  return view({ supply, pending: { id, seat: 0, kind: "draft", options } });
+}
+function discard(id: string): GameView {
+  const options = [{ id: "c-1", label: "Discard Depot", card: "c-1" }];
+  return view({ supply, pending: { id, seat: 0, kind: "discard", options } });
+}
+
+describe("the panes of the phone table", () => {
+  test("a wide table has no tabs and no pane", () => {
+    width = 1280;
+    open(draft("d1"));
+    expect(screen.queryByRole("tablist")).toBeNull();
+    const table = screen.getByRole("region", { name: "Table" });
+    expect(table.dataset).toMatchObject({ viewport: "wide" });
+    expect(table.dataset["pane"]).toBeUndefined();
+  });
+
+  test("the Base is in view while nothing is asked", () => {
+    open(view());
+    expect(screen.getByRole("region", { name: "Table" }).dataset["viewport"]).toBe("compact");
+    expect(screen.getAllByRole("tab").map((each) => each.textContent)).toEqual([
+      "Base",
+      "Supply",
+      "Players",
+      "Log",
+    ]);
+    expect([inView(), pane()]).toEqual(["Base", "base"]);
+  });
+
+  test("a decision brings its pane into view, which stays after the decision", () => {
+    const update = open(view());
+    update(draft("d1"));
+    expect([inView(), pane()]).toEqual(["Supply Pick", "supply"]);
+    update(view({ supply }));
+    expect([inView(), pane()]).toEqual(["Supply", "supply"]);
+    update(discard("d2"));
+    expect(pane()).toBe("supply");
+    update(buildView());
+    expect([inView(), pane()]).toEqual(["Base Pick", "base"]);
+  });
+
+  test("a press on a tab wins until the next decision", () => {
+    const update = open(draft("d1"));
+    fireEvent.click(tab("Log"));
+    expect(pane()).toBe("log");
+    update(draft("d1"));
+    expect(pane()).toBe("log");
+    expect(tab("Supply").textContent, "the mark shows the way back").toBe("Supply Pick");
+    update(draft("d2"));
+    expect(pane()).toBe("supply");
+  });
+
+  test("picking a Module of the hand brings the Base back", () => {
+    open(buildView());
+    fireEvent.click(tab("Supply"));
+    fireEvent.click(screen.getByRole("button", { name: "Build Depot" }));
+    expect(pane()).toBe("base");
+  });
+
+  test("View Base shows that Base", () => {
+    open(view({ players: [player(0), player(1)] }));
+    fireEvent.click(tab("Players"));
+    fireEvent.click(screen.getByRole("button", { name: "View Bea's Base" }));
+    expect(pane()).toBe("base");
+    expect(screen.getByRole("heading", { name: "Bea's Base" })).toBeTruthy();
+  });
+
+  test("the tabs are one stop of the keyboard, and the arrows, Home and End move in them", () => {
+    open(view());
+    const stops = () =>
+      screen.getAllByRole("tab").flatMap((each) => (each.tabIndex === 0 ? [each.textContent] : []));
+    expect(stops()).toEqual(["Base"]);
+    act(() => {
+      tab("Base").focus();
+    });
+    for (const [key, expected] of [
+      ["ArrowRight", "Supply"],
+      ["End", "Log"],
+      ["ArrowRight", "Base"],
+      ["ArrowLeft", "Log"],
+      ["Home", "Base"],
+    ]) {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key });
+      expect([key, document.activeElement?.textContent, inView()]).toEqual([
+        key,
+        expected,
+        expected,
+      ]);
+      expect(stops()).toEqual([expected]);
+    }
+  });
+
+  test("each tab names the regions it shows", () => {
+    open(view({ influencesInGame: ["Blood Moon"] }));
+    const regions = (name: string) =>
+      (tab(name).getAttribute("aria-controls") ?? "")
+        .split(" ")
+        .map((id) => document.getElementById(id)?.getAttribute("aria-label"));
+    expect(regions("Base")).toEqual(["Base"]);
+    expect(regions("Supply")).toEqual(["Supply"]);
+    expect(regions("Players")).toEqual(["Opponents"]);
+    expect(regions("Log")).toEqual(["Log"]);
+  });
+});

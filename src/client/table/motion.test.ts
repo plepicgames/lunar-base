@@ -27,8 +27,11 @@ function place(element: Element): { left: number; top: number } {
 }
 
 let reduced = false;
+/** Regions the table does not draw now: their elements have an empty box. */
+let undrawn: string[] = [];
 
 beforeEach(() => {
+  undrawn = [];
   vi.useFakeTimers();
   reduced = false;
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -38,6 +41,9 @@ beforeEach(() => {
     removeEventListener: vi.fn(),
   }));
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    if (undrawn.some((name) => this.closest(`[aria-label="${name}"]`) !== null)) {
+      return new DOMRect(0, 0, 0, 0);
+    }
     const { left, top } = place(this);
     return new DOMRect(left, top, 110, 220);
   });
@@ -215,6 +221,49 @@ describe("Card motion", () => {
     });
     expect(document.querySelector("[data-motion-ghost]")).toBeNull();
     expect(cardElement("m-1").style.visibility).toBe("");
+  });
+
+  describe("with a pane out of view", () => {
+    const opponentDrafted = { ...drafted, seat: 1 } as Events[number];
+    const afterDraft = view({ players: [player(0), player(1)], hand: [], supply: [], deck: 40 });
+    const opponentResold = {
+      type: "card_resold",
+      seat: 1,
+      card: hidden,
+      text: "x",
+    } as unknown as Events[number];
+    const resold = view({ players: [player(0), player(1)], hand: [], supply, discard: [hidden] });
+
+    test.each([
+      ["the panel of its seat", ["Opponents"], afterDraft, opponentDrafted],
+      ["the Discard pile", ["Supply"], resold, opponentResold],
+    ])("a card on its way to %s does not move", (_, hiddenNow, after, event) => {
+      const { update } = mount(before);
+      undrawn = hiddenNow;
+      update(after, [event]);
+      expect(document.querySelector("[data-motion-ghost]")).toBeNull();
+    });
+
+    test("a card that left it does not start from the corner of the window", () => {
+      undrawn = ["Supply", "Opponents"];
+      const { update } = mount(before);
+      undrawn = [];
+      update(afterDraft, [opponentDrafted]);
+      expect(document.querySelector("[data-motion-ghost]")).toBeNull();
+    });
+
+    test("a card that loses its destination on the way stays where it last was", () => {
+      const { update } = mount(before);
+      update(afterDraft, [opponentDrafted]);
+      const ghost = document.querySelector<HTMLElement>("[data-motion-ghost]");
+      expect(ghost).not.toBeNull();
+      undrawn = ["Opponents"];
+      act(() => {
+        vi.advanceTimersByTime(270);
+      });
+      expect(ghost?.style.left).toBe(`${String(OPPONENT.left)}px`);
+      expect(ghost?.style.width).toBe("110px");
+    });
   });
 
   test("a Flipped Station turns over in place", () => {

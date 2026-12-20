@@ -32,9 +32,10 @@ const cardKey = (instance: string) => `card:${instance}`;
 const pileKey = (pile: string) => `pile:${pile}`;
 const seatKey = (seat: number) => `seat:${String(seat)}`;
 
-function boxOf(element: Element): Point {
+/** Null for an element that is not drawn, as in a pane of the phone table that is out of view. */
+function boxOf(element: Element): Point | null {
   const { left, top, width, height } = element.getBoundingClientRect();
-  return { left, top, width, height };
+  return width === 0 && height === 0 ? null : { left, top, width, height };
 }
 
 /** The element a card, pile or seat key names, as the table is now. */
@@ -48,7 +49,8 @@ function locate(root: HTMLElement, key: string): Element | null {
 function measure(root: HTMLElement): Map<string, Point> {
   const boxes = new Map<string, Point>();
   const add = (key: string, element: Element) => {
-    if (!boxes.has(key)) boxes.set(key, boxOf(element));
+    const box = boxOf(element);
+    if (box !== null && !boxes.has(key)) boxes.set(key, box);
   };
   for (const element of root.querySelectorAll<HTMLElement>("[data-card]")) {
     add(cardKey(element.dataset["card"] ?? ""), element);

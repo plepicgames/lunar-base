@@ -133,8 +133,9 @@ test("the result screen links to both forms with the game and its last turn", as
   });
 });
 
-test("at 390 px both links fit the footer and cover no control of the table", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+// The narrowest table that has a footer: a phone table has none.
+test("at 640 px both links fit the footer and cover no control of the table", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 844 });
   await script(page, { pending: buildPending });
   await expect(page.getByRole("region", { name: "Opponents" })).toBeVisible();
   const boxes: { left: number; right: number; top: number; bottom: number }[] = [];
@@ -183,5 +184,5 @@ test("at 390 px both links fit the footer and cover no control of the table", as
     second.bottom <= first.top;
   expect(apart).toBe(true);
   await expect(page.getByText("Version dev")).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(640);
 });

@@ -14,12 +14,13 @@ import {
   waitForTwoFrames,
   setSafeArea,
   showLobby,
+  showPane,
   showTable,
   controlsTooSmallToPress,
   tableView,
 } from "./mobile/table.ts";
 
-// F1 to F12 are the findings of docs/working/mobile/plan.md, M6 to M11 the rows still to come.
+// F1 to F12 are the findings of docs/working/mobile/plan.md, M10 and M11 the rows that fix what is open.
 
 const PHONES = ["360x640", "375x667", "390x844", "412x915"];
 const ON_ITS_SIDE = "844x390";
@@ -30,11 +31,11 @@ function at(names: readonly string[], row: string): Record<string, string> {
 }
 
 const OPEN: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  F1: { ...at(PHONES, "M6"), ...at([ON_ITS_SIDE, TABLET], "M11") },
-  "F1 six seats": { ...at(PHONES, "M7"), ...at([ON_ITS_SIDE, TABLET], "M11") },
-  F2: { ...at(PHONES, "M8"), [ON_ITS_SIDE]: "M11" },
-  F3: { ...at(PHONES, "M8"), [ON_ITS_SIDE]: "M11" },
-  F4: { ...at(PHONES, "M6"), [ON_ITS_SIDE]: "M11" },
+  F1: at([ON_ITS_SIDE, TABLET], "M11"),
+  "F1 six seats": at([ON_ITS_SIDE, TABLET], "M11"),
+  F2: { [ON_ITS_SIDE]: "M11" },
+  F3: { [ON_ITS_SIDE]: "M11" },
+  F4: { [ON_ITS_SIDE]: "M11" },
   F11: { ...at(PHONES, "M10"), ...at([ON_ITS_SIDE, TABLET], "M11") },
   "F11 plain table": at([...PHONES, ON_ITS_SIDE, TABLET], "M10"),
   "F11 lobby": at([...PHONES, ON_ITS_SIDE, TABLET], "M10"),
@@ -48,7 +49,7 @@ function expectFailureWhileOpen(id: string, device: Device): void {
 }
 
 async function reachableHandCardPoint(page: Page) {
-  // Two seats, because at 360x640 with four no hand card can be reached.
+  // Two seats, because at 844x390 with four no hand card can be reached.
   await showTable(page, tableView(2));
   const point = await firstReachablePoint(
     page.getByRole("region", { name: "Your hand" }).getByRole("button"),
@@ -146,6 +147,7 @@ for (const device of DEVICES) {
       page,
     }) => {
       await showTable(page, tableView(4));
+      await showPane(page, "Log");
       await page
         .getByRole("region", { name: "Log" })
         .getByRole("button", { name: "Depot" })
@@ -178,8 +180,8 @@ for (const device of DEVICES) {
       expect(main.left).toBeGreaterThanOrEqual(21);
       expect(main.top).toBeGreaterThanOrEqual(47);
       expect(main.right).toBeLessThanOrEqual(width - 13);
-      const footer = await boxOf(page.getByRole("contentinfo"));
-      expect(footer.bottom).toBeLessThanOrEqual(height - 34);
+      const last = page.getByRole(device.class === "compact" ? "tablist" : "contentinfo");
+      expect((await boxOf(last)).bottom).toBeLessThanOrEqual(height - 34);
     });
 
     test("F10: a card of the hand does not stay raised after a tap", async ({ page }) => {

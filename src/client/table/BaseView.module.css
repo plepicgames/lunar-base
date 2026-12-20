@@ -1,12 +1,13 @@
+/* The phone table sets `--base-min-height`: its pane is as tall as it can be. */
 .view {
   position: relative;
-  min-height: 15rem;
+  min-height: var(--base-min-height, 15rem);
   flex: 1;
   overflow: hidden;
 }
 @media (max-height: 800px) {
   .view {
-    min-height: 5rem;
+    min-height: var(--base-min-height, 5rem);
   }
 }
 .viewport {

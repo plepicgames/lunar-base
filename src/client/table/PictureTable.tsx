@@ -10,6 +10,7 @@ import { Card, DECK_BACK } from "../cards/Card.tsx";
 import { supplyInfluenceText } from "../cards.ts";
 import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { useViewportClass } from "../viewport.ts";
 import { BaseView } from "./BaseView.tsx";
 import { BUILD, BuildBar, useBuild, type Build } from "./build/Build.tsx";
 import { cardOptions, optionCard, strandedOptions, yourDecision } from "./card-options.ts";
@@ -24,6 +25,8 @@ import {
 import { Hand, useCardWidths, type HandAction } from "./Hand.tsx";
 import { Log, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
+import { PaneTabs, usePane } from "./Panes.tsx";
+import { panesWithOptions } from "./panes.ts";
 import styles from "./PictureTable.module.css";
 
 interface PictureTableProps {
@@ -199,36 +202,6 @@ function DiscardDialog({
   );
 }
 
-function PublicDiscard({
-  cards,
-  width,
-}: {
-  readonly cards: GameView["discard"];
-  readonly width: number;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <ZoomCard
-        cardId={cards.at(-1)?.cardId ?? DECK_BACK}
-        width={width}
-        pressLabel="View Discard pile"
-        onPress={() => {
-          setOpen(true);
-        }}
-      />
-      {open && (
-        <DiscardDialog
-          cards={cards}
-          onClose={() => {
-            setOpen(false);
-          }}
-        />
-      )}
-    </>
-  );
-}
-
 export function PictureTable({
   view,
   log,
@@ -239,6 +212,18 @@ export function PictureTable({
   const root = useRef<HTMLElement>(null);
   const widths = useCardWidths();
   useCardMotion(root, events);
+  const viewport = useViewportClass();
+  const paned = viewport === "compact";
+  const [pane, setPane] = usePane(view);
+  const id = useId();
+  const paneIds = {
+    base: `${id}base`,
+    supply: `${id}supply`,
+    players: `${id}players`,
+    log: `${id}log`,
+  };
+  const [pileOpen, setPileOpen] = useState(false);
+  if (pileOpen && view.discard.length === 0) setPileOpen(false);
   const [focus, setFocus] = useState<{ decision: string | undefined; seat: number | null }>({
     decision: undefined,
     seat: null,
@@ -320,6 +305,7 @@ export function PictureTable({
   // A Module is placed on your own Base: picking one brings it back into focus.
   const build = useBuild(view, asked?.kind === BUILD ? asked : null, () => {
     setFocus({ decision: asked?.id, seat: null });
+    setPane("base");
   });
   const handActions =
     build?.modules ??
@@ -335,7 +321,14 @@ export function PictureTable({
       ]),
     );
   return (
-    <section ref={root} aria-label="Table" className={styles.table} data-layout="picture">
+    <section
+      ref={root}
+      aria-label="Table"
+      className={styles.table}
+      data-layout="picture"
+      data-viewport={viewport}
+      data-pane={paned ? pane : undefined}
+    >
       <Decision view={view} build={build} onDecide={onDecide} selectedStations={selectedStations} />
       <div className={styles.mine}>
         <Hand cards={view.hand} actions={handActions} cardWidth={widths.hand} />
@@ -357,7 +350,7 @@ export function PictureTable({
         )}
       </div>
       <div className={styles.board}>
-        <section aria-label="Base" className={styles.base}>
+        <section id={paneIds.base} aria-label="Base" className={styles.base}>
           {shown === undefined ? null : (
             <>
               <div className={styles.baseHeading}>
@@ -410,7 +403,7 @@ export function PictureTable({
             </>
           )}
         </section>
-        <section aria-label="Supply" className={styles.supply}>
+        <section id={paneIds.supply} aria-label="Supply" className={styles.supply}>
           {view.supply.map((card) => (
             <div key={card.instance} className={styles.supplyCard}>
               <ZoomCard
@@ -441,9 +434,13 @@ export function PictureTable({
             </span>
             <span data-pile="discard" aria-label={`Discard ${String(view.discardCount)} cards`}>
               {view.discard.length > 0 ? (
-                <PublicDiscard
-                  cards={view.discard}
+                <ZoomCard
+                  cardId={view.discard.at(-1)?.cardId ?? DECK_BACK}
                   width={Math.min(56, Math.round(widths.supply * 0.7))}
+                  pressLabel="View Discard pile"
+                  onPress={() => {
+                    setPileOpen(true);
+                  }}
                 />
               ) : (
                 <Card cardId={DECK_BACK} width={Math.min(56, Math.round(widths.supply * 0.7))} />
@@ -453,6 +450,15 @@ export function PictureTable({
           </div>
         </section>
       </div>
+      {/* Beside the panes: it stays open when a decision moves them. */}
+      {pileOpen && (
+        <DiscardDialog
+          cards={view.discard}
+          onClose={() => {
+            setPileOpen(false);
+          }}
+        />
+      )}
       {view.influencesInGame.length > 0 && (
         <section aria-label="Influences in this game" className={styles.influences}>
           <h3 className={styles.heading}>Influences in this game</h3>
@@ -463,7 +469,7 @@ export function PictureTable({
           </ul>
         </section>
       )}
-      <section aria-label="Opponents" className={styles.opponents}>
+      <section id={paneIds.players} aria-label="Opponents" className={styles.opponents}>
         {me &&
           (targetOptions.has(me.seat) ||
             stationSeats.has(me.seat) ||
@@ -564,6 +570,7 @@ export function PictureTable({
               aria-label={`View ${player.name}'s Base`}
               onClick={() => {
                 setFocus({ decision: asked?.id, seat: player.seat });
+                setPane("base");
               }}
             >
               <BaseView base={player.base} small />
@@ -571,7 +578,10 @@ export function PictureTable({
           </div>
         ))}
       </section>
-      <Log lines={log} events={history} players={view.players} />
+      <Log id={paneIds.log} lines={log} events={history} players={view.players} />
+      {paned && (
+        <PaneTabs pane={pane} marked={panesWithOptions(view)} controls={paneIds} onPane={setPane} />
+      )}
     </section>
   );
 }

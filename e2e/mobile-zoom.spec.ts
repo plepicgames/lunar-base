@@ -10,6 +10,7 @@ import {
   outsideWindow,
   pinch,
   setSafeArea,
+  showPane,
   showTable,
   tableView,
   touchAndHold,
@@ -271,7 +272,7 @@ for (const device of DEVICES.filter(({ name }) => ["390x844", "768x1024"].includ
         options: ["h0", "h1", "h2"].map((card) => ({ id: card, label: LABEL, card })),
       };
       // Two seats: with more the hand has no room on a phone yet.
-      const sent = await showTable(page, tableView(2, asked ? { pending } : {}));
+      const { sent } = await showTable(page, tableView(2, asked ? { pending } : {}));
       const cards = page.getByRole("region", { name: "Your hand" }).getByRole("button");
       const point = await firstReachablePoint(cards);
       if (point === null) throw new Error("no card of the hand can be reached");
@@ -335,7 +336,7 @@ for (const device of DEVICES.filter(({ name }) => ["390x844", "768x1024"].includ
         cardId: "mod-depot",
       }));
       await showTable(page, tableView(2, { discard, discardCount: discard.length }));
-      // Sent to the button: whether the pile can be pressed is F1's matter.
+      await showPane(page, "Supply");
       await page.getByRole("button", { name: "View Discard pile" }).dispatchEvent("click");
       const pile = page.getByRole("dialog", { name: "Discard pile" });
       const { left, right } = await boxOf(pile);
@@ -386,7 +387,7 @@ for (const device of DEVICES.filter(({ name }) => ["768x1024", "1280x800"].inclu
       });
       const options = [{ id: "m1", label: STEAL, card: "m1", target: 1 }];
       const pending = asked ? { id: "d11", seat: 0, kind: "steal_module", options } : null;
-      const sent = await showTable(page, tableView(2, { players, pending }));
+      const { sent } = await showTable(page, tableView(2, { players, pending }));
       const base = page.getByRole("region", { name: "Base", exact: true });
       await base.scrollIntoViewIfNeeded();
       return { base, decided: () => sent.filter(({ type }) => type === "game.decide") };

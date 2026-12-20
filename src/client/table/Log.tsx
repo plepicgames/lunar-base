@@ -8,6 +8,7 @@ import { useZoomView, type ZoomAction } from "../cards/ZoomHost.tsx";
 import styles from "./Log.module.css";
 
 interface LogProps {
+  readonly id?: string;
   readonly lines: readonly string[];
   /** The seat-projected events, in the same order as lines. */
   readonly events: readonly ViewEvent[];
@@ -126,7 +127,7 @@ export function ZoomDialog({
 }
 
 /** The visible, seat-projected event history. */
-export function Log({ lines, events, players = [] }: LogProps) {
+export function Log({ id, lines, events, players = [] }: LogProps) {
   const region = useRef<HTMLElement>(null);
   const pinned = useRef(true);
   const seenCount = useRef(events.length);
@@ -142,6 +143,19 @@ export function Log({ lines, events, players = [] }: LogProps) {
   useEffect(() => {
     if (pinned.current && region.current) region.current.scrollTop = region.current.scrollHeight;
   }, [lines.length]);
+
+  // A log that is not drawn cannot scroll: it catches up when it gets its height.
+  useEffect(() => {
+    const element = region.current;
+    if (element === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     for (const event of events.slice(seenCount.current)) {
@@ -159,6 +173,7 @@ export function Log({ lines, events, players = [] }: LogProps) {
     <>
       <section
         ref={region}
+        id={id}
         aria-label="Log"
         aria-live="polite"
         className={styles.log}
