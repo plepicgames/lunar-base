@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures.ts";
 import { DEVICES, type Device } from "./mobile/devices.ts";
 import {
   TAP_MIN_PX,
+  type VisibleRegion,
   boxOf,
   rulesAsTallAsVh,
   touchAndHold,
@@ -41,6 +42,17 @@ async function reachableHandCardPoint(page: Page) {
   return point;
 }
 
+const NO_FAULTS = { missing: [], cut: [], overlaps: [] };
+
+function faultsOf(found: Record<string, VisibleRegion>) {
+  const names = Object.keys(found);
+  return {
+    missing: ["Your decision", "Your hand"].filter((name) => !names.includes(name)),
+    cut: names.filter((name) => found[name].cut),
+    overlaps: overlaps(found),
+  };
+}
+
 function zoomView(page: Page) {
   return page.getByRole("dialog", { name: "Depot" });
 }
@@ -50,26 +62,63 @@ for (const device of DEVICES) {
     test.use(device.options);
     const touch = device.options.hasTouch;
 
-    for (const [id, seats] of [
-      ["F1", 4],
-      ["F1 six seats", 6],
-    ] as const) {
-      test(`${id}: each region of the table is in the window and covers no other`, async ({
-        page,
-      }) => {
-        await showTable(page, tableView(seats));
-        const found = await visibleRegions(page);
+    // Five findings that only measure share one table: a load costs more than they do.
+    // Every one is checked and reported, and none of them can be marked as open.
+    test("F1, F3, F4, F10, F12: what a table with four seats shows", async ({ page }) => {
+      await showTable(page, tableView(4));
+      const found = await visibleRegions(page);
+      await test.step("F1: each region is in the window and covers no other", async () => {
         const wide = await page.evaluate(() => document.documentElement.scrollWidth);
-        expect(wide, "nothing scrolls sideways").toBeLessThanOrEqual(device.options.viewport.width);
-        expectFailureWhileOpen(id, device);
-        const names = Object.keys(found);
-        expect({
-          missing: ["Your decision", "Your hand"].filter((name) => !names.includes(name)),
-          cut: names.filter((name) => found[name].cut),
-          overlaps: overlaps(found),
-        }).toEqual({ missing: [], cut: [], overlaps: [] });
+        expect
+          .soft(wide, "nothing scrolls sideways")
+          .toBeLessThanOrEqual(device.options.viewport.width);
+        expect.soft(faultsOf(found)).toEqual(NO_FAULTS);
       });
-    }
+
+      await test.step("F3: the decision bar shows what is asked and a button", async () => {
+        const bar = page.getByRole("region", { name: "Your decision" });
+        const whole = { ratio: 1, timeout: 500 };
+        await expect.soft(bar.getByRole("button")).toHaveCount(3);
+        await expect.soft(bar.getByText("You decide:")).toBeInViewport(whole);
+        await expect.soft(bar.getByRole("button").first()).toBeInViewport(whole);
+      });
+
+      await test.step("F4: the hand is in the window, its cards apart and nothing over it", async () => {
+        const lefts = await page
+          .getByRole("region", { name: "Your hand" })
+          .getByRole("button")
+          .evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().left));
+        expect.soft(lefts).toHaveLength(3);
+        expect.soft(found["Your hand"]).toMatchObject({ cut: false });
+        expect.soft(overlaps(found).filter((pair) => pair.includes("Your hand"))).toEqual([]);
+        expect.soft(Math.min(lefts[1] - lefts[0], lefts[2] - lefts[1])).toBeGreaterThanOrEqual(24);
+      });
+
+      await test.step("F12: the table is as tall as what can be seen", async () => {
+        expect.soft(await rulesAsTallAsVh(page)).toEqual([]);
+        const shell = await boxOf(page.locator(".shell"));
+        expect.soft(shell).toMatchObject({ top: 0, bottom: device.options.viewport.height });
+        const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+        expect.soft(tall, "the page does not scroll").toBe(device.options.viewport.height);
+      });
+
+      if (!touch) return;
+      await test.step("F10: a touch on the table neither zooms nor reloads the page", async () => {
+        await expect.soft(page.locator(".shell")).toHaveCSS("touch-action", "manipulation");
+        await expect.soft(page.locator("html")).toHaveCSS("overscroll-behavior-y", "none");
+      });
+    });
+
+    test("F1 six seats: each region of the table is in the window and covers no other", async ({
+      page,
+    }) => {
+      await showTable(page, tableView(6));
+      const found = await visibleRegions(page);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(wide, "nothing scrolls sideways").toBeLessThanOrEqual(device.options.viewport.width);
+      expectFailureWhileOpen("F1 six seats", device);
+      expect(faultsOf(found)).toEqual(NO_FAULTS);
+    });
 
     test("F2: each place of a Module is large enough to press, and one can be reached", async ({
       page,
@@ -90,29 +139,6 @@ for (const device of DEVICES) {
       expectFailureWhileOpen("F2", device);
       expect(Math.min(...sides)).toBeGreaterThanOrEqual(touch ? TAP_MIN_PX : 24);
       expect(reached).not.toBeNull();
-    });
-
-    test("F3: the decision bar shows what is asked and a button", async ({ page }) => {
-      await showTable(page, tableView(4));
-      const bar = page.getByRole("region", { name: "Your decision" });
-      await expect(bar.getByRole("button")).toHaveCount(3);
-      expectFailureWhileOpen("F3", device);
-      await expect(bar.getByText("You decide:")).toBeInViewport({ ratio: 1, timeout: 500 });
-      await expect(bar.getByRole("button").first()).toBeInViewport({ ratio: 1, timeout: 500 });
-    });
-
-    test("F4: the hand is in the window, its cards apart and nothing over it", async ({ page }) => {
-      await showTable(page, tableView(4));
-      const found = await visibleRegions(page);
-      const lefts = await page
-        .getByRole("region", { name: "Your hand" })
-        .getByRole("button")
-        .evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().left));
-      expect(lefts).toHaveLength(3);
-      expectFailureWhileOpen("F4", device);
-      expect(found["Your hand"]).toMatchObject({ cut: false });
-      expect(overlaps(found).filter((pair) => pair.includes("Your hand"))).toEqual([]);
-      expect(Math.min(lefts[1] - lefts[0], lefts[2] - lefts[1])).toBeGreaterThanOrEqual(24);
     });
 
     test("F6: the zoom view shows the whole card, its name and its text", async ({ page }) => {
@@ -138,15 +164,6 @@ for (const device of DEVICES) {
         .dispatchEvent("click");
       const close = await boxOf(zoomView(page).getByRole("button", { name: "Close" }));
       expect(outsideWindow(page, { close })).toEqual([]);
-    });
-
-    test("F12: the table is as tall as what can be seen", async ({ page }) => {
-      await showTable(page, tableView(4));
-      expect(await rulesAsTallAsVh(page)).toEqual([]);
-      const shell = await boxOf(page.locator(".shell"));
-      expect(shell).toMatchObject({ top: 0, bottom: device.options.viewport.height });
-      const tall = await page.evaluate(() => document.documentElement.scrollHeight);
-      expect(tall, "the page does not scroll").toBe(device.options.viewport.height);
     });
 
     if (!touch) return;
@@ -186,12 +203,6 @@ for (const device of DEVICES) {
       await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Tab");
       expect(Math.min(...(await tops())), "the keyboard raises it").toBeLessThan(rest[0]);
-    });
-
-    test("F10: a touch on the table neither zooms nor reloads the page", async ({ page }) => {
-      await showTable(page, tableView(4));
-      await expect(page.locator(".shell")).toHaveCSS("touch-action", "manipulation");
-      await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "none");
     });
 
     test("F5: a tap on a card opens its zoom view", async ({ page }) => {

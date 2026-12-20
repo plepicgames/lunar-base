@@ -2282,7 +2282,7 @@ weight is on the engine, where a test runs in milliseconds with no browser.
 | Server | Vitest | Lobby, start, decide, errors, disconnect, takeover and resume through the in-memory `Connection`; one test over a real socket on `127.0.0.1` |
 | Bots | Vitest | Built-in maker: total, deterministic, beats random. Every maker gets the seat's events: Spybot.py with the defence declined and accepted, Blood Moon, and no other seat gets the cards. Jev adapter: prompt snapshots; six-seat Flip any number and a large hand; every failure row of the table above, with a stub `fetch` and fake timers |
 | Client | Vitest, Testing Library, jsdom | Each decision kind renders its options and sends the right choice, from view fixtures |
-| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One short flow keeps the plain table. The [mobile audit](#mobile-audit) measures the table at seven viewports. Budget: under 230 s |
+| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One whole game is played by taps alone on a phone. One short flow keeps the plain table. The [mobile audit](#mobile-audit) measures the table at seven viewports. Budget: under 290 s |
 | Assets | `assets:verify` | Images and manifest agree with `cards.json` |
 
 `src/engine/scenarios/` pins eight complete built-in maker games: three base
@@ -2336,6 +2336,10 @@ desktop are opened with touch, a device scale and a mobile user agent.
 
 - `e2e/mobile/table.ts` answers the socket with a scripted view, so a table
   costs no game. It also holds the touches and the measurements.
+- F1, F3, F4, the touch rules of F10 and the height of F12 are measured on one
+  table with four seats, in one test for each viewport: a load costs more than
+  they do. Each is checked and reported also when another fails, and none can be
+  marked as open.
 - What fails is in the table `OPEN` of the spec, empty since row M11, with the row of the plan
   that fixes it, and runs as `test.fail`. A finding that starts to hold fails
   the suite until its entry is deleted.
@@ -2382,6 +2386,16 @@ desktop are opened with touch, a device scale and a mobile user agent.
   pile, Help, the leave confirmation, the choices, a defence, a seen hand and the
   result. Each lies in the safe area, and its buttons stay whole and in view when
   its content is scrolled to the end.
+- `e2e/mobile-game.spec.ts` plays a game against the real server and one
+  built-in player. At 390x844 it enters a name, creates the game, Drafts, opens
+  and closes a card from Base, Supply, Players (an opponent's Base) and Log,
+  looks at Menu, Builds by Module, place and Confirm, and plays to the result.
+  At 844x390 the same test ends after the first Build. It uses taps only: the
+  page records each key, each press of a mouse and each click from a script, and
+  one of them fails the test. The text of a field is set as the phone's own
+  keyboard sets it, with no key. `LUNAR_SEED` makes it the same game each time;
+  a kind of decision the test has no tap for stops it by name. Each step is saved
+  as a picture in `test-results/screenshots/`, for a person to look at.
 - Chromium's emulation is not a phone. It has no browser bars, so F12 also
   reads the rules the browser keeps; it takes the insets of the safe area from
   the test. The bars, a real notch and Safari are checked by hand.
@@ -2393,10 +2407,12 @@ cards of a Base and the pinch it takes about 146 s, 269 tests, and with the
 phone table about 154 s, 294 tests. With the Build by taps it takes about
 179 s, 317 tests, with Menu 184 s, 319 tests, and with the dialogs and the
 screens outside the table 198 s, 333 tests. With the phone on its side and the
-tablet it takes 217 s, 358 tests. Most tests spend their time on
-loading a page, so a spec that measures several states of one table loads it once
-and sends the next state over the socket. The budget was 180 s; it is 230 s since
-Menu, the measured time and a quarter.
+tablet it takes 217 s, 358 tests. The game by taps adds about 17 s; with it and
+with the audit's shared table the step takes 229 s, 335 tests. Most tests spend
+their time on loading a page, so a spec that measures several states of one table
+loads it once and sends the next state over the socket. The budget was 180 s, and
+230 s since Menu; it is 290 s since the game by taps, the measured time and a
+quarter.
 
 ### The check commands
 

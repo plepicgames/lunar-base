@@ -293,11 +293,43 @@ export async function dragTouch(page: Page, from: Point, to: Point): Promise<voi
 
 /** A tap on the button of a zoom view that answers: the view ignores it while it has just opened. */
 export async function tapAnswer(page: Page, name: string): Promise<void> {
-  const view = page.getByRole("dialog");
-  await expect(view).toBeVisible();
+  const open = page.getByRole("dialog");
+  await expect(open).toBeVisible();
+  // By its name: the answer can bring the dialog of the next decision.
+  const card = (await open.getByRole("heading").textContent()) ?? "";
+  const view = page.getByRole("dialog", { name: card, exact: true });
   await page.waitForTimeout(450);
   await view.getByRole("button", { name, exact: true }).tap();
   await expect(view).toHaveCount(0);
+}
+
+/**
+ * Records each key, each press of a mouse or pen and each click from a script
+ * that the page gets from now on. A tap's own click is trusted and is not one.
+ */
+export async function recordOtherInput(page: Page): Promise<() => Promise<string[]>> {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { otherInput: seen });
+    const listen = <K extends keyof WindowEventMap>(
+      type: K,
+      other: (event: WindowEventMap[K]) => string | null,
+    ) => {
+      window.addEventListener(
+        type,
+        (event) => {
+          const found = other(event);
+          if (found !== null) seen.push(found);
+        },
+        true,
+      );
+    };
+    listen("keydown", ({ key }) => `key ${key}`);
+    listen("pointerdown", ({ pointerType }) => (pointerType === "touch" ? null : pointerType));
+    listen("click", ({ isTrusted }) => (isTrusted ? null : "click from a script"));
+  });
+  return async () =>
+    await page.evaluate(() => (window as unknown as { otherInput: string[] }).otherInput);
 }
 
 /** Two fingers side by side around a point, moved from one distance to another. */
