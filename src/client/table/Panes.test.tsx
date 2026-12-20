@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
 import { buildView } from "../testing/build-fixture.ts";
+import { matchMediaWhere } from "../testing/phone.ts";
 import { player, view } from "../testing/view-fixture.ts";
 import { Table } from "./Table.tsx";
 
@@ -100,6 +101,25 @@ describe("the panes of the phone table", () => {
     fireEvent.click(tab("Supply"));
     fireEvent.click(screen.getByRole("button", { name: "Build Depot" }));
     expect(pane()).toBe("base");
+  });
+
+  test("on its side the tabs are a rail that the arrows up and down move in", () => {
+    open(view());
+    const tabs = screen.getByRole("tablist");
+    expect(tabs.getAttribute("aria-orientation")).toBe("horizontal");
+    fireEvent.keyDown(tabs, { key: "ArrowDown" });
+    expect(pane(), "a bar leaves them to the page").toBe("base");
+    cleanup();
+    vi.stubGlobal("matchMedia", matchMediaWhere("(max-height: 500px)", "(min-width: 640px)"));
+    open(view());
+    const rail = screen.getByRole("tablist");
+    expect(rail.getAttribute("aria-orientation")).toBe("vertical");
+    fireEvent.keyDown(rail, { key: "ArrowDown" });
+    expect(pane()).toBe("supply");
+    fireEvent.keyDown(rail, { key: "ArrowUp" });
+    fireEvent.keyDown(rail, { key: "ArrowUp" });
+    expect(pane()).toBe("menu");
+    expect(document.activeElement).toBe(tab("Menu"));
   });
 
   test("View Base shows that Base", () => {

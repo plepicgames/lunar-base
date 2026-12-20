@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FocusEvent } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { Card } from "../cards/Card.tsx";
-import { useViewportClass } from "../viewport.ts";
+import { isPhone, useForFingers, useViewportClass } from "../viewport.ts";
 import { clampScale, follow, shiftInto, type Point } from "./gestures.ts";
 import { layoutOf, type Placement } from "./layout.ts";
 import { ZoomDialog } from "./Log.tsx";
@@ -12,8 +12,8 @@ import styles from "./BaseView.module.css";
 type Base = GameView["players"][number]["base"];
 const CELL = 90;
 const PAD = 18;
-/** On a phone each pixel of the pane counts: the room of a glow's ring and no more. */
-const PHONE_PAD = 8;
+/** Beside the lane of the buttons each pixel counts: the room of a glow's ring and no more. */
+const TIGHT_PAD = 8;
 /** The scale at which a place is as wide as a finger needs (`--tap-min`, 44 px). */
 const PLACE_SCALE = 44 / CELL;
 
@@ -52,7 +52,7 @@ export function BaseView({
 }: BaseViewProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const windowClass = useViewportClass();
-  const phone = windowClass === "compact";
+  const fingers = useForFingers();
   const [size, setSize] = useState({ width: small ? 130 : 600, height: small ? 80 : 360 });
   // A null zoom is the one that fits the Base.
   const [{ zoom, pan }, setCamera] = useState<{ zoom: number | null; pan: Point }>(FITTED);
@@ -77,14 +77,14 @@ export function BaseView({
   const height = Math.max(...reach.map((box) => box.y + box.height)) - top;
   const preview = offer?.preview ?? null;
   const previewBox = preview === null ? null : layoutOf(preview, CELL);
-  const padding = small ? 3 : phone ? PHONE_PAD : PAD;
+  const padding = small ? 3 : fingers ? TIGHT_PAD : PAD;
   const fit = Math.min(
     1.5,
     (size.width - padding * 2) / width,
     (size.height - padding * 2) / height,
   );
   // Places that do not fit at the size of a finger are reached by a drag.
-  const least = phone && offer !== undefined ? PLACE_SCALE : undefined;
+  const least = fingers && offer !== undefined ? PLACE_SCALE : undefined;
   const drawnAt = (chosen: number | null) => Math.max(chosen ?? fit, least ?? 0);
   const scale = drawnAt(zoom);
   useLayoutEffect(() => {
@@ -154,10 +154,26 @@ export function BaseView({
       element.removeEventListener("wheel", onWheel);
     };
   }, [fit, least, small]);
+  // On the card it is as small as the Base is drawn. The pane of an upright phone
+  // is too low for a fourth button in the lane.
+  const lookInLane = fingers && windowClass !== "compact";
+  const lookButton = (className: string) =>
+    small || lookLabel === undefined || other === null ? null : (
+      <button
+        type="button"
+        className={className}
+        aria-label={lookLabel}
+        onClick={() => {
+          setLooking(true);
+        }}
+      >
+        Other side
+      </button>
+    );
   return (
     <div
       className={`${styles.view} ${small ? styles.small : ""}`}
-      data-viewport={small ? undefined : windowClass}
+      data-fingers={fingers && !small ? (isPhone(windowClass) ? "phone" : "tablet") : undefined}
     >
       {!small && (
         <div className={styles.controls}>
@@ -188,6 +204,7 @@ export function BaseView({
           >
             Fit
           </button>
+          {lookInLane && lookButton(styles.lookInLane)}
         </div>
       )}
       <div
@@ -199,7 +216,7 @@ export function BaseView({
         tabIndex={small ? undefined : 0}
         aria-label={small ? "Base preview" : "Base grid; drag or use arrow keys to pan"}
         {...(small ? undefined : handlers)}
-        onFocus={phone && !small ? showFocused : undefined}
+        onFocus={fingers && !small ? showFocused : undefined}
         onKeyDown={
           small
             ? undefined
@@ -272,21 +289,7 @@ export function BaseView({
                     }}
                   />
                 )}
-                {!small &&
-                  lookLabel !== undefined &&
-                  other !== null &&
-                  card.instance === station.instance && (
-                    <button
-                      type="button"
-                      className={styles.look}
-                      aria-label={lookLabel}
-                      onClick={() => {
-                        setLooking(true);
-                      }}
-                    >
-                      Other side
-                    </button>
-                  )}
+                {!lookInLane && card.instance === station.instance && lookButton(styles.look)}
               </div>
             );
           })}

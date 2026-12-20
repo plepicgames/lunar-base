@@ -21,9 +21,11 @@ export function isPhone(viewport: ViewportClass): boolean {
   return viewport === "compact" || viewport === "short";
 }
 
+const COARSE = "(pointer: coarse)";
+
 function subscribe(onChange: () => void): () => void {
   if (typeof window.matchMedia !== "function") return () => undefined;
-  const queries = [WIDE, LOW, ROOMY].map((query) => window.matchMedia(query));
+  const queries = [WIDE, LOW, ROOMY, COARSE].map((query) => window.matchMedia(query));
   for (const query of queries) query.addEventListener("change", onChange);
   return () => {
     for (const query of queries) query.removeEventListener("change", onChange);
@@ -32,4 +34,14 @@ function subscribe(onChange: () => void): () => void {
 
 export function useViewportClass(): ViewportClass {
   return useSyncExternalStore(subscribe, viewportClass, () => "wide");
+}
+
+function forFingers(): boolean {
+  if (isPhone(viewportClass())) return true;
+  return typeof window.matchMedia === "function" && window.matchMedia(COARSE).matches;
+}
+
+/** Set on the phone table, and on a larger one whose main pointer is a finger: a tablet. */
+export function useForFingers(): boolean {
+  return useSyncExternalStore(subscribe, forFingers, () => false);
 }

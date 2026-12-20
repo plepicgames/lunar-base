@@ -63,3 +63,25 @@
     right: 13.5rem;
   }
 }
+/* For a finger, beside the picture table of a tablet: all of them in the footer
+   band, above the home bar. At the top right they would lie over a player. */
+@media (pointer: coarse) {
+  [data-layout="picture"] ~ :is(.helpButton, .leaveButton, .explore) {
+    top: auto;
+    right: calc(0.75rem + var(--safe-right));
+    bottom: calc(0.25rem + var(--safe-bottom));
+  }
+  [data-layout="picture"] ~ :is(.helpButton, .leaveButton),
+  [data-layout="picture"] ~ .explore button {
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+    padding: 0 0.6rem;
+    font-size: 0.8125rem;
+  }
+  [data-layout="picture"] ~ .helpButton {
+    right: calc(7.25rem + var(--safe-right));
+  }
+  [data-layout="picture"] ~ [data-explore] ~ .helpButton {
+    right: calc(13.5rem + var(--safe-right));
+  }
+}

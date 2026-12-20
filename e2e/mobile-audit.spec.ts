@@ -22,13 +22,7 @@ import {
 
 // F1 to F12 are the findings of docs/working/mobile/plan.md, M11 the row that fixes what is open.
 
-const TABLET = "768x1024";
-
-const OPEN: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  F1: { [TABLET]: "M11" },
-  "F1 six seats": { [TABLET]: "M11" },
-  F11: { [TABLET]: "M11" },
-};
+const OPEN: Readonly<Record<string, Readonly<Record<string, string>>>> = {};
 
 // Call it after the table is drawn and measured: a harness that breaks earlier
 // must fail the test, not count as the expected failure.

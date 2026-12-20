@@ -166,17 +166,31 @@
   color: var(--paper);
   padding: 0.25rem 0.5rem;
 }
-/* On a phone the buttons have a lane of their own: over the Base they would
+/* For a finger the buttons have a lane of their own: over the Base they would
    cover places. Places lie outside the view, and the browser must not scroll
    to one that gets the focus: BaseView pans. */
-.view[data-viewport="compact"] .viewport {
+.view[data-fingers] .viewport {
   overflow: clip;
   right: calc(var(--tap-min) + var(--spacing-2));
 }
-.view[data-viewport="compact"] .controls {
+.view[data-fingers] .controls {
   top: 0;
   right: 0;
   flex-direction: column;
+}
+/* A tablet has the width for two of them side by side. */
+.view[data-fingers="tablet"] .viewport {
+  right: calc(2 * var(--tap-min) + var(--spacing-1) + var(--spacing-2));
+}
+.view[data-fingers="tablet"] .controls {
+  width: calc(2 * var(--tap-min) + var(--spacing-1));
+  flex-flow: row wrap;
+}
+.controls .lookInLane {
+  width: var(--tap-min);
+  padding: 0;
+  font-size: 0.75rem;
+  line-height: 1.1;
 }
 .small {
   min-height: 0;

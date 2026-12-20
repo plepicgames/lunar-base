@@ -19,15 +19,18 @@ const GAP = 8;
  * at 1280 x 720 and 1024 x 768. Supply is a small strip: the room goes to the
  * Base. Only a window at least 1440 px wide and more than 850 px high has
  * the room for Supply cards half as big again, with nine of them and the two
- * piles still in one row. The zoom view shows the full card. On the phone
- * table the hand has one size at every height: 12 cards in a window 360 px
- * wide then leave a finger 24 px of each.
+ * piles still in one row. The zoom view shows the full card. In a taller window
+ * under 1024 px wide, such as an upright tablet, the opponents and Supply lie
+ * above the Base, so the hand gives it some height. On an upright phone the hand
+ * has one size at every height: 12 cards in a window 360 px wide then leave a
+ * finger 24 px of each.
  */
 const SHORT_WINDOW = "(max-height: 800px)";
 const ROOMY_WINDOW = "(min-width: 1440px) and (min-height: 851px)";
 const SUPPLY_CARD_WIDTH = 44;
 const COMPACT_WIDTHS = { hand: 64, supply: SUPPLY_CARD_WIDTH } as const;
 const FULL_WIDTHS = { hand: HAND_CARD_WIDTH, supply: SUPPLY_CARD_WIDTH } as const;
+const TABLET_WIDTHS = { hand: 88, supply: SUPPLY_CARD_WIDTH } as const;
 const PHONE_WIDTHS = { hand: 72, supply: SUPPLY_CARD_WIDTH } as const;
 const ROOMY_WIDTHS = { hand: HAND_CARD_WIDTH, supply: 66 } as const;
 
@@ -51,7 +54,9 @@ function cardWidths(): CardWidths {
 /** The width of a card in the hand and in Supply for this window. */
 export function useCardWidths(): CardWidths {
   const widths = useSyncExternalStore(subscribeWindow, cardWidths, () => FULL_WIDTHS);
-  return useViewportClass() === "compact" ? PHONE_WIDTHS : widths;
+  const viewport = useViewportClass();
+  if (viewport === "compact") return PHONE_WIDTHS;
+  return viewport === "medium" && widths === FULL_WIDTHS ? TABLET_WIDTHS : widths;
 }
 
 /** The distance between the left edges of neighbours so `count` cards fit `width`. */

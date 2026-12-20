@@ -39,16 +39,21 @@ interface PaneTabsProps {
   /** The ids of the elements each pane shows, separated by spaces. */
   readonly controls: Readonly<Record<Pane, string>>;
   readonly onPane: (pane: Pane) => void;
+  /** The tabs are a rail beside the pane, on a phone on its side. */
+  readonly rail: boolean;
 }
 
-export function PaneTabs({ pane, marked, controls, onPane }: PaneTabsProps) {
+export function PaneTabs({ pane, marked, controls, onPane, rail }: PaneTabsProps) {
   const tabs = useRef<HTMLDivElement>(null);
   const onKeyDown = (event: KeyboardEvent) => {
     const last = PANES.length - 1;
     const at = PANES.indexOf(pane);
+    const before = at === 0 ? last : at - 1;
+    const after = at === last ? 0 : at + 1;
     const to = {
-      ArrowLeft: at === 0 ? last : at - 1,
-      ArrowRight: at === last ? 0 : at + 1,
+      ArrowLeft: before,
+      ArrowRight: after,
+      ...(rail ? { ArrowUp: before, ArrowDown: after } : {}),
       Home: 0,
       End: last,
     }[event.key];
@@ -62,6 +67,7 @@ export function PaneTabs({ pane, marked, controls, onPane }: PaneTabsProps) {
       ref={tabs}
       role="tablist"
       aria-label="Parts of the table"
+      aria-orientation={rail ? "vertical" : "horizontal"}
       className={styles.tabs}
       onKeyDown={onKeyDown}
     >

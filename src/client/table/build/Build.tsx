@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { GameView } from "../../../protocol/messages.ts";
 import { cardLabel } from "../../cards/Card.tsx";
-import { useViewportClass } from "../../viewport.ts";
+import { isPhone, useForFingers, useViewportClass } from "../../viewport.ts";
 import type { Offer } from "../BaseView.tsx";
 import { cardIdOf } from "../card-options.ts";
 import type { Asked } from "../Decisions.tsx";
@@ -179,7 +179,8 @@ interface BuildBarProps {
 export function BuildBar({ build, lead, onDecide }: BuildBarProps) {
   const { pending, selection, name } = build;
   const { option, turns } = selection;
-  const phone = useViewportClass() === "compact";
+  const phone = isPhone(useViewportClass());
+  const fingers = useForFingers();
   const send = (id: string) => () => {
     onDecide(pending.id, id);
   };
@@ -196,7 +197,7 @@ export function BuildBar({ build, lead, onDecide }: BuildBarProps) {
       <>
         {name}. <strong>Price: {credits(option.price)}.</strong>{" "}
         <strong>Orbs formed: {option.orbs.length === 0 ? "none" : option.orbs.join(", ")}.</strong>{" "}
-        {turns.length > 1 ? `${turn}: ${phone ? "a tap" : "R or a click"} turns it.` : `${turn}.`}
+        {turns.length > 1 ? `${turn}: ${fingers ? "a tap" : "R or a click"} turns it.` : `${turn}.`}
       </>
     );
   }

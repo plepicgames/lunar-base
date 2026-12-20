@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import source from "../../../docs/design/cards.json" with { type: "json" };
 import { buildOption, buildView } from "../testing/build-fixture.ts";
-import { matchMediaOfPhone } from "../testing/phone.ts";
+import { matchMediaOfPhone, matchMediaWhere } from "../testing/phone.ts";
 import { player, view } from "../testing/view-fixture.ts";
 import { ZoomHost } from "../cards/ZoomHost.tsx";
 import { PictureTable } from "./PictureTable.tsx";
@@ -420,6 +420,16 @@ describe("the places of a Build far apart", () => {
     expect(stage().style.left, "nor does the Base drift").toBe("calc(50% + 0px)");
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     expect(placeSize()).toBeCloseTo(55);
+  });
+
+  test.each([
+    ["a phone on its side", ["(max-height: 500px)", "(min-width: 640px)"]],
+    ["a tablet", ["(min-width: 1024px)", "(pointer: coarse)"]],
+  ])("are at least 44 px on %s", (_, matching) => {
+    vi.stubGlobal("matchMedia", matchMediaWhere(...matching));
+    offerFarApart();
+    pickDepot();
+    expect(placeSize()).toBeCloseTo(44);
   });
 
   test("are all in view on a desktop, however small", () => {

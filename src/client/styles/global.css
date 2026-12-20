@@ -139,6 +139,23 @@ html:has([data-layout="picture"]) {
   width: 100px;
 }
 
+/* Help and Leave game are in the band on a tablet: in a narrow one the rest of it
+   makes room for them, on one line. */
+@media (pointer: coarse) {
+  .shell.table:has([data-layout="picture"][data-viewport="medium"]) .footer {
+    justify-content: flex-start;
+    padding-right: 11.5rem;
+  }
+
+  .shell.table:has([data-layout="picture"][data-viewport="medium"]):has([data-explore]) .footer {
+    padding-right: 17.5rem;
+  }
+
+  .shell.table:has([data-layout="picture"][data-viewport="medium"]) .footer p {
+    flex-wrap: nowrap;
+  }
+}
+
 /* The phone table ends in its own tab bar and has no room for the footer. */
 .shell.table:has([data-pane]) .main {
   padding: 0;

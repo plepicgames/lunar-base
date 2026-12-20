@@ -13,7 +13,7 @@ import { Card, DECK_BACK } from "../cards/Card.tsx";
 import { supplyInfluenceText } from "../cards.ts";
 import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { isPhone, useViewportClass } from "../viewport.ts";
+import { isPhone, useForFingers, useViewportClass } from "../viewport.ts";
 import { BaseView } from "./BaseView.tsx";
 import { BUILD, BuildBar, useBuild, type Build } from "./build/Build.tsx";
 import { cardOptions, optionCard, strandedOptions, yourDecision } from "./card-options.ts";
@@ -232,7 +232,7 @@ export function PictureTable({
   const viewport = useViewportClass();
   const paned = isPhone(viewport);
   // A pile is smaller than a Supply card where a finger does not have to hit it.
-  const pileWidth = paned ? widths.supply : Math.min(56, Math.round(widths.supply * 0.7));
+  const pileWidth = useForFingers() ? widths.supply : Math.min(56, Math.round(widths.supply * 0.7));
   const [pane, setPane] = usePane(view);
   const id = useId();
   const paneIds = {
@@ -638,6 +638,7 @@ export function PictureTable({
             marked={panesWithOptions(view)}
             controls={paneIds}
             onPane={setPane}
+            rail={viewport === "short"}
           />
         </>
       )}

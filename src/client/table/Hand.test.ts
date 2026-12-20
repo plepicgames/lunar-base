@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { createElement } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { GameState } from "../connection.ts";
-import { matchMediaOfPhone } from "../testing/phone.ts";
+import { matchMediaOfPhone, matchMediaWhere } from "../testing/phone.ts";
 import { player, view } from "../testing/view-fixture.ts";
 import { fanStep, HAND_CARD_WIDTH } from "./Hand.tsx";
 import { Table } from "./Table.tsx";
@@ -22,6 +22,9 @@ function mount(gameView: View) {
   render(createElement(Table, { game, onDecide, onLeave: vi.fn() }));
   return onDecide;
 }
+
+const handSlots = () =>
+  within(screen.getByRole("region", { name: "Your hand" })).getAllByRole("listitem");
 
 const ann = player(0);
 const bea = player(1);
@@ -156,12 +159,21 @@ describe("Hand layout", () => {
       cardId: "mod-depot",
     }));
     mount(view({ players: [ann, bea], hand: twelve }));
-    const slots = within(screen.getByRole("region", { name: "Your hand" })).getAllByRole(
-      "listitem",
-    );
+    const slots = handSlots();
     expect(new Set(slots.map((slot) => slot.style.width))).toEqual(new Set(["72px"]));
     const lefts = slots.map((slot) => Number.parseFloat(slot.style.left));
     expect(lefts).toEqual(lefts.map((_, index) => index * 24));
+  });
+
+  test.each([
+    ["a tall window under 1024 px wide", ["(min-width: 640px)"], 88],
+    ["a low one", ["(min-width: 640px)", "(max-height: 800px)"], 64],
+    ["a tall window from 1024 px wide", ["(min-width: 640px)", "(min-width: 1024px)"], 110],
+  ])("in %s the cards are as wide as the Base can spare", (_, matching, width) => {
+    vi.stubGlobal("matchMedia", matchMediaWhere(...matching));
+    mount(view({ players: [ann, bea], hand }));
+    const slots = handSlots();
+    expect(slots.map((slot) => slot.style.width)).toEqual(hand.map(() => `${String(width)}px`));
   });
 
   test("the fan overlaps only as much as it must", () => {

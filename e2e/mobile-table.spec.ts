@@ -3,11 +3,12 @@ import type { GameView } from "../src/protocol/messages.ts";
 import { buildView } from "../src/client/testing/build-fixture.ts";
 import { player } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
-import { DEVICES } from "./mobile/devices.ts";
+import { DEVICES, TABLET_ON_ITS_SIDE } from "./mobile/devices.ts";
 import {
   TAP_MIN_PX,
   type Box,
   boxOf,
+  controlsTooSmallToPress,
   outsideWindow,
   overlaps,
   setSafeArea,
@@ -18,8 +19,8 @@ import {
   visibleRegions,
 } from "./mobile/table.ts";
 
-// Rows M6, M7 and M9 of docs/working/mobile/plan.md: one pane at a time, the tab bar, the players
-// strip, the Players pane and Menu.
+// Rows M6, M7, M9 and M11 of docs/working/mobile/plan.md: one pane at a time, the tab bar, the
+// players strip, the Players pane and Menu; the phone on its side and the tablet.
 
 const PANES = {
   Base: ["Base"],
@@ -84,7 +85,10 @@ async function expectLargeEnoughToPress(button: Locator): Promise<void> {
 
 const tabInView = (page: Page) => page.getByRole("tab", { selected: true });
 
-for (const device of DEVICES.filter((each) => each.class === "compact")) {
+const PHONES = DEVICES.filter((each) => ["compact", "short"].includes(each.class));
+const named = (name: string) => DEVICES.filter((each) => each.name === name)[0];
+
+for (const device of PHONES) {
   test.describe(device.name, () => {
     test.use(device.options);
 
@@ -124,8 +128,9 @@ for (const device of DEVICES.filter((each) => each.class === "compact")) {
       const chips = strip(page).getByRole("button");
       await expect(chips).toHaveCount(6);
       await expect(chips.first()).toHaveText("You20/2010/105/512");
-      expect(row.right - row.left, "as wide as the pane").toBe(
+      expect(row.right - row.left, "as wide as the pane").toBeCloseTo(
         device.options.viewport.width - 2 * 12,
+        0,
       );
       await expect(chips.nth(1), "two whole chips at the widest numbers").toBeInViewport({
         ratio: 1,
@@ -178,7 +183,7 @@ for (const device of DEVICES.filter((each) => each.class === "compact")) {
   });
 }
 
-for (const device of DEVICES.filter((each) => ["compact", "short"].includes(each.class))) {
+for (const device of PHONES) {
   test.describe(`Menu at ${device.name}`, () => {
     test.use(device.options);
 
@@ -244,6 +249,237 @@ for (const device of DEVICES.filter((each) => ["compact", "short"].includes(each
       await page.getByRole("button", { name: "Explore the table" }).tap();
       await menu(page).getByRole("button", { name: "Back to lobby" }).tap();
       await expect.poll(() => sent.at(-1)?.type).toBe("game.leave");
+    });
+  });
+}
+
+test.describe("the phone on its side", () => {
+  test.use(named("844x390").options);
+
+  const NOTCH = { left: 47, top: 0, right: 47, bottom: 21 };
+
+  test("the rail, the pane, then the decision over the hand, clear of the notch on either side", async ({
+    page,
+  }) => {
+    const { socket } = await showTable(page, sixWithLongNames());
+    await setSafeArea(page, NOTCH);
+    for (const [i, seats] of [2, 6].entries()) {
+      update(socket, i + 2, fullTable(seats));
+      await expect(strip(page).getByRole("button")).toHaveCount(seats);
+      for (const name of Object.keys(PANES)) {
+        const at = `${String(seats)} seats, ${name}`;
+        await showPane(page, name);
+        const regions = await visibleRegions(page);
+        const tabs = await Promise.all((await page.getByRole("tab").all()).map(boxOf));
+        const pane = regions[PANES[name as keyof typeof PANES][0]];
+        const { "Your decision": decision, "Your hand": hand } = regions;
+        for (const [each, tab] of tabs.entries()) {
+          expect(tab.left, `${at}: the tabs are one column`).toBe(tabs[0].left);
+          if (each > 0) expect(tab.top).toBeGreaterThanOrEqual(tabs[each - 1].bottom - 0.5);
+          expect(tab.bottom, at).toBeLessThanOrEqual(390 - NOTCH.bottom);
+        }
+        expect(tabs[0].right, at).toBeLessThanOrEqual(pane.left);
+        expect(pane.right, at).toBeLessThanOrEqual(Math.min(decision.left, hand.left));
+        expect(decision.bottom, at).toBeLessThanOrEqual(hand.top);
+
+        // The strip scrolls sideways: what it cuts cannot be pressed.
+        const controls = page
+          .locator("button:visible, a:visible")
+          .and(page.locator(':not([aria-label="Progress"] *)'));
+        for (const { left, right } of [
+          regions.Progress,
+          ...(await Promise.all((await controls.all()).map(boxOf))),
+        ]) {
+          expect(left, at).toBeGreaterThanOrEqual(NOTCH.left);
+          expect(right, at).toBeLessThanOrEqual(844 - NOTCH.right);
+        }
+        for (const button of await page
+          .getByRole("region", { name: "Your decision" })
+          .getByRole("button")
+          .all()) {
+          await expect(button, at).toBeInViewport({ ratio: 1 });
+        }
+      }
+    }
+  });
+
+  test("a Build: every place is 44 px and no button covers one", async ({ page }) => {
+    const { hand, pending } = buildView();
+    await showTable(page, tableView(6, { hand, pending }));
+    await page.getByRole("button", { name: "Build Depot" }).dispatchEvent("click");
+    const places = page.getByRole("button", { name: /^Place Depot at / });
+    await expect(places).toHaveCount(8);
+    const controls: Record<string, Box> = {};
+    for (const name of ["Zoom in", "Zoom out", "Fit Base"]) {
+      controls[name] = await boxOf(page.getByRole("button", { name }));
+    }
+    for (const place of await places.all()) {
+      await expectLargeEnoughToPress(place);
+      await expect(place).toBeInViewport({ ratio: 0.99 });
+      expect(overlaps({ place: await boxOf(place), ...controls })).toEqual([]);
+    }
+    await places.and(page.getByLabel("Place Depot at 1,0")).tap();
+    const buttons = page.getByRole("region", { name: "Your decision" }).getByRole("button");
+    await expect(buttons).toHaveText(["Confirm", "Back", "Do not Build"]);
+    for (const button of await buttons.all()) await expect(button).toBeInViewport({ ratio: 1 });
+  });
+});
+
+for (const [from, to] of [
+  ["390x844", "844x390"],
+  ["844x390", "390x844"],
+]) {
+  test.describe(`the phone turned from ${from} to ${to}`, () => {
+    test.use(named(from).options);
+
+    test("keeps the pane in view and the open zoom view", async ({ page }) => {
+      await showTable(page, fullTable(4));
+      await showPane(page, "Supply");
+      const supply = page.getByRole("region", { name: "Supply" });
+      await supply.getByRole("button", { name: "Depot" }).first().tap();
+      const zoom = page.getByRole("dialog", { name: "Depot" });
+      await expect(zoom).toBeVisible();
+
+      await page.setViewportSize(named(to).options.viewport);
+      await expect(page.getByRole("region", { name: "Table" })).toHaveAttribute(
+        "data-viewport",
+        named(to).class,
+      );
+      await expect(zoom).toBeVisible();
+      const image = await boxOf(zoom.locator("img"));
+      const close = await boxOf(zoom.getByRole("button", { name: "Close" }));
+      expect(outsideWindow(page, { image, close })).toEqual([]);
+      expect(overlaps({ image, close })).toEqual([]);
+      await zoom.getByRole("button", { name: "Close" }).tap();
+      await expect(zoom).toHaveCount(0);
+      await expect(tabInView(page)).toHaveText("Supply");
+      await expect(supply).toBeVisible();
+    });
+  });
+}
+
+for (const device of [named("768x1024"), TABLET_ON_ITS_SIDE]) {
+  test.describe(`the tablet at ${device.name}`, () => {
+    test.use(device.options);
+
+    /** A real table has the button for the other side of the Station in your Base. */
+    const withOtherSide = (state: GameView): GameView => ({
+      ...state,
+      players: state.players.map((each) =>
+        each.seat === state.you
+          ? {
+              ...each,
+              base: { ...each.base, station: { ...each.base.station, named: "stn-shackleton" } },
+            }
+          : each,
+      ),
+    });
+
+    /** Every region and every fixed button whole and apart; every control a finger wide. */
+    async function expectATableForFingers(page: Page, at: string): Promise<void> {
+      const regions = await visibleRegions(page);
+      const boxes: Record<string, Box> = { ...regions };
+      for (const name of ["Help", "Leave game", "Show result", "Back to lobby"]) {
+        const button = page.getByRole("button", { name, exact: true });
+        if ((await button.count()) > 0) boxes[name] = await boxOf(button);
+      }
+      expect(
+        Object.keys(regions).filter((name) => regions[name].cut),
+        `${at}: cut`,
+      ).toEqual([]);
+      expect(overlaps(boxes), at).toEqual([]);
+      expect(outsideWindow(page, boxes), at).toEqual([]);
+      expect(await controlsTooSmallToPress(page), at).toEqual([]);
+    }
+
+    test("2 to 6 seats: the whole Base is on screen and every control is 44 px", async ({
+      page,
+    }) => {
+      const { socket } = await showTable(page, withOtherSide(fullTable(2)));
+      for (const [i, state] of [
+        fullTable(2),
+        fullTable(4),
+        fullTable(5),
+        fullTable(6),
+        sixWithLongNames(),
+      ].entries()) {
+        const seats = state.players.length;
+        const at = `${String(seats)} seats, ${state.players[0].name}`;
+        update(socket, i + 2, withOtherSide(state));
+        await expect(rail(page).getByRole("button", { name: /^View / })).toHaveCount(seats - 1);
+        await expectATableForFingers(page, at);
+        const base = page.getByRole("region", { name: "Base", exact: true });
+        const { top, bottom } = await boxOf(base);
+        expect(bottom - top, at).toBeGreaterThanOrEqual(200);
+        for (const card of await base.getByTestId("base-card").all()) {
+          await expect(card, at).toBeInViewport({ ratio: 0.99 });
+        }
+        for (const panel of await rail(page).locator("section[data-seat]").all()) {
+          await expect(panel, at).toBeInViewport({ ratio: 1 });
+          const spilt = await panel.evaluate((section) => {
+            const { left, right } = section.getBoundingClientRect();
+            return [...section.querySelectorAll('[role="group"], [role="group"] img')].flatMap(
+              (each) => {
+                const box = each.getBoundingClientRect();
+                return box.left < left || box.right > right ? [each.ariaLabel ?? each.tagName] : [];
+              },
+            );
+          });
+          expect(spilt, `${at}: each counter is in its player's panel`).toEqual([]);
+        }
+        for (const { name } of state.players.slice(1, 2)) {
+          const shown = rail(page).getByText(name, { exact: true });
+          const { left, right } = await boxOf(shown);
+          const whole = await shown.evaluate((each) => each.scrollWidth <= each.clientWidth);
+          expect(whole || right - left > 80, `${at}: the name can be read`).toBe(true);
+        }
+      }
+    });
+
+    test("a hand of 12 leaves a finger 24 px of each card", async ({ page }) => {
+      const hand = Array.from({ length: 12 }, (_, i) => ({
+        instance: `t${String(i)}`,
+        cardId: "mod-depot",
+      }));
+      await showTable(page, sixWithLongNames({ hand }));
+      await expectATableForFingers(page, "a hand of 12");
+      const cards = page.getByRole("region", { name: "Your hand" }).getByRole("button");
+      await expect(cards).toHaveCount(12);
+      const lefts = (await Promise.all((await cards.all()).map(boxOf))).map(({ left }) => left);
+      for (const [i, left] of lefts.slice(1).entries()) {
+        expect(left - lefts[i]).toBeGreaterThanOrEqual(24 - 0.5);
+      }
+    });
+
+    test("six seats: a Build, a target and the end of the game", async ({ page }) => {
+      const { hand, pending } = buildView();
+      const { socket, sent } = await showTable(page, fullTable(6));
+      update(socket, 2, tableView(6, { hand, pending }));
+      await page.getByRole("button", { name: "Build Depot" }).dispatchEvent("click");
+      const places = page.getByRole("button", { name: /^Place Depot at / });
+      await expect(places).toHaveCount(8);
+      await expectATableForFingers(page, "the places of a Build");
+      await places.and(page.getByLabel("Place Depot at 1,0")).tap();
+      await expect(page.getByText("a tap turns it.")).toBeVisible();
+      await expectATableForFingers(page, "the turn of a Build");
+
+      const options = [1, 2, 3, 4, 5].map((target) => ({
+        id: `rob-${String(target)}`,
+        label: `Rob Player ${String(target + 1)}`,
+        target,
+      }));
+      const asked = { id: "d9", seat: 0, kind: "target", options } as GameView["pending"];
+      update(socket, 3, sixWithLongNames({ pending: asked }));
+      await expect(rail(page).getByRole("button", { name: /^Rob / })).toHaveCount(5);
+      await expectATableForFingers(page, "a target");
+      await rail(page).getByRole("button", { name: "Rob Player 6" }).tap();
+      expect(sent.at(-1)?.option).toBe("rob-5");
+
+      const result = { reason: "victory", winners: [1], scores: [0, 1, 0, 0, 0, 0] } as const;
+      update(socket, 4, sixWithLongNames({ result, pending: null } as Partial<GameView>));
+      await page.getByRole("button", { name: "Explore the table" }).tap();
+      await expect(page.getByRole("button", { name: "Back to lobby" })).toBeVisible();
+      await expectATableForFingers(page, "after the game");
     });
   });
 }

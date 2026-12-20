@@ -402,6 +402,136 @@
   }
 }
 
+/* A tablet held upright, and any window as tall under 1024 px wide: Supply has
+   the full width and so one row, and the Base takes the height that is left
+   beside the log. */
+@media (min-height: 801px) {
+  .table[data-viewport="medium"] {
+    --base-min-height: 0;
+
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "opponents opponents"
+      "supply supply"
+      "base log"
+      "decision decision"
+      "hand hand";
+  }
+
+  .table[data-viewport="medium"]:has(> .influences) {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "opponents opponents"
+      "supply supply"
+      "base influences"
+      "base log"
+      "decision decision"
+      "hand hand";
+  }
+
+  .table[data-viewport="medium"] .board {
+    display: contents;
+    overflow: visible;
+  }
+
+  .table[data-viewport="medium"] .supply {
+    grid-area: supply;
+  }
+
+  .table[data-viewport="medium"] .base {
+    min-height: 0;
+    grid-area: base;
+  }
+}
+
+/* Five and six seats: the opponents stay one row, each drawn denser. */
+.table[data-viewport="medium"] .opponents:has(> :nth-child(4)) {
+  --counters-gap: var(--spacing-1);
+  --counters-row: grid;
+  --counters-side: var(--spacing-2);
+  --counters-column-gap: var(--spacing-1);
+  --name-basis: 100%;
+  --name-wrap: nowrap;
+  --dial-size: 2.5rem;
+  --hand-width: 1.25rem;
+  --hand-area: 2 / 1;
+  --achievements-column: 2 / -1;
+  --achievements-wrap: wrap;
+  --icon-size: 0.875rem;
+
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: var(--spacing-2);
+}
+
+/* Twelve cards leave a finger 24 px of each; your counters take what is left. */
+.table[data-viewport="medium"] .mine > :first-child {
+  min-width: min(22rem, 50%);
+}
+
+/* A finger on a table larger than a phone's. */
+@media (pointer: coarse) {
+  .decision button,
+  .option,
+  .baseHeading button {
+    min-height: var(--tap-min);
+  }
+
+  .baseHeading button {
+    padding: 0 var(--spacing-3);
+  }
+
+  .opponents {
+    --preview-height: var(--tap-min);
+  }
+}
+
+/* Four or more in the rail of a tablet on its side: the control that shows a
+   Base stands beside the counters, for it would be too low under them. */
+@media (min-width: 64rem) and (pointer: coarse) {
+  .opponents:has(> :nth-child(4)) {
+    --counters-side: var(--spacing-1);
+    --counters-column-gap: var(--spacing-1);
+    --counters-wrap: wrap;
+    --name-basis: 100%;
+    --name-wrap: nowrap;
+    --badge-size: 1.25rem;
+    --icon-size: 0.875rem;
+  }
+
+  .opponents:has(> :nth-child(4)) .opponent {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--tap-min);
+  }
+
+  .opponents:has(> :nth-child(4)) .opponent > :not(.preview) {
+    grid-column: 1 / -1;
+  }
+
+  .opponents:has(> :nth-child(4)) .opponent:has(> .preview) > section {
+    grid-area: 1 / 1;
+  }
+
+  .opponents:has(> :nth-child(4)) .preview {
+    height: auto;
+    grid-area: 1 / 2;
+  }
+}
+
+/* With piles as wide as a finger, nine Supply cards and the piles stay one row. */
+@media (min-width: 64rem) and (max-width: 72rem) and (pointer: coarse) {
+  .supply {
+    gap: var(--spacing-1);
+  }
+
+  .piles {
+    font-size: 0.75rem;
+  }
+
+  .decision[data-kind="build"] > ul {
+    min-height: calc(2 * var(--tap-min) + var(--spacing-2));
+  }
+}
+
 /* The phone table: the players strip, then one pane at a time above the
    decision, the hand and the tab bar. The bar is as tall as its content, until
    the pane is down to its least height. */
@@ -423,15 +553,15 @@
   padding: 2px var(--spacing-3) 0;
 }
 
-/* On its side: the pane beside the decision and the hand. */
+/* On its side: the tabs as a rail, the pane, then the decision over the hand. */
 .table[data-viewport="short"] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: 4rem minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "strip strip"
-    "pane decision"
-    "pane hand"
-    "tabs tabs";
+    "strip strip strip"
+    "tabs pane decision"
+    "tabs pane hand";
+  padding-bottom: var(--spacing-2);
 }
 
 /* The Influences are a part of the Log pane: the log under them gives up the
@@ -450,13 +580,12 @@
 }
 
 .table[data-viewport="short"][data-pane="log"]:has(> .influences) {
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "strip strip"
-    "above decision"
-    "pane decision"
-    "pane hand"
-    "tabs tabs";
+    "strip strip strip"
+    "tabs above decision"
+    "tabs pane decision"
+    "tabs pane hand";
 }
 
 .table[data-pane] .mine {

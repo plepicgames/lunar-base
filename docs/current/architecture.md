@@ -1692,7 +1692,7 @@ The glow on hover applies only where the device hovers (`@media (hover: hover)`)
 | Tokens | Use |
 | --- | --- |
 | `--layer-table`, `--layer-controls`, `--layer-dialogs`, `--layer-zoom`, `--layer-notices` | What is drawn over what, lowest first. The hand, the dialogs, the zoom view and the notices use them; the buttons over the table still write their own `z-index` |
-| `--tap-min` (44 px) | The shortest side of a control that a finger presses. Close of the zoom view, the Base's +, - and Fit and the buttons of the phone table use it. Under `@media (pointer: coarse)` so do the buttons of every dialog and of the plain table, the options of the lobby, the report links and the card names in the log |
+| `--tap-min` (44 px) | The shortest side of a control that a finger presses. Close of the zoom view, the Base's +, - and Fit and the buttons of the phone table use it. Under `@media (pointer: coarse)` so do the buttons of every dialog and of the plain table, the options of the lobby, the report links, the card names in the log and the buttons of [a larger table](#a-finger-on-a-larger-table) |
 | `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left` | What the notch, the rounded corners and the home bar take of each edge; 0 in a window without them |
 
 The Shell uses the hero nebula and logo for Name, Lobby and Waiting; the
@@ -1830,7 +1830,8 @@ right of the footer band, where it covers no table region
 (`e2e/table-layout.spec.ts`); on the plain table and in a narrower window it
 sits beside Help. From 64rem wide the picture table has your counters under
 its top right corner, so Help is in the footer band too, left of Leave game;
-a watcher sees Help alone there. The same test holds that neither button
+a watcher sees Help alone there. On a tablet both are in the band at every width
+([a finger on a larger table](#a-finger-on-a-larger-table)). The same test holds that neither button
 covers a table region or the other. Leave game opens a confirmation dialog
 with "Stay", which has the
 focus and is what Escape does, and "Leave game". Only the latter sends
@@ -1872,8 +1873,8 @@ Your hand (`src/client/table/Hand.tsx`) is a fan: the cards share the
 width of the region, overlapping only as much as the hand needs, and the
 hovered or focused card rises. Without a mouse only keyboard focus raises a
 card, so a tap does not leave it raised. On the [phone table](#the-phone-table) a
-card is 72 px wide and rises 8 px, so 12 cards in a window 360 px wide leave
-24 px of each to press. For D1, D4, D5 and D8 (kinds `agent`,
+card rises 8 px and is 72 px wide, 64 px with the phone on its side, so 12 cards
+in a window 360 px wide leave 24 px of each to press. For D1, D4, D5 and D8 (kinds `agent`,
 `draft`, `discard`, `resell`) an option's `card` is an instance id. The card
 with that instance, in your hand or the Supply, glows in the action colour
 and is a button whose accessible name is the option's label; a click or Enter
@@ -1944,18 +1945,46 @@ Under 1,024 px wide, and not on a phone, the table keeps the stacked
 arrangement: the opponents in
 a row on top, Supply and Base (one scrolling column) beside the Influences of
 the game and the log, the decision bar, then your hand with your counters at
-its right. The lobby, waiting, result and plain-table screens keep a width of
+its right. With five and six seats the opponents stay one row (from about 720 px
+wide) and are drawn denser: the name on a line of its own, a smaller dial, the
+hand under it and the achievements beside the hand. In a window more than 800 px
+high, such as a tablet held upright, Supply has the full width, so nine cards and
+the piles are one row, the Base takes the height that is left beside the log and
+nothing but the log scrolls, and a card of the hand is 88 px wide. The lobby, waiting, result and plain-table screens keep a width of
 72rem; the plain table and the result scroll as an ordinary page.
+
+#### A finger on a larger table
+
+A tablet has the table of its window, `medium` or `wide`. Where the main pointer
+is coarse (`useForFingers` in `src/client/viewport.ts`, `@media (pointer: coarse)`
+in the styles; never guessed from the width) that table changes as follows. With
+a mouse none of it applies.
+
+- Every button is at least 44 px high and wide: the decision bar, the options on
+  the players, the control that shows a Base, the Deck and the Discard pile, Help
+  and Leave game. A card in a Base is as large as the Base is drawn.
+- The Base's +, - and Fit and the button for the other side of the Station stand
+  in a lane at its right, two by two, and cover no place. A place is never drawn
+  under 44 px, as on a phone, and the text of a Build says "a tap turns it".
+- In the rail of a `wide` table with four opponents or more, the control that
+  shows a Base stands beside the counters and not under them, so all of them fit
+  at 1024x768.
+- Up to 72rem wide the gaps of Supply are 4 px, so that nine cards and the wider
+  piles stay one row.
+- Help and Leave game, or Show result and Back to lobby, are in the footer band
+  at its right, above the home bar. In `medium` the rest of the band is on one
+  line at its left, and a long version is cut.
 
 #### The phone table
 
 In a window of the class `compact` or `short` the table shows one pane at a time
 ([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)).
 From top to bottom: the players strip, the pane in view, the decision bar, your
-hand and the tab bar. In `short`, a phone on its side, the pane lies left of the
-bar and the hand, under the strip; row M11 of the
-[mobile plan](../working/mobile/plan.md) refines that arrangement. The page
-never scrolls; a pane scrolls inside.
+hand and the tab bar. In `short`, a phone on its side, the tabs are a rail 4rem
+wide on the left edge, the pane is beside it and the bar stands over the hand on
+the right, all under the strip. No control lies in the safe area at either side.
+Turning the phone keeps the pane in view and an open zoom view. The page never
+scrolls; a pane scrolls inside.
 
 | Tab | Its pane |
 | --- | --- |
@@ -1998,9 +2027,12 @@ never scrolls; a pane scrolls inside.
   image of their card, whose name each button has, so the three of a Station
   are two rows.
 - The Base's +, - and Fit stand in a lane at its right and cover no card and no
-  place. The Base is fitted with 8 px around it, not 18 px.
+  place. The Base is fitted with 8 px around it, not 18 px. In `short` the button
+  for the other side of the Station stands in that lane too; in `compact` the
+  lane is too low for it, so it stays on the card.
 - The tab bar is a `tablist` and one stop of the Tab key; the arrow keys, Home
-  and End move in it and show the pane at once.
+  and End move in it and show the pane at once. As a rail it is announced as
+  vertical, and the arrows up and down move in it as well.
 - An open Discard pile stays open when a decision moves the pane. The log
   follows its newest line while it is out of view, and keeps the place of a
   reader who has scrolled up.
@@ -2020,8 +2052,8 @@ never scrolls; a pane scrolls inside.
   gets smaller, so that the buttons stay in view. In `short` the card stands
   beside the buttons.
 
-`e2e/mobile-table.spec.ts` holds this at the four phone viewports with two,
-four and six seats, and Menu also at 844x390; `e2e/mobile-build.spec.ts` holds
+`e2e/mobile-table.spec.ts` holds this at the four upright phones and at 844x390
+with two, four and six seats, and the tablet at 768x1024 and 1024x768; `e2e/mobile-build.spec.ts` holds
 the decision bar, a hand of 12 and a Build by taps.
 
 `e2e/table-layout.spec.ts` holds the three columns at 1280x720 and 1024x768
@@ -2038,7 +2070,8 @@ A Supply card is 44 px wide: Supply is a small strip and the two piles lie
 in its row. In a window at least 1440 px wide and more than 850 px high it is
 66 px wide, and nine cards and the two piles are still one row. The Deck and
 the Discard pile are 0.7 of a Supply card: 31 or 46 px wide (not on the
-[phone table](#the-phone-table)). In a window 800
+[phone table](#the-phone-table) and for a finger: there they are as wide as the
+card). In a window 800
 px high or less the hand is drawn smaller (64 px wide, not 110), the gaps
 shrink and the Base may be 5rem high. At 1280x720, 1024x768, 1440x900 and
 1920x1080, with up to six seats and nine Supply cards, the seven regions
@@ -2301,7 +2334,7 @@ desktop are opened with touch, a device scale and a mobile user agent.
 
 - `e2e/mobile/table.ts` answers the socket with a scripted view, so a table
   costs no game. It also holds the touches and the measurements.
-- What fails today is in the table `OPEN` of the spec, with the row of the plan
+- What fails is in the table `OPEN` of the spec, empty since row M11, with the row of the plan
   that fixes it, and runs as `test.fail`. A finding that starts to hold fails
   the suite until its entry is deleted.
 - The mark is set after the table is drawn and measured. A harness that breaks
@@ -2320,12 +2353,19 @@ desktop are opened with touch, a device scale and a mobile user agent.
   At 768x1024 and 1280x800 it also opens the cards of both Bases on the scripted
   table and steals a Module.
 - `e2e/mobile-table.spec.ts` holds [the phone table](#the-phone-table): at the
-  four `compact` viewports with two, four and six seats each tab shows its pane,
-  every region lies whole in the window and no two overlap; Menu, also at
-  844x390, has its controls whole and apart, and its buttons work during and
-  after the game; the Base pane is at
+  four `compact` viewports and at 844x390 with two, four and six seats each tab
+  shows its pane, every region lies whole in the window and no two overlap; Menu
+  has its controls whole and apart, and its buttons work during and after the
+  game; the Base pane is at
   least 300x200 px and draws a Station with four Modules at a scale of 0.3 or
-  more. At 390x844 it follows a Draft and a Build with Supply out of view.
+  more. At 390x844 it follows a Draft and a Build with Supply out of view. At
+  844x390 it holds the rail and, with a notch on either side, that no control lies
+  beside the safe area; and it turns the phone both ways with a zoom view open.
+- The same spec holds [the tablet](#a-finger-on-a-larger-table) at 768x1024 and,
+  with touch, at 1024x768: with two to six seats, also at the widest numbers and
+  the longest names, during a Build, a target and after the game, every region and
+  the buttons of the footer band lie whole and apart, every control is at least
+  44 px, and all of the Base and of each player's counters is on screen.
 - `e2e/mobile-build.spec.ts` asks each kind of decision at the same four
   viewports and measures the bar, its buttons and a hand of 12, also with the
   Log open under eight Influences. At 360x640 and 390x844 it plays a Build by
@@ -2348,7 +2388,8 @@ On 2026-12-20 the browser step took 64 s before the audit and 118 s with it,
 cards of a Base and the pinch it takes about 146 s, 269 tests, and with the
 phone table about 154 s, 294 tests. With the Build by taps it takes about
 179 s, 317 tests, with Menu 184 s, 319 tests, and with the dialogs and the
-screens outside the table 198 s, 333 tests. Most tests spend their time on
+screens outside the table 198 s, 333 tests. With the phone on its side and the
+tablet it takes 217 s, 358 tests. Most tests spend their time on
 loading a page, so a spec that measures several states of one table loads it once
 and sends the next state over the socket. The budget was 180 s; it is 230 s since
 Menu, the measured time and a quarter.

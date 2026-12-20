@@ -34,6 +34,9 @@ function touch(
   };
 }
 
+/** The tablet on its side: as wide as a desktop window, pressed by a finger. */
+export const TABLET_ON_ITS_SIDE: Device = touch(1024, 768, "wide", 2, TABLET);
+
 export const DEVICES: readonly Device[] = [
   touch(360, 640, "compact", 3, PHONE),
   touch(375, 667, "compact", 2, PHONE),

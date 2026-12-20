@@ -27,6 +27,26 @@
   font-weight: 600;
 }
 
+/* On its side: a rail under the strip, down to the edge of the window. */
+.tabs[aria-orientation="vertical"] {
+  flex-direction: column;
+  margin: 0 0 calc(-1 * var(--spacing-2)) calc(-1 * var(--spacing-3));
+  border-top: 0;
+  border-right: 1px solid color-mix(in srgb, var(--action) 45%, transparent);
+}
+
+.tabs[aria-orientation="vertical"] .tab {
+  display: flex;
+  min-height: var(--tap-min);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.tabs[aria-orientation="vertical"] .tab[aria-selected="true"] {
+  box-shadow: inset 3px 0 0 var(--action);
+}
+
 /* The bar ends at the edge of the window, so the ring goes inside. */
 .tab:focus-visible {
   outline-offset: -3px;
