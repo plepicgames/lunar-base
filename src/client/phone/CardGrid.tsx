@@ -15,7 +15,7 @@ interface CardGridProps {
   readonly onRead: (instance: string) => void;
 }
 
-/** Four columns of cards, each with its name as text under it. */
+/** Four columns on a phone held upright, more on its side, each card with its name under it. */
 export function CardGrid({ cards, label, onRead }: CardGridProps) {
   return (
     <ul className={styles.grid} aria-label={label}>

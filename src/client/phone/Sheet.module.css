@@ -47,7 +47,7 @@
   outline: none;
 }
 
-/* The handle: a bar to drag down, with a finger's height around it. */
+/* The handle: a bar to drag the sheet down by. Close is the control sized for a finger. */
 .handle {
   display: flex;
   height: 18px;

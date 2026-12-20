@@ -2,11 +2,13 @@
 // screen. It opens on a card of a group, and a swipe, on the browser's own
 // scroll snapping, goes to the next card of that group. It holds the card by
 // instance: when an update takes the card out of its group, the reader keeps
-// it, says where it went, and never puts another card in its place. Close is
+// it, says where it went, and never puts another card in its place. While a
+// finger is on the cards, and until their scroll settles, the list stays as it
+// was when the finger came down; an update meanwhile is drawn after. Close is
 // at the top and at the bottom; the row at the bottom keeps room for the
 // button that sends, which comes with the decisions.
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import source from "../../../docs/design/cards.json" with { type: "json" };
 import type { GameView } from "../../protocol/messages.ts";
@@ -14,7 +16,7 @@ import { DECK_BACK } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { cardName, cardTexts } from "../cards.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
-import { groupCards, groupLabel, whereIs, type Group, type Reading } from "./ui.ts";
+import { groupCards, groupLabel, whereIs, type Group, type GroupCard, type Reading } from "./ui.ts";
 import styles from "./Reader.module.css";
 
 const TYPES: ReadonlyMap<string, string> = new Map(
@@ -23,6 +25,9 @@ const TYPES: ReadonlyMap<string, string> = new Map(
     card.type.charAt(0).toUpperCase() + card.type.slice(1),
   ]),
 );
+
+/** With no `scrollend`, a scroll is settled after this long without a scroll event. */
+const SETTLE_MS = 150;
 
 /** Slides further than this from the card in view are drawn empty, so 40 cards load 5 images. */
 const NEAR = 2;
@@ -71,8 +76,11 @@ export function Reader({ view, reading, onRead, onClose }: ReaderProps) {
 
   // Every card the group has shown, so a card that leaves is still drawn as itself.
   const seen = useRef(new Map<string, string>());
-  const cards = groupCards(view, group);
-  for (const card of cards) seen.current.set(card.instance, card.cardId);
+  const live = groupCards(view, group);
+  for (const card of live) seen.current.set(card.instance, card.cardId);
+  // The list as it was when a finger came down on the cards, held until the scroll settles.
+  const [held, setHeld] = useState<readonly GroupCard[] | null>(null);
+  const cards = held ?? live;
   const found = cards.findIndex((card) => card.instance === instance);
   const gone = found < 0;
   const list = gone ? [{ instance, cardId: seen.current.get(instance) ?? DECK_BACK }] : cards;
@@ -96,7 +104,8 @@ export function Reader({ view, reading, onRead, onClose }: ReaderProps) {
     line = `${String(index + 1)} of ${String(list.length)} · swipe for the next card`;
   } else line = "The only card here";
 
-  // Keep the card in view under the scroll position, unless the scroll put it there.
+  // Keep the card in view under the scroll position when its place in the list changes,
+  // unless the scroll put it there.
   const indexNow = useRef(index);
   indexNow.current = index;
   useLayoutEffect(() => {
@@ -105,7 +114,37 @@ export function Reader({ view, reading, onRead, onClose }: ReaderProps) {
     if (Math.round(row.scrollLeft / row.clientWidth) !== index) {
       row.scrollLeft = index * row.clientWidth;
     }
-  });
+  }, [index]);
+
+  const touching = useRef(false);
+  const settle = useRef<number | undefined>(undefined);
+  const hold = () => {
+    touching.current = true;
+    window.clearTimeout(settle.current);
+    setHeld((before) => before ?? live);
+  };
+  const release = () => {
+    window.clearTimeout(settle.current);
+    settle.current = undefined;
+    if (!touching.current) setHeld(null);
+  };
+  const settleLater = () => {
+    window.clearTimeout(settle.current);
+    settle.current = window.setTimeout(release, SETTLE_MS);
+  };
+  const lift = () => {
+    touching.current = false;
+    settleLater();
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: added once; `release` reads only refs and the state setter
+  useEffect(() => {
+    const row = slides.current;
+    row?.addEventListener("scrollend", release);
+    return () => {
+      row?.removeEventListener("scrollend", release);
+      window.clearTimeout(settle.current);
+    };
+  }, []);
   useLayoutEffect(() => {
     const realign = () => {
       const row = slides.current;
@@ -164,8 +203,18 @@ export function Reader({ view, reading, onRead, onClose }: ReaderProps) {
         ref={slides}
         className={styles.slides}
         aria-label={groupLabel(view, group)}
+        onTouchStart={hold}
+        onTouchEnd={lift}
+        onTouchCancel={lift}
+        onPointerDown={(event) => {
+          if (event.pointerType === "mouse") hold();
+        }}
+        onPointerUp={(event) => {
+          if (event.pointerType === "mouse") lift();
+        }}
         onScroll={(event) => {
           const row = event.currentTarget;
+          if (held !== null && !touching.current) settleLater();
           if (row.clientWidth === 0) return;
           const at = list[Math.round(row.scrollLeft / row.clientWidth)];
           if (!gone && at !== undefined && at.instance !== instance) onRead(at.instance);

@@ -65,7 +65,7 @@ width.
 | Base grid | Cells of 90 px, scaled up to 135 | One cell is one card width. Station and Modules cover two cells each. Median 3 Modules, 9 in 10 at most 6, most 10. Bounding box median 4x4 cells, 9 in 10 at most 6x5, most 7x7 | The stage is about 374 wide and 280 to 430 high. Whole Base: 4x4 gives cells of 86 to 93, 6x5 gives 57 to 62, 7x7 gives 40 to 53 |
 | Places offered by a Build | Dashed outlines of 90 px | Base and places together: median 5x5 cells, 9 in 10 at most 7x6, most 11x11 | 7x6 gives outlines of 49 to 53, enough for a finger. 11x11 gives 31: the stage zooms until an outline is 48 and the player pans |
 | Hand | A fan, cards 64 to 110 wide | Median 2 cards, 9 in 10 at most 4, most 10 | A row of card tops 70 wide with the name under each. 4 fit at 360, 5 at 390; more scroll sideways. Cards never overlap |
-| Supply | 44 px cards in a strip | Seats + 3, so 5 to 9 cards; 12 seen | A sheet with 4 columns: cards 80 to 87 wide with names. 8 show without a scroll |
+| Supply | 44 px cards in a strip | Seats + 3, so 5 to 9 cards; 12 seen | A sheet with 4 columns: cards 80 to 87 wide with names. 8 show without a scroll at 390x844; 4 at 390x664 and 360x640 |
 | Deck, Discard | 31 px piles with counts | Discard median 24 cards at the end, most 43 | Counts on the bottom bar. The Discard opens as the same grid |
 | Opponents | A rail, 196x138 each, with a Base preview 194x38 | 1 to 5 | A tab each, 52 high. Four seats: 85 to 92 wide with icons. Six seats: 55 to 60 wide, three coloured numbers |
 | Counters | Dial, bars, icons | Credits of 20, colonists of 10, achievements of 5 with up to 5 icons, hand size, own Influences of 4 | Three numbers on each tab. In full on the stage's header for the Base in view, and for everyone in the More sheet |
@@ -236,6 +236,8 @@ Interface state is local to `PhoneTable` and never reaches the server.
 The reader holds a card by its instance, not by its place in a list. When an
 update removes that card, the reader keeps showing it, says where it went and
 drops its button. It never puts another card under the player's finger.
+While a finger is on the reader, the list of cards stays as it was when the
+finger came down; the update is applied when the scroll has settled.
 
 ### A tap never sends by accident
 
@@ -302,4 +304,4 @@ Each has a default, so the build does not wait.
 | Should each player have a colour? | No |
 | Is landscape needed at the first release? | Yes, as the last row, plain |
 | Should a tablet in portrait get the phone table? | No: under 768 px only |
-| Does "arch size override allowed" cover the rows of this plan? | Yes, up to 1,200 lines and 14 files, named in each pull request. P1 is the exception at about 2,200 lines and 15 files: it carries the shell, the gesture code, the style sheet and the test games every later row uses |
+| Does "arch size override allowed" cover the rows of this plan? | Yes, up to 1,200 lines and 14 files, named in each pull request. P1 is the exception at about 2,200 lines and 15 files: it carries the shell, the gesture code, the style sheet and the test games every later row uses. P2 is a second exception at about 2,050 lines and 23 files: half is tests and CSS, and it moves `HandDock` and the browser tests' touch helper to their own files |

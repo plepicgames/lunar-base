@@ -191,4 +191,31 @@ test.describe("reading cards on a phone", () => {
     await page.setViewportSize({ width: 390, height: 700 });
     await expect(stage).toHaveAttribute("data-scale", "1");
   });
+  for (const [how, change] of [
+    [
+      "a card added before it",
+      (hand: Moment["view"]["hand"]) => [{ instance: "new", cardId: "agt-investor" }, ...hand],
+    ],
+    ["a card before it taken away", (hand: Moment["view"]["hand"]) => hand.slice(1)],
+  ] as const) {
+    test(`an update during a touch on the reader keeps its card: ${how}`, async ({ page }) => {
+      const server = await openTable(page, moment);
+      await page.getByRole("list", { name: "Your hand" }).getByRole("button").nth(2).tap();
+      await expect(readerTitle(page)).toHaveText("J. Lagg Telescope");
+      const box = await reader(page).locator('[aria-current="true"]').boundingBox();
+      if (box === null) throw new Error("the reader shows no card");
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      const touch = await Touch.on(page);
+      await touch.drag({ ...at, id: 1 }, { x: at.x - 60, y: at.y }, true);
+      const { view, events } = moment;
+      server.update({ view: { ...view, hand: change(view.hand) }, events });
+      const dock = page.locator('[data-layout="phone"]').getByRole("list", { name: "Your hand" });
+      await expect(dock.getByRole("listitem")).toHaveCount(change(view.hand).length);
+      await touch.lift();
+      await page.waitForTimeout(400);
+      await expect(readerTitle(page)).toHaveText("J. Lagg Telescope");
+      await expect(shownImage(page)).toHaveAttribute("src", /mod-j-lagg-telescope/);
+      await expect(shownImage(page)).toBeInViewport({ ratio: 0.9 });
+    });
+  }
 });
