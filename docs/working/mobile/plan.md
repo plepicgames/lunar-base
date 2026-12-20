@@ -523,7 +523,8 @@ menu, a double tap, pull to reload, the keyboard over the name field.
 
 ## Open questions
 
-Each has the answer this plan assumes. The work can start on the assumptions.
+The operator decided questions 1, 2, 4 and 6 on 2026-12-20, each as
+assumed below. Questions 3 and 5 stand on their assumptions.
 
 1. **A touch on a card that answers a decision.** Assumed: it opens the card,
    and a named button there sends the choice: two taps for each pick, no
