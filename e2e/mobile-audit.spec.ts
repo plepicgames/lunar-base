@@ -3,22 +3,21 @@ import { buildView } from "../src/client/testing/build-fixture.ts";
 import { expect, test } from "./fixtures.ts";
 import { DEVICES, type Device } from "./mobile/devices.ts";
 import {
-  TAP_MIN,
+  TAP_MIN_PX,
   boxOf,
-  hold,
-  outside,
+  touchAndHold,
+  outsideWindow,
   overlaps,
-  reach,
-  regions,
-  settle,
+  firstReachablePoint,
+  visibleRegions,
+  waitForTwoFrames,
   showLobby,
   showTable,
-  smallControls,
+  controlsTooSmallToPress,
   tableView,
 } from "./mobile/table.ts";
 
-// The findings F1 to F7 and F11 of docs/working/mobile/plan.md, measured at
-// the seven viewports of its matrix.
+// F1 to F11 are the findings of docs/working/mobile/plan.md, M3 to M11 its rows.
 
 const PHONES = ["360x640", "375x667", "390x844", "412x915"];
 const ON_ITS_SIDE = "844x390";
@@ -28,10 +27,6 @@ function at(names: readonly string[], row: string): Record<string, string> {
   return Object.fromEntries(names.map((name) => [name, row]));
 }
 
-/**
- * What fails today: the finding, the viewport, the row of the plan that fixes
- * it. That row deletes its entry; a finding that has none holds.
- */
 const OPEN: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   F1: { ...at(PHONES, "M6"), ...at([ON_ITS_SIDE, TABLET], "M11") },
   "F1 six seats": { ...at(PHONES, "M7"), ...at([ON_ITS_SIDE, TABLET], "M11") },
@@ -46,20 +41,19 @@ const OPEN: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   "F11 lobby": at([...PHONES, ON_ITS_SIDE, TABLET], "M10"),
 };
 
-/**
- * Marks the rest of the test as failing until the row in OPEN lands. Called
- * once the table is drawn and measured: a harness that breaks before it fails
- * the test, and never counts as the failure that was expected.
- */
-function finding(id: string, device: Device): void {
+// Call it after the table is drawn and measured: a harness that breaks earlier
+// must fail the test, not count as the expected failure.
+function expectFailureWhileOpen(id: string, device: Device): void {
   const row = OPEN[id]?.[device.name];
   test.fail(row !== undefined, `${id} is open until row ${String(row)}`);
 }
 
-/** A point of a hand card at a table of two, where every viewport has one to touch. */
-async function cardPoint(page: Page) {
+async function reachableHandCardPoint(page: Page) {
+  // Two seats, because at 360x640 with four no hand card can be reached.
   await showTable(page, tableView(2));
-  const point = await reach(page.getByRole("region", { name: "Your hand" }).getByRole("button"));
+  const point = await firstReachablePoint(
+    page.getByRole("region", { name: "Your hand" }).getByRole("button"),
+  );
   if (point === null) throw new Error("no card of the hand can be reached");
   return point;
 }
@@ -81,10 +75,10 @@ for (const device of DEVICES) {
         page,
       }) => {
         await showTable(page, tableView(seats));
-        const found = await regions(page);
+        const found = await visibleRegions(page);
         const wide = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(wide, "nothing scrolls sideways").toBeLessThanOrEqual(device.options.viewport.width);
-        finding(id, device);
+        expectFailureWhileOpen(id, device);
         const names = Object.keys(found);
         expect({
           missing: ["Your decision", "Your hand"].filter((name) => !names.includes(name)),
@@ -109,9 +103,9 @@ for (const device of DEVICES) {
           return Math.min(width, height);
         }),
       );
-      const reached = await reach(places);
-      finding("F2", device);
-      expect(Math.min(...sides)).toBeGreaterThanOrEqual(touch ? TAP_MIN : 24);
+      const reached = await firstReachablePoint(places);
+      expectFailureWhileOpen("F2", device);
+      expect(Math.min(...sides)).toBeGreaterThanOrEqual(touch ? TAP_MIN_PX : 24);
       expect(reached).not.toBeNull();
     });
 
@@ -119,34 +113,34 @@ for (const device of DEVICES) {
       await showTable(page, tableView(4));
       const bar = page.getByRole("region", { name: "Your decision" });
       await expect(bar.getByRole("button")).toHaveCount(3);
-      finding("F3", device);
+      expectFailureWhileOpen("F3", device);
       await expect(bar.getByText("You decide:")).toBeInViewport({ ratio: 1, timeout: 500 });
       await expect(bar.getByRole("button").first()).toBeInViewport({ ratio: 1, timeout: 500 });
     });
 
     test("F4: the hand is in the window, its cards apart and nothing over it", async ({ page }) => {
       await showTable(page, tableView(4));
-      const found = await regions(page);
+      const found = await visibleRegions(page);
       const lefts = await page
         .getByRole("region", { name: "Your hand" })
         .getByRole("button")
         .evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().left));
       expect(lefts).toHaveLength(3);
-      finding("F4", device);
+      expectFailureWhileOpen("F4", device);
       expect(found["Your hand"]).toMatchObject({ cut: false });
       expect(overlaps(found).filter((pair) => pair.includes("Your hand"))).toEqual([]);
       expect(Math.min(lefts[1] - lefts[0], lefts[2] - lefts[1])).toBeGreaterThanOrEqual(24);
     });
 
     test("F6: the zoom view shows the whole card, its name and its text", async ({ page }) => {
-      const point = await cardPoint(page);
-      if (touch) await hold(page, point);
+      const point = await reachableHandCardPoint(page);
+      if (touch) await touchAndHold(page, point);
       else await page.mouse.move(point.x, point.y);
       await expect(zoomView(page)).toBeAttached();
       const image = await boxOf(zoomView(page).locator("img"));
       const name = await boxOf(zoomView(page).getByRole("heading"));
-      finding("F6", device);
-      expect(outside(page, { image, name })).toEqual([]);
+      expectFailureWhileOpen("F6", device);
+      expect(outsideWindow(page, { image, name })).toEqual([]);
       expect(name.right - name.left, "room for the text").toBeGreaterThan(150);
     });
 
@@ -160,27 +154,26 @@ for (const device of DEVICES) {
         .first()
         .dispatchEvent("click");
       const close = await boxOf(zoomView(page).getByRole("button", { name: "Close" }));
-      finding("F7", device);
-      expect(outside(page, { close })).toEqual([]);
+      expectFailureWhileOpen("F7", device);
+      expect(outsideWindow(page, { close })).toEqual([]);
     });
 
-    // The rest is about a finger, and the desktop has none.
     if (!touch) return;
 
     test("F5: a tap on a card opens its zoom view", async ({ page }) => {
-      const point = await cardPoint(page);
+      const point = await reachableHandCardPoint(page);
       await page.touchscreen.tap(point.x, point.y);
-      finding("F5", device);
+      expectFailureWhileOpen("F5", device);
       await expect(zoomView(page)).toBeVisible({ timeout: 1000 });
     });
 
     test("F5: the zoom view of a held card stays when the finger lifts", async ({ page }) => {
-      const lift = await hold(page, await cardPoint(page));
+      const lift = await touchAndHold(page, await reachableHandCardPoint(page));
       await expect(zoomView(page)).toBeAttached();
       await lift();
-      await settle(page);
+      await waitForTwoFrames(page);
       const open = await zoomView(page).count();
-      finding("F5", device);
+      expectFailureWhileOpen("F5", device);
       expect(open).toBe(1);
     });
 
@@ -191,8 +184,8 @@ for (const device of DEVICES) {
     ] as const) {
       test(`${id}: each control is large enough to press`, async ({ page }) => {
         await show(page);
-        const small = await smallControls(page);
-        finding(id, device);
+        const small = await controlsTooSmallToPress(page);
+        expectFailureWhileOpen(id, device);
         expect(small).toEqual([]);
       });
     }

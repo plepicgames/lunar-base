@@ -1,13 +1,10 @@
 import { devices, type PlaywrightTestOptions } from "@playwright/test";
 
-/** The viewport classes of decision 0012. */
 export type ViewportClass = "compact" | "short" | "medium" | "wide";
 
 export interface Device {
-  /** The viewport, as the findings and the matrix of docs/working/mobile/plan.md name it. */
   readonly name: string;
   readonly class: ViewportClass;
-  /** For `test.use`: the context every page of the device's tests is opened in. */
   readonly options: Partial<Pick<PlaywrightTestOptions, "deviceScaleFactor" | "userAgent">> & {
     readonly viewport: { readonly width: number; readonly height: number };
     readonly isMobile: boolean;
@@ -38,7 +35,6 @@ function touch(
   };
 }
 
-/** The seven viewports of the matrix: four phones, a phone on its side, a tablet, a desktop. */
 export const DEVICES: readonly Device[] = [
   touch(360, 640, "compact", 3, PHONE),
   touch(375, 667, "compact", 2, PHONE),
