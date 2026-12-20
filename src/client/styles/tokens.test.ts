@@ -24,3 +24,24 @@ test.each(["--space-900", "--space-800", "--space-700"])(
     expect((light + 0.05) / (dark + 0.05)).toBeGreaterThanOrEqual(4.5);
   },
 );
+
+function px(name: string): number {
+  const value = tokens.match(new RegExp(`${name}:\\s*(\\d+)px;`))?.[1];
+  if (!value) throw new Error(`Missing ${name}`);
+  return Number(value);
+}
+
+function layer(name: string): number {
+  const value = tokens.match(new RegExp(`--layer-${name}:\\s*(\\d+);`))?.[1];
+  if (!value) throw new Error(`Missing --layer-${name}`);
+  return Number(value);
+}
+
+test("each layer is drawn above the one before it", () => {
+  const layers = ["table", "controls", "dialogs", "zoom", "notices"].map(layer);
+  expect(layers).toEqual([...new Set(layers)].sort((one, other) => one - other));
+});
+
+test("a control is at least 44 px to a finger", () => {
+  expect(px("--tap-min")).toBeGreaterThanOrEqual(44);
+});

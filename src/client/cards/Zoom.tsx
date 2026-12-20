@@ -1,78 +1,21 @@
-// The zoom view: hover for half a second, a long press, or the space bar on a
-// focused card opens the w591 image with the card's name and rules text as
-// real text beside it. Escape or moving away closes it (architecture,
-// Behaviour).
+// What opens a card's zoom view (architecture, The zoom view). A mouse acts: it
+// hovers to read and clicks to press the card. A touch examines: it opens the
+// view, and a button there presses the card. The view itself is the host's.
 
-import { useEffect, useId, useRef, useState } from "react";
-import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
-import { assetUrl } from "../base.ts";
-import { cardTexts } from "../cards.ts";
-import { Card, DECK_BACK, cardLabel } from "./Card.tsx";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { KeyboardEvent, PointerEvent } from "react";
+import { Card, cardLabel } from "./Card.tsx";
 import type { CardProps } from "./Card.tsx";
-import { useModalFocus } from "./modal-focus.ts";
+import { useCancelOnLock, useZoomView } from "./ZoomHost.tsx";
+import type { OpenedBy } from "./ZoomHost.tsx";
+import { isTouch } from "./touch.ts";
 import styles from "./Zoom.module.css";
 
-const DELAY_MS = 500;
-
-interface ZoomViewProps {
-  readonly cardId: string;
-  readonly onEscape: () => void;
-  readonly focusOnOpen: boolean;
-  /** Set when the view is a modal dialog of its own: focus is kept in it. */
-  readonly modal?: boolean;
-  /** A selector for where the focus goes on close when its origin is gone. */
-  readonly returnTo?: string;
-  /** Controls inside the dialog, after the card's text. */
-  readonly children?: ReactNode;
-}
-
-export function ZoomView({
-  cardId,
-  onEscape,
-  focusOnOpen,
-  modal = false,
-  returnTo,
-  children,
-}: ZoomViewProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  useModalFocus(ref, { enabled: modal, fallback: returnTo });
-  const titleId = useId();
-  const name = cardLabel(cardId);
-  useEffect(() => {
-    if (focusOnOpen) ref.current?.focus();
-  }, [focusOnOpen]);
-  return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-modal={modal ? true : undefined}
-      aria-labelledby={titleId}
-      tabIndex={-1}
-      className={styles.zoom}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onEscape();
-      }}
-    >
-      <img className={styles.image} src={assetUrl(`cards/w591/${cardId}.webp`)} alt="" />
-      <div className={styles.text}>
-        <h2 id={titleId} className={styles.name}>
-          {name}
-        </h2>
-        {cardId === DECK_BACK
-          ? null
-          : cardTexts(cardId).map((text) => (
-              <p key={text} className={styles.rules}>
-                {text}
-              </p>
-            ))}
-        {children}
-      </div>
-    </div>
-  );
-}
+/** How long a touch is held, or a mouse rests, before the card opens. */
+export const HOLD_MS = 500;
 
 export interface ZoomCardProps extends CardProps {
-  /** Called when the card is pressed; the zoom view does not use it. */
+  /** Called when the card is pressed: by a click, or by the button of the view a touch opens. */
   readonly onPress?: () => void;
   /** Set when pressing the card answers a decision: the card glows and this names the button. */
   readonly actionLabel?: string;
@@ -84,6 +27,29 @@ export interface ZoomCardProps extends CardProps {
   readonly instance?: string;
 }
 
+/**
+ * The end of a held touch can still be a click, and the view that the hold
+ * opened now lies under the finger. Only a new press may act there. A click
+ * without a `detail` is the keyboard's.
+ */
+export function dropClickOfThisTouch() {
+  const drop = (event: MouseEvent) => {
+    if (event.detail > 0) event.stopPropagation();
+  };
+  window.addEventListener("click", drop, true);
+  window.addEventListener(
+    "pointerdown",
+    () => {
+      window.removeEventListener("click", drop, true);
+    },
+    { capture: true, once: true },
+  );
+}
+
+function placeOf({ clientX, clientY }: PointerEvent): string {
+  return `${String(clientX)} ${String(clientY)}`;
+}
+
 /** A card that opens its zoom view; the card is one button named by the card. */
 export function ZoomCard({
   onPress,
@@ -93,19 +59,27 @@ export function ZoomCard({
   instance,
   ...card
 }: ZoomCardProps) {
-  const [open, setOpen] = useState<"hover" | "keyboard" | null>(null);
+  const [open, setOpen] = useState<OpenedBy | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  // Whether a finger made the latest press on this card.
+  const touched = useRef(false);
+  // Where the layer of a modal view took a resting mouse from the card.
+  const takenAt = useRef<string | null>(null);
 
   const cancel = () => {
     window.clearTimeout(timer.current);
     timer.current = undefined;
   };
-  const later = () => {
+  const later = (show: () => void) => {
     cancel();
-    timer.current = window.setTimeout(() => {
-      setOpen("hover");
-    }, DELAY_MS);
+    timer.current = window.setTimeout(show, HOLD_MS);
+  };
+  const examine = () => {
+    cancel();
+    // Safari does not focus a button on a tap, and the focus returns to what had it.
+    trigger.current?.focus();
+    setOpen("press");
   };
   const close = () => {
     cancel();
@@ -117,32 +91,53 @@ export function ZoomCard({
     },
     [],
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a touch held on the card that was here before does not open the next one
+  useLayoutEffect(
+    () => () => {
+      if (touched.current) window.clearTimeout(timer.current);
+    },
+    [card.cardId],
+  );
+  useCancelOnLock(() => {
+    if (timer.current !== undefined && touched.current) dropClickOfThisTouch();
+    cancel();
+  });
 
-  // Escape also closes it when focus is on the card and not in the dialog.
-  useEffect(() => {
-    if (open === null) return;
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(null);
-      trigger.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  const label = pressLabel ?? actionLabel;
+  const action =
+    onPress === undefined ? undefined : { label: label ?? cardLabel(card.cardId), onPress };
+  useZoomView({ cardId: card.cardId, by: open, origin: trigger, action }, close);
 
   const onKeyDown = (event: KeyboardEvent) => {
+    touched.current = false;
     if (event.key !== " ") return;
     event.preventDefault();
     cancel();
     setOpen("keyboard");
   };
   const onPointerEnter = (event: PointerEvent) => {
-    if (event.pointerType === "mouse" || event.pointerType === "pen") later();
+    if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+    const givenBack = takenAt.current === placeOf(event);
+    takenAt.current = null;
+    // The view closed and the mouse has not moved: that asks for nothing.
+    if (givenBack) return;
+    later(() => {
+      setOpen((by) => by ?? "hover");
+    });
   };
   const onPointerDown = (event: PointerEvent) => {
-    if (event.pointerType === "touch") later();
+    touched.current = event.pointerType === "touch";
+    if (!touched.current) return;
+    later(() => {
+      dropClickOfThisTouch();
+      examine();
+    });
+  };
+  const onPointerLeave = (event: PointerEvent) => {
+    cancel();
+    if (event.pointerType === "touch") return;
+    if (open === "hover") setOpen(null);
+    else if (open !== null) takenAt.current = placeOf(event);
   };
 
   return (
@@ -152,35 +147,30 @@ export function ZoomCard({
         type="button"
         className={actionLabel === undefined ? styles.trigger : `${styles.trigger} ${styles.glow}`}
         aria-haspopup="dialog"
-        data-zoom-card=""
+        data-zoom-card={card.cardId}
         data-card={instance}
-        aria-label={pressLabel ?? actionLabel}
+        aria-label={label}
         aria-pressed={pressed}
         data-decision-option={actionLabel === undefined ? undefined : ""}
-        onClick={onPress}
+        onClick={(event) => {
+          if (isTouch(event.nativeEvent)) examine();
+          else onPress?.();
+        }}
+        onContextMenu={(event) => {
+          if (touched.current) event.preventDefault();
+        }}
         onKeyDown={onKeyDown}
         onPointerEnter={onPointerEnter}
-        onPointerLeave={close}
+        onPointerLeave={onPointerLeave}
         onPointerDown={onPointerDown}
         onPointerUp={cancel}
         onPointerCancel={cancel}
         onBlur={() => {
-          if (open !== "keyboard") close();
+          if (open === null || open === "hover") close();
         }}
       >
         <Card {...card} />
       </button>
-      {open === null ? null : (
-        <ZoomView
-          cardId={card.cardId}
-          focusOnOpen={open === "keyboard"}
-          modal={open === "keyboard"}
-          onEscape={() => {
-            close();
-            trigger.current?.focus();
-          }}
-        />
-      )}
     </span>
   );
 }

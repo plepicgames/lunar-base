@@ -6,8 +6,11 @@ import { useEffect, useId, useRef } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { cardTexts } from "../cards.ts";
 import { Card, cardLabel } from "../cards/Card.tsx";
+import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { useForFingers, useViewportClass } from "../viewport.ts";
 import { cardIdOf } from "./card-options.ts";
+import dialogs from "../styles/dialog.module.css";
 import styles from "./Decisions.module.css";
 
 type Pending = NonNullable<GameView["pending"]>;
@@ -40,8 +43,15 @@ export function boxCards(pending: Asked): ReadonlySet<string> {
   return new Set(cards);
 }
 
-/** D2: one group per card, in the order the engine lists them, with its image. */
+/**
+ * D2: one group per card, in the order the engine lists them. With a mouse it has the card's image.
+ * For a finger it has none: a card that a tap does not open, in the place of a button. A
+ * phone on its side has no width for the name of the card in every button: it
+ * stands once before them, and stays in what each button is called.
+ */
 export function MainActionBoxes({ view, pending, onDecide }: Props) {
+  const short = useViewportClass() === "short";
+  const fingers = useForFingers();
   const groups = new Map<string | null, Option[]>();
   for (const option of pending.options) {
     const key = cardOf(option);
@@ -51,16 +61,19 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
     <ul className={styles.groups}>
       {[...groups].map(([instance, options]) => {
         const cardId = instance === null ? null : cardIdOf(view, instance);
+        const prefix = cardId === null ? "" : `${cardLabel(cardId)}: `;
+        const once = short && options.every(({ label }) => label.startsWith(prefix));
         const buttons = options.map((option) => (
           <li key={option.id}>
             <button
               type="button"
               className={styles.option}
+              aria-label={once ? option.label : undefined}
               onClick={() => {
                 onDecide(pending.id, option.id);
               }}
             >
-              {option.label}
+              {once ? option.label.slice(prefix.length) : option.label}
             </button>
           </li>
         ));
@@ -70,8 +83,11 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
               <ul className={styles.boxes}>{buttons}</ul>
             ) : (
               <div role="group" aria-label={cardLabel(cardId)} className={styles.group}>
-                <Card cardId={cardId} width={20} />
-                <ul className={styles.boxes}>{buttons}</ul>
+                {!fingers && <Card cardId={cardId} width={20} />}
+                <ul className={styles.boxes}>
+                  {once && <li aria-hidden="true">{prefix}</li>}
+                  {buttons}
+                </ul>
               </div>
             )}
           </li>
@@ -81,9 +97,13 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
   );
 }
 
-/** D3 and D7: the card in question and one button per option. Focus stays inside. */
+/**
+ * D3 and D7: the card in question, to be read and not pressed, and one button per
+ * option. Focus stays inside.
+ */
 export function ChoiceDialog({ view, pending, onDecide, agentCardId }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const choices = useRef<HTMLUListElement>(null);
   const titleId = useId();
   const instance = pending.options.map(cardOf).find((card) => card !== null) ?? null;
   const cardId =
@@ -104,25 +124,29 @@ export function ChoiceDialog({ view, pending, onDecide, agentCardId }: Props) {
           : "Choose one";
   useModalFocus(ref);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new decision moves the focus to its first button
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new decision moves the focus to its first choice
   useEffect(() => {
-    ref.current?.querySelector("button")?.focus();
+    choices.current?.querySelector("button")?.focus();
   }, [pending.id]);
 
   return (
-    <div className={styles.backdrop}>
+    <div className={`${dialogs.backdrop} ${styles.backdrop}`}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={styles.dialog}
+        className={`${dialogs.dialog} ${styles.dialog}`}
       >
         <h2 id={titleId} className={styles.title}>
           {title}
           {cardId === null ? "" : `: ${cardLabel(cardId)}`}
         </h2>
-        {cardId === null ? null : <Card cardId={cardId} width={160} />}
+        {cardId === null ? null : (
+          <div className={styles.picture}>
+            <ZoomCard cardId={cardId} width={160} />
+          </div>
+        )}
         {pending.kind === "defence" ? (
           <p>
             {cardId === null
@@ -130,7 +154,7 @@ export function ChoiceDialog({ view, pending, onDecide, agentCardId }: Props) {
               : `Agent actions: ${cardTexts(cardId)[0] ?? "An Agent action is about to affect you or your Base."}`}
           </p>
         ) : null}
-        <ul className={styles.choices}>
+        <ul ref={choices} className={`${dialogs.scroll} ${styles.choices}`}>
           {pending.options.map((option) => (
             <li key={option.id}>
               <button

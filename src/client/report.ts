@@ -2,6 +2,8 @@
 // other suggests a change. They carry only what every seat of a game already
 // sees: never a seed, a hand, a session token or a player's name.
 
+import type { GameState } from "./connection.ts";
+
 /** Set by the build from `LUNAR_BUILD`; absent when no bundler ran, as in the unit tests. */
 declare const __LUNAR_BUILD__: string | undefined;
 
@@ -28,6 +30,12 @@ export interface ReportFacts {
   readonly game?: string;
   /** The public turn number of the view. Absent outside a game. */
   readonly turn?: number;
+}
+
+/** What a report says about a game. Both are public: every seat gets the game ID and the turn. */
+export function gameReport({ game, view }: Pick<GameState, "game" | "view">) {
+  const screen: ReportScreen = view.result === null ? "table" : "result";
+  return { screen, game, turn: view.turn.number };
 }
 
 /** Browsers and proxies accept a URL below this length. */

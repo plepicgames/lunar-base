@@ -24,4 +24,29 @@
   /* Card corner radius over card width: 3.0 mm on a 50 mm card (evidence
      2026-10-10-card-corner-radius.md). */
   --card-radius-ratio: 0.06;
+
+  /* What is drawn over what, lowest first. */
+  --layer-table: 1;
+  --layer-controls: 5;
+  --layer-dialogs: 100;
+  --layer-zoom: 200;
+  --layer-notices: 300;
+
+  /* The shortest side of a control that a finger presses. */
+  --tap-min: 44px;
+
+  /* What the notch, the rounded corners and the home bar take of each edge. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  /* The height that the browser bars and the unsafe edges leave. */
+  --usable-height: calc(100vh - var(--safe-top) - var(--safe-bottom));
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --usable-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+  }
 }

@@ -1,5 +1,10 @@
 .result {
+  --result-gap: var(--spacing-8);
+
+  display: flex;
   width: 100%;
+  min-height: 0;
+  flex-direction: column;
   padding: var(--spacing-8);
   border: 1px solid color-mix(in srgb, var(--paper) 20%, transparent);
   border-radius: var(--radius-lg);
@@ -15,8 +20,19 @@
   text-transform: uppercase;
 }
 
+/* A name can be 20 letters with no place to break it. */
+.result h2,
+.player h3 {
+  overflow-wrap: anywhere;
+}
+
+/* In a window as large as a desktop's the headline stays above the players, who scroll. */
+.body {
+  display: contents;
+}
+
 .result h2 {
-  margin: 0 0 var(--spacing-8);
+  margin: 0 0 var(--result-gap);
   font-size: clamp(1.75rem, 4vw, 3rem);
 }
 
@@ -24,7 +40,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: var(--spacing-4);
-  margin-bottom: var(--spacing-8);
+  margin-bottom: var(--result-gap);
+  padding-bottom: 0;
 }
 
 .player {
@@ -116,26 +133,53 @@
   background: color-mix(in srgb, var(--action) 20%, transparent);
 }
 
-/* Above the table, Help and Leave game (z-index 5), like the other table dialogs. */
 .backdrop {
-  position: fixed;
-  z-index: 100;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: var(--spacing-4);
-  overflow-y: auto;
   background: rgb(0 0 0 / 70%);
 }
 
 .dialog {
   width: min(100%, 72rem);
-  max-height: 100%;
-  overflow-y: auto;
+}
+
+/* A victory shared by five long names takes the height of a smaller window: there the
+   headline scrolls with the players, and the buttons stay. */
+@media (max-width: 63.99rem), (max-height: 500px) {
+  .body {
+    display: block;
+    margin-bottom: var(--result-gap);
+  }
+
+  .players {
+    margin-bottom: 0;
+    overflow: visible;
+  }
 }
 
 @media (max-width: 600px) {
   .result {
+    --result-gap: var(--spacing-4);
+
     padding: var(--spacing-6);
+  }
+
+  .actions {
+    gap: var(--spacing-2);
+  }
+
+  .actions button {
+    flex: 1 0 auto;
+  }
+}
+
+/* A phone on its side: the height goes to the players. */
+@media (max-height: 500px) {
+  .result {
+    --result-gap: var(--spacing-3);
+
+    padding: var(--spacing-4);
+  }
+
+  .result h2 {
+    font-size: 1.5rem;
   }
 }

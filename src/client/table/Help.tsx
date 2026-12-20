@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { assetUrl } from "../base.ts";
-import { useModalFocus } from "../cards/modal-focus.ts";
+import { isTopModal, useModalFocus } from "../cards/modal-focus.ts";
+import dialogs from "../styles/dialog.module.css";
 import styles from "./Help.module.css";
 
 const pages = [4, 21, 22, 23, 24, 25, 26] as const;
@@ -22,6 +24,7 @@ function HelpDialog({ onClose }: { readonly onClose: () => void }) {
   useModalFocus(ref, { onEscape: onClose });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (ref.current === null || !isTopModal(ref.current)) return;
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
         setIndex((current) =>
@@ -36,13 +39,13 @@ function HelpDialog({ onClose }: { readonly onClose: () => void }) {
   }, []);
   const page = pages[index];
   return (
-    <div className={styles.backdrop}>
+    <div className={`${dialogs.backdrop} ${styles.backdrop}`}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={styles.dialog}
+        className={`${dialogs.dialog} ${styles.dialog}`}
       >
         <header className={styles.header}>
           <h2 id={titleId}>Rulebook help</h2>
@@ -95,43 +98,47 @@ function HelpDialog({ onClose }: { readonly onClose: () => void }) {
   );
 }
 
-export function Help() {
-  const [open, setOpen] = useState(false);
+interface Help {
+  readonly open: () => void;
+  /** The dialog while it is open. `?` opens it too. */
+  readonly dialog: ReactNode;
+}
+
+/** An open card lies in the body, over every dialog: Help would open behind it. */
+const OPEN_CARD = 'body > [role="dialog"][aria-modal="true"]';
+
+/** `locked` is set while the screen is, and no key of Help acts then. */
+export function useHelp(locked = false): Help {
+  const [shown, setShown] = useState(false);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target;
       if (
         event.key !== "?" ||
+        locked ||
+        document.querySelector(OPEN_CARD) !== null ||
         (target instanceof HTMLElement &&
           (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)))
       )
         return;
       event.preventDefault();
-      setOpen(true);
+      setShown(true);
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
     };
-  }, []);
-  return (
-    <>
-      <button
-        type="button"
-        className={styles.helpButton}
-        onClick={() => {
-          setOpen(true);
+  }, [locked]);
+  return {
+    open: () => {
+      setShown(true);
+    },
+    dialog: shown && (
+      <HelpDialog
+        onClose={() => {
+          setShown(false);
         }}
-      >
-        Help
-      </button>
-      {open && (
-        <HelpDialog
-          onClose={() => {
-            setOpen(false);
-          }}
-        />
-      )}
-    </>
-  );
+      />
+    ),
+  };
 }

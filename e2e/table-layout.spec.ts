@@ -152,7 +152,7 @@ async function measure(page: Page) {
       const { top, bottom, left, right, width, height } = element.getBoundingClientRect();
       return { top, bottom, left, right, width, height, area: width * height };
     };
-    const board = region("Base").parentElement;
+    const board = document.querySelector("[data-board]");
     if (board === null) throw new Error("no board");
     return {
       opponents: box(region("Opponents")),
@@ -206,8 +206,8 @@ for (const { width, height } of [WIDE[0], { width: 1024, height: 768 }]) {
   });
 }
 
-test("below 1024 px wide the table keeps the stacked arrangement", async ({ page }) => {
-  await page.setViewportSize({ width: 1000, height: 720 });
+test("below 1024 px wide a table 900 px high keeps the stacked arrangement", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 900 });
   await showTable(page, 4, 0);
   const found = await measure(page);
   expect(found.opponents.bottom).toBeLessThanOrEqual(found.supply.top + 0.5);
@@ -639,8 +639,8 @@ for (const width of [1024, 1280]) {
     ).toBeInViewport();
 
     const board = await page.evaluate(() => {
-      const element = document.querySelector('section[aria-label="Base"]')?.parentElement;
-      if (element === null || element === undefined) throw new Error("no board");
+      const element = document.querySelector("[data-board]");
+      if (element === null) throw new Error("no board");
       return { height: element.clientHeight, page: document.documentElement.scrollHeight };
     });
     // The board keeps the viewport the generic one-row bar leaves it (91px here),
@@ -664,10 +664,10 @@ test("the plain table scrolls like a page to reach its decision", async ({ page 
 });
 
 test("wheel zoom keeps the Base in place without a console error", async ({ page }) => {
-  // A window where the board scrolls: the zoom must not move it. Under 1024 px
-  // wide the stacked table still has such a board; at 1280x600 the Base
+  // A window where the board scrolls: the zoom must not move it. Three columns
+  // still have such a board when they are very low; at 1280x600 the Base
   // shrinks instead and nothing scrolls.
-  await page.setViewportSize({ width: 1000, height: 600 });
+  await page.setViewportSize({ width: 1280, height: 400 });
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
@@ -675,7 +675,7 @@ test("wheel zoom keeps the Base in place without a console error", async ({ page
   await showTable(page, 3, 0);
   const area = page.getByRole("region", { name: "Base" }).getByTestId("base-viewport");
   await area.scrollIntoViewIfNeeded();
-  const board = page.locator('[aria-label="Base"]').locator("..");
+  const board = page.locator("[data-board]");
   const beforeScroll = await board.evaluate((element) => element.scrollTop);
   expect(beforeScroll).toBeGreaterThan(0);
   const beforeScale = Number(await area.getAttribute("data-scale"));

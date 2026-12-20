@@ -5,6 +5,7 @@ import { App } from "../../App.tsx";
 import type { GameState } from "../../connection.ts";
 import { buildView, capitalView } from "../../testing/build-fixture.ts";
 import { FakeWebSocket } from "../../testing/fake-socket.ts";
+import { matchMediaOfPhone } from "../../testing/phone.ts";
 import { player } from "../../testing/view-fixture.ts";
 import { Table } from "../Table.tsx";
 
@@ -16,12 +17,17 @@ afterEach(() => {
   cleanup();
   restore();
   window.sessionStorage.clear();
+  vi.unstubAllGlobals();
 });
+
+function tableOf(gameView: GameState["view"], onDecide = vi.fn(), interrupted = false) {
+  const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log: [] };
+  return createElement(Table, { game, onDecide, onLeave: vi.fn(), interrupted });
+}
 
 function mount(gameView = buildView()) {
   const onDecide = vi.fn();
-  const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log: [] };
-  render(createElement(Table, { game, onDecide, onLeave: vi.fn() }));
+  render(tableOf(gameView, onDecide));
   return onDecide;
 }
 
@@ -310,6 +316,24 @@ describe("Build: Skip and Escape", () => {
     expect(base().getByRole("button", { name: "Turn Depot" })).toBeTruthy();
   });
 
+  test("on a locked screen R and Escape leave the preview as it is", () => {
+    const gameView = buildView();
+    const { rerender } = render(tableOf(gameView));
+    pick("Depot", "1,0");
+    const turns = () =>
+      base().getByRole("button", { name: "Turn Depot" }).getAttribute("data-turns");
+    const before = turns();
+    rerender(tableOf(gameView, vi.fn(), true));
+    expect(key("r"), "the key is the browser's").toBe(true);
+    expect(turns()).toBe(before);
+    key("Escape");
+    expect(turns()).toBe(before);
+
+    rerender(tableOf(gameView));
+    key("r");
+    expect(turns(), "it goes on when the game is back").not.toBe(before);
+  });
+
   test("a new decision starts with nothing chosen", () => {
     const onDecide = vi.fn();
     const game = (id: string): GameState => {
@@ -415,5 +439,20 @@ describe("Build options the interaction cannot place", () => {
       within(bar()).getByRole("button", { name: "Build Depot at 0,1 upright, pay 1" }),
     );
     expect(onDecide).toHaveBeenCalledExactlyOnceWith("d6", "c-1:0,1,0");
+  });
+});
+
+describe("the Build bar on a phone", () => {
+  test("Confirm is one word, named by the whole option, and the turn is a tap", () => {
+    vi.stubGlobal("matchMedia", matchMediaOfPhone);
+    const onDecide = mount();
+    pick("Depot", "1,0");
+    expect(within(bar()).getByRole("status").textContent).toContain("Turn 1 of 3: a tap turns it.");
+    const confirm = within(bar()).getByRole("button", {
+      name: "Confirm: Build Depot at 1,0 upright, pay 1",
+    });
+    expect(confirm.textContent).toBe("Confirm");
+    fireEvent.click(confirm);
+    expect(onDecide).toHaveBeenCalledExactlyOnceWith("d6", "c-1:1,0,0");
   });
 });

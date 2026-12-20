@@ -44,6 +44,12 @@
   counter-increment: seat;
 }
 
+/* A name can be 20 letters with no place to break it. */
+.seats li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .seats li::before {
   content: counter(seat, decimal-leading-zero);
   color: var(--action);

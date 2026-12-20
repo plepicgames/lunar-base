@@ -1,0 +1,73 @@
+/* The table places the regions in a panel as its own. */
+.panel {
+  display: contents;
+}
+
+.panel[data-out-of-view] {
+  display: none;
+}
+
+/* Over the full width, past the padding of the table. */
+.tabs {
+  display: flex;
+  grid-area: tabs;
+  margin-inline: calc(-1 * var(--spacing-3));
+  border-top: 1px solid color-mix(in srgb, var(--action) 45%, transparent);
+  background: var(--space-900);
+}
+
+.tab {
+  position: relative;
+  min-width: var(--tap-min);
+  min-height: 3rem;
+  flex: 1;
+  padding: 0 var(--spacing-1);
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--paper) 78%, transparent);
+  font-size: 0.875rem;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab[aria-selected="true"] {
+  background: var(--space-700);
+  box-shadow: inset 0 3px 0 var(--action);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+/* On its side: a rail under the strip, down to the edge of the window. */
+.tabs[aria-orientation="vertical"] {
+  flex-direction: column;
+  margin: 0 0 calc(-1 * var(--spacing-2)) calc(-1 * var(--spacing-3));
+  border-top: 0;
+  border-right: 1px solid color-mix(in srgb, var(--action) 45%, transparent);
+}
+
+.tabs[aria-orientation="vertical"] .tab {
+  display: flex;
+  min-height: var(--tap-min);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.tabs[aria-orientation="vertical"] .tab[aria-selected="true"] {
+  box-shadow: inset 3px 0 0 var(--action);
+}
+
+/* The bar ends at the edge of the window, so the ring goes inside. */
+.tab:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The same tag as on a card that answers the decision. */
+.mark {
+  padding: 0 0.3125rem;
+  border-radius: var(--radius-sm);
+  background: var(--action);
+  color: var(--space-900);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+}

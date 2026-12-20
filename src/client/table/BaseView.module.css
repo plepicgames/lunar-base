@@ -1,12 +1,13 @@
+/* The phone table sets `--base-min-height`: its pane is as tall as it can be. */
 .view {
   position: relative;
-  min-height: 15rem;
+  min-height: var(--base-min-height, 15rem);
   flex: 1;
   overflow: hidden;
 }
 @media (max-height: 800px) {
   .view {
-    min-height: 5rem;
+    min-height: var(--base-min-height, 5rem);
   }
 }
 .viewport {
@@ -14,6 +15,9 @@
   inset: 0;
   overflow: hidden;
   touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
   cursor: grab;
 }
 .viewport:active {
@@ -62,10 +66,15 @@
   background: color-mix(in srgb, var(--action) 15%, transparent);
   cursor: pointer;
 }
-.cell:hover,
 .cell:focus-visible {
   background: color-mix(in srgb, var(--action) 45%, transparent);
   outline: 2px solid var(--paper);
+}
+@media (hover: hover) {
+  .cell:hover {
+    background: color-mix(in srgb, var(--action) 45%, transparent);
+    outline: 2px solid var(--paper);
+  }
 }
 /* A card that is not in the Base yet: paler, in the selection colour. */
 .preview {
@@ -149,11 +158,62 @@
   gap: 0.25rem;
 }
 .controls button {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
   border: 1px solid var(--action);
   border-radius: var(--radius-sm);
   background: var(--space-900);
   color: var(--paper);
   padding: 0.25rem 0.5rem;
+}
+/* For a finger the buttons have a lane of their own: over the Base they would
+   cover places. Places lie outside the view, and the browser must not scroll
+   to one that gets the focus: BaseView pans. */
+.view[data-fingers] .viewport {
+  overflow: clip;
+  right: calc(var(--tap-min) + var(--spacing-2));
+}
+.view[data-fingers] .controls {
+  top: 0;
+  right: 0;
+  flex-direction: column;
+}
+/* A tablet has the width for two of them side by side. */
+.view[data-fingers="tablet"] .viewport {
+  right: calc(2 * var(--tap-min) + var(--spacing-1) + var(--spacing-2));
+}
+.view[data-fingers="tablet"] .controls {
+  width: calc(2 * var(--tap-min) + var(--spacing-1));
+  flex-flow: row wrap;
+}
+/* Four buttons of 44 px with their gaps are 188 px high, three 140 px. A lower pane
+   of a phone has them two by two, as a tablet does. */
+.view[data-fingers="phone"] {
+  container-type: size;
+}
+@container (height < 140px) {
+  .view[data-fingers="phone"] .viewport {
+    right: calc(2 * var(--tap-min) + var(--spacing-1) + var(--spacing-2));
+  }
+  .view[data-fingers="phone"] .controls {
+    width: calc(2 * var(--tap-min) + var(--spacing-1));
+    flex-flow: row wrap;
+  }
+}
+@container (height < 188px) {
+  .view[data-fingers="phone"]:has(.lookInLane) .viewport {
+    right: calc(2 * var(--tap-min) + var(--spacing-1) + var(--spacing-2));
+  }
+  .view[data-fingers="phone"]:has(.lookInLane) .controls {
+    width: calc(2 * var(--tap-min) + var(--spacing-1));
+    flex-flow: row wrap;
+  }
+}
+.controls .lookInLane {
+  width: var(--tap-min);
+  padding: 0;
+  font-size: 0.75rem;
+  line-height: 1.1;
 }
 .small {
   min-height: 0;
