@@ -31,12 +31,9 @@ function at(names: readonly string[], row: string): Record<string, string> {
 }
 
 const OPEN: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  F1: at([ON_ITS_SIDE, TABLET], "M11"),
-  "F1 six seats": at([ON_ITS_SIDE, TABLET], "M11"),
-  F2: { [ON_ITS_SIDE]: "M11" },
-  F3: { [ON_ITS_SIDE]: "M11" },
-  F4: { [ON_ITS_SIDE]: "M11" },
-  F11: { ...at(PHONES, "M10"), ...at([ON_ITS_SIDE, TABLET], "M11") },
+  F1: { [TABLET]: "M11" },
+  "F1 six seats": { [TABLET]: "M11" },
+  F11: { ...at([...PHONES, ON_ITS_SIDE], "M10"), [TABLET]: "M11" },
   "F11 plain table": at([...PHONES, ON_ITS_SIDE, TABLET], "M10"),
   "F11 lobby": at([...PHONES, ON_ITS_SIDE, TABLET], "M10"),
 };
@@ -180,7 +177,8 @@ for (const device of DEVICES) {
       expect(main.left).toBeGreaterThanOrEqual(21);
       expect(main.top).toBeGreaterThanOrEqual(47);
       expect(main.right).toBeLessThanOrEqual(width - 13);
-      const last = page.getByRole(device.class === "compact" ? "tablist" : "contentinfo");
+      const phone = device.class === "compact" || device.class === "short";
+      const last = page.getByRole(phone ? "tablist" : "contentinfo");
       expect((await boxOf(last)).bottom).toBeLessThanOrEqual(height - 34);
     });
 
@@ -232,6 +230,10 @@ for (const device of DEVICES) {
       test(`${id}: each control is large enough to press`, async ({ page }) => {
         await show(page);
         const small = await controlsTooSmallToPress(page);
+        for (const tab of await page.getByRole("tab").all()) {
+          await tab.tap();
+          small.push(...(await controlsTooSmallToPress(page)));
+        }
         expectFailureWhileOpen(id, device);
         expect(small).toEqual([]);
       });

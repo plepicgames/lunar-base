@@ -16,6 +16,11 @@ export function viewportClass(): ViewportClass {
   return window.matchMedia(ROOMY).matches ? "medium" : "compact";
 }
 
+/** The classes that have the phone table: one pane at a time, with a tab bar. */
+export function isPhone(viewport: ViewportClass): boolean {
+  return viewport === "compact" || viewport === "short";
+}
+
 function subscribe(onChange: () => void): () => void {
   if (typeof window.matchMedia !== "function") return () => undefined;
   const queries = [WIDE, LOW, ROOMY].map((query) => window.matchMedia(query));

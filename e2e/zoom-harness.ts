@@ -24,7 +24,7 @@ const PAGE = `<!doctype html>
 <body><div id="root"></div><script type="module" src="./main.tsx"></script></body></html>
 `;
 
-const ENTRY = `import { createElement } from "react";
+const ENTRY = `import { Fragment, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import ${JSON.stringify(join(root, "src/client/styles/global.css"))};
 import { ZoomCard } from ${JSON.stringify(join(root, "src/client/cards/Zoom.tsx"))};
@@ -33,13 +33,19 @@ import { Result } from ${JSON.stringify(join(root, "src/client/screens/Result.ts
 import { player, view } from ${JSON.stringify(join(root, "src/client/testing/view-fixture.ts"))};
 import { BaseView } from ${JSON.stringify(join(root, "src/client/table/BaseView.tsx"))};
 import { Hand } from ${JSON.stringify(join(root, "src/client/table/Hand.tsx"))};
-import { Help } from ${JSON.stringify(join(root, "src/client/table/Help.tsx"))};
+import { useHelp } from ${JSON.stringify(join(root, "src/client/table/Help.tsx"))};
 import { Log } from ${JSON.stringify(join(root, "src/client/table/Log.tsx"))};
 
 const centre = {
   display: "grid",
   placeItems: "center",
   minHeight: "100vh",
+};
+// Where Help lies over the panes, on the layer it has beside the table.
+const Help = () => {
+  const help = useHelp();
+  const style = { position: "fixed", zIndex: 5, top: 12, right: 12 };
+  return createElement(Fragment, null, createElement("button", { style, onClick: help.open }, "Help"), help.dialog);
 };
 const root = createRoot(document.getElementById("root"));
 const draw = (...children) => root.render(createElement(ZoomHost, null, ...children));

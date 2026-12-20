@@ -2,16 +2,18 @@
 // the Deck and Discard counts, the Base area, the log, the decision bar, your
 // hand and your counters. It draws `view` and holds no rules. The elements are
 // in tab order, the grid places them: decision, hand, Base, Supply, opponents,
-// log. The phone table has the players strip after the hand.
+// log. The phone table has the players strip after the hand, and Menu and the tab
+// bar after the log.
 
 import type { GameView } from "../../protocol/messages.ts";
 import { useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Card, DECK_BACK } from "../cards/Card.tsx";
 import { supplyInfluenceText } from "../cards.ts";
 import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { useViewportClass } from "../viewport.ts";
+import { isPhone, useViewportClass } from "../viewport.ts";
 import { BaseView } from "./BaseView.tsx";
 import { BUILD, BuildBar, useBuild, type Build } from "./build/Build.tsx";
 import { cardOptions, optionCard, strandedOptions, yourDecision } from "./card-options.ts";
@@ -38,6 +40,8 @@ interface PictureTableProps {
   /** The events of the latest update only: they decide which cards move. */
   readonly events?: readonly LogEvent[];
   readonly onDecide: (decision: string, option: string) => void;
+  /** What the last tab of the phone table shows. A larger table does not draw it. */
+  readonly menu?: ReactNode;
 }
 
 type Asked = NonNullable<ReturnType<typeof yourDecision>>;
@@ -209,12 +213,13 @@ export function PictureTable({
   history = [],
   events = NO_EVENTS,
   onDecide,
+  menu,
 }: PictureTableProps) {
   const root = useRef<HTMLElement>(null);
   const widths = useCardWidths();
   useCardMotion(root, events);
   const viewport = useViewportClass();
-  const paned = viewport === "compact";
+  const paned = isPhone(viewport);
   const [pane, setPane] = usePane(view);
   const id = useId();
   const paneIds = {
@@ -222,6 +227,7 @@ export function PictureTable({
     supply: `${id}supply`,
     players: `${id}players`,
     log: `${id}log`,
+    menu: `${id}menu`,
   };
   const [pileOpen, setPileOpen] = useState(false);
   if (pileOpen && view.discard.length === 0) setPileOpen(false);
@@ -607,7 +613,17 @@ export function PictureTable({
       </section>
       <Log id={paneIds.log} lines={log} events={history} players={view.players} />
       {paned && (
-        <PaneTabs pane={pane} marked={panesWithOptions(view)} controls={paneIds} onPane={setPane} />
+        <>
+          <section id={paneIds.menu} aria-label="Menu" className={styles.menu}>
+            {menu}
+          </section>
+          <PaneTabs
+            pane={pane}
+            marked={panesWithOptions(view)}
+            controls={paneIds}
+            onPane={setPane}
+          />
+        </>
       )}
     </section>
   );

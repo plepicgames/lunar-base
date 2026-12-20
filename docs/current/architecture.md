@@ -1653,7 +1653,7 @@ to be remembered from the rulebook.
 | Small icons | Web icons |
 | Layout models | Fanned hand with one raised, glowing card; a Base of cards joined at their Orbs, as the brand artwork shows them |
 | Credit counter | A compact value ring like the printed counter, with one tick per value, numbered start, midpoint and target, a rotating marker and real current and target text |
-| Publisher credit in the footer | Plepic wordmark, at least 160 px wide |
+| Publisher credit in the footer, or in Menu on the phone table | Plepic wordmark, at least 160 px wide |
 | Help overlay | Rulebook pages 4 and 21 to 26 |
 
 Not used: photos of people, campaign graphics.
@@ -1697,10 +1697,10 @@ The glow on hover applies only where the device hovers (`@media (hover: hover)`)
 
 The Shell uses the hero nebula and logo for Name, Lobby and Waiting; the
 table uses the darkened footer nebula. It credits Plepic with a 160 px
-wordmark on every screen but the [phone table](#the-phone-table), which has no
-footer. Name's contour panel is the model for later panels.
-Beside the wordmark the footer holds the links "Report a problem" and
-"Suggest a change" and the build version (`src/client/ReportLink.tsx`); see
+wordmark in the footer of every screen but the [phone table](#the-phone-table),
+which has no footer and holds all of this in Menu. Name's contour panel is the
+model for later panels. Beside the wordmark the footer holds the links
+"Report a problem" and "Suggest a change" and the build version (`src/client/ReportLink.tsx`); see
 [Overview, Problem reports and suggestions](./overview.md#problem-reports-and-suggestions).
 
 ### Cards
@@ -1782,7 +1782,7 @@ Base under them is dragged and pinched:
 | --- | --- |
 | No `welcome` yet | Name |
 | `game` set (a `game.update` arrived), `view.result` null | Table: the picture table, or the plain table at `?plain=1`, and, for a seated player, Leave game |
-| `game` set, `view.result` set | Table, with the Result dialog over it; once that is closed, Show result and Back to lobby in Leave game's place |
+| `game` set, `view.result` set | Table, with the Result dialog over it; once that is closed, Show result and Back to lobby in Leave game's place, on the phone table in Menu |
 | `lobby` holds a game whose `humans` has the player's name | Waiting: seats in seat order (creator, non-human, joined humans, free), and Leave (`game.leave`) |
 | Otherwise | Lobby |
 
@@ -1824,7 +1824,8 @@ Lobby), which ends the exploring too: `lobby.state` takes the table away.
 
 Both tables show a seated player a "Leave game" button
 (`src/client/table/Leave.tsx`); the watching creator of an all-bot game has
-none. On the picture table in a window 48rem wide or more it sits at the
+none. On the [phone table](#the-phone-table) it is in Menu, with Help. On the
+picture table in a window 48rem wide or more it sits at the
 right of the footer band, where it covers no table region
 (`e2e/table-layout.spec.ts`); on the plain table and in a narrower window it
 sits beside Help. From 64rem wide the picture table has your counters under
@@ -1939,7 +1940,7 @@ Nothing is left out. The rail scrolls inside itself only when even that does
 not fit, as when five opponents each carry a decision button in a window
 720 px high.
 
-Under 1,024 px wide, and not a phone upright, the table keeps the stacked
+Under 1,024 px wide, and not on a phone, the table keeps the stacked
 arrangement: the opponents in
 a row on top, Supply and Base (one scrolling column) beside the Influences of
 the game and the log, the decision bar, then your hand with your counters at
@@ -1948,10 +1949,13 @@ its right. The lobby, waiting, result and plain-table screens keep a width of
 
 #### The phone table
 
-In a window of the class `compact` the table shows one pane at a time
+In a window of the class `compact` or `short` the table shows one pane at a time
 ([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)).
 From top to bottom: the players strip, the pane in view, the decision bar, your
-hand and the tab bar. The page never scrolls; a pane scrolls inside.
+hand and the tab bar. In `short`, a phone on its side, the pane lies left of the
+bar and the hand, under the strip; row M11 of the
+[mobile plan](../working/mobile/plan.md) refines that arrangement. The page
+never scrolls; a pane scrolls inside.
 
 | Tab | Its pane |
 | --- | --- |
@@ -1959,6 +1963,7 @@ hand and the tab bar. The page never scrolls; a pane scrolls inside.
 | Supply | Supply, the Deck and the Discard pile |
 | Players | One panel per player, you first: the counters, the buttons of a decision and, for an opponent, the control that shows their Base |
 | Log | The Influences of the game, when there are any, and the log |
+| Menu | Leave game and Help or, after the game, Show result, Back to lobby and Help; the two report links, the version and the wordmark |
 
 - The table carries the class as `data-viewport` and the pane as `data-pane`;
   `PictureTable.module.css` hides the other panes. The elements, their order,
@@ -1999,16 +2004,15 @@ hand and the tab bar. The page never scrolls; a pane scrolls inside.
 - An open Discard pile stays open when a decision moves the pane. The log
   follows its newest line while it is out of view, and keeps the place of a
   reader who has scrolled up.
-- Help and Leave game lie at the right end of the strip's row, which leaves the
-  strip room for one whole chip on a narrow phone. After the game Show result
-  and Back to lobby are wider, and the strip goes below them. The footer band
-  is not drawn, so the report links, the version and the wordmark are not on
-  the phone table; row M9 of the [mobile plan](../working/mobile/plan.md) puts
-  them, with Help and Leave game, into a fifth tab, Menu.
+- Menu (`src/client/table/Menu.tsx`) has what a larger window shows beside the
+  table and in the footer band, which is not drawn here. Its buttons and links
+  are at least 44 px high. The dialogs that Help and Leave game open are drawn
+  by `Table`, outside the panes: one that is open stays when a decision moves
+  the pane. The plain table keeps its buttons and its footer on a phone.
 
 `e2e/mobile-table.spec.ts` holds this at the four phone viewports with two,
-four and six seats, and `e2e/mobile-build.spec.ts` the decision bar, a hand of
-12 and a Build by taps.
+four and six seats, and Menu also at 844x390; `e2e/mobile-build.spec.ts` holds
+the decision bar, a hand of 12 and a Build by taps.
 
 `e2e/table-layout.spec.ts` holds the three columns at 1280x720 and 1024x768
 and the stacked arrangement at 1000x720; the fit at 1280x720 and 1024x720 with
@@ -2034,7 +2038,7 @@ bar's buttons lie inside the window and no two regions overlap
 **Tab order.** The document order is the tab order: the decision bar, your
 hand and counters, the Base, Supply, the opponents, the log. On the phone table
 the strip follows the hand, your counters come first in the Players pane, and
-the tab bar is last. The grid places
+Menu and the tab bar are last. The grid places
 the regions, so the order does not change what is seen: your counters follow
 your hand in the order and are drawn in the right column. Every option can be
 reached: an option that no card, Station or Module carries (its card is in no
@@ -2203,8 +2207,7 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   and holds the limits of the classes. The table and the zoom view read it.
 - Designed for a desktop window of 1280 x 720 or larger and usable down to
   1024 wide. The picture table uses the whole width of a wider window. A phone
-  held upright has [a table of its own](#the-phone-table); on its side it still
-  has the stacked one, which does not fit.
+  has [a table of its own](#the-phone-table).
 - A plain table at `?plain=1` draws the same view as text, with one button
   per option and no images. It stays as a
   debugging aid; it needs no change when the engine gains a decision kind.
@@ -2226,7 +2229,7 @@ weight is on the engine, where a test runs in milliseconds with no browser.
 | Server | Vitest | Lobby, start, decide, errors, disconnect, takeover and resume through the in-memory `Connection`; one test over a real socket on `127.0.0.1` |
 | Bots | Vitest | Built-in maker: total, deterministic, beats random. Every maker gets the seat's events: Spybot.py with the defence declined and accepted, Blood Moon, and no other seat gets the cards. Jev adapter: prompt snapshots; six-seat Flip any number and a large hand; every failure row of the table above, with a stub `fetch` and fake timers |
 | Client | Vitest, Testing Library, jsdom | Each decision kind renders its options and sends the right choice, from view fixtures |
-| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One short flow keeps the plain table. The [mobile audit](#mobile-audit) measures the table at seven viewports. Budget: under 180 s |
+| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One short flow keeps the plain table. The [mobile audit](#mobile-audit) measures the table at seven viewports. Budget: under 230 s |
 | Assets | `assets:verify` | Images and manifest agree with `cards.json` |
 
 `src/engine/scenarios/` pins eight complete built-in maker games: three base
@@ -2275,7 +2278,7 @@ desktop are opened with touch, a device scale and a mobile user agent.
 | F6 | The zoom view of a hand card has the whole card and its name in the window, with room for the text |
 | F7 | The zoom view opened from the log has its Close button in the window |
 | F10 | By touch only: after a tap no card of the hand stays raised, and keyboard focus still raises one; the table takes no double-tap zoom and no pull to reload |
-| F11 | By touch only, on the table, the plain table and the lobby: a button is at least 44x44 px, any other control 44 px one way and 24 px the other |
+| F11 | By touch only, on the table with each of its panes, the plain table and the lobby: a button is at least 44x44 px, any other control 44 px one way and 24 px the other |
 | F12 | The table is as tall as the window and no rule in use is `100vh` tall; by touch only, the table and the footer, or the tab bar of a phone, lie inside the safe area |
 
 - `e2e/mobile/table.ts` answers the socket with a scripted view, so a table
@@ -2300,7 +2303,9 @@ desktop are opened with touch, a device scale and a mobile user agent.
   table and steals a Module.
 - `e2e/mobile-table.spec.ts` holds [the phone table](#the-phone-table): at the
   four `compact` viewports with two, four and six seats each tab shows its pane,
-  every region lies whole in the window and no two overlap; the Base pane is at
+  every region lies whole in the window and no two overlap; Menu, also at
+  844x390, has its controls whole and apart, and its buttons work during and
+  after the game; the Base pane is at
   least 300x200 px and draws a Station with four Modules at a scale of 0.3 or
   more. At 390x844 it follows a Draft and a Build with Supply out of view.
 - `e2e/mobile-build.spec.ts` asks each kind of decision at the same four
@@ -2317,8 +2322,10 @@ On 2026-12-20 the browser step took 64 s before the audit and 118 s with it,
 130 s, 228 tests, and with the touches on a card as long, 238 tests. With the
 cards of a Base and the pinch it takes about 146 s, 269 tests, and with the
 phone table about 154 s, 294 tests. With the Build by taps it takes about
-179 s, 317 tests: the budget of 180 s has no room left for the mobile rows that
-follow.
+179 s, 317 tests, and with Menu 184 s, 319 tests. Most tests spend their time on
+loading a page, so a spec that measures several states of one table loads it once
+and sends the next state over the socket. The budget was 180 s; it is 230 s since
+Menu, the measured time and a quarter.
 
 ### The check commands
 

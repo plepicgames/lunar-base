@@ -67,6 +67,7 @@ describe("the panes of the phone table", () => {
       "Supply",
       "Players",
       "Log",
+      "Menu",
     ]);
     expect([inView(), pane()]).toEqual(["Base", "base"]);
   });
@@ -161,9 +162,9 @@ describe("the panes of the phone table", () => {
     });
     for (const [key, expected] of [
       ["ArrowRight", "Supply"],
-      ["End", "Log"],
+      ["End", "Menu"],
       ["ArrowRight", "Base"],
-      ["ArrowLeft", "Log"],
+      ["ArrowLeft", "Menu"],
       ["Home", "Base"],
     ]) {
       fireEvent.keyDown(document.activeElement ?? document.body, { key });
@@ -186,5 +187,6 @@ describe("the panes of the phone table", () => {
     expect(regions("Supply")).toEqual(["Supply"]);
     expect(regions("Players")).toEqual(["Opponents"]);
     expect(regions("Log")).toEqual(["Log"]);
+    expect(regions("Menu")).toEqual(["Menu"]);
   });
 });

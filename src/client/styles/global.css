@@ -132,11 +132,11 @@ html:has([data-layout="picture"]) {
 }
 
 /* The phone table ends in its own tab bar and has no room for the footer. */
-.shell.table:has([data-viewport="compact"]) .main {
+.shell.table:has([data-pane]) .main {
   padding: 0;
 }
 
-.shell.table:has([data-viewport="compact"]) .footer {
+.shell.table:has([data-pane]) .footer {
   display: none;
 }
 

@@ -1,0 +1,33 @@
+.actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--spacing-2);
+}
+
+.actions button {
+  min-height: 3rem;
+  padding: 0 var(--spacing-3);
+  border: 1px solid var(--action);
+  border-radius: var(--radius-sm);
+  background: var(--space-900);
+  color: var(--paper);
+}
+
+/* What the footer band holds in a larger window, at the foot of the pane. */
+.publisher {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-1);
+  margin-top: auto;
+  padding-top: var(--spacing-2);
+}
+
+.publisher a {
+  min-height: var(--tap-min);
+}
+
+.publisher img {
+  display: block;
+  height: auto;
+}

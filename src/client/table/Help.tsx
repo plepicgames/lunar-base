@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { assetUrl } from "../base.ts";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import styles from "./Help.module.css";
@@ -95,8 +96,14 @@ function HelpDialog({ onClose }: { readonly onClose: () => void }) {
   );
 }
 
-export function Help() {
-  const [open, setOpen] = useState(false);
+interface Help {
+  readonly open: () => void;
+  /** The dialog while it is open. `?` opens it too. */
+  readonly dialog: ReactNode;
+}
+
+export function useHelp(): Help {
+  const [shown, setShown] = useState(false);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target;
@@ -107,31 +114,23 @@ export function Help() {
       )
         return;
       event.preventDefault();
-      setOpen(true);
+      setShown(true);
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
     };
   }, []);
-  return (
-    <>
-      <button
-        type="button"
-        className={styles.helpButton}
-        onClick={() => {
-          setOpen(true);
+  return {
+    open: () => {
+      setShown(true);
+    },
+    dialog: shown && (
+      <HelpDialog
+        onClose={() => {
+          setShown(false);
         }}
-      >
-        Help
-      </button>
-      {open && (
-        <HelpDialog
-          onClose={() => {
-            setOpen(false);
-          }}
-        />
-      )}
-    </>
-  );
+      />
+    ),
+  };
 }

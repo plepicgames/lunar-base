@@ -14,6 +14,7 @@ const NAMES: Readonly<Record<Pane, string>> = {
   supply: "Supply",
   players: "Players",
   log: "Log",
+  menu: "Menu",
 };
 
 /**

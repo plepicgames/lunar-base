@@ -6,6 +6,7 @@ import { expect, test } from "./fixtures.ts";
 import { DEVICES } from "./mobile/devices.ts";
 import {
   TAP_MIN_PX,
+  type Box,
   boxOf,
   outsideWindow,
   overlaps,
@@ -16,14 +17,15 @@ import {
   visibleRegions,
 } from "./mobile/table.ts";
 
-// Rows M6 and M7 of docs/working/mobile/plan.md: one pane at a time, the tab bar, the players
-// strip and the Players pane.
+// Rows M6, M7 and M9 of docs/working/mobile/plan.md: one pane at a time, the tab bar, the players
+// strip, the Players pane and Menu.
 
 const PANES = {
   Base: ["Base"],
   Supply: ["Supply"],
   Players: ["Opponents"],
   Log: ["Log"],
+  Menu: ["Menu"],
 } as const;
 const ALWAYS = ["Progress", "Your decision", "Your hand"];
 
@@ -89,35 +91,34 @@ for (const device of DEVICES.filter((each) => each.class === "compact")) {
   test.describe(device.name, () => {
     test.use(device.options);
 
-    for (const seats of [2, 4, 6]) {
-      test(`${String(seats)} seats: each tab shows its pane, whole and apart from the rest`, async ({
-        page,
-      }) => {
-        await showTable(page, fullTable(seats));
+    test("2, 4 and 6 seats: each tab shows its pane, whole and apart from the rest", async ({
+      page,
+    }) => {
+      // One page for the three tables: a load costs more than what is measured.
+      const { socket } = await showTable(page, fullTable(2));
+      for (const [i, seats] of [2, 4, 6].entries()) {
+        if (i > 0) update(socket, i + 1, fullTable(seats));
+        await expect(strip(page).getByRole("button")).toHaveCount(seats);
         for (const [name, regions] of Object.entries(PANES)) {
+          const at = `${String(seats)} seats, ${name}`;
           await showPane(page, name);
-          const found: Record<string, { cut?: boolean }> = await visibleRegions(page);
-          expect(Object.keys(found).sort(), name).toEqual([...regions, ...ALWAYS].sort());
+          const found = await visibleRegions(page);
+          expect(Object.keys(found).sort(), at).toEqual([...regions, ...ALWAYS].sort());
           expect(
             Object.keys(found).filter((region) => found[region].cut),
-            `${name}: cut`,
+            `${at}: cut`,
           ).toEqual([]);
-          const boxes = {
-            ...(await visibleRegions(page)),
-            tabs: await boxOf(page.getByRole("tablist")),
-            help: await boxOf(page.getByRole("button", { name: "Help" })),
-            leave: await boxOf(page.getByRole("button", { name: "Leave game" })),
-          };
-          expect(overlaps(boxes), name).toEqual([]);
-          expect(outsideWindow(page, boxes), name).toEqual([]);
+          const boxes = { ...found, tabs: await boxOf(page.getByRole("tablist")) };
+          expect(overlaps(boxes), at).toEqual([]);
+          expect(outsideWindow(page, boxes), at).toEqual([]);
         }
         const content = await page.evaluate(() => ({
           width: document.documentElement.scrollWidth,
           height: document.documentElement.scrollHeight,
         }));
         expect(content, "the page does not scroll").toEqual(device.options.viewport);
-      });
-    }
+      }
+    });
 
     test("six seats: the strip is one low row that shows each player whole", async ({ page }) => {
       await showTable(page, sixWithLongNames());
@@ -126,6 +127,12 @@ for (const device of DEVICES.filter((each) => each.class === "compact")) {
       const chips = strip(page).getByRole("button");
       await expect(chips).toHaveCount(6);
       await expect(chips.first()).toHaveText("You20/2010/105/512");
+      expect(row.right - row.left, "as wide as the pane").toBe(
+        device.options.viewport.width - 2 * 12,
+      );
+      await expect(chips.nth(1), "two whole chips at the widest numbers").toBeInViewport({
+        ratio: 1,
+      });
       for (const chip of await chips.all()) {
         await chip.scrollIntoViewIfNeeded();
         await expectLargeEnoughToPress(chip);
@@ -170,6 +177,76 @@ for (const device of DEVICES.filter((each) => each.class === "compact")) {
         expect(box.bottom).toBeLessThanOrEqual(height - 34);
       }
       await expect(page.getByRole("contentinfo")).toBeHidden();
+    });
+  });
+}
+
+for (const device of DEVICES.filter((each) => ["compact", "short"].includes(each.class))) {
+  test.describe(`Menu at ${device.name}`, () => {
+    test.use(device.options);
+
+    const menu = (page: Page) => page.getByRole("region", { name: "Menu" });
+
+    /** Menu and its controls lie in the window, and nothing lies over them. */
+    async function expectMenuWhole(page: Page, names: readonly string[]): Promise<void> {
+      const regions = await visibleRegions(page);
+      const tabs = await boxOf(page.getByRole("tablist"));
+      expect(Object.keys(regions).sort()).toEqual(["Menu", ...ALWAYS].sort());
+      expect(overlaps({ ...regions, tabs })).toEqual([]);
+      expect(outsideWindow(page, { ...regions, tabs })).toEqual([]);
+      const controls = menu(page).locator("button, a");
+      await expect(controls).toHaveText([...names, "Report a problem", "Suggest a change"]);
+      const boxes: Record<string, Box> = {};
+      for (const control of await controls.all()) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+        await expectLargeEnoughToPress(control);
+        boxes[await control.innerText()] = await boxOf(control);
+      }
+      for (const last of [
+        menu(page).getByText("Version dev"),
+        menu(page).getByRole("img", { name: "Plepic Games" }),
+      ]) {
+        await expect(last).toBeInViewport({ ratio: 1 });
+        boxes[String(last)] = await boxOf(last);
+      }
+      expect(overlaps(boxes)).toEqual([]);
+    }
+
+    test("it holds Help, Leave game and the footer, and both dialogs work", async ({ page }) => {
+      const { sent } = await showTable(page, sixWithLongNames());
+      await expect(page.getByRole("button", { name: /^(Help|Leave game)$/ })).toHaveCount(0);
+      await expect(page.getByRole("contentinfo")).toBeHidden();
+      await showPane(page, "Menu");
+      await expectMenuWhole(page, ["Leave game", "Help"]);
+
+      await menu(page).getByRole("button", { name: "Help" }).tap();
+      const help = page.getByRole("dialog", { name: "Rulebook help" });
+      await help.getByRole("button", { name: "Close" }).tap();
+      await expect(help).toHaveCount(0);
+
+      const left = () => sent.filter(({ type }) => type === "game.leave").length;
+      await menu(page).getByRole("button", { name: "Leave game" }).tap();
+      const leave = page.getByRole("dialog", { name: "Leave game?" });
+      await leave.getByRole("button", { name: "Stay" }).tap();
+      await expect(leave).toHaveCount(0);
+      expect(left()).toBe(0);
+      await menu(page).getByRole("button", { name: "Leave game" }).tap();
+      await leave.getByRole("button", { name: "Leave game" }).tap();
+      await expect(menu(page).getByRole("button", { name: "Leave game" })).toBeDisabled();
+      expect(left()).toBe(1);
+    });
+
+    test("after the game it holds Show result and Back to lobby", async ({ page }) => {
+      const result = { reason: "victory", winners: [1], scores: [0, 1, 0, 0, 0, 0] } as const;
+      const { sent, socket } = await showTable(page, sixWithLongNames());
+      update(socket, 2, sixWithLongNames({ result, pending: null } as Partial<GameView>));
+      await page.getByRole("button", { name: "Explore the table" }).tap();
+      await showPane(page, "Menu");
+      await expect(page.getByRole("region", { name: "Decision", exact: true })).toBeVisible();
+      await menu(page).getByRole("button", { name: "Show result" }).tap();
+      await page.getByRole("button", { name: "Explore the table" }).tap();
+      await menu(page).getByRole("button", { name: "Back to lobby" }).tap();
+      await expect.poll(() => sent.at(-1)?.type).toBe("game.leave");
     });
   });
 }
@@ -401,22 +478,6 @@ test.describe("the Players pane at 360x640 with six seats", () => {
         Number.parseFloat((await page.evaluate(() => document.body.dataset.flown)) ?? "NaN"),
       )
       .toBeLessThan(chip.bottom);
-  });
-
-  test("after the game the strip and the two buttons do not cover each other", async ({ page }) => {
-    const result = { reason: "victory", winners: [1], scores: [0, 1, 0, 0, 0, 0] } as const;
-    const { socket } = await showTable(page, sixWithLongNames());
-    update(socket, 2, sixWithLongNames({ result, pending: null } as Partial<GameView>));
-    await page.getByRole("button", { name: "Explore the table" }).tap();
-    const boxes = {
-      ...(await visibleRegions(page)),
-      result: await boxOf(page.getByRole("button", { name: "Show result" })),
-      back: await boxOf(page.getByRole("button", { name: "Back to lobby" })),
-      help: await boxOf(page.getByRole("button", { name: "Help" })),
-    };
-    expect(Object.keys(boxes)).toContain("Progress");
-    expect(overlaps(boxes)).toEqual([]);
-    expect(outsideWindow(page, boxes)).toEqual([]);
   });
 });
 

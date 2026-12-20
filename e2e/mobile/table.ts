@@ -108,8 +108,9 @@ export async function showTable(page: Page, state: GameView, query = ""): Promis
   const events = logWithCardLinks(state.players.length);
   const update = { type: "game.update", game: "g1", seq: 1, view: state, events };
   const connection = await enter(page, query, [update]);
-  // Attached and not visible: on a phone some of the table has no room to be seen.
-  await expect(page.getByRole("button", { name: "Leave game", exact: true })).toBeAttached();
+  // Attached and not visible: on a phone it is in Menu, which is out of view.
+  const leave = { name: "Leave game", exact: true, includeHidden: true };
+  await expect(page.getByRole("button", leave)).toBeAttached();
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
   return connection;
 }
@@ -133,6 +134,7 @@ export async function visibleRegions(page: Page): Promise<Record<string, Visible
       "Supply",
       "Base",
       "Log",
+      "Menu",
       "Your decision",
       "Your hand",
       "Ann (you)",

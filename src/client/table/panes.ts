@@ -8,7 +8,7 @@ import { optionCard, strandedOptions, yourDecision } from "./card-options.ts";
 import { MAIN_ACTION, boxCards, type Asked } from "./Decisions.tsx";
 
 /** In the order of the tabs. */
-export const PANES = ["base", "supply", "players", "log"] as const;
+export const PANES = ["base", "supply", "players", "log", "menu"] as const;
 export type Pane = (typeof PANES)[number];
 
 function panesOf(view: GameView, kind: string, option: Asked["options"][number]): readonly Pane[] {
