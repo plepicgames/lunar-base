@@ -98,9 +98,9 @@ for (const device of DEVICES) {
     test.use(device.options);
     const touch = device.options.hasTouch;
 
-    // Five findings that only measure share one table: a load costs more than they do.
+    // The findings that only measure share one table: a load costs more than they do.
     // Every one is checked and reported.
-    test("F1, F3, F4, F10, F12: what a table with four seats shows, and F1 with six", async ({
+    test("F1 to F4, F10 to F12: what a table with four seats shows, and F1 with six", async ({
       page,
     }) => {
       const { socket } = await showTable(page, tableView(4));
@@ -113,12 +113,14 @@ for (const device of DEVICES) {
         expect.soft(faultsOf(found)).toEqual(NO_FAULTS);
       });
 
-      await test.step("F3: the decision bar shows what is asked and a button", async () => {
+      await test.step("F3: the decision bar shows what is asked and all three buttons", async () => {
         const bar = page.getByRole("region", { name: "Your decision" });
         const whole = { ratio: 1, timeout: 500 };
         await expect.soft(bar.getByRole("button")).toHaveCount(3);
         await expect.soft(bar.getByText("You decide:")).toBeInViewport(whole);
-        await expect.soft(bar.getByRole("button").first()).toBeInViewport(whole);
+        for (const button of await bar.getByRole("button").all()) {
+          await expect.soft(button).toBeInViewport(whole);
+        }
       });
 
       await test.step("F4: the hand is in the window, its cards apart and nothing over it", async () => {
@@ -153,42 +155,107 @@ for (const device of DEVICES) {
         const wide = await page.evaluate(() => document.documentElement.scrollWidth);
         expect.soft(wide).toBeLessThanOrEqual(device.options.viewport.width);
         expect.soft(faultsOf(await visibleRegions(page))).toEqual(NO_FAULTS);
+        const station = page.getByTestId("base-card").getByRole("img", { name: "Terran Outpost" });
+        await expect.soft(station.first()).toBeInViewport({ ratio: 0.99, timeout: 500 });
+      });
+
+      await test.step("F11: nothing scrolls sideways, and a finger can press each control", async () => {
+        update(socket, 3, tableView(4));
+        await expect(page.locator('section[data-seat="5"]')).toHaveCount(0);
+        const small = touch ? await controlsTooSmallToPress(page) : [];
+        for (const tab of await page.getByRole("tab").all()) {
+          await tab.tap();
+          small.push(...(await controlsTooSmallToPress(page)));
+        }
+        expect.soft(small).toEqual([]);
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect.soft(wide).toBeLessThanOrEqual(device.options.viewport.width);
+      });
+
+      await test.step("F2: each place of a Module is large enough to press, and one can be reached", async () => {
+        const { hand, pending } = buildView();
+        update(socket, 4, tableView(4, { hand, pending }));
+        // Sent to the button: whether the hand can be pressed is F4's matter.
+        await page.getByRole("button", { name: "Build Depot" }).dispatchEvent("click");
+        const places = page.getByRole("button", { name: /^Place Depot at / });
+        await expect(places).toHaveCount(8);
+        const sides = await places.evaluateAll((cells) =>
+          cells.map((cell) => {
+            const { width, height } = cell.getBoundingClientRect();
+            return Math.min(width, height);
+          }),
+        );
+        const look = await boxOf(page.getByRole("button", { name: /^Look at the other side/ }));
+        for (const place of await places.all()) {
+          expect.soft(overlaps({ place: await boxOf(place), look })).toEqual([]);
+        }
+        expect.soft(Math.min(...sides)).toBeGreaterThanOrEqual(touch ? TAP_MIN_PX : 24);
+        expect.soft(await firstReachablePoint(places)).not.toBeNull();
+      });
+
+      if (!touch) return;
+      await test.step("F12: the notch and the home bar cover nothing of the table", async () => {
+        await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+          "content",
+          /viewport-fit=cover/,
+        );
+        await setSafeArea(page, { left: 21, top: 47, right: 13, bottom: 34 });
+        const { width, height } = device.options.viewport;
+        const main = await boxOf(page.getByRole("main"));
+        expect.soft(main.left).toBeGreaterThanOrEqual(21);
+        expect.soft(main.top).toBeGreaterThanOrEqual(47);
+        expect.soft(main.right).toBeLessThanOrEqual(width - 13);
+        const phone = device.class === "compact" || device.class === "short";
+        const last = page.getByRole(phone ? "tablist" : "contentinfo");
+        expect.soft((await boxOf(last)).bottom).toBeLessThanOrEqual(height - 34);
       });
     });
 
-    test("F2: each place of a Module is large enough to press, and one can be reached", async ({
+    test("F5, F6, F10: the zoom view of a hand card opens, shows all of it and leaves no card raised", async ({
       page,
     }) => {
-      const { hand, pending } = buildView();
-      await showTable(page, tableView(4, { hand, pending }));
-      // Sent to the button: whether the hand can be pressed is F4's matter.
-      await page.getByRole("button", { name: "Build Depot" }).dispatchEvent("click");
-      const places = page.getByRole("button", { name: /^Place Depot at / });
-      await expect(places).toHaveCount(8);
-      const sides = await places.evaluateAll((cells) =>
-        cells.map((cell) => {
-          const { width, height } = cell.getBoundingClientRect();
-          return Math.min(width, height);
-        }),
-      );
-      const reached = await firstReachablePoint(places);
-      const look = await boxOf(page.getByRole("button", { name: /^Look at the other side/ }));
-      for (const place of await places.all()) {
-        expect(overlaps({ place: await boxOf(place), look })).toEqual([]);
-      }
-      expect(Math.min(...sides)).toBeGreaterThanOrEqual(touch ? TAP_MIN_PX : 24);
-      expect(reached).not.toBeNull();
-    });
-
-    test("F6: the zoom view shows the whole card, its name and its text", async ({ page }) => {
       const point = await reachableHandCardPoint(page);
-      if (touch) await touchAndHold(page, point);
-      else await page.mouse.move(point.x, point.y);
-      await expect(zoomView(page)).toBeAttached();
-      const image = await boxOf(zoomView(page).locator("img"));
-      const name = await boxOf(zoomView(page).getByRole("heading"));
-      expect(outsideWindow(page, { image, name })).toEqual([]);
-      expect(name.right - name.left, "room for the text").toBeGreaterThan(150);
+      const expectTheWholeCard = async () => {
+        const image = await boxOf(zoomView(page).locator("img"));
+        const name = await boxOf(zoomView(page).getByRole("heading"));
+        expect(outsideWindow(page, { image, name })).toEqual([]);
+        expect(name.right - name.left, "room for the text").toBeGreaterThan(150);
+      };
+      if (!touch) {
+        await page.mouse.move(point.x, point.y);
+        await expect(zoomView(page)).toBeAttached();
+        return await expectTheWholeCard();
+      }
+      await page.addStyleTag({ content: "* { transition: none !important }" });
+      const tops = () =>
+        page
+          .getByRole("region", { name: "Your hand" })
+          .getByRole("listitem")
+          .evaluateAll((slots) => slots.map((slot) => slot.getBoundingClientRect().top));
+      const rest = await tops();
+      const close = async () => {
+        await zoomView(page).getByRole("button", { name: "Close" }).tap();
+        await expect(zoomView(page)).toHaveCount(0);
+      };
+
+      await page.touchscreen.tap(point.x, point.y);
+      await expect(zoomView(page), "F5: a tap opens it").toBeVisible({ timeout: 1000 });
+      await expectTheWholeCard();
+      expect(await tops(), "F10: no card stays raised").toEqual(rest);
+      await close();
+      expect(await tops(), "F10: nor when its view has closed").toEqual(rest);
+
+      const lift = await touchAndHold(page, point);
+      await expect(zoomView(page), "F5: a held touch opens it").toBeAttached();
+      await expectTheWholeCard();
+      await lift();
+      await waitForTwoFrames(page);
+      await expect(zoomView(page), "F5: it stays when the finger lifts").toHaveCount(1);
+      await close();
+
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      expect(Math.min(...(await tops())), "F10: the keyboard raises it").toBeLessThan(rest[0]);
     });
 
     const press = async (page: Page, target: Locator) => {
@@ -301,7 +368,10 @@ for (const device of DEVICES) {
       await press(page, page.getByRole("button", { name: "Place Depot at 1,0" }));
       const preview = page.getByRole("button", { name: "Turn Depot" });
       await expect(preview).toHaveAttribute("data-turns", "0");
-      await press(page, preview);
+      // Not its middle: that is the border of two places, one of which lies over it.
+      const { left, top } = await boxOf(preview);
+      if (touch) await page.touchscreen.tap(left + 20, top + 20);
+      else await page.mouse.click(left + 20, top + 20);
       await expect(preview).toHaveAttribute("data-turns", "2");
       expect(faultsOf(await visibleRegions(page)), "the turn of a Build").toEqual(NO_FAULTS);
       const confirm = bar.getByRole("button", { name: /^Confirm: / });
@@ -311,7 +381,6 @@ for (const device of DEVICES) {
     });
 
     for (const [id, show] of [
-      ["F11", (page: Page) => showTable(page, tableView(4))],
       ["F11 plain table", (page: Page) => showTable(page, tableView(4), "?plain=1")],
       ["F11 lobby", showLobby],
     ] as const) {
@@ -321,69 +390,8 @@ for (const device of DEVICES) {
         await show(page);
         const wide = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(wide).toBeLessThanOrEqual(device.options.viewport.width);
-        if (!touch) return;
-        const small = await controlsTooSmallToPress(page);
-        for (const tab of await page.getByRole("tab").all()) {
-          await tab.tap();
-          small.push(...(await controlsTooSmallToPress(page)));
-        }
-        expect(small).toEqual([]);
+        if (touch) expect(await controlsTooSmallToPress(page)).toEqual([]);
       });
     }
-
-    if (!touch) return;
-
-    test("F12: the notch and the home bar cover nothing of the table", async ({ page }) => {
-      await showTable(page, tableView(4));
-      await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
-        "content",
-        /viewport-fit=cover/,
-      );
-      await setSafeArea(page, { left: 21, top: 47, right: 13, bottom: 34 });
-      const { width, height } = device.options.viewport;
-      const main = await boxOf(page.getByRole("main"));
-      expect(main.left).toBeGreaterThanOrEqual(21);
-      expect(main.top).toBeGreaterThanOrEqual(47);
-      expect(main.right).toBeLessThanOrEqual(width - 13);
-      const phone = device.class === "compact" || device.class === "short";
-      const last = page.getByRole(phone ? "tablist" : "contentinfo");
-      expect((await boxOf(last)).bottom).toBeLessThanOrEqual(height - 34);
-    });
-
-    test("F10: a card of the hand does not stay raised after a tap", async ({ page }) => {
-      const point = await reachableHandCardPoint(page);
-      await page.addStyleTag({ content: "* { transition: none !important }" });
-      const tops = () =>
-        page
-          .getByRole("region", { name: "Your hand" })
-          .getByRole("listitem")
-          .evaluateAll((slots) => slots.map((slot) => slot.getBoundingClientRect().top));
-      const rest = await tops();
-      await page.touchscreen.tap(point.x, point.y);
-      await waitForTwoFrames(page);
-      expect(await tops()).toEqual(rest);
-      await zoomView(page).getByRole("button", { name: "Close" }).tap();
-      await expect(zoomView(page)).toHaveCount(0);
-      expect(await tops(), "nor when its view has closed").toEqual(rest);
-      await page.keyboard.press("Shift+Tab");
-      await page.keyboard.press("Tab");
-      expect(Math.min(...(await tops())), "the keyboard raises it").toBeLessThan(rest[0]);
-    });
-
-    test("F5: a tap on a card opens its zoom view, and that of a held card stays", async ({
-      page,
-    }) => {
-      const point = await reachableHandCardPoint(page);
-      await page.touchscreen.tap(point.x, point.y);
-      await expect(zoomView(page)).toBeVisible({ timeout: 1000 });
-      await zoomView(page).getByRole("button", { name: "Close" }).tap();
-      await expect(zoomView(page)).toHaveCount(0);
-
-      const lift = await touchAndHold(page, point);
-      await expect(zoomView(page)).toBeAttached();
-      await lift();
-      await waitForTwoFrames(page);
-      await expect(zoomView(page), "when the finger lifts").toHaveCount(1);
-    });
   });
 }

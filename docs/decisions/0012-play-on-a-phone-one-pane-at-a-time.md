@@ -37,16 +37,21 @@ For a phone on its side:
 | Class | Window | Table |
 | --- | --- | --- |
 | `wide` | At least 1,024 px wide | Three columns, unchanged |
-| `medium` | 640 to 1,023 px wide and more than 500 px high | The stacked table |
+| `medium` | 640 to 1,023 px wide and at least 900 px high | The stacked table |
 | `compact` | Under 640 px wide and more than 500 px high | The phone table |
-| `short` | Under 1,024 px wide and 500 px high or less | The phone table on its side |
+| `short` | Under 1,024 px wide and 500 px high or less, or 640 to 1,023 px wide and under 900 px high | The phone table on its side |
+
+`medium` began at 501 px of height until row M14 of the plan. Under 900 px the
+stacked table had no height left for the Base with six seats, and nothing on
+screen said that it lay below.
 
 On the phone table the progress of every player, the decision, the hand and a
 tab bar are always on screen. Base, Supply, Players and Log take turns in the
 space that is left. A decision brings the pane it points at into view, and a
 press on a tab wins over that until the next decision. Help, Leave game, the
 report links, the version and the wordmark are in a fifth tab, Menu, and the
-footer band is not drawn. `short` has the same parts in two columns.
+footer band is not drawn. `short` has the same parts in two columns, and over
+500 px of height the pane above the decision and the hand.
 
 **A touch opens, a button sends.** A tap on any card opens its zoom view, and
 the view stays until the player closes it. When the card answers a decision,
@@ -70,7 +75,7 @@ phone on its side on 2026-12-20.
 - The table's styles key on the class, which the client names in one place.
 - The elements, their order, roles and names stay the same at every class, so
   the keyboard and the desktop tests are not affected.
-- The four classes are tested at seven viewports; see
+- The four classes are tested at ten viewports; see
   [Tests](../current/architecture.md#tests).
 - The work is a stack of pull requests, merged from the bottom in one sitting,
   because each merge that changes the client ends the games in progress.

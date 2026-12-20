@@ -3,12 +3,14 @@ import { createElement } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
+import { matchMediaWhere } from "../testing/phone.ts";
 import { player, view } from "../testing/view-fixture.ts";
 import { Table } from "./Table.tsx";
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 type Pending = NonNullable<GameView["pending"]>;
@@ -71,6 +73,22 @@ describe("D2 Main Action box", () => {
       within(reactor).getByRole("button", { name: "Fusion Reactor: Build, Draw, Discard" }),
     );
     expect(onDecide).toHaveBeenCalledWith("d2", "m-fr:0");
+  });
+
+  test("on a phone on its side a card is named once and its buttons keep their names", () => {
+    vi.stubGlobal("matchMedia", matchMediaWhere("(max-height: 500px)"));
+    const onDecide = mount(withPending(mainAction));
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    const station = within(bar).getByRole("group", { name: "Terran Outpost" });
+    const buttons = within(station).getAllByRole("button");
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "Draft",
+      "Build",
+      "Resell x2, Draw",
+    ]);
+    expect(station.textContent).toContain("Terran Outpost:");
+    fireEvent.click(within(bar).getByRole("button", { name: "Terran Outpost: Build" }));
+    expect(onDecide).toHaveBeenCalledExactlyOnceWith("d2", "station-0:1");
   });
 
   test("highlights exactly the cards of your Base that have a box", () => {

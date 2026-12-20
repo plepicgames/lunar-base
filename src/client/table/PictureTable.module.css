@@ -405,43 +405,41 @@
 /* A tablet held upright, and any window as tall under 1024 px wide: Supply has
    the full width and so one row, and the Base takes the height that is left
    beside the log. */
-@media (min-height: 801px) {
-  .table[data-viewport="medium"] {
-    --base-min-height: 0;
+.table[data-viewport="medium"] {
+  --base-min-height: 0;
 
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "opponents opponents"
-      "supply supply"
-      "base log"
-      "decision decision"
-      "hand hand";
-  }
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "opponents opponents"
+    "supply supply"
+    "base log"
+    "decision decision"
+    "hand hand";
+}
 
-  .table[data-viewport="medium"]:has(> .influences) {
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "opponents opponents"
-      "supply supply"
-      "base influences"
-      "base log"
-      "decision decision"
-      "hand hand";
-  }
+.table[data-viewport="medium"]:has(> .influences) {
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "opponents opponents"
+    "supply supply"
+    "base influences"
+    "base log"
+    "decision decision"
+    "hand hand";
+}
 
-  .table[data-viewport="medium"] .board {
-    display: contents;
-    overflow: visible;
-  }
+.table[data-viewport="medium"] .board {
+  display: contents;
+  overflow: visible;
+}
 
-  .table[data-viewport="medium"] .supply {
-    grid-area: supply;
-  }
+.table[data-viewport="medium"] .supply {
+  grid-area: supply;
+}
 
-  .table[data-viewport="medium"] .base {
-    min-height: 0;
-    grid-area: base;
-  }
+.table[data-viewport="medium"] .base {
+  min-height: 0;
+  grid-area: base;
 }
 
 /* Five and six seats: the opponents stay one row, each drawn denser. */
@@ -553,9 +551,11 @@
   padding: 2px var(--spacing-3) 0;
 }
 
-/* On its side: the tabs as a rail, the pane, then the decision over the hand. */
+/* On its side: the tabs as a rail, the pane, then the decision over the hand. The
+   pane is as wide as the places of a first Build need, unless that leaves the bar
+   under 14.5rem: the name of a card and two of its buttons. */
 .table[data-viewport="short"] {
-  grid-template-columns: 4rem minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-columns: 4rem minmax(min(19rem, 100% - 19.5rem), 1fr) minmax(0, 1.2fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     "strip strip strip"
@@ -586,6 +586,46 @@
     "tabs above decision"
     "tabs pane decision"
     "tabs pane hand";
+}
+
+/* A small tablet on its side or a low desktop window: the pane has the full width,
+   and the decision stands beside the hand, as tall as it at every step. */
+@media (min-height: 501px) {
+  .table[data-viewport="short"] {
+    grid-template-columns: 4rem minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "strip strip strip"
+      "tabs pane pane"
+      "tabs decision hand";
+  }
+
+  .table[data-viewport="short"][data-pane="log"]:has(> .influences) {
+    grid-template-areas:
+      "strip strip strip"
+      "tabs above above"
+      "tabs pane pane"
+      "tabs decision hand";
+  }
+
+  .table[data-viewport="short"] .decision {
+    height: 0;
+    min-height: 100%;
+  }
+}
+
+/* The smallest phones on their side: the three buttons of a Build are one row. */
+@media (max-height: 500px) and (max-width: 700px) {
+  .table[data-viewport="short"] {
+    grid-template-columns: 3.5rem minmax(min(19rem, 100% - 19.5rem), 1fr) minmax(0, 1.2fr);
+  }
+
+  .table[data-viewport="short"] .decision[data-kind="build"] > ul {
+    gap: var(--spacing-1);
+  }
+
+  .table[data-viewport="short"] .decision[data-kind="build"] button {
+    padding-inline: 0.375rem;
+  }
 }
 
 .table[data-pane] .mine {
@@ -676,6 +716,7 @@
 
 .table[data-viewport="short"] .decision {
   max-height: none;
+  padding-inline: var(--spacing-2);
 }
 
 /* A little smaller than elsewhere, so that the boxes of a Station are two rows. */

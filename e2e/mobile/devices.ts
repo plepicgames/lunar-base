@@ -43,6 +43,9 @@ export const DEVICES: readonly Device[] = [
   touch(390, 844, "compact", 3, PHONE),
   touch(412, 915, "compact", 2.625, PHONE),
   touch(844, 390, "short", 3, PHONE),
+  touch(667, 375, "short", 2, PHONE),
+  touch(568, 320, "short", 2, PHONE),
+  touch(960, 600, "short", 2, TABLET),
   touch(768, 1024, "medium", 2, TABLET),
   {
     name: "1280x800",

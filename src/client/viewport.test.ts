@@ -39,18 +39,19 @@ afterEach(() => {
 
 describe("viewportClass", () => {
   test.each([
+    [639, 900, "compact"],
     [639, 501, "compact"],
-    [640, 501, "medium"],
-    [641, 501, "medium"],
-    [1023, 501, "medium"],
-    [1024, 501, "wide"],
-    [1025, 501, "wide"],
     [639, 500, "short"],
+    [640, 900, "medium"],
+    [640, 899, "short"],
     [640, 500, "short"],
+    [1023, 900, "medium"],
+    [1023, 899, "short"],
+    [1023, 501, "short"],
     [1023, 500, "short"],
-    [1023, 499, "short"],
+    [1024, 900, "wide"],
+    [1024, 899, "wide"],
     [1024, 500, "wide"],
-    [1024, 499, "wide"],
   ])("a window of %i x %i is %s", (width, height, expected) => {
     openWindow({ width, height });
     expect(viewportClass()).toBe(expected);

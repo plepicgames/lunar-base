@@ -167,7 +167,14 @@ describe("Hand layout", () => {
 
   test.each([
     ["a tall window under 1024 px wide", ["(min-width: 640px)"], 88],
-    ["a low one", ["(min-width: 640px)", "(max-height: 800px)"], 64],
+    ["a lower one", ["(min-width: 640px)", "(max-height: 899px)"], 88],
+    ["a phone on its side", ["(max-height: 899px)", "(max-height: 500px)"], 64],
+    [
+      "the lowest phone on its side",
+      ["(max-height: 899px)", "(max-height: 500px)", "(max-height: 340px)"],
+      52,
+    ],
+    ["a low window from 1024 px wide", ["(min-width: 1024px)", "(max-height: 800px)"], 64],
     ["a tall window from 1024 px wide", ["(min-width: 640px)", "(min-width: 1024px)"], 110],
   ])("in %s the cards are as wide as the Base can spare", (_, matching, width) => {
     vi.stubGlobal("matchMedia", matchMediaWhere(...matching));

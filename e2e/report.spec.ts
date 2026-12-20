@@ -135,7 +135,7 @@ test("the result screen links to both forms with the game and its last turn", as
 
 // The narrowest table that has a footer: a phone table has Menu.
 test("at 640 px both links fit the footer and cover no control of the table", async ({ page }) => {
-  await page.setViewportSize({ width: 640, height: 844 });
+  await page.setViewportSize({ width: 640, height: 900 });
   await script(page, { pending: buildPending });
   await expect(page.getByRole("region", { name: "Opponents" })).toBeVisible();
   const boxes: { left: number; right: number; top: number; bottom: number }[] = [];

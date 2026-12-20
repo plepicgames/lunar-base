@@ -61,11 +61,13 @@
 .zoom {
   --window-height: 100vh;
   --edge-x: max(var(--spacing-4), var(--safe-left), var(--safe-right));
-  --edge-y: max(var(--spacing-4), var(--safe-top), var(--safe-bottom));
+  --edge-y: max(var(--air-y, var(--spacing-4)), var(--safe-top), var(--safe-bottom));
 
   /* What the margin, the padding and the border leave of the window. */
   --room-x: calc(100vw - 2 * var(--edge-x) - 2 * var(--spacing-4) - 2px);
-  --room-y: calc(var(--window-height) - 2 * var(--edge-y) - 2 * var(--spacing-4) - 2px);
+  --room-y: calc(
+    var(--window-height) - 2 * var(--edge-y) - 2 * var(--air-y, var(--spacing-4)) - 2px
+  );
 
   position: fixed;
   z-index: var(--layer-zoom);
@@ -78,7 +80,7 @@
   align-items: flex-start;
   margin: auto;
   gap: var(--spacing-6);
-  padding: var(--spacing-4);
+  padding: var(--air-y, var(--spacing-4)) var(--spacing-4);
   border: 1px solid color-mix(in srgb, var(--paper) 25%, transparent);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--space-900) 92%, transparent);
@@ -88,6 +90,13 @@
   /* A view that follows a hover must not take the pointer: it would cover a
      centred card and end its hover. */
   pointer-events: none;
+}
+
+/* The lowest phones on their side: the height goes to the card. */
+@media (max-height: 400px) {
+  .zoom {
+    --air-y: var(--spacing-2);
+  }
 }
 
 @supports (height: 100dvh) {

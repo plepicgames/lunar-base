@@ -7,7 +7,7 @@ desktop table stays as it is.
 
 Status on 2026-12-20: rows M1 to M13 are built as a stack of branches and not
 merged. Open before the merge: the game on real phones, by hand (see
-[Verification matrix](#verification-matrix)). M14 has not started.
+[Verification matrix](#verification-matrix)). M14 is built on top of them.
 
 The operator's words: "Currently the game is not playable on mobile. Components
 don't fit screen. Deliver plan to build mobile view so that it is playable on
@@ -115,9 +115,9 @@ the limits are written once and a unit test can set them.
 | Class | Window | Table |
 | --- | --- | --- |
 | `wide` | At least 1,024 px wide and more than 500 px high | Three columns. Unchanged |
-| `medium` | 640 to 1,023 px wide and more than 500 px high | The stacked table of today, repaired in M11 |
+| `medium` | 640 to 1,023 px wide and at least 900 px high (over 500 px before M14) | The stacked table of today, repaired in M11 |
 | `compact` | Under 640 px wide | The phone table: one pane at a time |
-| `short` | 500 px high or less, any width under 1,024 | The phone table on its side |
+| `short` | 500 px high or less, any width under 1,024; since M14 also 640 to 1,023 px wide and under 900 px high | The phone table on its side |
 
 A window 500 px high or less and at least 1,024 px wide is `wide`: no phone
 is that wide, and the desktop tests at 1024x720 and above do not change.
@@ -467,7 +467,7 @@ tests included.
       State: the first holds. The second is open, and this row is ticked when
       it is done.
 
-- [ ] **M14 Low windows.** Found by the audit of M13. At 960x600, a small
+- [x] **M14 Low windows.** Found by the audit of M13. At 960x600, a small
       tablet on its side or a low desktop window, the table is `medium` and
       the Base is below the fold of its scrolling column at four and at six
       seats; nothing on screen says so. At 667x375 the last button of a Main
@@ -478,6 +478,13 @@ tests included.
       Accept: at 960x600 with four and six seats, with a mouse and with a
       finger, the Base is on screen; at 667x375 the three buttons of a
       Station are whole.
+      Done: `short` now takes every window from 640 to 1,023 px wide under
+      900 px high, not only to 800 px: at 1000x801 with six seats the stacked
+      table still drew no Base, and at 640x801 its regions overlapped. At
+      667x375, 568x320 and 960x600 the lead and the three buttons of a Station
+      are whole and the Station is in view. The three are in the matrix of
+      every mobile spec. Left as it is: a hand of 12 leaves about 17 px of each
+      card at 667x375 and 568x320.
 
 ## Verification matrix
 
@@ -509,6 +516,9 @@ where M12 plays against the real server.
 | Result and the final table | M10 | M10 | M10 | M10 | M10 | M10 | holds |
 | Plain table | M10 | M10 | M10 | M10 | M10 | M10 | holds |
 | Game | | | M12 | | M12 | | existing |
+
+Since M14 the specs also run every row but the last at 667x375, 568x320 and
+960x600, all `short`.
 
 "holds" is a test that passes today and must pass after every row. The
 desktop specs (`table-layout`, `keyboard`, `build`, `motion`, `zoom`,

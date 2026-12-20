@@ -7,6 +7,7 @@ import type { GameView } from "../../protocol/messages.ts";
 import { cardTexts } from "../cards.ts";
 import { Card, cardLabel } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { useViewportClass } from "../viewport.ts";
 import { cardIdOf } from "./card-options.ts";
 import dialogs from "../styles/dialog.module.css";
 import styles from "./Decisions.module.css";
@@ -41,8 +42,13 @@ export function boxCards(pending: Asked): ReadonlySet<string> {
   return new Set(cards);
 }
 
-/** D2: one group per card, in the order the engine lists them, with its image. */
+/**
+ * D2: one group per card, in the order the engine lists them, with its image. A
+ * phone on its side has no width for the name of the card in every button: it
+ * stands once before them, and stays in what each button is called.
+ */
 export function MainActionBoxes({ view, pending, onDecide }: Props) {
+  const short = useViewportClass() === "short";
   const groups = new Map<string | null, Option[]>();
   for (const option of pending.options) {
     const key = cardOf(option);
@@ -52,16 +58,19 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
     <ul className={styles.groups}>
       {[...groups].map(([instance, options]) => {
         const cardId = instance === null ? null : cardIdOf(view, instance);
+        const prefix = cardId === null ? "" : `${cardLabel(cardId)}: `;
+        const once = short && options.every(({ label }) => label.startsWith(prefix));
         const buttons = options.map((option) => (
           <li key={option.id}>
             <button
               type="button"
               className={styles.option}
+              aria-label={once ? option.label : undefined}
               onClick={() => {
                 onDecide(pending.id, option.id);
               }}
             >
-              {option.label}
+              {once ? option.label.slice(prefix.length) : option.label}
             </button>
           </li>
         ));
@@ -72,7 +81,10 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
             ) : (
               <div role="group" aria-label={cardLabel(cardId)} className={styles.group}>
                 <Card cardId={cardId} width={20} />
-                <ul className={styles.boxes}>{buttons}</ul>
+                <ul className={styles.boxes}>
+                  {once && <li aria-hidden="true">{prefix}</li>}
+                  {buttons}
+                </ul>
               </div>
             )}
           </li>

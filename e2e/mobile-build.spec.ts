@@ -13,6 +13,7 @@ import {
   showTable,
   tableView,
   tapAnswer,
+  update,
   visibleRegions,
 } from "./mobile/table.ts";
 
@@ -29,6 +30,8 @@ const twelve = [
   ...buildView().hand,
   ...Array.from({ length: 9 }, (_, i) => ({ instance: `t${String(i)}`, cardId: "mod-depot" })),
 ];
+
+const named = (name: string) => DEVICES.filter((each) => each.name === name)[0];
 
 /** The eight longest names: they take the most lines above the Log. */
 const influences = {
@@ -134,6 +137,75 @@ for (const device of DEVICES.filter((each) => each.class === "compact")) {
       for (const [index, pending] of [generic, flip, buildView().pending].entries()) {
         expect(await ask(pending, 1, index + 4)).toBe(1);
       }
+    });
+  });
+}
+
+const SIDEWAYS = DEVICES.filter((each) => each.class === "short");
+const MOUSE = { isMobile: false, hasTouch: false };
+for (const { name, options } of [
+  ...SIDEWAYS,
+  // A low window of a desktop.
+  { name: "960x600 with a mouse", options: { ...named("960x600").options, ...MOUSE } },
+]) {
+  test.describe(name, () => {
+    test.use(options);
+
+    test("the bar asks each kind of decision beside the Base, and no button is out of reach", async ({
+      page,
+    }) => {
+      const { socket } = await showTable(page, tableView(6, { ...influences, hand: twelve }));
+      const cards = page.getByRole("region", { name: "Your hand" }).getByRole("button");
+      await expect(cards).toHaveCount(12);
+      const hand = await Promise.all((await cards.all()).map(boxOf));
+      expect(outsideWindow(page, Object.fromEntries(hand.entries()))).toEqual([]);
+
+      const station = base(page).getByRole("img", { name: "Terran Outpost" });
+      const room = await boxOf(grid(page));
+      const buttons = bar(page).getByRole("button");
+      const asked = [
+        [tableView(4).pending, 3],
+        [generic, 1],
+        [flip, 1],
+        [buildView().pending, 1],
+        [manyBoxes, 8],
+      ] as const;
+      for (const [index, [pending, count]] of asked.entries()) {
+        const kind = `${pending?.kind ?? ""}, ${String(count)} buttons`;
+        update(socket, index + 2, tableView(6, { ...influences, pending, hand: twelve }));
+        await expect(buttons, kind).toHaveCount(count);
+        // A Flip is picked in Players.
+        await page.getByRole("tab", { name: "Base" }).click();
+        await expect(bar(page).getByText("You decide:"), kind).toBeInViewport({ ratio: 1 });
+        await expect(station, kind).toBeInViewport({ ratio: 0.99 });
+        expect(await boxOf(grid(page)), `${kind}: the Base stays`).toEqual(room);
+        const regions = await visibleRegions(page);
+        expect(overlaps(regions), kind).toEqual([]);
+        expect(
+          Object.keys(regions).filter((region) => regions[region].cut),
+          kind,
+        ).toEqual([]);
+        for (const button of await buttons.all()) {
+          // Eight boxes are more than the bar holds: it scrolls to the others.
+          if (pending === manyBoxes) await button.scrollIntoViewIfNeeded();
+          await expect(button, kind).toBeInViewport({ ratio: 1 });
+          const { left, top, right, bottom } = await boxOf(button);
+          expect(Math.min(right - left, bottom - top), kind).toBeGreaterThanOrEqual(TAP_MIN_PX);
+        }
+      }
+
+      update(
+        socket,
+        7,
+        tableView(6, { ...influences, pending: buildView().pending, hand: twelve }),
+      );
+      await page.getByRole("button", { name: "Build Depot" }).first().dispatchEvent("click");
+      await places(page).and(page.getByLabel("Place Depot at 1,0")).click();
+      await expect(buttons).toHaveText(["Confirm", "Back", "Do not Build"]);
+      for (const button of await buttons.all()) {
+        await expect(button, "the turn of a Build").toBeInViewport({ ratio: 1 });
+      }
+      expect(await boxOf(grid(page)), "the turn of a Build: the Base stays").toEqual(room);
     });
   });
 }

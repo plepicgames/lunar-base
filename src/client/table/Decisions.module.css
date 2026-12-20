@@ -107,6 +107,13 @@
   column-gap: var(--spacing-6);
 }
 
+@media (max-height: 400px) {
+  [data-viewport="short"] .dialog {
+    padding-block: var(--spacing-2);
+    row-gap: var(--spacing-2);
+  }
+}
+
 [data-viewport="short"] .picture {
   grid-row: 1 / span 3;
   align-self: stretch;

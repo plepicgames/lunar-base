@@ -119,7 +119,30 @@ for (const device of PHONES) {
           height: document.documentElement.scrollHeight,
         }));
         expect(content, "the page does not scroll").toEqual(device.options.viewport);
+
+        await showPane(page, "Base");
+        const base = page.getByRole("region", { name: "Base", exact: true });
+        await test.step("the Base has room for a Station with four Modules", async () => {
+          const { left, top, right, bottom } = await boxOf(base);
+          // At 568 px the decision needs the rest; the places of a Build are a drag away.
+          expect(right - left).toBeGreaterThanOrEqual(device.name === "568x320" ? 232 : 300);
+          expect(bottom - top).toBeGreaterThanOrEqual(200);
+          const scale = await base.getByTestId("base-viewport").getAttribute("data-scale");
+          expect(Number(scale)).toBeGreaterThanOrEqual(0.3);
+        });
       }
+
+      await test.step("each tab is large enough to press, above the home bar", async () => {
+        await setSafeArea(page, { left: 0, top: 0, right: 0, bottom: 34 });
+        const { height } = device.options.viewport;
+        for (const each of await page.getByRole("tab").all()) {
+          const box = await boxOf(each);
+          expect(box.right - box.left).toBeGreaterThanOrEqual(TAP_MIN_PX);
+          expect(box.bottom - box.top).toBeGreaterThanOrEqual(TAP_MIN_PX);
+          expect(box.bottom).toBeLessThanOrEqual(height - 34);
+        }
+        await expect(page.getByRole("contentinfo")).toBeHidden();
+      });
     });
 
     test("six seats: the strip is one low row that shows each player whole", async ({ page }) => {
@@ -157,29 +180,6 @@ for (const device of PHONES) {
         );
         expect(cut, "no number is cut").toEqual([]);
       }
-    });
-
-    test("the Base has room for a Station with four Modules", async ({ page }) => {
-      await showTable(page, fullTable(4));
-      const base = page.getByRole("region", { name: "Base", exact: true });
-      const { left, top, right, bottom } = await boxOf(base);
-      expect(right - left).toBeGreaterThanOrEqual(300);
-      expect(bottom - top).toBeGreaterThanOrEqual(200);
-      const scale = await base.getByTestId("base-viewport").getAttribute("data-scale");
-      expect(Number(scale)).toBeGreaterThanOrEqual(0.3);
-    });
-
-    test("each tab is large enough to press, above the home bar", async ({ page }) => {
-      await showTable(page, tableView(4));
-      await setSafeArea(page, { left: 0, top: 0, right: 0, bottom: 34 });
-      const { height } = device.options.viewport;
-      for (const each of await page.getByRole("tab").all()) {
-        const box = await boxOf(each);
-        expect(box.right - box.left).toBeGreaterThanOrEqual(TAP_MIN_PX);
-        expect(box.bottom - box.top).toBeGreaterThanOrEqual(TAP_MIN_PX);
-        expect(box.bottom).toBeLessThanOrEqual(height - 34);
-      }
-      await expect(page.getByRole("contentinfo")).toBeHidden();
     });
   });
 }

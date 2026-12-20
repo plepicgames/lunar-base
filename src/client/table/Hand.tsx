@@ -7,7 +7,7 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { ZoomCard } from "../cards/Zoom.tsx";
-import { useViewportClass } from "../viewport.ts";
+import { useViewportClass, type ViewportClass } from "../viewport.ts";
 import styles from "./Hand.module.css";
 
 export const HAND_CARD_WIDTH = 110;
@@ -23,40 +23,56 @@ const GAP = 8;
  * under 1024 px wide, such as an upright tablet, the opponents and Supply lie
  * above the Base, so the hand gives it some height. On an upright phone the hand
  * has one size at every height: 12 cards in a window 360 px wide then leave a
- * finger 24 px of each.
+ * finger 24 px of each. On a phone on its side the decision bar stands above the
+ * hand, and in the lowest windows the hand gives it the height of a second row
+ * of buttons.
  */
 const SHORT_WINDOW = "(max-height: 800px)";
+const PHONE_ON_ITS_SIDE = "(max-height: 500px)";
+const LOWEST_PHONE = "(max-height: 340px)";
 const ROOMY_WINDOW = "(min-width: 1440px) and (min-height: 851px)";
 const SUPPLY_CARD_WIDTH = 44;
 const COMPACT_WIDTHS = { hand: 64, supply: SUPPLY_CARD_WIDTH } as const;
 const FULL_WIDTHS = { hand: HAND_CARD_WIDTH, supply: SUPPLY_CARD_WIDTH } as const;
 const TABLET_WIDTHS = { hand: 88, supply: SUPPLY_CARD_WIDTH } as const;
 const PHONE_WIDTHS = { hand: 72, supply: SUPPLY_CARD_WIDTH } as const;
+const LOWEST_WIDTHS = { hand: 52, supply: SUPPLY_CARD_WIDTH } as const;
 const ROOMY_WIDTHS = { hand: HAND_CARD_WIDTH, supply: 66 } as const;
 
 type CardWidths = { readonly hand: number; readonly supply: number };
 
 function subscribeWindow(onChange: () => void): () => void {
   if (typeof window.matchMedia !== "function") return () => undefined;
-  const queries = [SHORT_WINDOW, ROOMY_WINDOW].map((query) => window.matchMedia(query));
+  const queries = [SHORT_WINDOW, PHONE_ON_ITS_SIDE, LOWEST_PHONE, ROOMY_WINDOW].map((query) =>
+    window.matchMedia(query),
+  );
   for (const query of queries) query.addEventListener("change", onChange);
   return () => {
     for (const query of queries) query.removeEventListener("change", onChange);
   };
 }
 
-function cardWidths(): CardWidths {
+function cardWidths(viewport: ViewportClass): CardWidths {
   if (typeof window.matchMedia !== "function") return FULL_WIDTHS;
-  if (window.matchMedia(SHORT_WINDOW).matches) return COMPACT_WIDTHS;
-  return window.matchMedia(ROOMY_WINDOW).matches ? ROOMY_WIDTHS : FULL_WIDTHS;
+  const is = (query: string) => window.matchMedia(query).matches;
+  if (viewport === "compact") return PHONE_WIDTHS;
+  if (viewport === "medium") return TABLET_WIDTHS;
+  if (viewport === "short") {
+    if (is(LOWEST_PHONE)) return LOWEST_WIDTHS;
+    return is(PHONE_ON_ITS_SIDE) ? COMPACT_WIDTHS : TABLET_WIDTHS;
+  }
+  if (is(SHORT_WINDOW)) return COMPACT_WIDTHS;
+  return is(ROOMY_WINDOW) ? ROOMY_WIDTHS : FULL_WIDTHS;
 }
 
 /** The width of a card in the hand and in Supply for this window. */
 export function useCardWidths(): CardWidths {
-  const widths = useSyncExternalStore(subscribeWindow, cardWidths, () => FULL_WIDTHS);
   const viewport = useViewportClass();
-  if (viewport === "compact") return PHONE_WIDTHS;
-  return viewport === "medium" && widths === FULL_WIDTHS ? TABLET_WIDTHS : widths;
+  return useSyncExternalStore(
+    subscribeWindow,
+    () => cardWidths(viewport),
+    () => FULL_WIDTHS,
+  );
 }
 
 /** The distance between the left edges of neighbours so `count` cards fit `width`. */

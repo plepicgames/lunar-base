@@ -2,14 +2,23 @@
    nothing covers, the content scrolls and the buttons stay. Import it before
    the component's own styles, which set the look. */
 .backdrop {
+  --edge: var(--spacing-4);
+
   position: fixed;
   z-index: var(--layer-dialogs);
   inset: 0;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
-  padding: max(var(--spacing-4), var(--safe-top)) max(var(--spacing-4), var(--safe-right))
-    max(var(--spacing-4), var(--safe-bottom)) max(var(--spacing-4), var(--safe-left));
+  padding: max(var(--edge), var(--safe-top)) max(var(--edge), var(--safe-right))
+    max(var(--edge), var(--safe-bottom)) max(var(--edge), var(--safe-left));
+}
+
+/* The lowest phones on their side: the height goes to what the dialog holds. */
+@media (max-height: 400px) {
+  .backdrop {
+    --edge: var(--spacing-2);
+  }
 }
 
 .dialog {

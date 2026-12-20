@@ -7,13 +7,16 @@ export type ViewportClass = "compact" | "short" | "medium" | "wide";
 
 const WIDE = "(min-width: 1024px)";
 const LOW = "(max-height: 500px)";
+/** Too low for the stacked table: with six seats it leaves the Base no height. */
+const TOO_LOW_TO_STACK = "(max-height: 899px)";
 const ROOMY = "(min-width: 640px)";
 
 export function viewportClass(): ViewportClass {
   if (typeof window.matchMedia !== "function") return "wide";
   if (window.matchMedia(WIDE).matches) return "wide";
   if (window.matchMedia(LOW).matches) return "short";
-  return window.matchMedia(ROOMY).matches ? "medium" : "compact";
+  if (!window.matchMedia(ROOMY).matches) return "compact";
+  return window.matchMedia(TOO_LOW_TO_STACK).matches ? "short" : "medium";
 }
 
 /** The classes that have the phone table: one pane at a time, with a tab bar. */
@@ -25,7 +28,9 @@ const COARSE = "(pointer: coarse)";
 
 function subscribe(onChange: () => void): () => void {
   if (typeof window.matchMedia !== "function") return () => undefined;
-  const queries = [WIDE, LOW, ROOMY, COARSE].map((query) => window.matchMedia(query));
+  const queries = [WIDE, LOW, TOO_LOW_TO_STACK, ROOMY, COARSE].map((query) =>
+    window.matchMedia(query),
+  );
   for (const query of queries) query.addEventListener("change", onChange);
   return () => {
     for (const query of queries) query.removeEventListener("change", onChange);

@@ -67,6 +67,20 @@
 :is([data-viewport="compact"], [data-viewport="short"]) .dialog h2 {
   margin: 0;
 }
+/* The lowest phones on their side: Close beside the title, so a card is whole. */
+@media (max-height: 400px) {
+  [data-viewport="short"] .dialog {
+    display: grid;
+    padding-block: var(--spacing-2);
+    grid-template: auto minmax(0, 1fr) / 1fr auto;
+    align-items: center;
+  }
+
+  [data-viewport="short"] .dialog .cards {
+    align-self: stretch;
+    grid-area: 2 / 1 / auto / -1;
+  }
+}
 .cards {
   display: flex;
   flex-wrap: wrap;

@@ -1941,16 +1941,16 @@ Nothing is left out. The rail scrolls inside itself only when even that does
 not fit, as when five opponents each carry a decision button in a window
 720 px high.
 
-Under 1,024 px wide, and not on a phone, the table keeps the stacked
+From 640 to 1,023 px wide and at least 900 px high the table keeps the stacked
 arrangement: the opponents in
-a row on top, Supply and Base (one scrolling column) beside the Influences of
+a row on top, Supply under it, the Base beside the Influences of
 the game and the log, the decision bar, then your hand with your counters at
 its right. With five and six seats the opponents stay one row (from about 720 px
 wide) and are drawn denser: the name on a line of its own, a smaller dial, the
-hand under it and the achievements beside the hand. In a window more than 800 px
-high, such as a tablet held upright, Supply has the full width, so nine cards and
-the piles are one row, the Base takes the height that is left beside the log and
-nothing but the log scrolls, and a card of the hand is 88 px wide. The lobby, waiting, result and plain-table screens keep a width of
+hand under it and the achievements beside the hand. Supply has the full width, so
+nine cards and the piles are one row, the Base takes the height that is left
+beside the log and nothing but the log scrolls, and a card of the hand is 88 px
+wide. The lobby, waiting, result and plain-table screens keep a width of
 72rem; the plain table and the result scroll as an ordinary page.
 
 #### A finger on a larger table
@@ -1984,7 +1984,10 @@ In a window of the class `compact` or `short` the table shows one pane at a time
 From top to bottom: the players strip, the pane in view, the decision bar, your
 hand and the tab bar. In `short`, a phone on its side, the tabs are a rail 4rem
 wide on the left edge, the pane is beside it and the bar stands over the hand on
-the right, all under the strip. No control lies in the safe area at either side.
+the right, all under the strip. In a `short` window over 500 px high, such as a
+small tablet on its side or a low desktop window, the pane has the full width and
+the bar stands beside the hand under it, as tall as the hand at every step. No
+control lies in the safe area at either side.
 Turning the phone keeps the pane in view and an open zoom view. The page never
 scrolls; a pane scrolls inside.
 
@@ -2027,7 +2030,19 @@ scrolls; a pane scrolls inside.
   log, which then keeps 6rem, so that the bar has its room. The bar's buttons
   are at least 44 px high. The boxes of a Main Action stand without the small
   image of their card, whose name each button has, so the three of a Station
-  are two rows.
+  are two rows. In `short` the name of the card stands once before its boxes and
+  a button shows only its box, such as "Draft"; its accessible name is still the
+  whole label. So the three of a Station are whole at 568x320. Eight boxes are
+  more than the bar holds there, and it scrolls to the others.
+- In `short` a card of the hand is 88 px wide over 500 px of height, 64 px under
+  it and 52 px up to 340 px, where the bar needs the height for a second row of
+  buttons. Up to 700 px wide the rail is 3.5rem and the buttons of a Build are
+  closer, so they stay one row. The pane is at least 19rem wide, which holds the
+  places of a first Build, but the bar keeps 14.5rem: at 568x320 a drag brings
+  the last places. Twelve cards in the hand leave a finger about 17 px of each
+  there and at 667x375; a tap only opens the card.
+- Up to 400 px high the dialogs and the zoom view have 8 px around and inside
+  them in place of 16, above and below.
 - The Base's +, - and Fit stand in a lane at its right and cover no card and no
   place. The Base is fitted with 8 px around it, not 18 px. The button for the
   other side of the Station stands in that lane too, so a tap anywhere on the
@@ -2056,12 +2071,12 @@ scrolls; a pane scrolls inside.
   gets smaller, so that the buttons stay in view. In `short` the card stands
   beside the buttons.
 
-`e2e/mobile-table.spec.ts` holds this at the four upright phones and at 844x390
+`e2e/mobile-table.spec.ts` holds this at the four upright phones and the four `short` windows
 with two, four and six seats, and the tablet at 768x1024 and 1024x768; `e2e/mobile-build.spec.ts` holds
 the decision bar, a hand of 12 and a Build by taps.
 
 `e2e/table-layout.spec.ts` holds the three columns at 1280x720 and 1024x768
-and the stacked arrangement at 1000x720; the fit at 1280x720 and 1024x720 with
+and the stacked arrangement at 1000x900; the fit at 1280x720 and 1024x720 with
 up to six seats and 200 log events; and with four seats, that the Base at
 1280x720 has at least twice the 832x151 px it had in the stacked table, that
 the whole Base is on screen at 1440x900 and 1920x1080 with nothing scrolling,
@@ -2261,12 +2276,13 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   ([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)),
   and holds the limits of the classes. The table and the zoom view read it.
 - The game is played on a desktop, a tablet and a phone, by mouse, keyboard or
-  touch; the smallest windows tested are 360 x 640 and 844 x 390. The table has four arrangements, one for each class: `wide`, from
-  1,024 px wide, has three columns and uses the whole width; `medium` is the
-  stacked table; `compact`, under 640 px wide, and `short`, 500 px high or less,
-  are [the phone table](#the-phone-table), upright and on its side. A `medium`
-  window under about 800 px high has no room for the Base beside the rest: row
-  M14 of the [mobile plan](../working/mobile/plan.md).
+  touch; the smallest windows tested are 360 x 640 and 568 x 320. The table has four arrangements, one for each class: `wide`, from
+  1,024 px wide, has three columns and uses the whole width; `medium`, from 640 px
+  wide and 900 px high, is the stacked table; `compact`, under 640 px wide, and
+  `short` are [the phone table](#the-phone-table), upright and on its side.
+  `short` is every window under 1,024 px wide that is 500 px high or less, and
+  from 640 px wide also one under 900 px high: the stacked table would leave the
+  Base no height there.
 - A plain table at `?plain=1` draws the same view as text, with one button
   per option and no images. It stays as a
   debugging aid; it needs no change when the engine gains a decision kind.
@@ -2288,7 +2304,7 @@ weight is on the engine, where a test runs in milliseconds with no browser.
 | Server | Vitest | Lobby, start, decide, errors, disconnect, takeover and resume through the in-memory `Connection`; one test over a real socket on `127.0.0.1` |
 | Bots | Vitest | Built-in maker: total, deterministic, beats random. Every maker gets the seat's events: Spybot.py with the defence declined and accepted, Blood Moon, and no other seat gets the cards. Jev adapter: prompt snapshots; six-seat Flip any number and a large hand; every failure row of the table above, with a stub `fetch` and fake timers |
 | Client | Vitest, Testing Library, jsdom | Each decision kind renders its options and sends the right choice, from view fixtures |
-| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One whole game is played by taps alone on a phone. One short flow keeps the plain table. The [mobile audit](#mobile-audit) measures the table at seven viewports. Budget: under 290 s |
+| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One whole game is played by taps alone on a phone. One short flow keeps the plain table. The [mobile audit](#mobile-audit) measures the table at ten viewports. Budget: under 395 s |
 | Assets | `assets:verify` | Images and manifest agree with `cards.json` |
 
 `src/engine/scenarios/` pins eight complete built-in maker games: three base
@@ -2323,15 +2339,15 @@ desktop are opened with touch, a device scale and a mobile user agent.
 | Viewport | Class ([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)) |
 | --- | --- |
 | 360x640, 375x667, 390x844, 412x915 | `compact` |
-| 844x390 | `short` |
+| 844x390, 667x375, 568x320, and 960x600 of a tablet | `short` |
 | 768x1024 | `medium` |
 | 1280x800, with a mouse | `wide` |
 
 | Finding | Measured |
 | --- | --- |
-| F1 | With four and with six seats: each region of the table is drawn whole and no two overlap; nothing scrolls sideways |
+| F1 | With four and with six seats: each region of the table is drawn whole and no two overlap; nothing scrolls sideways. With six the whole Station is in view |
 | F2 | Each place of a Module is at least 44 px (24 px with a mouse) and one can be reached |
-| F3 | The decision bar shows its lead and its first button whole |
+| F3 | The decision bar shows its lead and the three buttons of a Station whole |
 | F4 | The hand is drawn whole, nothing lies over it and its cards are at least 24 px apart |
 | F5 | By touch only: a tap opens the zoom view, and the view of a held card stays when the finger lifts |
 | F6 | The zoom view of a hand card has the whole card and its name in the window, with room for the text |
@@ -2342,9 +2358,10 @@ desktop are opened with touch, a device scale and a mobile user agent.
 
 - `e2e/mobile/table.ts` answers the socket with a scripted view, so a table
   costs no game. It also holds the touches and the measurements.
-- F1, F3, F4, the touch rules of F10 and the height of F12 are measured on one
+- F1 to F4, the touch rules of F10, F11 and F12 are measured on one
   table with four seats, then F1 with six, in one test for each viewport: a load costs more than
-  they do. Each is checked and reported also when another fails.
+  they do. Each is checked and reported also when another fails. F5, F6 and the raised card of
+  F10 share a second table.
 - Two more tests for each viewport hold the cells of the
   [verification matrix](../working/mobile/plan.md#verification-matrix) that a table
   has. On one with two seats, a card of the hand, of both Bases, of Supply, of the
@@ -2360,18 +2377,18 @@ desktop are opened with touch, a device scale and a mobile user agent.
   On the scripted table at 390x844 and 768x1024 it opens and closes cards by
   real touches and reads what the client sends: a tap, a held touch, a mouse
   click on the same card, and a drag that scrolls the Discard pile.
-- The same spec holds F9: at all seven viewports a press opens the cards of a
+- The same spec holds F9: at all ten viewports a press opens the cards of a
   Base and a drag pans it, a pinch changes its scale and Fit restores it, and
   the cards of a seen hand and the revealed Influences open. The Base is drawn in
   a pane of 320x240 px there.
   At 768x1024 and 1280x800 it also opens the cards of both Bases on the scripted
   table and steals a Module.
 - `e2e/mobile-table.spec.ts` holds [the phone table](#the-phone-table): at the
-  four `compact` viewports and at 844x390 with two, four and six seats each tab
+  four `compact` and the four `short` viewports with two, four and six seats each tab
   shows its pane, every region lies whole in the window and no two overlap; Menu
   has its controls whole and apart, and its buttons work during and after the
   game; the Base pane is at
-  least 300x200 px and draws a Station with four Modules at a scale of 0.3 or
+  least 300x200 px (232 px wide at 568x320) and draws a Station with four Modules at a scale of 0.3 or
   more. At 390x844 it follows a Draft and a Build with Supply out of view. At
   844x390 it holds the rail and, with a notch on either side, that no control lies
   beside the safe area; and it turns the phone both ways with a zoom view open.
@@ -2387,8 +2404,12 @@ desktop are opened with touch, a device scale and a mobile user agent.
   Log open under eight Influences. At 360x640 and 390x844 it plays a Build by
   taps: every place is 44 px, no button covers one and the Base stays where it
   is. With places far apart it drags to one and goes to one by keyboard.
+- The same spec asks each kind of decision in the four `short` windows, and at 960x600 also
+  with a mouse, with six seats, a hand of 12 and eight Influences: the lead, the Station and
+  every button are whole in view, eight boxes after a scroll of the bar, and the Base does not
+  move from one decision to the next nor in a Build.
 - `e2e/mobile-screens.spec.ts` measures the name, the lobby with an open game and
-  the waiting screen at all seven viewports: nothing scrolls sideways, the
+  the waiting screen at all ten viewports: nothing scrolls sideways, the
   controls have the sizes of F11, and the text of a field is at least 16 px, so
   Safari does not zoom in on it. On one table with six seats it opens the Discard
   pile, Help, the leave confirmation, the choices, a defence, a seen hand and the
@@ -2419,8 +2440,10 @@ tablet it takes 217 s, 358 tests. The game by taps adds about 17 s; with it and
 with the audit's shared table the step takes 229 s, 335 tests. Most tests spend
 their time on loading a page, so a spec that measures several states of one table
 loads it once and sends the next state over the socket. With the cells of the matrix it takes
-268 s, 334 tests. The budget was 180 s, and 230 s since Menu; it is 290 s since
-the game by taps, then the measured time and a quarter.
+268 s, 334 tests. With the three low windows it took 341 s, 432 tests; the audit and
+the phone table then shared more of their loads, and it takes 314 s, 369 tests.
+The budget was 180 s, 230 s since Menu and 290 s since the game by taps; it is
+395 s since the low windows, the measured time and a quarter.
 
 ### The check commands
 
