@@ -17,6 +17,11 @@ into the live environment, and a pull request labelled `deploy-test` into the
 test environment; see [Image](./architecture.md#image). The
 [plan](../working/publication/plan.md) lists the work that remains.
 
+The game is made for a desktop window. The
+[mobile plan](../working/mobile/plan.md) lists the rows that make it playable
+on a phone and a tablet, by
+[decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md).
+
 ## Problem reports and suggestions
 
 Problem reports and suggested changes are GitHub issues in this repository

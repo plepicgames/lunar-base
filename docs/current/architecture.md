@@ -2069,7 +2069,7 @@ weight is on the engine, where a test runs in milliseconds with no browser.
 | Server | Vitest | Lobby, start, decide, errors, disconnect, takeover and resume through the in-memory `Connection`; one test over a real socket on `127.0.0.1` |
 | Bots | Vitest | Built-in maker: total, deterministic, beats random. Every maker gets the seat's events: Spybot.py with the defence declined and accepted, Blood Moon, and no other seat gets the cards. Jev adapter: prompt snapshots; six-seat Flip any number and a large hand; every failure row of the table above, with a stub `fetch` and fake timers |
 | Client | Vitest, Testing Library, jsdom | Each decision kind renders its options and sends the right choice, from view fixtures |
-| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One short flow keeps the plain table. Budget: under 60 s |
+| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One short flow keeps the plain table. The [mobile audit](#mobile-audit) measures the table at seven viewports. Budget: under 180 s |
 | Assets | `assets:verify` | Images and manifest agree with `cards.json` |
 
 `src/engine/scenarios/` pins eight complete built-in maker games: three base
@@ -2093,6 +2093,45 @@ server and browser, so they have their own: the server is started with an
 empty `TYPESAFE_API_KEY`, which counts as none, and every page refuses an
 HTTP request or a WebSocket to a host other than the loopback and fails its
 test, and no page can register a service worker.
+
+### Mobile audit
+
+`e2e/mobile-audit.spec.ts` holds the findings F1 to F7 and F11 of the
+[mobile plan](../working/mobile/plan.md#findings) as measurements of boxes,
+not of pixels. `e2e/mobile/devices.ts` lists the viewports. All but the
+desktop are opened with touch, a device scale and a mobile user agent.
+
+| Viewport | Class ([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)) |
+| --- | --- |
+| 360x640, 375x667, 390x844, 412x915 | `compact` |
+| 844x390 | `short` |
+| 768x1024 | `medium` |
+| 1280x800, with a mouse | `wide` |
+
+| Finding | Measured |
+| --- | --- |
+| F1 | With four and with six seats: each region of the table is drawn whole and no two overlap; nothing scrolls sideways |
+| F2 | Each place of a Module is at least 44 px (24 px with a mouse) and one can be reached |
+| F3 | The decision bar shows its lead and its first button whole |
+| F4 | The hand is drawn whole, nothing lies over it and its cards are at least 24 px apart |
+| F5 | By touch only: a tap opens the zoom view, and the view of a held card stays when the finger lifts |
+| F6 | The zoom view has the whole card and its name in the window, with room for the text |
+| F7 | The zoom view opened from the log has its Close button in the window |
+| F11 | By touch only, on the table, the plain table and the lobby: a button is at least 44x44 px, any other control 44 px one way and 24 px the other |
+
+- `e2e/mobile/table.ts` answers the socket with a scripted view, so a table
+  costs no game. It also holds the touches and the measurements.
+- What fails today is in the table `OPEN` of the spec, with the row of the plan
+  that fixes it, and runs as `test.fail`. A finding that starts to hold fails
+  the suite until its entry is deleted.
+- The mark is set after the table is drawn and measured. A harness that breaks
+  before that fails its test; it is not taken for the expected failure.
+- Chromium's emulation is not a phone: the browser bars, the safe area and
+  Safari are checked by hand.
+
+On 2026-12-20 the browser step took 64 s before the audit and 113 s with it,
+162 tests with one worker. The budget of 180 s leaves room for the mobile
+rows that follow.
 
 ### The check commands
 
