@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { Card, cardLabel } from "./Card.tsx";
 import type { CardProps } from "./Card.tsx";
-import { useZoomView } from "./ZoomHost.tsx";
+import { useCancelOnLock, useZoomView } from "./ZoomHost.tsx";
 import type { OpenedBy } from "./ZoomHost.tsx";
 import styles from "./Zoom.module.css";
 
@@ -90,6 +90,10 @@ export function ZoomCard({
     },
     [],
   );
+  useCancelOnLock(() => {
+    if (timer.current !== undefined && touched.current) dropClickOfThisTouch();
+    cancel();
+  });
 
   const label = pressLabel ?? actionLabel;
   const action =

@@ -4,6 +4,7 @@
 import { useEffect, useRef } from "react";
 import type { MouseEvent, PointerEvent } from "react";
 import { HOLD_MS, dropClickOfThisTouch } from "../cards/Zoom.tsx";
+import { useCancelOnLock } from "../cards/ZoomHost.tsx";
 import { isDrag, type Point } from "./gestures.ts";
 
 /** What a press on the stage can be on, as selectors: a card of the Base, a button. */
@@ -29,6 +30,7 @@ export function useGestures({ onMove, onRead }: GestureHandlers) {
   const hold = useRef<number | undefined>(undefined);
   const stopHold = () => {
     window.clearTimeout(hold.current);
+    hold.current = undefined;
   };
   useEffect(
     () => () => {
@@ -36,6 +38,10 @@ export function useGestures({ onMove, onRead }: GestureHandlers) {
     },
     [],
   );
+  useCancelOnLock(() => {
+    if (hold.current !== undefined) dropClickOfThisTouch();
+    stopHold();
+  });
 
   const pointOf = ({ clientX, clientY, currentTarget }: PointerEvent): Point => {
     const box = currentTarget.getBoundingClientRect();
@@ -68,6 +74,7 @@ export function useGestures({ onMove, onRead }: GestureHandlers) {
         pointers.current.set(event.pointerId, from);
         if (!touch || pointers.current.size > 1 || on.closest(CARD) === null) return;
         hold.current = window.setTimeout(() => {
+          stopHold();
           pointers.current.clear();
           dropClickOfThisTouch();
           onRead(on);

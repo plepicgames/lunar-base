@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { startServer, type RunningServer } from "../src/server/http.ts";
 import { expect, test } from "./fixtures.ts";
 import { DEVICES } from "./mobile/devices.ts";
-import { showPane, showTable, tableView, waitForTwoFrames } from "./mobile/table.ts";
+import { showPane, showTable, tableView, touchAndHold, waitForTwoFrames } from "./mobile/table.ts";
 
 // This spec shuts a server down, so it starts its own in this process, as
 // base-path.spec.ts does. It never touches the server the other specs share.
@@ -58,13 +58,17 @@ test("a player at the table is told that the server restarted and can start agai
 test.describe("a card that answers is open when the connection goes", () => {
   test.use(DEVICES.filter(({ name }) => name === "390x844")[0].options);
 
-  const openCard = async (page: Page) => {
+  const showDraft = async (page: Page) => {
     const options = [{ id: "s0", label: "Draft Depot", card: "s0" }];
     const pending = { id: "d4", seat: 0, kind: "draft", options };
     const connection = await showTable(page, tableView(2, { pending }));
     await showPane(page, "Supply");
-    await page.getByRole("button", { name: "Draft Depot" }).tap();
-    const view = page.getByRole("dialog", { name: "Depot" });
+    const card = page.getByRole("button", { name: "Draft Depot" });
+    return { ...connection, card, view: page.getByRole("dialog", { name: "Depot" }) };
+  };
+  const openCard = async (page: Page) => {
+    const { card, view, ...connection } = await showDraft(page);
+    await card.tap();
     await expect(view.getByRole("button", { name: "Draft Depot" })).toBeVisible();
     return { ...connection, view };
   };
@@ -94,6 +98,26 @@ test.describe("a card that answers is open when the connection goes", () => {
     await waitForTwoFrames(page);
     await expect(view).toHaveCount(0);
     await page.getByRole("button", { name: "Draft Depot" }).tap();
+    await expect(view).toBeVisible();
+  });
+
+  test("a finger held on a card through a short drop does not open it", async ({ page }) => {
+    const { sent, socket, card, view } = await showDraft(page);
+    const box = await card.boundingBox();
+    if (box === null) throw new Error("the card is not drawn");
+    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const lift = await touchAndHold(page, middle);
+    await socket.close({ code: 1001 });
+    await expect.poll(() => sent.filter(({ type }) => type === "hello")).toHaveLength(2);
+    await expect(page.locator("fieldset[inert]")).toHaveCount(0);
+    // Longer than a held touch needs.
+    await page.waitForTimeout(600);
+    await expect(view).toHaveCount(0);
+    await lift();
+    await waitForTwoFrames(page);
+    await expect(view).toHaveCount(0);
+    expect(sent.filter(({ type }) => type === "game.decide")).toEqual([]);
+    await card.tap();
     await expect(view).toBeVisible();
   });
 });

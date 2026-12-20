@@ -64,6 +64,20 @@ const HostContext = createContext<Host>({
   hide: () => undefined,
 });
 
+const LockedContext = createContext(false);
+
+/**
+ * Calls `cancel` when the screen locks. A touch or a resting mouse that has not
+ * opened a view yet is unknown to the host, and the game can be back before it does.
+ */
+export function useCancelOnLock(cancel: () => void): void {
+  const locked = useContext(LockedContext);
+  const cancelled = useEffectEvent(cancel);
+  useLayoutEffect(() => {
+    if (locked) cancelled();
+  }, [locked]);
+}
+
 /**
  * Shows a card in the host's view while `by` is set. `onClose` is called when
  * the view closes for another reason than this request: Escape, Close, or a
@@ -168,7 +182,7 @@ export function ZoomHost({ children, locked = false }: ZoomHostProps) {
 
   return (
     <HostContext value={host}>
-      {children}
+      <LockedContext value={locked}>{children}</LockedContext>
       {shown !== null &&
         // Not drawn from the first moment: its focus trap would take the focus from Start again.
         !locked &&

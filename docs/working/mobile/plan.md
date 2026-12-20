@@ -491,12 +491,13 @@ tests included.
 - [x] **M15 Final review fixes: the zoom and interaction.** The review of the
       whole stack found faults in what M3 to M6 and M12 built. Files:
       `src/client/cards/` (the zoom view and the focus rules), `Decisions.tsx`,
-      `Panes.tsx`, `PictureTable.tsx`, `Log.tsx`, `Hand.module.css`, their
-      tests, `e2e/zoom-modal.spec.ts`, `e2e/mobile-zoom.spec.ts`,
+      `Panes.tsx`, `PictureTable.tsx`, `Log.tsx`, `useGestures.ts`,
+      `Hand.module.css`, their tests, `e2e/zoom-modal.spec.ts`, `e2e/mobile-zoom.spec.ts`,
       `e2e/shutdown.spec.ts`, `e2e/mobile-game.spec.ts`.
       Accept: no press goes through a view that the space bar opened, and no
       mouse changes or closes it but by a press outside; a locked screen has no
-      zoom view, and Start again has the focus; the card of a choice, a defence
+      zoom view, and Start again has the focus; a touch that a short drop
+      interrupts opens none afterwards; the card of a choice, a defence
       and a "now or later" opens by a tap and sends nothing; a card at full
       width is whole again when the window becomes `wide`; a view whose card
       went out of view gives the focus to the decision; each tab has its

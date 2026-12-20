@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "./App.tsx";
 import { TOKEN_KEY } from "./connection.ts";
 import { FakeWebSocket } from "./testing/fake-socket.ts";
@@ -304,4 +304,57 @@ test.each([
     vi.advanceTimersByTime(500);
   });
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+const heldCards: [string, () => Element][] = [
+  [
+    "a card of the hand",
+    () => within(screen.getByRole("region", { name: "Your hand" })).getByRole("button"),
+  ],
+  ["a card of the Base", () => document.querySelector("[data-card=station-0]") as Element],
+];
+
+describe.each(heldCards)("a touch on %s that a drop interrupts", (_, find) => {
+  // Back within 250 ms: sooner than a held touch opens a card.
+  const dropUnderTouch = () => {
+    HTMLElement.prototype.setPointerCapture = () => undefined;
+    const first = startGame();
+    const card = find();
+    fireEvent.pointerDown(card, { pointerType: "touch", isPrimary: true, pointerId: 1 });
+    act(() => {
+      first.drop();
+    });
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    const resumed = FakeWebSocket.current;
+    act(() => {
+      resumed.open();
+      resumed.receive({ type: "welcome", protocol: 1, token, name: "Ann", jev: false });
+      resumed.receive({ type: "game.update", game: "g1", seq: 2, view: gameView(), events: [] });
+    });
+    expect(screen.queryByText("Reconnecting")).toBeNull();
+    return card;
+  };
+  const lift = (card: Element) => {
+    fireEvent.pointerUp(card, { pointerType: "touch", isPrimary: true, pointerId: 1 });
+    fireEvent.click(card, { detail: 1 });
+  };
+
+  test("opens nothing when it is held on after the game is back", () => {
+    dropUnderTouch();
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("opens nothing when it is lifted after the game is back; the next tap does", () => {
+    const card = dropUnderTouch();
+    lift(card);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.pointerDown(card, { pointerType: "touch", isPrimary: true, pointerId: 2 });
+    lift(card);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
 });
