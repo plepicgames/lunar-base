@@ -442,6 +442,53 @@ describe("the places of a Build far apart", () => {
   });
 });
 
+describe("the Modules that answer Steal Module, far apart", () => {
+  const MODULE_PX = 90;
+
+  function stealFarApart(kind: "steal_module" | "draft") {
+    const modules = [-6, 7].map((x) => ({ ...cards[0], instance: `far${String(x)}`, x }));
+    const bea = player(1);
+    mount({
+      players: [player(0), { ...bea, base: { ...bea.base, modules } }],
+      pending: {
+        id: "d11",
+        seat: 0,
+        kind,
+        options: modules.map(({ instance, x }) => ({
+          id: instance,
+          label: `Steal Depot at ${String(x)},0`,
+          card: instance,
+          target: 1,
+        })),
+      },
+    });
+    if (kind === "draft") fireEvent.click(screen.getByRole("button", { name: "View Bea's Base" }));
+  }
+  const moduleSize = () => Number(grid().dataset.scale) * MODULE_PX;
+
+  test.each([
+    ["a tablet", ["(min-width: 1024px)", "(pointer: coarse)"]],
+    ["a phone on its side", ["(max-height: 500px)", "(min-width: 640px)"]],
+  ])("are at least 44 px on %s, also after Zoom out and Fit", (_, matching) => {
+    vi.stubGlobal("matchMedia", matchMediaWhere(...matching));
+    stealFarApart("steal_module");
+    expect(moduleSize()).toBeCloseTo(44);
+    for (const name of ["Zoom out", "Fit Base"]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      expect(moduleSize(), name).toBeCloseTo(44);
+    }
+  });
+
+  test("are as small as the Base with a mouse, and for a finger when none answers", () => {
+    stealFarApart("steal_module");
+    expect(moduleSize()).toBeLessThan(44);
+    cleanup();
+    vi.stubGlobal("matchMedia", matchMediaWhere("(min-width: 1024px)", "(pointer: coarse)"));
+    stealFarApart("draft");
+    expect(moduleSize()).toBeLessThan(44);
+  });
+});
+
 describe("the other side of a Station", () => {
   test("an Outpost that carries its named side has a button to look at it", () => {
     mountStations({ named: "stn-shackleton" });

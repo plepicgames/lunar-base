@@ -14,8 +14,8 @@ const CELL = 90;
 const PAD = 18;
 /** Beside the lane of the buttons each pixel counts: the room of a glow's ring and no more. */
 const TIGHT_PAD = 8;
-/** The scale at which a place is as wide as a finger needs (`--tap-min`, 44 px). */
-const PLACE_SCALE = 44 / CELL;
+/** The scale at which a cell is as wide as a finger needs (`--tap-min`, 44 px). */
+const FINGER_SCALE = 44 / CELL;
 
 /** What a pending decision offers on this Base: cells to pick and a card not yet in it. */
 export interface Offer {
@@ -83,8 +83,10 @@ export function BaseView({
     (size.width - padding * 2) / width,
     (size.height - padding * 2) / height,
   );
-  // Places that do not fit at the size of a finger are reached by a drag.
-  const least = fingers && offer !== undefined ? PLACE_SCALE : undefined;
+  // Places and Modules that answer are never drawn smaller than a finger needs:
+  // those that do not fit then are reached by a drag.
+  const answers = offer !== undefined || (targets?.size ?? 0) > 0;
+  const least = fingers && answers ? FINGER_SCALE : undefined;
   const drawnAt = (chosen: number | null) => Math.max(chosen ?? fit, least ?? 0);
   const scale = drawnAt(zoom);
   useLayoutEffect(() => {

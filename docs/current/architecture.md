@@ -1962,7 +1962,9 @@ a mouse none of it applies.
 
 - Every button is at least 44 px high and wide: the decision bar, the options on
   the players, the control that shows a Base, the Deck and the Discard pile, Help
-  and Leave game. A card in a Base is as large as the Base is drawn.
+  and Leave game. A card in a Base is as large as the Base is drawn, but a Module
+  that answers Steal Module is never under 44 px, on a phone too: the fit, the
+  buttons and a pinch stop there, and a drag brings a Module that does not fit.
 - The Base's +, - and Fit and the button for the other side of the Station stand
   in a lane at its right, two by two, and cover no place. A place is never drawn
   under 44 px, as on a phone, and the text of a Build says "a tap turns it".
@@ -2366,6 +2368,8 @@ desktop are opened with touch, a device scale and a mobile user agent.
   the longest names, during a Build, a target and after the game, every region and
   the buttons of the footer band lie whole and apart, every control is at least
   44 px, and all of the Base and of each player's counters is on screen.
+  With six seats and a hand of 12 it asks for a Steal Module: every Module that
+  answers is 44 px, and a tap and the button of its zoom view send it.
 - `e2e/mobile-build.spec.ts` asks each kind of decision at the same four
   viewports and measures the bar, its buttons and a hand of 12, also with the
   Log open under eight Influences. At 360x640 and 390x844 it plays a Build by

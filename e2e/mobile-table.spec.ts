@@ -15,6 +15,7 @@ import {
   showPane,
   showTable,
   tableView,
+  tapAnswer,
   update,
   visibleRegions,
 } from "./mobile/table.ts";
@@ -449,6 +450,35 @@ for (const device of [named("768x1024"), TABLET_ON_ITS_SIDE]) {
       for (const [i, left] of lefts.slice(1).entries()) {
         expect(left - lefts[i]).toBeGreaterThanOrEqual(24 - 0.5);
       }
+    });
+
+    test("six seats, a hand of 12: every Module to steal is 44 px and answers", async ({
+      page,
+    }) => {
+      const hand = Array.from({ length: 12 }, (_, i) => ({
+        instance: `t${String(i)}`,
+        cardId: "mod-depot",
+      }));
+      const options = cross(1).modules.map(({ instance, x, y }) => ({
+        id: instance,
+        label: `Steal Depot at ${String(x)},${String(y)} from Player 2`,
+        card: instance,
+        target: 1,
+      }));
+      const pending = { id: "d11", seat: 0, kind: "steal_module", options } as GameView["pending"];
+      const { sent } = await showTable(page, sixWithLongNames({ hand, pending }));
+      const base = page.getByRole("region", { name: "Base", exact: true });
+      const targets = base.getByRole("button", { name: /^Steal Depot at / });
+      await expect(targets).toHaveCount(4);
+      await expectATableForFingers(page, "Modules to steal");
+      for (const target of await targets.all()) await expectLargeEnoughToPress(target);
+      const last = options[3];
+      await base.getByRole("button", { name: last.label }).tap();
+      const zoom = page.getByRole("dialog", { name: "Depot" });
+      await expect(zoom).toBeVisible();
+      expect(sent.some(({ type }) => type === "game.decide")).toBe(false);
+      await tapAnswer(page, last.label);
+      await expect.poll(() => sent.at(-1)?.option).toBe(last.id);
     });
 
     test("six seats: a Build, a target and the end of the game", async ({ page }) => {
