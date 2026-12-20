@@ -13,6 +13,7 @@ import {
   showPane,
   showTable,
   tableView,
+  tapAnswer,
   touchAndHold,
   waitForTwoFrames,
 } from "./mobile/table.ts";
@@ -304,9 +305,26 @@ for (const device of DEVICES.filter(({ name }) => ["390x844", "768x1024"].includ
       expect(outsideWindow(page, { send: box })).toEqual([]);
       expect(box.bottom - box.top).toBeGreaterThanOrEqual(TAP_MIN_PX);
       expect(decided()).toEqual([]);
-      await page.touchscreen.tap((box.left + box.right) / 2, (box.top + box.bottom) / 2);
-      await expect(view(page)).toHaveCount(0);
+      await tapAnswer(page, LABEL);
       await expect.poll(decided).toHaveLength(1);
+    });
+
+    test("a double tap opens the view and sends nothing, also when it ends on the button", async ({
+      page,
+    }) => {
+      const { point, decided } = await showHand(page, true);
+      await page.touchscreen.tap(point.x, point.y);
+      const { left, top, right, bottom } = await boxOf(
+        view(page).getByRole("button", { name: LABEL }),
+      );
+      await view(page).getByRole("button", { name: "Close" }).tap();
+      await expect(view(page)).toHaveCount(0);
+
+      await page.touchscreen.tap(point.x, point.y);
+      await page.touchscreen.tap((left + right) / 2, (top + bottom) / 2);
+      await waitForTwoFrames(page);
+      await expect(view(page).getByRole("button", { name: LABEL })).toBeVisible();
+      expect(decided()).toEqual([]);
     });
 
     test("a held card that answers stays open and sends nothing when the finger lifts", async ({
@@ -422,7 +440,7 @@ for (const device of DEVICES.filter(({ name }) => ["768x1024", "1280x800"].inclu
       if (device.options.hasTouch) {
         await expect(view).toBeVisible();
         expect(decided()).toEqual([]);
-        await press(page, view.getByRole("button", { name: STEAL }));
+        await tapAnswer(page, STEAL);
       }
       await expect.poll(decided).toHaveLength(1);
       expect(decided()[0].option).toBe("m1");

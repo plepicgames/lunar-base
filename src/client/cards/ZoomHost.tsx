@@ -22,6 +22,9 @@ import { DECK_BACK, cardLabel } from "./Card.tsx";
 import { useModalFocus } from "./modal-focus.ts";
 import styles from "./Zoom.module.css";
 
+/** A press that starts sooner after the view opened is the second half of a double tap. */
+const SETTLE_MS = 400;
+
 /**
  * What opened the view. One that follows a hover is not modal and takes no
  * pointer; one opened by a press has a Close button.
@@ -187,7 +190,11 @@ function ZoomView({
     if (modal) ref.current?.focus();
   }, [modal]);
 
-  const act = () => {
+  const [openedAt] = useState(() => performance.now());
+  const meant = useRef(false);
+  const act = (event: MouseEvent) => {
+    // The keyboard's click has no `detail` and cannot hit the button by accident.
+    if (event.detail > 0 && !meant.current) return;
     // Closed first: the card has the focus again when its action moves it or
     // opens a dialog, and a second press finds no button.
     flushSync(onClose);
@@ -245,7 +252,14 @@ function ZoomView({
           {pressed && (
             <div className={styles.buttons}>
               {action !== undefined && (
-                <button type="button" className={styles.action} onClick={act}>
+                <button
+                  type="button"
+                  className={styles.action}
+                  onPointerDown={() => {
+                    meant.current = performance.now() - openedAt >= SETTLE_MS;
+                  }}
+                  onClick={act}
+                >
                   {action.label}
                 </button>
               )}

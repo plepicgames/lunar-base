@@ -152,9 +152,41 @@ describe("a card that answers a decision", () => {
   test("the button of the view sends the option once and closes the view", () => {
     const { card, onPress } = showAnswer();
     tap(card);
+    wait(400);
     tap(within(view()).getByRole("button", { name: LABEL }));
     expect(onPress).toHaveBeenCalledOnce();
     expect(noView()).toBe(true);
+  });
+
+  test("a press on the button less than 400 ms after the view opened sends nothing", () => {
+    const { card, onPress } = showAnswer();
+    tap(card);
+    const send = within(view()).getByRole("button", { name: LABEL });
+    wait(399);
+    fireEvent.pointerDown(send, { pointerType: "touch" });
+    wait(200);
+    lift(send);
+    fireEvent.click(send, { detail: 1 });
+    expect(onPress, "it counts from where the press starts").not.toHaveBeenCalled();
+    expect(noView()).toBe(false);
+    tap(send);
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+
+  test("a click whose press did not start on the button sends nothing", () => {
+    const { card, onPress } = showAnswer();
+    tap(card);
+    wait(1000);
+    fireEvent.click(within(view()).getByRole("button", { name: LABEL }), { detail: 1 });
+    expect(onPress).not.toHaveBeenCalled();
+    expect(noView()).toBe(false);
+  });
+
+  test("the keyboard need not wait", () => {
+    const { card, onPress } = showAnswer();
+    tap(card);
+    pressEnter(within(view()).getByRole("button", { name: LABEL }));
+    expect(onPress).toHaveBeenCalledOnce();
   });
 
   test("the focus is back on the card before the option is sent", () => {
@@ -172,6 +204,7 @@ describe("a card that answers a decision", () => {
     );
     const card = screen.getByRole("button", { name: LABEL });
     tap(card);
+    wait(400);
     tap(within(view()).getByRole("button", { name: LABEL }));
     expect(focused).toBe(card);
   });
@@ -199,6 +232,7 @@ describe("a card that answers a decision", () => {
     fireEvent.click(send, { detail: 1 });
     expect(onPress).not.toHaveBeenCalled();
     expect(noView()).toBe(false);
+    wait(400);
     tap(send);
     expect(onPress).toHaveBeenCalledOnce();
   });

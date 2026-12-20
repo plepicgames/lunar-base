@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
@@ -8,6 +8,7 @@ import { Table } from "./Table.tsx";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 type Pending = NonNullable<GameView["pending"]>;
@@ -214,11 +215,20 @@ describe("A touch on a card of the table", () => {
     fireEvent.click(element, { detail: 1 });
   }
 
+  /** Past the time in which a press in the view counts as the end of a double tap. */
+  function settle() {
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+  }
+
   test("reads a Supply card first; the button of its view sends the option once", () => {
+    vi.useFakeTimers();
     const onDecide = mount(view(draft));
     tap(screen.getByRole("button", { name: "Draft Fusion Reactor" }));
     expect(onDecide).not.toHaveBeenCalled();
     const zoom = screen.getByRole("dialog", { name: "Fusion Reactor" });
+    settle();
     tap(within(zoom).getByRole("button", { name: "Draft Fusion Reactor" }));
     expect(onDecide.mock.calls).toEqual([["d4", "s-1"]]);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -233,10 +243,12 @@ describe("A touch on a card of the table", () => {
   });
 
   test("shows the top of the Discard pile, whose button opens the pile", () => {
+    vi.useFakeTimers();
     mount(view(draft));
     const pile = screen.getByRole("button", { name: "View Discard pile" });
     tap(pile);
     const zoom = screen.getByRole("dialog", { name: "Depot" });
+    settle();
     tap(within(zoom).getByRole("button", { name: "View Discard pile" }));
     const dialog = screen.getByRole("dialog", { name: "Discard pile" });
     expect(dialog.contains(document.activeElement)).toBe(true);

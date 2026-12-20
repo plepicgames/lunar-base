@@ -1,9 +1,12 @@
 /* The fan is exactly the width of the region; the rise of a hovered card has
-   its own room above, so nothing is clipped and nothing scrolls. */
+   its own room above, so nothing is clipped and nothing scrolls. The phone
+   table sets a lower `--hand-rise`. */
 .hand {
+  --rise: var(--hand-rise, var(--spacing-6));
+
   min-width: 0;
   flex: 1;
-  padding-top: var(--spacing-6);
+  padding-top: var(--rise);
 }
 
 .fan {
@@ -23,13 +26,13 @@
    Without a mouse only the focus of a keyboard raises it. */
 .slot:has(:focus-visible) {
   z-index: var(--layer-table);
-  top: calc(-1 * var(--spacing-6));
+  top: calc(-1 * var(--rise));
 }
 
 @media (hover: hover) {
   .slot:hover,
   .slot:focus-within {
     z-index: var(--layer-table);
-    top: calc(-1 * var(--spacing-6));
+    top: calc(-1 * var(--rise));
   }
 }

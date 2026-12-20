@@ -166,6 +166,18 @@
   color: var(--paper);
   padding: 0.25rem 0.5rem;
 }
+/* On a phone the buttons have a lane of their own: over the Base they would
+   cover places. Places lie outside the view, and the browser must not scroll
+   to one that gets the focus: BaseView pans. */
+.view[data-viewport="compact"] .viewport {
+  overflow: clip;
+  right: calc(var(--tap-min) + var(--spacing-2));
+}
+.view[data-viewport="compact"] .controls {
+  top: 0;
+  right: 0;
+  flex-direction: column;
+}
 .small {
   min-height: 0;
   width: 100%;

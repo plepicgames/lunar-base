@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import source from "../../../docs/design/cards.json" with { type: "json" };
-import { buildView } from "../testing/build-fixture.ts";
+import { buildOption, buildView } from "../testing/build-fixture.ts";
+import { matchMediaOfPhone } from "../testing/phone.ts";
 import { player, view } from "../testing/view-fixture.ts";
 import { ZoomHost } from "../cards/ZoomHost.tsx";
 import { PictureTable } from "./PictureTable.tsx";
@@ -15,6 +16,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 const cards = [
@@ -318,10 +320,14 @@ describe("a Module that answers Steal Module", () => {
   const target = () => within(grid()).getByRole("button", { name: LABEL });
 
   test("a tap opens the card, and the button of the view sends the option once", () => {
+    vi.useFakeTimers();
     const onDecide = steal();
     press(finger, target());
     expect(onDecide).not.toHaveBeenCalled();
     const zoom = screen.getByRole("dialog", { name: "Depot" });
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
     press(finger, within(zoom).getByRole("button", { name: LABEL }));
     expect(onDecide.mock.calls).toEqual([["d11", "theirs"]]);
     expect(noView()).toBe(true);
@@ -364,6 +370,66 @@ test("a finger that drags from a place of a Build pans, and a tap picks the plac
   press(finger, place);
   expect(stage().querySelector("[data-offer-preview]")).not.toBeNull();
   expect(noView()).toBe(true);
+});
+
+describe("the places of a Build far apart", () => {
+  const PLACE_PX = 90;
+
+  function offerFarApart() {
+    mount({
+      hand: buildView().hand,
+      pending: {
+        id: "d6",
+        seat: 0,
+        kind: "build",
+        options: [buildOption("c-1", 1, -5, 0, 1, []), buildOption("c-1", 1, 6, 0, 1, [])],
+      },
+    });
+  }
+  const pickDepot = () => {
+    fireEvent.click(screen.getByRole("button", { name: "Build Depot" }));
+  };
+  const placeSize = () => Number(grid().dataset.scale) * PLACE_PX;
+
+  test("are at least 44 px on a phone, also when the Base was zoomed out before", () => {
+    vi.stubGlobal("matchMedia", matchMediaOfPhone);
+    offerFarApart();
+    for (let i = 0; i < 12; i += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    }
+    expect(placeSize(), "without places the Base may be smaller").toBeLessThan(44);
+    pickDepot();
+    expect(placeSize()).toBeCloseTo(44);
+    fireEvent.click(screen.getByRole("button", { name: "Fit Base" }));
+    expect(placeSize()).toBeCloseTo(44);
+  });
+
+  test("do not get smaller than 44 px on a phone by the button, the wheel or a pinch", () => {
+    vi.stubGlobal("matchMedia", matchMediaOfPhone);
+    offerFarApart();
+    pickDepot();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(placeSize()).toBeCloseTo(44);
+    fireEvent.wheel(grid(), { deltaY: 1 });
+    expect(placeSize()).toBeCloseTo(44);
+    finger.down(grid(), [-100, 0]);
+    secondFinger.down(grid(), [100, 0]);
+    finger.move(grid(), [-50, 0]);
+    secondFinger.move(grid(), [50, 0]);
+    expect(placeSize()).toBeCloseTo(44);
+    expect(stage().style.left, "nor does the Base drift").toBe("calc(50% + 0px)");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(placeSize()).toBeCloseTo(55);
+  });
+
+  test("are all in view on a desktop, however small", () => {
+    offerFarApart();
+    pickDepot();
+    expect(placeSize()).toBeLessThan(44);
+    expect(Number.parseFloat(stage().style.height) * Number(grid().dataset.scale)).toBeCloseTo(
+      360 - 36,
+    );
+  });
 });
 
 describe("the other side of a Station", () => {

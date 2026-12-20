@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { createElement } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { GameState } from "../connection.ts";
+import { matchMediaOfPhone } from "../testing/phone.ts";
 import { player, view } from "../testing/view-fixture.ts";
 import { fanStep, HAND_CARD_WIDTH } from "./Hand.tsx";
 import { Table } from "./Table.tsx";
@@ -12,6 +13,7 @@ type Pending = NonNullable<View["pending"]>;
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function mount(gameView: View) {
@@ -144,6 +146,22 @@ describe("Hand layout", () => {
       expect(left + HAND_CARD_WIDTH).toBeLessThanOrEqual(1280);
     }
     expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
+  });
+
+  test("on a phone the cards are 72 px wide, and 12 of them leave 24 px of each to press", () => {
+    vi.stubGlobal("matchMedia", matchMediaOfPhone);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(336);
+    const twelve = Array.from({ length: 12 }, (_, index) => ({
+      instance: `h-${String(index)}`,
+      cardId: "mod-depot",
+    }));
+    mount(view({ players: [ann, bea], hand: twelve }));
+    const slots = within(screen.getByRole("region", { name: "Your hand" })).getAllByRole(
+      "listitem",
+    );
+    expect(new Set(slots.map((slot) => slot.style.width))).toEqual(new Set(["72px"]));
+    const lefts = slots.map((slot) => Number.parseFloat(slot.style.left));
+    expect(lefts).toEqual(lefts.map((_, index) => index * 24));
   });
 
   test("the fan overlaps only as much as it must", () => {

@@ -271,6 +271,15 @@ export async function dragTouch(page: Page, from: Point, to: Point): Promise<voi
   await session.detach();
 }
 
+/** A tap on the button of a zoom view that answers: the view ignores it while it has just opened. */
+export async function tapAnswer(page: Page, name: string): Promise<void> {
+  const view = page.getByRole("dialog");
+  await expect(view).toBeVisible();
+  await page.waitForTimeout(450);
+  await view.getByRole("button", { name, exact: true }).tap();
+  await expect(view).toHaveCount(0);
+}
+
 /** Two fingers side by side around a point, moved from one distance to another. */
 export async function pinch(page: Page, middle: Point, from: number, to: number): Promise<void> {
   const session = await page.context().newCDPSession(page);

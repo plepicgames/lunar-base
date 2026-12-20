@@ -395,12 +395,16 @@
 }
 
 /* The phone table: the players strip, then one pane at a time above the
-   decision, the hand and the tab bar. */
+   decision, the hand and the tab bar. The bar is as tall as its content, until
+   the pane is down to its least height. */
 .table[data-viewport="compact"] {
   --base-min-height: 0;
+  --hand-rise: var(--spacing-2);
+  --pane-row: minmax(min(13rem, 33vh), 1fr);
+  --decision-row: minmax(0, max-content);
 
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  grid-template-rows: auto var(--pane-row) var(--decision-row) auto auto;
   grid-template-areas:
     "strip"
     "pane"
@@ -412,7 +416,7 @@
 }
 
 .table[data-pane="log"]:has(> .influences) {
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+  grid-template-rows: auto auto var(--pane-row) var(--decision-row) auto auto;
   grid-template-areas:
     "strip"
     "above"
@@ -497,8 +501,40 @@
   outline-offset: 2px;
 }
 
+.table[data-viewport="compact"] .decision {
+  max-height: 30vh;
+  max-height: 30dvh;
+}
+
+/* A little smaller than elsewhere, so that the boxes of a Station are two rows. */
+.table[data-viewport="compact"] .decision > :is(p, ul, button) {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.table[data-viewport="compact"] .decision > * + :is(ul, button) {
+  margin-top: var(--spacing-1);
+}
+
+.table[data-viewport="compact"] .decision[data-kind="main_action"] {
+  display: block;
+}
+
+/* Each box is named by its card: the picture would cost a button its place in
+   the row. */
+.table[data-viewport="compact"] .decision [role="group"] > :not(ul) {
+  display: none;
+}
+
+/* Every step of a Build has the room of its longest text, so the Base does not
+   move while a Module is placed. */
+.table[data-viewport="compact"] .decision[data-kind="build"] > p:has(+ ul) {
+  height: 3lh;
+  overflow-y: auto;
+}
+
+.table[data-viewport="compact"] .decision button,
 .table[data-viewport="compact"] .opponents .option,
-.table[data-viewport="compact"] .decision[data-kind="flip"] .option,
 .table[data-viewport="compact"] .baseHeading button {
   min-height: var(--tap-min);
 }

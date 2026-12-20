@@ -1692,7 +1692,7 @@ The glow on hover applies only where the device hovers (`@media (hover: hover)`)
 | Tokens | Use |
 | --- | --- |
 | `--layer-table`, `--layer-controls`, `--layer-dialogs`, `--layer-zoom`, `--layer-notices` | What is drawn over what, lowest first. The hand, the zoom view and the notices use them; the other components still write their own `z-index` |
-| `--tap-min` (44 px) | The shortest side of a control that a finger presses. Close of the zoom view and the Base's +, - and Fit use it |
+| `--tap-min` (44 px) | The shortest side of a control that a finger presses. Close of the zoom view, the Base's +, - and Fit and the buttons of the phone table use it |
 | `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left` | What the notch, the rounded corners and the home bar take of each edge; 0 in a window without them |
 
 The Shell uses the hero nebula and logo for Name, Lobby and Waiting; the
@@ -1727,7 +1727,7 @@ view.
 | Opened by a hover | Not modal and takes no pointer, so that it cannot end the hover it follows |
 | Opened by the space bar | Modal, closed by Escape |
 | Opened by a press (a touch on a card, a card of a Base, the log, a Station's other side) | Modal, the table is dimmed, and a Close button of 44 px. Text that does not fit scrolls beside the card and the buttons stay. A press outside the card closes it and does nothing on the table: around the view, or in the empty room beside the image |
-| The card's action | A view opened by a touch on a card that does something when pressed has one more button, with the label of the card: the engine's label of the option, "View Discard pile" for the pile. It closes the view, gives the focus back to the card and then presses the card, once. It goes when the card stops answering the decision |
+| The card's action | A view opened by a touch on a card that does something when pressed has one more button, with the label of the card: the engine's label of the option, "View Discard pile" for the pile. It closes the view, gives the focus back to the card and then presses the card, once. It goes when the card stops answering the decision. A press on it that starts less than 400 ms after the view opened does nothing, nor does a click whose press began elsewhere: it is the second half of a double tap on the card. Enter and the space bar need not wait |
 | Escape | The host hears it before every other listener and keeps it: one press closes the view, and not the dialog under it or a step of a Build |
 | Size | The whole card is always inside the window and the safe area. In `medium`, `short` and `wide` the card lies beside its text, as large as the height allows with 12rem left for the text. In `compact` it lies above the text, which takes what it needs up to 45% of the view |
 | Full width | Except in `wide`, a press on the image of a view opened by a press shows the card as wide as the view, at most 591 px, and scrolls it; another press shows the whole card again |
@@ -1870,7 +1870,9 @@ it, if that is still on the table. Every button is named by the engine's label.
 Your hand (`src/client/table/Hand.tsx`) is a fan: the cards share the
 width of the region, overlapping only as much as the hand needs, and the
 hovered or focused card rises. Without a mouse only keyboard focus raises a
-card, so a tap does not leave it raised. For D1, D4, D5 and D8 (kinds `agent`,
+card, so a tap does not leave it raised. On the [phone table](#the-phone-table) a
+card is 72 px wide and rises 8 px, so 12 cards in a window 360 px wide leave
+24 px of each to press. For D1, D4, D5 and D8 (kinds `agent`,
 `draft`, `discard`, `resell`) an option's `card` is an instance id. The card
 with that instance, in your hand or the Supply, glows in the action colour
 and is a button whose accessible name is the option's label; a click or Enter
@@ -1906,6 +1908,7 @@ the hand, the Base and the bar their parts.
 | Back | Escape, or the Back button, steps from the turn to the places and from the places to the Modules. Escape belongs to an open dialog, such as a zoom view, first |
 | Keyboard | Tab, Enter and R are enough. Picking a Module moves focus to its first place, the first row by row; picking a place moves it to the preview; stepping back returns it to the place or the Module that was left. R with Ctrl, Alt or Meta is left to the browser |
 | Nothing computed | The client reads the places, turns, price and Orb colours from the options. Each placement is reached from both of its cells and from no other. The client adds no option, checks no placement and works out no price or Orb; the second cell of a placement is the only thing it derives |
+| On a phone | The text says "a tap turns it", and Confirm is one word whose accessible name is the whole "Confirm: " and label, so it shares a row with Back and skip. The text keeps the room of three lines at every step, so the Base does not move. A place is never drawn under 44 px: the fit, the buttons and a pinch stop there while places are offered, and a drag brings the places that do not fit. A place that gets the keyboard's focus is panned into view |
 | Bar height | One line of text and one row of buttons, like the generic bar. The centre column of the three-column table is narrower than that needs: in a window under 82rem wide the text keeps the room of two lines at every step, and under 72rem the buttons, with less padding, keep the room of two rows. The bar is then as tall as its fullest step, so the Base does not move while a Module is placed. `e2e/build.spec.ts` holds the board's height at 1024x720 and 1280x720 and plays the path with the mouse and with the keyboard |
 | `BaseView` | Takes an `offer`: cells to outline, a card to preview and the placements to fit. It knows nothing of Build |
 | Plain table | Unchanged: one button per option |
@@ -1982,6 +1985,13 @@ hand and the tab bar. The page never scrolls; a pane scrolls inside.
   pane stays. Picking a Module to Build and View Base bring the Base.
 - A tab whose pane holds an option carries the tag "Pick", as the cards do. A
   Main Action marks none, because its buttons are in the bar.
+- The decision bar is as tall as its content, at most 30% of the window, and
+  scrolls inside past that. The pane keeps 13rem, or a third of a lower window,
+  before the bar grows. Its buttons are at least 44 px high. The boxes of a
+  Main Action stand without the small image of their card, whose name each
+  button has, so the three of a Station are two rows.
+- The Base's +, - and Fit stand in a lane at its right and cover no card and no
+  place. The Base is fitted with 8 px around it, not 18 px.
 - The tab bar is a `tablist` and one stop of the Tab key; the arrow keys, Home
   and End move in it and show the pane at once.
 - An open Discard pile stays open when a decision moves the pane. The log
@@ -1995,7 +2005,8 @@ hand and the tab bar. The page never scrolls; a pane scrolls inside.
   them, with Help and Leave game, into a fifth tab, Menu.
 
 `e2e/mobile-table.spec.ts` holds this at the four phone viewports with two,
-four and six seats.
+four and six seats, and `e2e/mobile-build.spec.ts` the decision bar, a hand of
+12 and a Build by taps.
 
 `e2e/table-layout.spec.ts` holds the three columns at 1280x720 and 1024x768
 and the stacked arrangement at 1000x720; the fit at 1280x720 and 1024x720 with
@@ -2290,6 +2301,11 @@ desktop are opened with touch, a device scale and a mobile user agent.
   every region lies whole in the window and no two overlap; the Base pane is at
   least 300x200 px and draws a Station with four Modules at a scale of 0.3 or
   more. At 390x844 it follows a Draft and a Build with Supply out of view.
+- `e2e/mobile-build.spec.ts` asks each kind of decision at the same four
+  viewports and measures the bar, its buttons and a hand of 12. At 360x640 and
+  390x844 it plays a Build by taps: every place is 44 px, no button covers one
+  and the Base stays where it is. With places far apart it drags to one and
+  goes to one by keyboard.
 - Chromium's emulation is not a phone. It has no browser bars, so F12 also
   reads the rules the browser keeps; it takes the insets of the safe area from
   the test. The bars, a real notch and Safari are checked by hand.
@@ -2298,8 +2314,9 @@ On 2026-12-20 the browser step took 64 s before the audit and 118 s with it,
 187 tests with one worker. With the zoom view at seven viewports it takes about
 130 s, 228 tests, and with the touches on a card as long, 238 tests. With the
 cards of a Base and the pinch it takes about 146 s, 269 tests, and with the
-phone table about 154 s, 294 tests. The budget of 180 s leaves room for the
-mobile rows that follow.
+phone table about 154 s, 294 tests. With the Build by taps it takes about
+177 s, 317 tests: the budget of 180 s has no room left for the mobile rows that
+follow.
 
 ### The check commands
 

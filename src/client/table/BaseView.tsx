@@ -1,7 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { FocusEvent } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { Card } from "../cards/Card.tsx";
-import { clampScale, follow, type Point } from "./gestures.ts";
+import { useViewportClass } from "../viewport.ts";
+import { clampScale, follow, shiftInto, type Point } from "./gestures.ts";
 import { layoutOf, type Placement } from "./layout.ts";
 import { ZoomDialog } from "./Log.tsx";
 import { BUTTON, CARD, useGestures } from "./useGestures.ts";
@@ -10,6 +12,10 @@ import styles from "./BaseView.module.css";
 type Base = GameView["players"][number]["base"];
 const CELL = 90;
 const PAD = 18;
+/** On a phone each pixel of the pane counts: the room of a glow's ring and no more. */
+const PHONE_PAD = 8;
+/** The scale at which a place is as wide as a finger needs (`--tap-min`, 44 px). */
+const PLACE_SCALE = 44 / CELL;
 
 /** What a pending decision offers on this Base: cells to pick and a card not yet in it. */
 export interface Offer {
@@ -45,6 +51,8 @@ export function BaseView({
   lookLabel,
 }: BaseViewProps) {
   const viewport = useRef<HTMLDivElement>(null);
+  const windowClass = useViewportClass();
+  const phone = windowClass === "compact";
   const [size, setSize] = useState({ width: small ? 130 : 600, height: small ? 80 : 360 });
   // A null zoom is the one that fits the Base.
   const [{ zoom, pan }, setCamera] = useState<{ zoom: number | null; pan: Point }>(FITTED);
@@ -69,13 +77,16 @@ export function BaseView({
   const height = Math.max(...reach.map((box) => box.y + box.height)) - top;
   const preview = offer?.preview ?? null;
   const previewBox = preview === null ? null : layoutOf(preview, CELL);
-  const padding = small ? 3 : PAD;
+  const padding = small ? 3 : phone ? PHONE_PAD : PAD;
   const fit = Math.min(
     1.5,
     (size.width - padding * 2) / width,
     (size.height - padding * 2) / height,
   );
-  const scale = zoom ?? fit;
+  // Places that do not fit at the size of a finger are reached by a drag.
+  const least = phone && offer !== undefined ? PLACE_SCALE : undefined;
+  const drawnAt = (chosen: number | null) => Math.max(chosen ?? fit, least ?? 0);
+  const scale = drawnAt(zoom);
   useLayoutEffect(() => {
     const element = viewport.current;
     if (!element) return;
@@ -99,7 +110,7 @@ export function BaseView({
   }, []);
 
   const changeZoom = (factor: number) => {
-    setCamera((current) => ({ ...current, zoom: clampScale(scale * factor) }));
+    setCamera((current) => ({ ...current, zoom: clampScale(scale * factor, least) }));
   };
   const read = (pressed: Element) => {
     const instance = pressed.closest<HTMLElement>(CARD)?.dataset.card;
@@ -109,10 +120,17 @@ export function BaseView({
     origin?.focus({ preventScroll: true });
     setReading(instance);
   };
+  // After a tap the Base stays where the finger left it.
+  const showFocused = ({ target, currentTarget }: FocusEvent) => {
+    if (!target.matches(":focus-visible")) return;
+    const shift = shiftInto(target.getBoundingClientRect(), currentTarget.getBoundingClientRect());
+    setCamera(({ zoom, pan }) => ({ zoom, pan: { x: pan.x + shift.x, y: pan.y + shift.y } }));
+  };
   const { byTouch, handlers } = useGestures({
     onMove: (before, after) => {
       setCamera((current) => {
-        const next = follow({ scale: current.zoom ?? fit, pan: current.pan }, before, after);
+        const camera = { scale: drawnAt(current.zoom), pan: current.pan };
+        const next = follow(camera, before, after, least);
         return { zoom: before.length > 1 ? next.scale : current.zoom, pan: next.pan };
       });
     },
@@ -125,16 +143,22 @@ export function BaseView({
       event.preventDefault();
       setCamera((current) => ({
         ...current,
-        zoom: clampScale((current.zoom ?? fit) * (event.deltaY < 0 ? 1.1 : 1 / 1.1)),
+        zoom: clampScale(
+          Math.max(current.zoom ?? fit, least ?? 0) * (event.deltaY < 0 ? 1.1 : 1 / 1.1),
+          least,
+        ),
       }));
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       element.removeEventListener("wheel", onWheel);
     };
-  }, [fit, small]);
+  }, [fit, least, small]);
   return (
-    <div className={`${styles.view} ${small ? styles.small : ""}`}>
+    <div
+      className={`${styles.view} ${small ? styles.small : ""}`}
+      data-viewport={small ? undefined : windowClass}
+    >
       {!small && (
         <div className={styles.controls}>
           <button
@@ -175,6 +199,7 @@ export function BaseView({
         tabIndex={small ? undefined : 0}
         aria-label={small ? "Base preview" : "Base grid; drag or use arrow keys to pan"}
         {...(small ? undefined : handlers)}
+        onFocus={phone && !small ? showFocused : undefined}
         onKeyDown={
           small
             ? undefined

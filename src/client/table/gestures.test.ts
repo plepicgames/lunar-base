@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { clampScale, follow, isDrag } from "./gestures.ts";
+import { clampScale, follow, isDrag, shiftInto } from "./gestures.ts";
 
 const at = (x: number, y: number) => ({ x, y });
 const camera = { scale: 1, pan: at(0, 0) };
@@ -18,7 +18,7 @@ describe("a tap or a drag", () => {
 
 describe("the scale", () => {
   test("stays between 0.15 and 3", () => {
-    expect([0.01, 0.15, 1, 3, 9].map(clampScale)).toEqual([0.15, 0.15, 1, 3, 3]);
+    expect([0.01, 0.15, 1, 3, 9].map((scale) => clampScale(scale))).toEqual([0.15, 0.15, 1, 3, 3]);
   });
 });
 
@@ -55,6 +55,12 @@ describe("following the fingers", () => {
     expect(drawn(at(100, 0), moved)).toEqual(at(100, 0));
   });
 
+  test("a pinch stops at the least scale it is given and still keeps its middle", () => {
+    const moved = follow(camera, [at(0, 0), at(200, 0)], [at(90, 0), at(110, 0)], 0.5);
+    expect(moved.scale).toBe(0.5);
+    expect(drawn(at(100, 0), moved)).toEqual(at(100, 0));
+  });
+
   test("two fingers on one spot give a scale that is a number", () => {
     const spot = [at(10, 10), at(10, 10)];
     expect(follow(camera, spot, spot)).toEqual(camera);
@@ -64,5 +70,24 @@ describe("following the fingers", () => {
     const before = [at(-50, 0), at(50, 0), at(0, 80)];
     const after = [at(-50, 0), at(50, 0), at(0, 200)];
     expect(follow(camera, before, after)).toEqual(camera);
+  });
+});
+
+describe("bringing a place into view", () => {
+  const room = { left: 0, top: 0, right: 100, bottom: 100 };
+  const box = (left: number, top: number, side = 44) => ({
+    left,
+    top,
+    right: left + side,
+    bottom: top + side,
+  });
+
+  test.each([
+    ["inside stays", box(10, 10), at(0, 0)],
+    ["past the left and the top", box(-20, -5), at(20, 5)],
+    ["past the right and the bottom", box(80, 60), at(-24, -4)],
+    ["larger than the room shows its left and top", box(20, 20, 200), at(-20, -20)],
+  ])("a box %s", (_name, place, shift) => {
+    expect(shiftInto(place, room)).toEqual(shift);
   });
 });
