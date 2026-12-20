@@ -25,21 +25,60 @@ function seenBy(state: GameState, you: number): GameView {
   return { ...seen, players } as GameView;
 }
 
+type Pending = NonNullable<GameState["pending"]>;
+
 /**
- * The first Build that six random players of the engine come to with `printed` effects in Supply,
- * as the player who Builds sees it. The same one each time: a seed names each game.
+ * The first decision that six random players of the engine come to with `printed` effects in
+ * Supply and that `fits`, as the player who decides sees it. The same one each time: a seed names
+ * each game.
  */
-export function engineBuild(printed: number, kickstarter = false): GameView {
+function engineDecision(
+  what: string,
+  printed: number,
+  kickstarter: boolean,
+  fits: (pending: Pending) => boolean,
+): GameView {
   for (let game = 0; game < GAMES; game += 1) {
     const seed = `table-${String(game)}`;
     const config = { seats: SEATS, influences: true, kickstarter };
     for (const state of play(config, seed, seededPicker(seed), TURNS).states) {
-      if (state.pending?.kind !== "build" || state.pending.options.length < 3) continue;
+      if (!state.pending || !fits(state.pending)) continue;
       const seen = seenBy(state, state.pending.seat);
       if (printedEffects(seen) === printed) return seen;
     }
   }
-  throw new Error(`No Build with ${String(printed)} printed effects in ${String(GAMES)} games`);
+  throw new Error(`No ${what} with ${String(printed)} printed effects in ${String(GAMES)} games`);
+}
+
+export function engineBuild(printed: number, kickstarter = false): GameView {
+  return engineDecision(
+    "Build",
+    printed,
+    kickstarter,
+    ({ kind, options }) => kind === "build" && options.length >= 3,
+  );
+}
+
+/** Double Agent's target: each of the six players, you too, has a button with the longest label. */
+export function engineDoubleAgent(printed: number, kickstarter = false): GameView {
+  return engineDecision(
+    "Double Agent",
+    printed,
+    kickstarter,
+    ({ kind, options }) =>
+      kind === "target" && options.length === SEATS && options.every((option) => "seats" in option),
+  );
+}
+
+/** A Flip of any two of the six Stations, yours too, picked on the players and confirmed. */
+export function engineFlip(printed: number, kickstarter = false): GameView {
+  return engineDecision(
+    "Flip",
+    printed,
+    kickstarter,
+    ({ kind, options }) =>
+      kind === "flip" && options.every(({ seats }) => Array.isArray(seats) && seats.length === 2),
+  );
 }
 
 interface SupplyChange {

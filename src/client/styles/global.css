@@ -107,7 +107,12 @@ button:disabled {
   min-height: 0;
 }
 
-/* The plain table has no styles of its own. */
+/* The plain table has no styles of its own. A name can be 20 letters with no place to
+   break it. */
+.table:not(:has([data-layout="picture"])) .main {
+  overflow-wrap: anywhere;
+}
+
 @media (pointer: coarse) {
   .table:not(:has([data-layout="picture"])) .main button {
     min-width: var(--tap-min);

@@ -3,6 +3,7 @@ import type { GameView, LobbyGame } from "../src/protocol/messages.ts";
 import { expect, test } from "./fixtures.ts";
 import { DEVICES } from "./mobile/devices.ts";
 import {
+  LONGEST_NAME as LONGEST,
   type Box,
   boxOf,
   controlsTooSmallToPress,
@@ -14,6 +15,7 @@ import {
   sidewaysScroll,
   tableView,
   update,
+  withLongestNames,
 } from "./mobile/table.ts";
 
 // Row M10 of docs/working/mobile/plan.md: the dialogs and the screens outside the table.
@@ -28,8 +30,6 @@ const openGame: LobbyGame = {
   options: { influences: true, kickstarter: true, botBrain: "builtin" },
 };
 
-/** The longest name the lobby takes, at the widest letter and with no place to break it. */
-const LONGEST = "W".repeat(20);
 const longGame: LobbyGame = { ...openGame, creator: LONGEST, humans: [LONGEST] };
 
 const cards = (prefix: string, count: number, cardId = "mod-depot") =>
@@ -217,11 +217,7 @@ for (const device of DEVICES) {
     });
 
     test("the longest names fit on the table, its dialogs and the result", async ({ page }) => {
-      const long = (overrides: Partial<GameView>) => {
-        const state = table(overrides);
-        const players = state.players.map((each) => ({ ...each, name: LONGEST }));
-        return { ...state, players };
-      };
+      const long = (overrides: Partial<GameView>) => withLongestNames(table(overrides));
       const text = `${LONGEST} drafted Depot.`;
       const drafted = { type: "card_drafted", seat: 1, card: cards("l", 1)[0], text };
       const { socket } = await showTable(page, table());
@@ -244,11 +240,29 @@ for (const device of DEVICES) {
       expect(await sidewaysScroll(page), "a seen hand").toEqual([]);
       await hand.getByRole("button", { name: "Close" }).click();
 
-      const result = { reason: "victory", winners: [1, 2], scores: [0, 1, 1, 0, 0, 0] } as const;
+      const winners = [1, 2, 3, 4, 5];
+      const result = { reason: "victory", winners, scores: [0, 1, 1, 1, 1, 1] } as const;
       update(socket, 4, long({ pending: null, result }));
-      const won = `${LONGEST} and ${LONGEST} share the victory`;
-      await expect(page.getByRole("heading", { name: won })).toBeVisible();
+      const won = `${Array(4).fill(LONGEST).join(", ")} and ${LONGEST} share the victory`;
+      await expect(page.getByRole("heading", { name: won })).toBeAttached();
       expect(await sidewaysScroll(page), "the result").toEqual([]);
+      const scores = page.getByRole("region", { name: "Result" }).getByText(/^score \d$/);
+      await expect(scores).toHaveCount(6);
+      const { room, below, edge } = await scores.first().evaluate((score) => {
+        let part = score.parentElement ?? document.body;
+        while (part.parentElement && getComputedStyle(part).overflowY !== "auto")
+          part = part.parentElement;
+        const { clientHeight: room, scrollHeight } = part;
+        return { room, below: scrollHeight - room, edge: getComputedStyle(part).maskImage };
+      });
+      expect(room, "the room of the scores").toBeGreaterThanOrEqual(120);
+      // The headline can fill the room: then nothing else says that the scores lie under it.
+      if (device.class !== "wide" && below > 0) expect(edge, "the cut edge").toContain("gradient");
+      for (const score of await scores.all()) {
+        await score.scrollIntoViewIfNeeded();
+        await expect(score).toBeInViewport({ ratio: 1 });
+        expect(await partsOutOfReach(score), "a score").toEqual([]);
+      }
       for (const name of ["Explore the table", "Back to lobby"]) {
         expect(await partsOutOfReach(page.getByRole("button", { name }), 3), name).toEqual([]);
       }

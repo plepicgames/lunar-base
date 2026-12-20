@@ -102,28 +102,6 @@
   max-width: 12rem;
 }
 
-/* What scrolls inside a full table says so: its cut edge fades, until the end of it
-   is in view. With nothing to scroll the timeline is off, and so is the fade. A
-   browser without such a timeline shows a plain edge. */
-@supports (animation-timeline: scroll(self)) {
-  .supply,
-  .influences {
-    animation: cut-edge linear both;
-    animation-range: calc(100% - 2rem) 100%;
-    animation-timeline: scroll(self);
-  }
-}
-@keyframes cut-edge {
-  from {
-    mask-image: linear-gradient(var(--space-900) calc(100% - 2rem), transparent);
-    mask-size: 100% 100%;
-  }
-  to {
-    mask-image: linear-gradient(var(--space-900) calc(100% - 2rem), transparent);
-    mask-size: 100% calc(100% + 2rem);
-  }
-}
-
 .influenceEffect {
   margin: 0;
   font-size: 0.75rem;
@@ -419,14 +397,18 @@
 /* A tablet held upright, and any window as tall under 1024 px wide: Supply has
    the full width and so one row, and the Base takes the height that is left
    beside the log. The effects printed under Influences can make Supply higher than
-   the window has room for: it then scrolls, and the Base keeps its least height and
-   the bar all of its own. */
+   the window has room for, and so can the buttons of a decision make the opponents:
+   each then scrolls, and the Base keeps its least height, the bar and the hand all of
+   theirs. */
 .table[data-viewport="medium"] {
+  --opponents-row: minmax(8rem, max-content);
   --base-min-height: 0;
   --base-row: max(9rem, var(--usable-height) - 50rem);
   --supply-row: minmax(5.5rem, max-content);
 
-  grid-template-rows: auto var(--supply-row) minmax(var(--base-row), 1fr) max-content auto;
+  grid-template-rows:
+    var(--opponents-row) var(--supply-row) minmax(var(--base-row), 1fr)
+    max-content auto;
   grid-template-areas:
     "opponents opponents"
     "supply supply"
@@ -439,7 +421,9 @@
   --influences-row: minmax(2.5rem, max-content);
   --log-row: minmax(max(5.75rem, var(--base-row) - 8.25rem), 1fr);
 
-  grid-template-rows: auto var(--supply-row) var(--influences-row) var(--log-row) max-content auto;
+  grid-template-rows:
+    var(--opponents-row) var(--supply-row) var(--influences-row) var(--log-row)
+    max-content auto;
   grid-template-areas:
     "opponents opponents"
     "supply supply"
@@ -454,7 +438,16 @@
   overflow: visible;
 }
 
-/* The padding is the room of a card's glow, which the scrolling would cut. */
+/* The padding is the room of a card's glow and of a targeted player's outline, which
+   the scrolling would cut. */
+.table[data-viewport="medium"] .opponents {
+  min-height: 0;
+  align-content: flex-start;
+  margin: -0.375rem;
+  padding: 0.375rem;
+  overflow-y: auto;
+}
+
 .table[data-viewport="medium"] .supply {
   min-height: 0;
   grid-area: supply;
@@ -490,6 +483,29 @@
 
   grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
   gap: var(--spacing-2);
+}
+
+/* You are one of six to choose from: still one row, with the longest label of a target
+   in five lines. Under 768 px wide it is two rows. */
+@media (min-width: 48rem) {
+  .table[data-viewport="medium"] .opponents:has(> :nth-child(6)) {
+    --badge-size: 1.25rem;
+    --counters-side: var(--spacing-1);
+    --dial-size: 2.25rem;
+
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.table[data-viewport="medium"] .opponents:has(> :nth-child(6)) .option {
+  padding: var(--spacing-1);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+}
+
+/* With a player to choose, Supply is one row of cards: the height goes to the players. */
+.table[data-viewport="medium"]:has(.opponents .option) {
+  --supply-row: minmax(5.5rem, 7rem);
 }
 
 /* Twelve cards leave a finger 24 px of each; your counters take what is left. */

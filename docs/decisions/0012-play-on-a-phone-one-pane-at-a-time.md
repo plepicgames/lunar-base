@@ -75,7 +75,7 @@ phone on its side on 2026-12-20.
 - The table's styles key on the class, which the client names in one place.
 - The elements, their order, roles and names stay the same at every class, so
   the keyboard and the desktop tests are not affected.
-- The four classes are tested at ten viewports; see
+- The four classes are tested at eleven viewports; see
   [Tests](../current/architecture.md#tests).
 - The work is a stack of pull requests, merged from the bottom in one sitting,
   because each merge that changes the client ends the games in progress.

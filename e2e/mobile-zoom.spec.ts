@@ -333,7 +333,6 @@ for (const device of DEVICES.filter(({ name }) => ["390x844", "768x1024"].includ
         kind: "discard",
         options: ["h0", "h1", "h2"].map((card) => ({ id: card, label: LABEL, card })),
       };
-      // Two seats: with more the hand has no room on a phone yet.
       const { sent } = await showTable(page, tableView(2, asked ? { pending } : {}));
       const cards = page.getByRole("region", { name: "Your hand" }).getByRole("button");
       const point = await firstReachablePoint(cards);

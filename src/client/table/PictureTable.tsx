@@ -30,6 +30,7 @@ import { Log, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
 import { PaneTabs, panelProps, usePane } from "./Panes.tsx";
 import { panesWithOptions, type Pane } from "./panes.ts";
+import edges from "../styles/cut-edge.module.css";
 import dialogs from "../styles/dialog.module.css";
 import styles from "./PictureTable.module.css";
 
@@ -457,7 +458,7 @@ export function PictureTable({
           </section>
         </div>
         <div {...panel("supply")}>
-          <section aria-label="Supply" className={styles.supply}>
+          <section aria-label="Supply" className={`${edges.cutEdge} ${styles.supply}`}>
             {view.supply.map((card) => (
               <div key={card.instance} className={styles.supplyCard}>
                 <ZoomCard
@@ -512,7 +513,12 @@ export function PictureTable({
         />
       )}
       <div {...panel("players")}>
-        <section aria-label="Opponents" className={styles.opponents}>
+        <section
+          aria-label="Opponents"
+          className={
+            viewport === "medium" ? `${edges.cutEdge} ${styles.opponents}` : styles.opponents
+          }
+        >
           {me && (paned || offered(me.seat)) && (
             <div
               id={playerId(me.seat)}
@@ -623,7 +629,10 @@ export function PictureTable({
       </div>
       <Log panel={panel("log")} lines={log} events={history} players={view.players}>
         {view.influencesInGame.length > 0 && (
-          <section aria-label="Influences in this game" className={styles.influences}>
+          <section
+            aria-label="Influences in this game"
+            className={`${edges.cutEdge} ${styles.influences}`}
+          >
             <h3 className={styles.heading}>Influences in this game</h3>
             <ul>
               {view.influencesInGame.map((name) => (

@@ -1653,7 +1653,7 @@ to be remembered from the rulebook.
 | Small icons | Web icons |
 | Layout models | Fanned hand with one raised, glowing card; a Base of cards joined at their Orbs, as the brand artwork shows them |
 | Credit counter | A compact value ring like the printed counter, with one tick per value, numbered start, midpoint and target, a rotating marker and real current and target text |
-| Publisher credit in the footer, or in Menu on the phone table | Plepic wordmark, at least 160 px wide |
+| Publisher credit in the footer, or in Menu on the phone table | Plepic wordmark, 160 px wide; 100 px in the footer beside the picture table |
 | Help overlay | Rulebook pages 4 and 21 to 26 |
 
 Not used: photos of people, campaign graphics.
@@ -1967,14 +1967,20 @@ nine cards and the piles are one row, the Base takes the height that is left
 beside the log, and a card of the hand is 88 px
 wide. The effects printed under Influences can make Supply higher than that. It
 then scrolls inside, down to one whole card in view, so that the decision bar
-keeps all of its height and the Base at least 9rem: 208 px or more at 768x1024
+keeps all of its height and the Base at least 9rem: about 200 px or more at 768x1024
 with six seats. The Influences of the game scroll above the log in the same way.
-Where Supply or the Influences are cut, the edge fades until their end is in view
+A decision that can name you puts you before the five others, each with a button.
+From 768 px wide the six are still one row, with smaller buttons; in a narrower
+window they are two. While a player has to be chosen Supply is one row of cards and
+scrolls, and the players have the height: at 768x1024 the six targets of a Double
+Agent are whole. Where that is not enough the players scroll as well, down to 8rem.
+The decision bar and the hand come first: neither gives up height to the players.
+Where the players, Supply or the Influences are cut, the edge fades until their end is in view
 (a scroll-driven animation; a browser without them shows a plain edge).
 
 A name can be 20 letters with no place to break it. In the lobby, the waiting
 screen, the result, the log, the decision bar, the title of a Base and that of a
-seen hand it breaks anywhere; in a player's counters it can be cut.
+seen hand it breaks anywhere, and on the plain table; in a player's counters it can be cut.
 
 The lobby, waiting, result and plain-table screens keep a width of
 72rem; the plain table and the result scroll as an ordinary page.
@@ -2158,10 +2164,13 @@ that takes it. When it went with a dialog of its own, because dialogs overlapped
 the focus goes to the control that dialog was opened from.
 `src/client/cards/modal-focus.ts` holds the rules.
 Every dialog but the zoom view shares `src/client/styles/dialog.module.css`. It
-lies inside the window and its safe area, at least 1rem from the edges. Only its
+lies inside the window and its safe area, at least 1rem from the edges, or 8 px in
+a window up to 400 px high. Only its
 content scrolls: the cards of a pile or a hand, the players of the result, the
 rulings of Help, or a long list of choices. The title and the buttons stay in
-view. In a window up to 700 px wide the page of the rulebook scrolls with the
+view, but for the headline of the result: in a window under 1,024 px wide or up to 500 px
+high it scrolls with the players, because five long names that share a victory would leave
+them no height. In a window up to 700 px wide the page of the rulebook scrolls with the
 rulings, over Previous and Next.
 
 While the screen is locked (reconnecting, a replaced tab, a restarted server) a
@@ -2352,7 +2361,7 @@ weight is on the engine, where a test runs in milliseconds with no browser.
 | Server | Vitest | Lobby, start, decide, errors, disconnect, takeover and resume through the in-memory `Connection`; one test over a real socket on `127.0.0.1` |
 | Bots | Vitest | Built-in maker: total, deterministic, beats random. Every maker gets the seat's events: Spybot.py with the defence declined and accepted, Blood Moon, and no other seat gets the cards. Jev adapter: prompt snapshots; six-seat Flip any number and a large hand; every failure row of the table above, with a stub `fetch` and fake timers |
 | Client | Vitest, Testing Library, jsdom | Each decision kind renders its options and sends the right choice, from view fixtures |
-| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One whole game is played by taps alone on a phone. One short flow keeps the plain table. The [mobile audit](#mobile-audit) measures the table at ten viewports. Budget: under 395 s |
+| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One whole game is played by taps alone on a phone. One short flow keeps the plain table. The [mobile audit](#mobile-audit) measures the table at eleven viewports. Budget: under 510 s |
 | Assets | `assets:verify` | Images and manifest agree with `cards.json` |
 
 `src/engine/scenarios/` pins eight complete built-in maker games: three base
@@ -2388,7 +2397,7 @@ desktop are opened with touch, a device scale and a mobile user agent.
 | --- | --- |
 | 360x640, 375x667, 390x844, 412x915 | `compact` |
 | 844x390, 667x375, 568x320, and 960x600 of a tablet | `short` |
-| 768x1024 | `medium` |
+| 768x1024, and 640x900, the smallest of its class | `medium` |
 | 1280x800, with a mouse | `wide` |
 
 | Finding | Measured |
@@ -2401,7 +2410,7 @@ desktop are opened with touch, a device scale and a mobile user agent.
 | F6 | The zoom view of a hand card has the whole card and its name in the window, with room for the text |
 | F7 | The zoom view opened from the log has its Close button in the window |
 | F10 | By touch only: after a tap no card of the hand stays raised, and keyboard focus still raises one; the table takes no double-tap zoom and no pull to reload |
-| F11 | On the table with each of its panes, the plain table and the lobby: nothing scrolls sideways and, by touch, a button is at least 44x44 px, any other control 44 px one way and 24 px the other. Two card names on neighbouring lines of the log share the space between them |
+| F11 | On the table with each of its panes, the plain table with the longest names and the lobby: nothing scrolls sideways and, by touch, a button is at least 44x44 px, any other control 44 px one way and 24 px the other. Two card names on neighbouring lines of the log share the space between them |
 | F12 | The table is as tall as the window and no rule in use is `100vh` tall; by touch only, the table and the footer, or the tab bar of a phone, lie inside the safe area |
 
 - `e2e/mobile/table.ts` answers the socket with a scripted view, so a table
@@ -2426,7 +2435,7 @@ desktop are opened with touch, a device scale and a mobile user agent.
   real touches and reads what the client sends: a tap, a held touch, a mouse
   click on the same card, and a drag that scrolls the Discard pile.
 - The same spec opens a card that answers with the longest labels of the engine on
-  the scripted table, at the nine viewports that can show it at full width: it
+  the scripted table, at the ten viewports that can show it at full width: it
   grows, at least 150 px of its height is seen, the buttons are whole and 44 px,
   and the next tap gives the whole card back as it was.
 - `e2e/mobile-touch.spec.ts` changes the table under a finger. At 390x844, 568x320
@@ -2445,7 +2454,7 @@ desktop are opened with touch, a device scale and a mobile user agent.
 - `e2e/shutdown.spec.ts` restarts a server under a table and, on a scripted one,
   restarts it and drops the connection while a card that answers is open, and
   restarts it under a choice.
-- The same spec holds F9: at all ten viewports a press opens the cards of a
+- `e2e/mobile-zoom.spec.ts` holds F9: at all eleven viewports a press opens the cards of a
   Base and a drag pans it, a pinch changes its scale and Fit restores it, and
   the cards of a seen hand and the revealed Influences open. The Base is drawn in
   a pane of 320x240 px there.
@@ -2477,7 +2486,7 @@ desktop are opened with touch, a device scale and a mobile user agent.
   every button are whole in view, eight boxes after a scroll of the bar, and the Base does not
   move from one decision to the next nor in a Build.
 - `e2e/mobile-screens.spec.ts` measures the name, the lobby with an open game and
-  the waiting screen at all ten viewports: nothing scrolls sideways, the
+  the waiting screen at all eleven viewports: nothing scrolls sideways, the
   controls have the sizes of F11, and the text of a field is at least 16 px, so
   Safari does not zoom in on it. On one table with six seats it opens the Discard
   pile, Help, the leave confirmation, the choices, a defence, a seen hand and the
@@ -2487,16 +2496,23 @@ desktop are opened with touch, a device scale and a mobile user agent.
   the panes of the table with the longest name, 20 times W. Whether something
   scrolls sideways is measured against the window the test asked for and the
   `clientWidth` of the page, because a phone widens `innerWidth` to what overflows,
-  and in each dialog and each scrolling part by itself.
+  and in each dialog and each scrolling part by itself. The result is that of a victory
+  five of them share: the scores have at least 120 px, each can be scrolled into view, the
+  cut edge fades under 1,024 px wide, and both buttons are whole.
 - `e2e/mobile-influences.spec.ts` takes its tables from the engine
   (`e2e/mobile/engine-game.ts`): the first Build that six random players come to
-  with the wanted number of effects printed in Supply. At 768x1024 and 1024x768,
+  with the wanted number of effects printed in Supply. At 768x1024, 640x900 and 1024x768,
   with one, three and six of them, it Builds by taps up to Confirm. At each step the
   lead, every button of the bar and the buttons over the Base are whole and a press
-  reaches them, the Base is at least 200 px high and every card of Supply can be
+  reaches them, the Base is at least 200 px high (144 px at 640x900) and every card of Supply can be
   scrolled into view. At 360x640, 375x667, 844x390 and 568x320 it opens the Log
   under eight Influences, where each player's chip is whole, and Builds; but for the
   last, which no phone with a notch has, it does both again inside a safe area.
+- The same spec takes the first Double Agent and the first Flip of two Stations of such
+  games, with three effects printed, and with four and the Kickstarter cards. All six
+  players can be chosen. At 768x1024, 640x900 and 1024x768 every region is whole, no two
+  overlap, each card of the hand answers a press, each button on a player can be scrolled to
+  and pressed, and two Stations are confirmed.
 - `e2e/mobile-game.spec.ts` plays a game against the real server and one
   built-in player. At 390x844 it enters a name, creates the game, Drafts, opens
   and closes a card from Base, Supply, Players (an opponent's Base) and Log,
@@ -2527,8 +2543,9 @@ the phone table then shared more of their loads, and it takes 314 s, 369 tests.
 With the fixes of the final review to the zoom it takes 318 s, 377 tests.
 With those to the layout it takes 346 s, 394 tests.
 With the fixes of the second review to touch and the zoom it takes 375 s, 409 tests.
-The budget was 180 s, 230 s since Menu and 290 s since the game by taps; it is
-395 s since the low windows, the measured time and a quarter.
+With the crowded tables and 640x900 it takes 408 s, 434 tests.
+The budget was 180 s, 230 s since Menu, 290 s since the game by taps and 395 s since
+the low windows; it is 510 s since 640x900, the measured time and a quarter.
 
 ### The check commands
 

@@ -7,7 +7,7 @@ desktop table stays as it is.
 
 Status on 2026-12-20: rows M1 to M13 are built as a stack of branches and not
 merged. Open before the merge: the game on real phones, by hand (see
-[Verification matrix](#verification-matrix)). M14 to M17 are built on top of
+[Verification matrix](#verification-matrix)). M14 to M18 are built on top of
 them.
 
 The operator's words: "Currently the game is not playable on mobile. Components
@@ -276,6 +276,7 @@ tests included.
 | M15 | Final review fixes: the zoom and interaction | 600 | M14 | yes |
 | M16 | Final review fixes: layout and documents | 600 | M15 | yes |
 | M17 | Second review fixes: touch and the zoom | 600 | M16 | yes |
+| M18 | Second review fixes: crowded tables and documents | 400 | M17 | yes |
 
 ### Rows in detail
 
@@ -551,6 +552,24 @@ tests included.
       no picture of the card of a Main Action, on a tablet as on a phone: the
       buttons name the card, and it opens on the Base.
 
+- [x] **M18 Second review fixes: crowded tables and documents.** The second part of
+      the same review. Files: `PictureTable.tsx` and its CSS, `Result.tsx` and its CSS,
+      `cut-edge.module.css` (new), `global.css`, `e2e/mobile/devices.ts`, `e2e/mobile/engine-game.ts`,
+      `e2e/mobile/table.ts`, `e2e/mobile-influences.spec.ts`,
+      `e2e/mobile-screens.spec.ts`, `e2e/mobile-audit.spec.ts`,
+      `e2e/mobile-zoom.spec.ts` (a comment), `docs/current/architecture.md`, decision
+      0012 (the number of viewports), this plan.
+      Accept: in a six-seat game of the engine where all six can be chosen, a Double
+      Agent and a Flip leave the decision and every card of the hand in reach at
+      768x1024, 640x900 and 1024x768, and each button on a player can be pressed;
+      640x900 is a viewport of every spec that takes them all; the plain table does not scroll
+      sideways with a name of 20 letters; a victory that five such names share leaves
+      the scores at least 120 px and both buttons whole at every viewport.
+      Done: each has a test that failed first, but 1024x768, which held already. Left
+      as it is: at 640x900 the six players are two rows that scroll, so all but the
+      first few buttons are a drag away. The browser step took 408 s of its 395 s: the
+      budget is now 510 s.
+
 ## Verification matrix
 
 Every cell is a measurement in `e2e/mobile-audit.spec.ts` or in the spec of the
@@ -583,7 +602,8 @@ where M12 plays against the real server.
 | Game | | | M12 | | M12 | | existing |
 
 Since M14 the specs also run every row but the last at 667x375, 568x320 and
-960x600, all `short`.
+960x600, all `short`. Since M18 the specs that take every viewport of
+`e2e/mobile/devices.ts` also run at 640x900, the smallest `medium` window.
 
 "holds" is a test that passes today and must pass after every row. The
 desktop specs (`table-layout`, `keyboard`, `build`, `motion`, `zoom`,
@@ -598,12 +618,12 @@ menu, a double tap, pull to reload, the keyboard over the name field.
 
 ## Release
 
-- Rows M2 to M11 and M13 to M17 change files under `src/`. A merge of each to `main`
+- Rows M2 to M11 and M13 to M18 change files under `src/`. A merge of each to `main`
   builds the image, deploys to live and **ends every game in progress**. Each
   of those pull requests says so. M0, M1 and M12 change documents and tests
   only and deploy nothing.
-- That is twelve merges for M2 to M11, M13 and M14, and three more for the fixes of
-  the two final reviews, M15 to M17: fifteen interruptions. The rows are reviewed one by one as
+- That is twelve merges for M2 to M11, M13 and M14, and four more for the fixes of
+  the two final reviews, M15 to M18: sixteen interruptions. The rows are reviewed one by one as
   a stack and merged from the bottom in one sitting at a quiet hour; the
   promotions queue and do not cancel each other
   (`.github/workflows/release.yml`). See open question 2.
@@ -626,7 +646,7 @@ assumed below. Questions 3 and 5 stand on their assumptions.
 2. **When the stack merges.** Assumed: all rows are reviewed first, then
    merged from the bottom in one sitting at an hour the operator picks. The
    other way: each row merges when it is ready, and live games end up to
-   fifteen times.
+   sixteen times.
 3. **"Zoom works regardless of panes."** Read as both: a card's zoom view
    opens the same from every pane and is never clipped or covered by one
    (decision 4), and the Base can be zoomed by pinch whichever pane it shares

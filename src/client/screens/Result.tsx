@@ -4,6 +4,7 @@ import type { GameState } from "../connection.ts";
 import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { assetUrl } from "../base.ts";
+import edges from "../styles/cut-edge.module.css";
 import dialogs from "../styles/dialog.module.css";
 import styles from "./Result.module.css";
 
@@ -62,36 +63,38 @@ export function Result({ view, history = [], onBack, onExplore }: ResultProps) {
   return (
     <section className={styles.result} aria-label="Result">
       <p className={styles.eyebrow}>Game result</p>
-      <h2>{headline(view, result)}</h2>
-      <div className={`${dialogs.scroll} ${styles.players}`}>
-        {view.players.map((player) => (
-          <section className={styles.player} key={player.seat} aria-label={player.name}>
-            <h3>{player.name}</h3>
-            <ul className={styles.conditions}>
-              {condition("Credits", player.credits, targets.credits, "credits")}
-              {condition("colonists", player.colonists, targets.colonists, "colonists")}
-              {condition(
-                "achievements",
-                player.achievements.length,
-                targets.achievements,
-                "scientific-achievement",
-              )}
-            </ul>
-            {reveal?.type === "influences_revealed" &&
-            reveal.seat === player.seat &&
-            result.winners.includes(player.seat) ? (
-              <section aria-label="Revealed Influences">
-                <h4>Revealed Influences</h4>
-                <div className={styles.revealed}>
-                  {reveal.cards.map((card) => (
-                    <ZoomCard key={card.instance} cardId={card.cardId} width={85} />
-                  ))}
-                </div>
-              </section>
-            ) : null}
-            <p className={styles.score}>score {result.scores[player.seat] ?? 0}</p>
-          </section>
-        ))}
+      <div className={`${dialogs.scroll} ${edges.cutEdge} ${styles.body}`}>
+        <h2>{headline(view, result)}</h2>
+        <div className={`${dialogs.scroll} ${styles.players}`}>
+          {view.players.map((player) => (
+            <section className={styles.player} key={player.seat} aria-label={player.name}>
+              <h3>{player.name}</h3>
+              <ul className={styles.conditions}>
+                {condition("Credits", player.credits, targets.credits, "credits")}
+                {condition("colonists", player.colonists, targets.colonists, "colonists")}
+                {condition(
+                  "achievements",
+                  player.achievements.length,
+                  targets.achievements,
+                  "scientific-achievement",
+                )}
+              </ul>
+              {reveal?.type === "influences_revealed" &&
+              reveal.seat === player.seat &&
+              result.winners.includes(player.seat) ? (
+                <section aria-label="Revealed Influences">
+                  <h4>Revealed Influences</h4>
+                  <div className={styles.revealed}>
+                    {reveal.cards.map((card) => (
+                      <ZoomCard key={card.instance} cardId={card.cardId} width={85} />
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+              <p className={styles.score}>score {result.scores[player.seat] ?? 0}</p>
+            </section>
+          ))}
+        </div>
       </div>
       <div className={styles.actions}>
         {onExplore && (

@@ -13,6 +13,7 @@ import {
   overlaps,
   firstReachablePoint,
   visibleRegions,
+  withLongestNames,
   waitForTwoFrames,
   setSafeArea,
   showLobby,
@@ -69,7 +70,6 @@ const KINDS = (
 }));
 
 async function reachableHandCardPoint(page: Page) {
-  // Two seats, because at 844x390 with four no hand card can be reached.
   await showTable(page, tableView(2));
   const point = await firstReachablePoint(
     page.getByRole("region", { name: "Your hand" }).getByRole("button"),
@@ -381,7 +381,10 @@ for (const device of DEVICES) {
     });
 
     for (const [id, show] of [
-      ["F11 plain table", (page: Page) => showTable(page, tableView(4), "?plain=1")],
+      [
+        "F11 plain table",
+        (page: Page) => showTable(page, withLongestNames(tableView(4)), "?plain=1"),
+      ],
       ["F11 lobby", showLobby],
     ] as const) {
       test(`${id}: nothing scrolls sideways, and a finger can press each control`, async ({

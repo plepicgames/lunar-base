@@ -4,6 +4,8 @@ import { player, view } from "../../src/client/testing/view-fixture.ts";
 import { expect } from "../fixtures.ts";
 
 export const NAMES = ["Ann", "Bea", "Cy", "Dee", "Eve", "Flo"];
+/** The longest name the lobby takes, at the widest letter and with no place to break it. */
+export const LONGEST_NAME = "W".repeat(20);
 export const TAP_MIN_PX = 44;
 const ROUNDING_PX = 0.5;
 
@@ -48,6 +50,10 @@ export function tableView(seats: number, overrides: Partial<GameView> = {}): Gam
     pending: firstMainAction,
     ...overrides,
   });
+}
+
+export function withLongestNames(state: GameView): GameView {
+  return { ...state, players: state.players.map((each) => ({ ...each, name: LONGEST_NAME })) };
 }
 
 function logWithCardLinks(seats: number) {

@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import type { GameView } from "../src/protocol/messages.ts";
 import { expect, test } from "./fixtures.ts";
 import { DEVICES, TABLET_ON_ITS_SIDE } from "./mobile/devices.ts";
-import { engineBuild } from "./mobile/engine-game.ts";
+import { engineBuild, engineDoubleAgent, engineFlip } from "./mobile/engine-game.ts";
 import {
   TAP_MIN_PX,
   boxOf,
@@ -90,7 +90,8 @@ for (const device of [...DEVICES.filter((each) => each.class === "medium"), TABL
         await expect(region(page, "Supply").locator("p"), at).toHaveCount(printed);
         await buildByTaps(page, at);
         const base = await boxOf(region(page, "Base"));
-        expect(base.bottom - base.top, at).toBeGreaterThanOrEqual(200);
+        const least = device.name === "640x900" ? 144 : 200;
+        expect(base.bottom - base.top, at).toBeGreaterThanOrEqual(least);
         await confirm(page).tap();
         await expect
           .poll(() => sent.filter(({ type }) => type === "game.decide"))
@@ -119,6 +120,78 @@ for (const device of [...DEVICES.filter((each) => each.class === "medium"), TABL
       await expect(supply.locator("p")).toHaveCount(0);
       // The fade follows the scroll of the row, which the browser works out a frame later.
       await expect.poll(fade, "all of it is in view").toBe("none");
+    });
+  });
+}
+
+/** Every region whole, the decision and each card of the hand in reach of a finger. */
+async function expectTheHandInReach(page: Page, at: string): Promise<void> {
+  const regions = await visibleRegions(page);
+  expect.soft(overlaps(regions), at).toEqual([]);
+  expect.soft(outsideWindow(page, regions), at).toEqual([]);
+  expect
+    .soft(
+      Object.keys(regions).filter((name) => regions[name].cut),
+      `${at}: cut`,
+    )
+    .toEqual([]);
+  await expect.soft(bar(page).getByText("You decide:"), at).toBeInViewport({ ratio: 1 });
+  for (const card of await region(page, "Your hand").getByRole("button").all()) {
+    // The next card of the fan lies over the right of this one.
+    const reached = await card.evaluate((button) => {
+      const { left, top, height } = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(left + 12, top + height / 2));
+    });
+    expect.soft(reached, `${at}: ${card.toString()}`).toBe(true);
+  }
+}
+
+for (const device of [...DEVICES.filter((each) => each.class === "medium"), TABLET_ON_ITS_SIDE]) {
+  test.describe(`six players to choose from at ${device.name}`, () => {
+    test.use(device.options);
+
+    test("a Double Agent and a Flip leave the decision and the hand in reach", async ({ page }) => {
+      const { sent, socket } = await showTable(page, engineBuild(0));
+      const decided = () =>
+        sent.flatMap(({ type, option }) => (type === "game.decide" ? [option] : []));
+      const opponents = region(page, "Opponents");
+      let seq = 1;
+      for (const [printed, kickstarter] of [
+        [3, false],
+        [4, true],
+      ] as const) {
+        const at = `${String(printed)} effects`;
+        seq += 1;
+        update(socket, seq, engineDoubleAgent(printed, kickstarter));
+        const targets = opponents.getByRole("button", { name: /^Target Player \d: Flip / });
+        await expect(targets, at).toHaveCount(6);
+        await expectTheHandInReach(page, `${at}, Double Agent`);
+        // The narrowest tablet has two rows of players, and the rail of a wide one scrolls.
+        if (device.name === "768x1024") {
+          const cut = await opponents.evaluate((each) => each.scrollHeight - each.clientHeight);
+          expect(cut, `${at}: the six players are whole`).toBe(0);
+        }
+        for (const target of await targets.all()) {
+          await target.scrollIntoViewIfNeeded();
+          await expectPressable(target, `${at}, Double Agent`);
+        }
+
+        seq += 1;
+        update(socket, seq, engineFlip(printed, kickstarter));
+        const stations = opponents.getByRole("button", { name: /^Player \d's Station$/ });
+        await expect(stations, at).toHaveCount(6);
+        await expectTheHandInReach(page, `${at}, Flip`);
+        for (const station of [stations.first(), stations.last()]) {
+          await station.scrollIntoViewIfNeeded();
+          await expectPressable(station, `${at}, Flip`);
+          await station.tap();
+        }
+        const before = decided().length;
+        const both = bar(page).getByRole("button", { name: "Confirm Stations" });
+        await expectPressable(both, `${at}, Flip`);
+        await both.tap();
+        await expect.poll(() => decided().length).toBe(before + 1);
+      }
     });
   });
 }

@@ -1,0 +1,20 @@
+/* What scrolls inside a full table or a small result says so: its cut edge fades, until
+   the end of it is in view. With nothing to scroll the timeline is off, and so is the
+   fade. A browser without such a timeline shows a plain edge. */
+@supports (animation-timeline: scroll(self)) {
+  .cutEdge {
+    animation: cut-edge linear both;
+    animation-range: calc(100% - 2rem) 100%;
+    animation-timeline: scroll(self);
+  }
+}
+@keyframes cut-edge {
+  from {
+    mask-image: linear-gradient(var(--space-900) calc(100% - 2rem), transparent);
+    mask-size: 100% 100%;
+  }
+  to {
+    mask-image: linear-gradient(var(--space-900) calc(100% - 2rem), transparent);
+    mask-size: 100% calc(100% + 2rem);
+  }
+}
