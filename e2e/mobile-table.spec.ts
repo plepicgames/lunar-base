@@ -1,4 +1,4 @@
-import type { Locator, Page, WebSocketRoute } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { GameView } from "../src/protocol/messages.ts";
 import { buildView } from "../src/client/testing/build-fixture.ts";
 import { player } from "../src/client/testing/view-fixture.ts";
@@ -14,6 +14,7 @@ import {
   showPane,
   showTable,
   tableView,
+  update,
   visibleRegions,
 } from "./mobile/table.ts";
 
@@ -71,10 +72,6 @@ function sixWithLongNames(overrides: Partial<GameView> = {}): GameView {
       handSize: 12,
     })),
   };
-}
-
-function update(socket: WebSocketRoute, seq: number, state: GameView, events: object[] = []): void {
-  socket.send(JSON.stringify({ type: "game.update", game: "g1", seq, view: state, events }));
 }
 
 const strip = (page: Page) => page.getByRole("region", { name: "Progress" });

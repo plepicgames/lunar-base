@@ -368,7 +368,9 @@ for (const device of DEVICES.filter(({ name }) => ["390x844", "768x1024"].includ
       await expect
         .poll(async () => {
           const before = last;
-          last = await pile.evaluate((dialog) => dialog.scrollTop);
+          last = await pile.evaluate((dialog) =>
+            Math.max(...[...dialog.children].map((part) => part.scrollTop)),
+          );
           return last > 100 && last === before;
         })
         .toBe(true);

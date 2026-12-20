@@ -1,5 +1,5 @@
 import type { Locator, Page, WebSocketRoute } from "@playwright/test";
-import type { GameView } from "../../src/protocol/messages.ts";
+import type { GameView, LobbyGame } from "../../src/protocol/messages.ts";
 import { player, view } from "../../src/client/testing/view-fixture.ts";
 import { expect } from "../fixtures.ts";
 
@@ -65,7 +65,12 @@ interface Connection {
   readonly socket: WebSocketRoute;
 }
 
-async function enter(page: Page, query: string, after: readonly object[]): Promise<Connection> {
+async function enter(
+  page: Page,
+  query: string,
+  after: readonly object[],
+  jev = false,
+): Promise<Connection> {
   const sent: Sent[] = [];
   const open: { socket?: WebSocketRoute } = {};
   await page.routeWebSocket("**/ws", (socket) => {
@@ -79,7 +84,7 @@ async function enter(page: Page, query: string, after: readonly object[]): Promi
         protocol: 1,
         token: "0123456789abcdef0123456789abcdef",
         name: "Ann",
-        jev: false,
+        jev,
       };
       for (const message of [welcome, ...after]) socket.send(JSON.stringify(message));
     });
@@ -92,9 +97,13 @@ async function enter(page: Page, query: string, after: readonly object[]): Promi
   return { sent, socket: open.socket };
 }
 
-export async function showLobby(page: Page): Promise<void> {
-  await enter(page, "", []);
+export async function showLobby(
+  page: Page,
+  { jev, games = [] }: { readonly jev?: boolean; readonly games?: readonly LobbyGame[] } = {},
+): Promise<Connection> {
+  const connection = await enter(page, "", [{ type: "lobby.state", games }], jev);
   await expect(page.getByRole("button", { name: "Create game" })).toBeVisible();
+  return connection;
 }
 
 /** Brings a pane of the phone table into view; a larger table shows them all at once. */
@@ -113,6 +122,15 @@ export async function showTable(page: Page, state: GameView, query = ""): Promis
   await expect(page.getByRole("button", leave)).toBeAttached();
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
   return connection;
+}
+
+export function update(
+  socket: WebSocketRoute,
+  seq: number,
+  state: GameView,
+  events: object[] = [],
+): void {
+  socket.send(JSON.stringify({ type: "game.update", game: "g1", seq, view: state, events }));
 }
 
 export interface Box {
@@ -210,9 +228,9 @@ export function overlaps(boxes: Record<string, Box>): string[] {
   );
 }
 
-export async function controlsTooSmallToPress(page: Page): Promise<string[]> {
-  return await page.evaluate((least) => {
-    const controls = [...document.querySelectorAll("button, a[href], input, select")];
+export async function controlsTooSmallToPress(page: Page, within = "body"): Promise<string[]> {
+  const controls = page.locator(within).locator("button, a[href], input, select");
+  return await controls.evaluateAll((controls, least) => {
     return controls.flatMap((control) => {
       // A label that holds its field is pressed as one with it.
       const target = control.closest("label") ?? control;

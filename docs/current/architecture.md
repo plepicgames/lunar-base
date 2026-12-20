@@ -1691,8 +1691,8 @@ The glow on hover applies only where the device hovers (`@media (hover: hover)`)
 
 | Tokens | Use |
 | --- | --- |
-| `--layer-table`, `--layer-controls`, `--layer-dialogs`, `--layer-zoom`, `--layer-notices` | What is drawn over what, lowest first. The hand, the zoom view and the notices use them; the other components still write their own `z-index` |
-| `--tap-min` (44 px) | The shortest side of a control that a finger presses. Close of the zoom view, the Base's +, - and Fit and the buttons of the phone table use it |
+| `--layer-table`, `--layer-controls`, `--layer-dialogs`, `--layer-zoom`, `--layer-notices` | What is drawn over what, lowest first. The hand, the dialogs, the zoom view and the notices use them; the buttons over the table still write their own `z-index` |
+| `--tap-min` (44 px) | The shortest side of a control that a finger presses. Close of the zoom view, the Base's +, - and Fit and the buttons of the phone table use it. Under `@media (pointer: coarse)` so do the buttons of every dialog and of the plain table, the options of the lobby, the report links and the card names in the log |
 | `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left` | What the notch, the rounded corners and the home bar take of each edge; 0 in a window without them |
 
 The Shell uses the hero nebula and logo for Name, Lobby and Waiting; the
@@ -2009,6 +2009,10 @@ never scrolls; a pane scrolls inside.
   are at least 44 px high. The dialogs that Help and Leave game open are drawn
   by `Table`, outside the panes: one that is open stays when a decision moves
   the pane. The plain table keeps its buttons and its footer on a phone.
+- The Deck and the Discard pile are as wide as a Supply card, 44 px.
+- A choice about a card has the card above its buttons. In a low window the card
+  gets smaller, so that the buttons stay in view. In `short` the card stands
+  beside the buttons.
 
 `e2e/mobile-table.spec.ts` holds this at the four phone viewports with two,
 four and six seats, and Menu also at 844x390; `e2e/mobile-build.spec.ts` holds
@@ -2027,7 +2031,8 @@ Supply cards and the piles are one row at 1440x900 and 1920x1080.
 A Supply card is 44 px wide: Supply is a small strip and the two piles lie
 in its row. In a window at least 1440 px wide and more than 850 px high it is
 66 px wide, and nine cards and the two piles are still one row. The Deck and
-the Discard pile are 0.7 of a Supply card: 31 or 46 px wide. In a window 800
+the Discard pile are 0.7 of a Supply card: 31 or 46 px wide (not on the
+[phone table](#the-phone-table)). In a window 800
 px high or less the hand is drawn smaller (64 px wide, not 110), the gaps
 shrink and the Base may be 5rem high. At 1280x720, 1024x768, 1440x900 and
 1920x1080, with up to six seats and nine Supply cards, the seven regions
@@ -2052,6 +2057,13 @@ Tab and Shift+Tab inside it, pulls back focus that lands outside, closes on
 Escape wherever the focus is, and gives the focus back to the control that had
 it. When that control is gone, the focus goes to the first control of the
 decision bar or the hand. `src/client/cards/modal-focus.ts` holds the rules.
+Every dialog but the zoom view shares `src/client/styles/dialog.module.css`. It
+lies inside the window and its safe area, at least 1rem from the edges. Only its
+content scrolls: the cards of a pile or a hand, the players of the result, the
+rulings of Help, or a long list of choices. The title and the buttons stay in
+view. In a window up to 700 px wide the page of the rulebook scrolls with the
+rulings, over Previous and Next.
+
 When dialogs overlap, only the last dialog in document order traps focus and
 handles Escape. The leave confirmation follows the table dialogs, and Help
 follows both and stays active above them.
@@ -2278,7 +2290,7 @@ desktop are opened with touch, a device scale and a mobile user agent.
 | F6 | The zoom view of a hand card has the whole card and its name in the window, with room for the text |
 | F7 | The zoom view opened from the log has its Close button in the window |
 | F10 | By touch only: after a tap no card of the hand stays raised, and keyboard focus still raises one; the table takes no double-tap zoom and no pull to reload |
-| F11 | By touch only, on the table with each of its panes, the plain table and the lobby: a button is at least 44x44 px, any other control 44 px one way and 24 px the other |
+| F11 | By touch only, on the table with each of its panes, the plain table and the lobby: a button is at least 44x44 px, any other control 44 px one way and 24 px the other. Two card names on neighbouring lines of the log share the space between them |
 | F12 | The table is as tall as the window and no rule in use is `100vh` tall; by touch only, the table and the footer, or the tab bar of a phone, lie inside the safe area |
 
 - `e2e/mobile/table.ts` answers the socket with a scripted view, so a table
@@ -2313,6 +2325,13 @@ desktop are opened with touch, a device scale and a mobile user agent.
   Log open under eight Influences. At 360x640 and 390x844 it plays a Build by
   taps: every place is 44 px, no button covers one and the Base stays where it
   is. With places far apart it drags to one and goes to one by keyboard.
+- `e2e/mobile-screens.spec.ts` measures the name, the lobby with an open game and
+  the waiting screen at all seven viewports: nothing scrolls sideways, the
+  controls have the sizes of F11, and the text of a field is at least 16 px, so
+  Safari does not zoom in on it. On one table with six seats it opens the Discard
+  pile, Help, the leave confirmation, the choices, a defence, a seen hand and the
+  result. Each lies in the safe area, and its buttons stay whole and in view when
+  its content is scrolled to the end.
 - Chromium's emulation is not a phone. It has no browser bars, so F12 also
   reads the rules the browser keeps; it takes the insets of the safe area from
   the test. The bars, a real notch and Safari are checked by hand.
@@ -2322,7 +2341,8 @@ On 2026-12-20 the browser step took 64 s before the audit and 118 s with it,
 130 s, 228 tests, and with the touches on a card as long, 238 tests. With the
 cards of a Base and the pinch it takes about 146 s, 269 tests, and with the
 phone table about 154 s, 294 tests. With the Build by taps it takes about
-179 s, 317 tests, and with Menu 184 s, 319 tests. Most tests spend their time on
+179 s, 317 tests, with Menu 184 s, 319 tests, and with the dialogs and the
+screens outside the table 198 s, 333 tests. Most tests spend their time on
 loading a page, so a spec that measures several states of one table loads it once
 and sends the next state over the socket. The budget was 180 s; it is 230 s since
 Menu, the measured time and a quarter.

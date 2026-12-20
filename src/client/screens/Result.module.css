@@ -1,5 +1,8 @@
 .result {
+  display: flex;
   width: 100%;
+  min-height: 0;
+  flex-direction: column;
   padding: var(--spacing-8);
   border: 1px solid color-mix(in srgb, var(--paper) 20%, transparent);
   border-radius: var(--radius-lg);
@@ -25,6 +28,7 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: var(--spacing-4);
   margin-bottom: var(--spacing-8);
+  padding-bottom: 0;
 }
 
 .player {
@@ -116,26 +120,45 @@
   background: color-mix(in srgb, var(--action) 20%, transparent);
 }
 
-/* Above the table, Help and Leave game (z-index 5), like the other table dialogs. */
 .backdrop {
-  position: fixed;
-  z-index: 100;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: var(--spacing-4);
-  overflow-y: auto;
   background: rgb(0 0 0 / 70%);
 }
 
 .dialog {
   width: min(100%, 72rem);
-  max-height: 100%;
-  overflow-y: auto;
 }
 
 @media (max-width: 600px) {
   .result {
     padding: var(--spacing-6);
+  }
+
+  .result h2,
+  .players {
+    margin-bottom: var(--spacing-4);
+  }
+
+  .actions {
+    gap: var(--spacing-2);
+  }
+
+  .actions button {
+    flex: 1 0 auto;
+  }
+}
+
+/* A phone on its side: the height goes to the players. */
+@media (max-height: 500px) {
+  .result {
+    padding: var(--spacing-4);
+  }
+
+  .result h2,
+  .players {
+    margin-bottom: var(--spacing-3);
+  }
+
+  .result h2 {
+    font-size: 1.5rem;
   }
 }

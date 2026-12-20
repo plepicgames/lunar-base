@@ -5,6 +5,7 @@ import type { GameState } from "../connection.ts";
 import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { useZoomView, type ZoomAction } from "../cards/ZoomHost.tsx";
+import dialogs from "../styles/dialog.module.css";
 import styles from "./Log.module.css";
 
 interface LogProps {
@@ -88,23 +89,25 @@ function HandDialog({
   const ref = useRef<HTMLDivElement>(null);
   useModalFocus(ref, { onEscape: onClose, fallback: RETURN_TO });
   return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${name}'s hand`}
-      tabIndex={-1}
-      className={styles.dialog}
-    >
-      <h2>{name}'s hand</h2>
-      <div className={styles.cards}>
-        {cards.map((card) => (
-          <ZoomCard key={card.instance} cardId={card.cardId} width={110} />
-        ))}
+    <div className={`${dialogs.backdrop} ${styles.backdrop}`}>
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${name}'s hand`}
+        tabIndex={-1}
+        className={`${dialogs.dialog} ${styles.dialog}`}
+      >
+        <h2>{name}'s hand</h2>
+        <div className={`${dialogs.scroll} ${styles.cards}`}>
+          {cards.map((card) => (
+            <ZoomCard key={card.instance} cardId={card.cardId} width={110} />
+          ))}
+        </div>
+        <button type="button" autoFocus className={dialogs.close} onClick={onClose}>
+          Close
+        </button>
       </div>
-      <button type="button" autoFocus onClick={onClose}>
-        Close
-      </button>
     </div>
   );
 }

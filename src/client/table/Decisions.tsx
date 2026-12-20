@@ -8,6 +8,7 @@ import { cardTexts } from "../cards.ts";
 import { Card, cardLabel } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { cardIdOf } from "./card-options.ts";
+import dialogs from "../styles/dialog.module.css";
 import styles from "./Decisions.module.css";
 
 type Pending = NonNullable<GameView["pending"]>;
@@ -110,19 +111,23 @@ export function ChoiceDialog({ view, pending, onDecide, agentCardId }: Props) {
   }, [pending.id]);
 
   return (
-    <div className={styles.backdrop}>
+    <div className={`${dialogs.backdrop} ${styles.backdrop}`}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={styles.dialog}
+        className={`${dialogs.dialog} ${styles.dialog}`}
       >
         <h2 id={titleId} className={styles.title}>
           {title}
           {cardId === null ? "" : `: ${cardLabel(cardId)}`}
         </h2>
-        {cardId === null ? null : <Card cardId={cardId} width={160} />}
+        {cardId === null ? null : (
+          <div className={styles.picture}>
+            <Card cardId={cardId} width={160} />
+          </div>
+        )}
         {pending.kind === "defence" ? (
           <p>
             {cardId === null
@@ -130,7 +135,7 @@ export function ChoiceDialog({ view, pending, onDecide, agentCardId }: Props) {
               : `Agent actions: ${cardTexts(cardId)[0] ?? "An Agent action is about to affect you or your Base."}`}
           </p>
         ) : null}
-        <ul className={styles.choices}>
+        <ul className={`${dialogs.scroll} ${styles.choices}`}>
           {pending.options.map((option) => (
             <li key={option.id}>
               <button

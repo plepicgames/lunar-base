@@ -4,6 +4,7 @@ import type { GameState } from "../connection.ts";
 import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { assetUrl } from "../base.ts";
+import dialogs from "../styles/dialog.module.css";
 import styles from "./Result.module.css";
 
 interface ResultProps {
@@ -62,7 +63,7 @@ export function Result({ view, history = [], onBack, onExplore }: ResultProps) {
     <section className={styles.result} aria-label="Result">
       <p className={styles.eyebrow}>Game result</p>
       <h2>{headline(view, result)}</h2>
-      <div className={styles.players}>
+      <div className={`${dialogs.scroll} ${styles.players}`}>
         {view.players.map((player) => (
           <section className={styles.player} key={player.seat} aria-label={player.name}>
             <h3>{player.name}</h3>
@@ -116,13 +117,13 @@ export function ResultDialog({ onClose, ...props }: ResultDialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   useModalFocus(ref, { onEscape: onClose });
   return (
-    <div className={styles.backdrop}>
+    <div className={`${dialogs.backdrop} ${styles.backdrop}`}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label="Game result"
-        className={styles.dialog}
+        className={`${dialogs.dialog} ${styles.dialog}`}
       >
         <Result {...props} onExplore={onClose} />
       </div>

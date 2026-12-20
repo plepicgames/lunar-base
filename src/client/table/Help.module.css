@@ -1,16 +1,9 @@
 .backdrop {
-  position: fixed;
-  z-index: 100;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
   background: rgb(0 0 0 / 80%);
 }
 .dialog {
   width: min(100%, 90rem);
-  max-height: 95vh;
-  overflow: auto;
+  max-height: min(100%, 95vh);
   padding: 1rem;
   border: 1px solid var(--action);
   border-radius: var(--radius-sm);
@@ -27,6 +20,14 @@
 .header h2 {
   margin: 0 0 0.75rem;
 }
+@media (pointer: coarse) {
+  .header {
+    margin-bottom: 0.75rem;
+  }
+  .header h2 {
+    margin: 0;
+  }
+}
 .dialog button {
   padding: 0.4rem 0.8rem;
   border: 1px solid var(--action);
@@ -40,15 +41,23 @@
 }
 .content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 23rem);
+  min-height: 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(16rem, 23rem);
   gap: 1.5rem;
+}
+/* The page gets smaller before the buttons under it leave the window. */
+.pages {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
 }
 .pages img {
   display: block;
   width: min(100%, 68vh);
+  min-height: 0;
   max-height: 68vh;
   object-fit: contain;
-  margin: auto;
+  margin: 0 auto;
   background: white;
 }
 .navigation {
@@ -65,14 +74,33 @@
 .readings li {
   margin-bottom: 0.65rem;
 }
+/* One column that scrolls: the page, then the rulings. The buttons that turn
+   the page stay at its foot. */
 @media (max-width: 700px) {
   .content {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .pages {
+    display: contents;
   }
   .pages img {
     max-height: 55vh;
+    flex: none;
   }
   .readings {
     max-height: none;
+    flex: none;
+    overflow: visible;
+  }
+  .navigation {
+    position: sticky;
+    bottom: 0;
+    order: 1;
+    margin: 0;
+    padding-top: 0.75rem;
+    background: var(--space-900);
   }
 }

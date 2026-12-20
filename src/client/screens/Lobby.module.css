@@ -84,6 +84,18 @@
   accent-color: var(--action);
 }
 
+@media (pointer: coarse) {
+  .option {
+    min-height: var(--tap-min);
+    margin: 0;
+  }
+
+  .option input {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
 .button {
   min-height: 3rem;
   padding: var(--spacing-2) var(--spacing-6);

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { assetUrl } from "../base.ts";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import dialogs from "../styles/dialog.module.css";
 import styles from "./Help.module.css";
 
 const pages = [4, 21, 22, 23, 24, 25, 26] as const;
@@ -37,13 +38,13 @@ function HelpDialog({ onClose }: { readonly onClose: () => void }) {
   }, []);
   const page = pages[index];
   return (
-    <div className={styles.backdrop}>
+    <div className={`${dialogs.backdrop} ${styles.backdrop}`}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={styles.dialog}
+        className={`${dialogs.dialog} ${styles.dialog}`}
       >
         <header className={styles.header}>
           <h2 id={titleId}>Rulebook help</h2>

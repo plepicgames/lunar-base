@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import dialogs from "../styles/dialog.module.css";
 import styles from "./Leave.module.css";
 
 interface LeaveDialogProps {
@@ -14,16 +15,16 @@ function LeaveDialog({ onStay, onLeave }: LeaveDialogProps) {
   // Stay is first in the document: it gets the focus, so Enter does not leave.
   useModalFocus(ref, { onEscape: onStay });
   return (
-    <div className={styles.backdrop}>
+    <div className={`${dialogs.backdrop} ${styles.backdrop}`}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={styles.dialog}
+        className={`${dialogs.dialog} ${styles.dialog}`}
       >
         <h2 id={titleId}>Leave game?</h2>
-        <p>
+        <p className={dialogs.scroll}>
           You cannot come back to this game. If other people are still playing, a non-human player
           takes your seat and plays it to the end.
         </p>

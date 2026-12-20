@@ -30,6 +30,7 @@ import { Log, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
 import { PaneTabs, usePane } from "./Panes.tsx";
 import { panesWithOptions } from "./panes.ts";
+import dialogs from "../styles/dialog.module.css";
 import styles from "./PictureTable.module.css";
 
 interface PictureTableProps {
@@ -181,23 +182,23 @@ function DiscardDialog({
   const title = useId();
   useModalFocus(ref);
   return (
-    <div className={styles.discardBackdrop}>
+    <div className={`${dialogs.backdrop} ${styles.discardBackdrop}`}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title}
-        className={styles.discardDialog}
+        className={`${dialogs.dialog} ${styles.discardDialog}`}
         tabIndex={-1}
         onKeyDown={(event) => {
           if (event.key === "Escape") onClose();
         }}
       >
         <h2 id={title}>Discard pile</h2>
-        <button type="button" onClick={onClose}>
+        <button type="button" className={dialogs.close} onClick={onClose}>
           Close
         </button>
-        <div className={styles.discardCards}>
+        <div className={`${dialogs.scroll} ${styles.discardCards}`}>
           {cards.map((card) => (
             <ZoomCard key={card.instance} cardId={card.cardId} width={90} />
           ))}
@@ -220,6 +221,8 @@ export function PictureTable({
   useCardMotion(root, events);
   const viewport = useViewportClass();
   const paned = isPhone(viewport);
+  // A pile is smaller than a Supply card where a finger does not have to hit it.
+  const pileWidth = paned ? widths.supply : Math.min(56, Math.round(widths.supply * 0.7));
   const [pane, setPane] = usePane(view);
   const id = useId();
   const paneIds = {
@@ -462,24 +465,21 @@ export function PictureTable({
           ))}
           <div className={styles.piles}>
             <span data-pile="deck" aria-label={`Deck ${String(view.deck)} cards`}>
-              <ZoomCard
-                cardId={view.deckTop?.cardId ?? DECK_BACK}
-                width={Math.min(56, Math.round(widths.supply * 0.7))}
-              />
+              <ZoomCard cardId={view.deckTop?.cardId ?? DECK_BACK} width={pileWidth} />
               <span>Deck {view.deck}</span>
             </span>
             <span data-pile="discard" aria-label={`Discard ${String(view.discardCount)} cards`}>
               {view.discard.length > 0 ? (
                 <ZoomCard
                   cardId={view.discard.at(-1)?.cardId ?? DECK_BACK}
-                  width={Math.min(56, Math.round(widths.supply * 0.7))}
+                  width={pileWidth}
                   pressLabel="View Discard pile"
                   onPress={() => {
                     setPileOpen(true);
                   }}
                 />
               ) : (
-                <Card cardId={DECK_BACK} width={Math.min(56, Math.round(widths.supply * 0.7))} />
+                <Card cardId={DECK_BACK} width={pileWidth} />
               )}
               <span>Discard {view.discardCount}</span>
             </span>

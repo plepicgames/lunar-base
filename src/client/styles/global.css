@@ -107,6 +107,14 @@ button:disabled {
   min-height: 0;
 }
 
+/* The plain table has no styles of its own. */
+@media (pointer: coarse) {
+  .table:not(:has([data-layout="picture"])) .main button {
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+  }
+}
+
 /* A drag down on the Base does not pull the page to reload it. Only the root
    passes this on to the window. */
 html:has([data-layout="picture"]) {

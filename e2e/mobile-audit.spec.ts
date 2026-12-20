@@ -20,22 +20,14 @@ import {
   tableView,
 } from "./mobile/table.ts";
 
-// F1 to F12 are the findings of docs/working/mobile/plan.md, M10 and M11 the rows that fix what is open.
+// F1 to F12 are the findings of docs/working/mobile/plan.md, M11 the row that fixes what is open.
 
-const PHONES = ["360x640", "375x667", "390x844", "412x915"];
-const ON_ITS_SIDE = "844x390";
 const TABLET = "768x1024";
-
-function at(names: readonly string[], row: string): Record<string, string> {
-  return Object.fromEntries(names.map((name) => [name, row]));
-}
 
 const OPEN: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   F1: { [TABLET]: "M11" },
   "F1 six seats": { [TABLET]: "M11" },
-  F11: { ...at([...PHONES, ON_ITS_SIDE], "M10"), [TABLET]: "M11" },
-  "F11 plain table": at([...PHONES, ON_ITS_SIDE, TABLET], "M10"),
-  "F11 lobby": at([...PHONES, ON_ITS_SIDE, TABLET], "M10"),
+  F11: { [TABLET]: "M11" },
 };
 
 // Call it after the table is drawn and measured: a harness that breaks earlier
