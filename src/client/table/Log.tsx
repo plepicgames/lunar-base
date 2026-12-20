@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
 import type { GameState } from "../connection.ts";
-import { Card } from "../cards/Card.tsx";
+import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { useZoomView } from "../cards/ZoomHost.tsx";
+import { useZoomView, type ZoomAction } from "../cards/ZoomHost.tsx";
 import styles from "./Log.module.css";
 
 interface LogProps {
@@ -98,10 +98,10 @@ function HandDialog({
       <h2>{name}'s hand</h2>
       <div className={styles.cards}>
         {cards.map((card) => (
-          <Card key={card.instance} cardId={card.cardId} width={110} />
+          <ZoomCard key={card.instance} cardId={card.cardId} width={110} />
         ))}
       </div>
-      <button type="button" onClick={onClose}>
+      <button type="button" autoFocus onClick={onClose}>
         Close
       </button>
     </div>
@@ -110,16 +110,18 @@ function HandDialog({
 
 /**
  * Asks the host for a card with a Close button while it is mounted: one named
- * in a log line, or a Station's other side.
+ * in a log line, one of a Base, or a Station's other side.
  */
 export function ZoomDialog({
   cardId,
+  action,
   onClose,
 }: {
   readonly cardId: string;
+  readonly action?: ZoomAction;
   readonly onClose: () => void;
 }) {
-  useZoomView({ cardId, by: "press", returnTo: RETURN_TO }, onClose);
+  useZoomView({ cardId, by: "press", returnTo: RETURN_TO, action }, onClose);
   return null;
 }
 

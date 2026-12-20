@@ -10,7 +10,8 @@ import { useZoomView } from "./ZoomHost.tsx";
 import type { OpenedBy } from "./ZoomHost.tsx";
 import styles from "./Zoom.module.css";
 
-const DELAY_MS = 500;
+/** How long a touch is held, or a mouse rests, before the card opens. */
+export const HOLD_MS = 500;
 
 export interface ZoomCardProps extends CardProps {
   /** Called when the card is pressed: by a click, or by the button of the view a touch opens. */
@@ -30,7 +31,7 @@ export interface ZoomCardProps extends CardProps {
  * opened now lies under the finger. Only a new press may act there. A click
  * without a `detail` is the keyboard's.
  */
-function dropClickOfThisTouch() {
+export function dropClickOfThisTouch() {
   const drop = (event: MouseEvent) => {
     if (event.detail > 0) event.stopPropagation();
   };
@@ -65,7 +66,7 @@ export function ZoomCard({
   };
   const later = (show: () => void) => {
     cancel();
-    timer.current = window.setTimeout(show, DELAY_MS);
+    timer.current = window.setTimeout(show, HOLD_MS);
   };
   const examine = () => {
     cancel();

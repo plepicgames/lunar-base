@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
+import { player } from "../src/client/testing/view-fixture.ts";
 import { DEVICES } from "./mobile/devices.ts";
 import {
   TAP_MIN_PX,
@@ -7,6 +8,7 @@ import {
   dragTouch,
   firstReachablePoint,
   outsideWindow,
+  pinch,
   setSafeArea,
   showTable,
   tableView,
@@ -103,7 +105,116 @@ for (const device of DEVICES) {
       expect(covered).toBe(true);
     });
 
+    const press = async (page: Page, card: Locator) => {
+      const { left, top, right, bottom } = await boxOf(card);
+      const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+      if (device.options.hasTouch) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+    };
+
+    const expectOpensAndCloses = async (page: Page, card: Locator, name: string) => {
+      await press(page, card);
+      const view = page.getByRole("dialog", { name, exact: true });
+      const close = view.getByRole("button", { name: "Close" });
+      await expect(close).toBeInViewport({ ratio: 1 });
+      await press(page, close);
+      await expect(view).toHaveCount(0);
+    };
+
+    // A mouse reads these cards by resting on them, as it does the hand.
+    const expectCardOpens = async (page: Page, card: Locator, name: string) => {
+      if (device.options.hasTouch) {
+        await expectOpensAndCloses(page, card, name);
+        return;
+      }
+      await card.hover();
+      const view = page.getByRole("dialog", { name, exact: true });
+      await expect(view).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expect(view).toHaveCount(0);
+    };
+
+    test("a press opens the Station and a Module of a Base; a drag pans it", async ({ page }) => {
+      await openZoomHarness(page, "?base");
+      const grid = page.getByTestId("base-viewport");
+      const module = grid.getByRole("img", { name: "Depot" });
+      await expectOpensAndCloses(page, module, "Depot");
+      await expectOpensAndCloses(
+        page,
+        grid.getByRole("img", { name: "Terran Outpost" }),
+        "Terran Outpost",
+      );
+      await expect(grid).toHaveAttribute("data-fitted", "true");
+
+      const before = await boxOf(module);
+      const from = { x: (before.left + before.right) / 2, y: (before.top + before.bottom) / 2 };
+      const to = { x: from.x - 40, y: from.y + 24 };
+      if (device.options.hasTouch) await dragTouch(page, from, to);
+      else {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 8 });
+        await page.mouse.up();
+      }
+      await expect.poll(async () => (await boxOf(module)).left - before.left).toBeCloseTo(-40, 0);
+      expect((await boxOf(module)).top - before.top).toBeCloseTo(24, 0);
+      await waitForTwoFrames(page);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+
+    test("the controls of a Base are large enough to press, and Fit restores it", async ({
+      page,
+    }) => {
+      await openZoomHarness(page, "?base");
+      const grid = page.getByTestId("base-viewport");
+      const fitted = await grid.getAttribute("data-scale");
+      for (const name of ["Zoom in", "Zoom out", "Fit Base"]) {
+        const { left, top, right, bottom } = await boxOf(page.getByRole("button", { name }));
+        expect(Math.min(right - left, bottom - top), name).toBeGreaterThanOrEqual(TAP_MIN_PX);
+      }
+      await press(page, page.getByRole("button", { name: "Zoom in" }));
+      await expect(grid).not.toHaveAttribute("data-scale", String(fitted));
+      await press(page, page.getByRole("button", { name: "Fit Base" }));
+      await expect(grid).toHaveAttribute("data-scale", String(fitted));
+    });
+
+    test("a card of a seen hand and a revealed Influence open", async ({ page }) => {
+      await openZoomHarness(page, "?cards");
+      const hand = page.getByRole("dialog", { name: "Bea's hand" });
+      await expectCardOpens(page, hand.getByRole("button", { name: "Depot" }), "Depot");
+      await press(page, hand.getByRole("button", { name: "Close" }));
+      await expect(hand).toHaveCount(0);
+      const influence = page.getByRole("button", { name: "Quarantine" });
+      await influence.scrollIntoViewIfNeeded();
+      await expectCardOpens(page, influence, "Quarantine");
+    });
+
     if (!device.options.hasTouch) return;
+
+    test("a pinch on a Base changes its scale, opens nothing, and Fit restores it", async ({
+      page,
+    }) => {
+      await openZoomHarness(page, "?base");
+      const grid = page.getByTestId("base-viewport");
+      const scale = async () => Number(await grid.getAttribute("data-scale"));
+      const fitted = await scale();
+      const module = grid.getByRole("img", { name: "Depot" });
+      const { left, top, right, bottom } = await boxOf(module);
+      const middle = { x: (left + right) / 2, y: (top + bottom) / 2 };
+      await pinch(page, middle, 60, 120);
+      await expect.poll(scale).toBeCloseTo(fitted * 2, 1);
+      const grown = await boxOf(module);
+      expect((grown.left + grown.right) / 2, "it stays between the fingers").toBeCloseTo(
+        middle.x,
+        0,
+      );
+      expect((grown.top + grown.bottom) / 2).toBeCloseTo(middle.y, 0);
+      await waitForTwoFrames(page);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(await page.evaluate(() => window.visualViewport?.scale), "not the page").toBe(1);
+      await press(page, page.getByRole("button", { name: "Fit Base" }));
+      await expect.poll(scale).toBe(fitted);
+    });
 
     test("the notch and the home bar cover nothing of the view", async ({ page }) => {
       await setSafeArea(page, { left: 47, top: 47, right: 13, bottom: 34 });
@@ -250,6 +361,71 @@ for (const device of DEVICES.filter(({ name }) => ["390x844", "768x1024"].includ
       await page.touchscreen.tap(4, 4);
       await expect(view(page)).toHaveCount(0);
       await expect(pile).toBeVisible();
+    });
+  });
+}
+
+for (const device of DEVICES.filter(({ name }) => ["768x1024", "1280x800"].includes(name))) {
+  test.describe(`a Base on the table at ${device.name}`, () => {
+    test.use(device.options);
+
+    const STEAL = "Steal Depot at 1,0 from Player 2";
+
+    /** Two seats with a Module each; Bea's answers the decision. */
+    const showBases = async (page: Page, asked: boolean) => {
+      const players = ["Ann", "Bea"].map((name, seat) => {
+        const { base } = player(seat);
+        const module = {
+          instance: `m${String(seat)}`,
+          cardId: "mod-depot",
+          x: 1,
+          y: 0,
+          q: 0 as const,
+        };
+        return player(seat, { name, base: { ...base, modules: [module] } });
+      });
+      const options = [{ id: "m1", label: STEAL, card: "m1", target: 1 }];
+      const pending = asked ? { id: "d11", seat: 0, kind: "steal_module", options } : null;
+      const sent = await showTable(page, tableView(2, { players, pending }));
+      const base = page.getByRole("region", { name: "Base", exact: true });
+      await base.scrollIntoViewIfNeeded();
+      return { base, decided: () => sent.filter(({ type }) => type === "game.decide") };
+    };
+
+    const press = async (page: Page, card: Locator) => {
+      const point = await firstReachablePoint(card);
+      if (point === null) throw new Error("the card cannot be reached");
+      if (device.options.hasTouch) await page.touchscreen.tap(point.x, point.y);
+      else await page.mouse.click(point.x, point.y);
+    };
+
+    test("a press opens a Module of your Base and of an opponent's", async ({ page }) => {
+      const { base, decided } = await showBases(page, false);
+      const view = page.getByRole("dialog", { name: "Depot" });
+      await press(page, base.getByRole("img", { name: "Depot" }));
+      await press(page, view.getByRole("button", { name: "Close" }));
+      await expect(view).toHaveCount(0);
+      await press(page, page.getByRole("button", { name: "View Bea's Base" }));
+      await expect(base.getByRole("heading", { name: "Bea's Base" })).toBeVisible();
+      await press(page, base.getByRole("img", { name: "Depot" }));
+      await expect(view).toBeVisible();
+      expect(decided()).toEqual([]);
+    });
+
+    test("a Steal Module option is sent from the view by touch, from the card by mouse", async ({
+      page,
+    }) => {
+      const { base, decided } = await showBases(page, true);
+      await press(page, base.getByRole("button", { name: STEAL }));
+      const view = page.getByRole("dialog", { name: "Depot" });
+      if (device.options.hasTouch) {
+        await expect(view).toBeVisible();
+        expect(decided()).toEqual([]);
+        await press(page, view.getByRole("button", { name: STEAL }));
+      }
+      await expect.poll(decided).toHaveLength(1);
+      expect(decided()[0].option).toBe("m1");
+      await expect(view).toHaveCount(0);
     });
   });
 }

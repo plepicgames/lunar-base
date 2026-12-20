@@ -1,9 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PointerEvent } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { Card } from "../cards/Card.tsx";
+import { clampScale, follow, type Point } from "./gestures.ts";
 import { layoutOf, type Placement } from "./layout.ts";
 import { ZoomDialog } from "./Log.tsx";
+import { BUTTON, CARD, useGestures } from "./useGestures.ts";
 import styles from "./BaseView.module.css";
 
 type Base = GameView["players"][number]["base"];
@@ -33,10 +34,7 @@ interface BaseViewProps {
   readonly lookLabel?: string;
 }
 
-/** A press on a control of the stage is a press, not the start of a drag of the Base. */
-function keepFromDrag(event: PointerEvent): void {
-  event.stopPropagation();
-}
+const FITTED = { zoom: null, pan: { x: 0, y: 0 } };
 
 export function BaseView({
   base,
@@ -47,11 +45,11 @@ export function BaseView({
   lookLabel,
 }: BaseViewProps) {
   const viewport = useRef<HTMLDivElement>(null);
-  const dragging = useRef<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState({ width: small ? 130 : 600, height: small ? 80 : 360 });
-  const [zoom, setZoom] = useState<number | null>(null);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  // A null zoom is the one that fits the Base.
+  const [{ zoom, pan }, setCamera] = useState<{ zoom: number | null; pan: Point }>(FITTED);
   const [looking, setLooking] = useState(false);
+  const [reading, setReading] = useState<string | null>(null);
   // The named side lies under the Outpost; the view carries it only for those who may know it.
   const { station } = base;
   const other = station.side === "terran_outpost" ? station.named : null;
@@ -101,16 +99,34 @@ export function BaseView({
   }, []);
 
   const changeZoom = (factor: number) => {
-    setZoom(Math.max(0.15, Math.min(3, scale * factor)));
+    setCamera((current) => ({ ...current, zoom: clampScale(scale * factor) }));
   };
+  const read = (pressed: Element) => {
+    const instance = pressed.closest<HTMLElement>(CARD)?.dataset.card;
+    if (instance === undefined) return;
+    // Safari does not focus a button on a tap, and the focus returns to what had it.
+    const origin = pressed.closest<HTMLElement>(BUTTON) ?? viewport.current;
+    origin?.focus({ preventScroll: true });
+    setReading(instance);
+  };
+  const { byTouch, handlers } = useGestures({
+    onMove: (before, after) => {
+      setCamera((current) => {
+        const next = follow({ scale: current.zoom ?? fit, pan: current.pan }, before, after);
+        return { zoom: before.length > 1 ? next.scale : current.zoom, pan: next.pan };
+      });
+    },
+    onRead: read,
+  });
   useLayoutEffect(() => {
     const element = viewport.current;
     if (!element || small) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      setZoom((current) =>
-        Math.max(0.15, Math.min(3, (current ?? fit) * (event.deltaY < 0 ? 1.1 : 1 / 1.1))),
-      );
+      setCamera((current) => ({
+        ...current,
+        zoom: clampScale((current.zoom ?? fit) * (event.deltaY < 0 ? 1.1 : 1 / 1.1)),
+      }));
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => {
@@ -143,8 +159,7 @@ export function BaseView({
             type="button"
             aria-label="Fit Base"
             onClick={() => {
-              setZoom(null);
-              setPan({ x: 0, y: 0 });
+              setCamera(FITTED);
             }}
           >
             Fit
@@ -159,42 +174,7 @@ export function BaseView({
         data-fitted={zoom === null && pan.x === 0 && pan.y === 0}
         tabIndex={small ? undefined : 0}
         aria-label={small ? "Base preview" : "Base grid; drag or use arrow keys to pan"}
-        onPointerDown={
-          small
-            ? undefined
-            : (event) => {
-                if ((event.target as Element).closest("button")) return;
-                dragging.current = { x: event.clientX, y: event.clientY };
-                event.currentTarget.setPointerCapture(event.pointerId);
-              }
-        }
-        onPointerMove={
-          small
-            ? undefined
-            : (event) => {
-                if (!dragging.current) return;
-                const delta = {
-                  x: event.clientX - dragging.current.x,
-                  y: event.clientY - dragging.current.y,
-                };
-                dragging.current = { x: event.clientX, y: event.clientY };
-                setPan((current) => ({ x: current.x + delta.x, y: current.y + delta.y }));
-              }
-        }
-        onPointerUp={
-          small
-            ? undefined
-            : () => {
-                dragging.current = null;
-              }
-        }
-        onPointerCancel={
-          small
-            ? undefined
-            : () => {
-                dragging.current = null;
-              }
-        }
+        {...(small ? undefined : handlers)}
         onKeyDown={
           small
             ? undefined
@@ -208,7 +188,10 @@ export function BaseView({
                 const move = shift[event.key];
                 if (move !== undefined) {
                   event.preventDefault();
-                  setPan((current) => ({ x: current.x + move[0], y: current.y + move[1] }));
+                  setCamera((current) => ({
+                    ...current,
+                    pan: { x: current.pan.x + move[0], y: current.pan.y + move[1] },
+                  }));
                 }
                 if (event.key === "+" || event.key === "=" || event.key === "NumpadAdd") {
                   event.preventDefault();
@@ -258,7 +241,10 @@ export function BaseView({
                     type="button"
                     className={styles.target}
                     aria-label={targets.get(card.instance)?.label}
-                    onClick={targets.get(card.instance)?.onPress}
+                    onClick={(event) => {
+                      if (byTouch()) read(event.currentTarget);
+                      else targets.get(card.instance)?.onPress();
+                    }}
                   />
                 )}
                 {!small &&
@@ -269,7 +255,6 @@ export function BaseView({
                       type="button"
                       className={styles.look}
                       aria-label={lookLabel}
-                      onPointerDown={keepFromDrag}
                       onClick={() => {
                         setLooking(true);
                       }}
@@ -297,7 +282,6 @@ export function BaseView({
                 width: previewBox.width,
                 height: previewBox.height,
               }}
-              onPointerDown={keepFromDrag}
               onClick={offer?.onPreview}
             >
               <span className={styles.center}>
@@ -318,7 +302,6 @@ export function BaseView({
                 width: CELL,
                 height: CELL,
               }}
-              onPointerDown={keepFromDrag}
               onClick={() => {
                 offer.onCell(cell.x, cell.y);
               }}
@@ -326,6 +309,18 @@ export function BaseView({
           ))}
         </div>
       </div>
+      {cards
+        .filter((card) => card.instance === reading)
+        .map((card) => (
+          <ZoomDialog
+            key={card.instance}
+            cardId={card.cardId}
+            action={targets?.get(card.instance)}
+            onClose={() => {
+              setReading(null);
+            }}
+          />
+        ))}
       {looking && other !== null && (
         <ZoomDialog
           cardId={other}

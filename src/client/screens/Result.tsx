@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
-import { Card } from "../cards/Card.tsx";
+import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { assetUrl } from "../base.ts";
 import styles from "./Result.module.css";
@@ -83,7 +83,7 @@ export function Result({ view, history = [], onBack, onExplore }: ResultProps) {
                 <h4>Revealed Influences</h4>
                 <div className={styles.revealed}>
                   {reveal.cards.map((card) => (
-                    <Card key={card.instance} cardId={card.cardId} width={85} />
+                    <ZoomCard key={card.instance} cardId={card.cardId} width={85} />
                   ))}
                 </div>
               </section>
@@ -94,7 +94,7 @@ export function Result({ view, history = [], onBack, onExplore }: ResultProps) {
       </div>
       <div className={styles.actions}>
         {onExplore && (
-          <button className={styles.secondary} type="button" onClick={onExplore}>
+          <button className={styles.secondary} type="button" autoFocus onClick={onExplore}>
             Explore the table
           </button>
         )}

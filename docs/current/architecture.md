@@ -1692,7 +1692,7 @@ The glow on hover applies only where the device hovers (`@media (hover: hover)`)
 | Tokens | Use |
 | --- | --- |
 | `--layer-table`, `--layer-controls`, `--layer-dialogs`, `--layer-zoom`, `--layer-notices` | What is drawn over what, lowest first. The hand, the zoom view and the notices use them; the other components still write their own `z-index` |
-| `--tap-min` (44 px) | The shortest side of a control that a finger presses. Close of the zoom view uses it |
+| `--tap-min` (44 px) | The shortest side of a control that a finger presses. Close of the zoom view and the Base's +, - and Fit use it |
 | `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left` | What the notch, the rounded corners and the home bar take of each edge; 0 in a window without them |
 
 The Shell uses the hero nebula and logo for Name, Lobby and Waiting; the
@@ -1714,8 +1714,9 @@ Beside the wordmark the footer holds the links "Report a problem" and
 
 #### The zoom view
 
-`ZoomCard`, a card named in the log and the button for a Station's other side
-ask the host with `useZoomView`; none of them draws the view.
+`ZoomCard`, a card named in the log, a card of a Base and the button for a
+Station's other side ask the host with `useZoomView`; none of them draws the
+view.
 
 | Point | Rule |
 | --- | --- |
@@ -1724,7 +1725,7 @@ ask the host with `useZoomView`; none of them draws the view.
 | One at a time | A new request takes the view over and its former owner is told. A hover never takes it from a view opened by the keyboard or a press |
 | Opened by a hover | Not modal and takes no pointer, so that it cannot end the hover it follows |
 | Opened by the space bar | Modal, closed by Escape |
-| Opened by a press (a touch on a card, the log, a Station's other side) | Modal, the table is dimmed, and a Close button of 44 px. Text that does not fit scrolls beside the card and the buttons stay. A press outside the card closes it and does nothing on the table: around the view, or in the empty room beside the image |
+| Opened by a press (a touch on a card, a card of a Base, the log, a Station's other side) | Modal, the table is dimmed, and a Close button of 44 px. Text that does not fit scrolls beside the card and the buttons stay. A press outside the card closes it and does nothing on the table: around the view, or in the empty room beside the image |
 | The card's action | A view opened by a touch on a card that does something when pressed has one more button, with the label of the card: the engine's label of the option, "View Discard pile" for the pile. It closes the view, gives the focus back to the card and then presses the card, once. It goes when the card stops answering the decision |
 | Escape | The host hears it before every other listener and keeps it: one press closes the view, and not the dialog under it or a step of a Build |
 | Size | The whole card is always inside the window and the safe area. In `medium`, `short` and `wide` the card lies beside its text, as large as the height allows with 12rem left for the text. In `compact` it lies above the text, which takes what it needs up to 45% of the view |
@@ -1750,6 +1751,19 @@ width of the window, so a laptop with a touch screen gets both.
 - The click that can follow a held touch is dropped: the view lies under the
   finger by then, and only a new press may act in it.
 - A held touch on a card does not open the menu of the browser.
+- The cards of a seen hand and the revealed Influences of the result are
+  `ZoomCard`s. Each dialog still opens with the focus on its button.
+
+The cards of a Base follow the same table, with these differences, because the
+Base under them is dragged and pinched:
+
+| Input | A card of a Base |
+| --- | --- |
+| Touch: tap, or hold 500 ms | The same view. A Module that answers Steal Module has the option's button there |
+| Touch: drag of 8 px or more, or two fingers | Pans or zooms the Base. Opens and sends nothing, also when it starts on a Module that answers or on a place of a Build |
+| Mouse or pen: click | Opens the view, with Close. A Module that answers sends its option at once |
+| Mouse or pen: hover | Nothing |
+| Keyboard | The cards take no focus, except a Module that answers: Enter and the space bar send its option. When a view closes, the focus goes to that Module, or to the Base |
 
 ### Screens
 
@@ -1989,10 +2003,19 @@ follows both and stays active above them.
 `BaseView` draws the Station and Modules from each public Base. Its client-only
 `layoutOf` follows R5.3: the top cell is `(x,y)`; the bottom lies below, left,
 above or right as `q` turns from 0 to 3. The viewport fits on first display
-and after its Base changes. Drag or arrow keys pan; wheel, + and - zoom; Fit
-centres every card again. The same view draws a small, static preview under
+and after its Base changes. Drag or arrow keys pan; a two-finger pinch, wheel, + and
+- zoom; Fit centres every card again. A pinch keeps what lies between the
+fingers between them. The scale stays between 0.15 and 3. The buttons +, - and
+Fit are 44 px. The rules of a drag and a pinch are pure functions in
+`src/client/table/gestures.ts`; `useGestures.ts` beside it tells a tap, a held
+touch, a drag and a pinch apart. The same view draws a small, static preview under
 each opponent's counters. Selecting that preview focuses the opponent's Base;
 Your Base returns to the viewer's Base.
+
+A press on a card of the full-size view that moves less than 8 px opens the
+card's zoom view: the Station or a Module, of your Base or of another player's.
+A press that moves 8 px or more pans the Base and opens nothing. What each input
+does is in [Reading and pressing a card](#reading-and-pressing-a-card).
 
 A Station lies with one side up, and R2.4 lets its owner know the other. While
 the Terran Outpost side is up and the view carries `base.station.named`, the
@@ -2196,14 +2219,21 @@ desktop are opened with touch, a device scale and a mobile user agent.
   On the scripted table at 390x844 and 768x1024 it opens and closes cards by
   real touches and reads what the client sends: a tap, a held touch, a mouse
   click on the same card, and a drag that scrolls the Discard pile.
+- The same spec holds F9: at all seven viewports a press opens the cards of a
+  Base and a drag pans it, a pinch changes its scale and Fit restores it, and
+  the cards of a seen hand and the revealed Influences open. The Base is drawn in
+  a pane of 320x240 px there, because the table gives it no room on a phone yet.
+  At 768x1024 and 1280x800 it also opens the cards of both Bases on the scripted
+  table and steals a Module.
 - Chromium's emulation is not a phone. It has no browser bars, so F12 also
   reads the rules the browser keeps; it takes the insets of the safe area from
   the test. The bars, a real notch and Safari are checked by hand.
 
 On 2026-12-20 the browser step took 64 s before the audit and 118 s with it,
 187 tests with one worker. With the zoom view at seven viewports it takes about
-130 s, 228 tests, and with the touches on a card as long, 238 tests. The budget
-of 180 s leaves room for the mobile rows that follow.
+130 s, 228 tests, and with the touches on a card as long, 238 tests. With the
+cards of a Base and the pinch it takes about 146 s, 269 tests. The budget of
+180 s leaves room for the mobile rows that follow.
 
 ### The check commands
 

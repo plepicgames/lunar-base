@@ -245,6 +245,26 @@ export async function dragTouch(page: Page, from: Point, to: Point): Promise<voi
   await session.detach();
 }
 
+/** Two fingers side by side around a point, moved from one distance to another. */
+export async function pinch(page: Page, middle: Point, from: number, to: number): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+  const fingers = (apart: number) =>
+    [-1, 1].map((side, id) => ({ x: middle.x + (side * apart) / 2, y: middle.y, id }));
+  const steps = 8;
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: fingers(from),
+  });
+  for (let step = 1; step <= steps; step += 1) {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: fingers(from + ((to - from) * step) / steps),
+    });
+  }
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await session.detach();
+}
+
 // The emulated browser has no bars, so no box shows the difference between `vh` and `dvh`.
 // A `vh` that a later `dvh` overrides is not in the rule the browser keeps.
 export async function rulesAsTallAsVh(page: Page): Promise<string[]> {

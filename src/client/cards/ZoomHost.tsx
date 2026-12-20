@@ -29,7 +29,7 @@ import styles from "./Zoom.module.css";
 export type OpenedBy = "hover" | "keyboard" | "press";
 
 /** What the card's button does, offered in a view opened by a press. */
-interface ZoomAction {
+export interface ZoomAction {
   readonly label: string;
   readonly onPress: () => void;
 }
