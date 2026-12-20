@@ -3,7 +3,7 @@ import type { GameView, LobbyGame } from "../../src/protocol/messages.ts";
 import { player, view } from "../../src/client/testing/view-fixture.ts";
 import { expect } from "../fixtures.ts";
 
-const NAMES = ["Ann", "Bea", "Cy", "Dee", "Eve", "Flo"];
+export const NAMES = ["Ann", "Bea", "Cy", "Dee", "Eve", "Flo"];
 export const TAP_MIN_PX = 44;
 const ROUNDING_PX = 0.5;
 
@@ -253,6 +253,48 @@ export async function controlsTooSmallToPress(page: Page, within = "body"): Prom
       return [`${name} ${String(Math.round(width))}x${String(Math.round(height))}`];
     });
   }, TAP_MIN_PX);
+}
+
+/**
+ * What is wider than its room: the page, and each part of it that scrolls but for the players
+ * strip, which is made to. The page is held against the window the test asked for, because a
+ * phone widens `innerWidth` to what overflows.
+ */
+export async function sidewaysScroll(page: Page): Promise<string[]> {
+  const window = page.viewportSize();
+  if (window === null) throw new Error("the page has no viewport");
+  return await page.evaluate((asked) => {
+    const root = document.documentElement;
+    const room = Math.min(asked, root.clientWidth);
+    const faults = root.scrollWidth > room ? [`the page ${String(root.scrollWidth)}`] : [];
+    const parts = document.querySelectorAll('[role="dialog"], [role="dialog"] *, section, ul, div');
+    for (const part of parts) {
+      const scrolls = ["auto", "scroll"].includes(getComputedStyle(part).overflowX);
+      if (!scrolls && !part.matches('[role="dialog"]')) continue;
+      if (part.ariaLabel === "Progress" || part.scrollWidth <= part.clientWidth) continue;
+      const name = part.ariaLabel ?? part.className;
+      faults.push(`${name} ${String(part.scrollWidth)} in ${String(part.clientWidth)}`);
+    }
+    return faults;
+  }, window.width);
+}
+
+/** The corners and the middle of a control at which a press goes to something else. Rounded
+ * corners take no press: `inset` is how far inside them it looks. */
+export async function partsOutOfReach(control: Locator, inset = 1): Promise<string[]> {
+  return await control.evaluate((element, inset) => {
+    const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
+    const points = {
+      "top left": [left + inset, top + inset],
+      "top right": [right - inset, top + inset],
+      middle: [left + width / 2, top + height / 2],
+      "bottom left": [left + inset, bottom - inset],
+      "bottom right": [right - inset, bottom - inset],
+    };
+    return Object.entries(points)
+      .filter(([, [x, y]]) => !element.contains(document.elementFromPoint(x, y)))
+      .map(([name]) => name);
+  }, inset);
 }
 
 type Point = { readonly x: number; readonly y: number };

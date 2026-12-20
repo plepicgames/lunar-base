@@ -4,6 +4,7 @@
   padding: var(--spacing-3);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--space-900) 80%, transparent);
+  overflow-wrap: anywhere;
   overflow-y: auto;
 }
 .heading {
@@ -58,6 +59,7 @@
   border-radius: var(--radius-sm);
   background: var(--space-900);
   color: var(--paper);
+  overflow-wrap: anywhere;
 }
 :is([data-viewport="compact"], [data-viewport="short"]) .dialog {
   width: auto;

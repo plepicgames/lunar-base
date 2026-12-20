@@ -7,7 +7,7 @@ desktop table stays as it is.
 
 Status on 2026-12-20: rows M1 to M13 are built as a stack of branches and not
 merged. Open before the merge: the game on real phones, by hand (see
-[Verification matrix](#verification-matrix)). M14 and M15 are built on top of
+[Verification matrix](#verification-matrix)). M14, M15 and M16 are built on top of
 them.
 
 The operator's words: "Currently the game is not playable on mobile. Components
@@ -274,6 +274,7 @@ tests included.
 | M13 | Close: matrix, audit, documents | 350 | M12 | yes |
 | M14 | Low windows: a small tablet or phone on its side | 400 | M13 | yes |
 | M15 | Final review fixes: the zoom and interaction | 600 | M14 | yes |
+| M16 | Final review fixes: layout and documents | 600 | M15 | yes |
 
 ### Rows in detail
 
@@ -508,6 +509,25 @@ tests included.
       `table-layout.spec.ts` and `build.spec.ts` find the board by `data-board`,
       for the Base has one more element around it.
 
+- [x] **M16 Final review fixes: layout and documents.** The second part of the
+      same review. Files: `PictureTable.module.css`, `BaseView.module.css`,
+      `Log.module.css`, `Lobby.module.css`, `Waiting.module.css`,
+      `Result.module.css`, `tokens.css`, `e2e/mobile-influences.spec.ts`,
+      `e2e/mobile/engine-game.ts`, `e2e/mobile/table.ts`, `e2e/mobile-screens.spec.ts`,
+      `docs/current/architecture.md`, this plan (Release).
+      Accept: in a six-seat game of the engine with one, three and six effects
+      printed in Supply, a Build is played by taps to Confirm at 768x1024 and
+      1024x768, and at each step the lead, the buttons of the bar and those over
+      the Base are whole and answer; a name of 20 letters with no break makes
+      nothing scroll sideways at any viewport; at 568x320 with six seats and the
+      Log open each chip is whole; at 360x640 with 47 px and 34 px of safe area
+      every button of a Build is whole.
+      Done: each has a test that failed first. The helper that measured sideways
+      scroll compared the page with `innerWidth`, which a phone widens with the
+      page, and so passed whatever it measured. Left as it is: with a mouse in a
+      `wide` window the centre column still scrolls as a whole when the printed
+      effects leave the Base no room, at 1280x800 from five of them on.
+
 ## Verification matrix
 
 Every cell is a measurement in `e2e/mobile-audit.spec.ts` or in the spec of the
@@ -555,11 +575,12 @@ menu, a double tap, pull to reload, the keyboard over the name field.
 
 ## Release
 
-- Rows M2 to M11 and M13 change files under `src/`. A merge of each to `main`
+- Rows M2 to M11 and M13 to M16 change files under `src/`. A merge of each to `main`
   builds the image, deploys to live and **ends every game in progress**. Each
   of those pull requests says so. M0, M1 and M12 change documents and tests
   only and deploy nothing.
-- Eleven merges are eleven interruptions. The rows are reviewed one by one as
+- That is twelve merges for M2 to M11, M13 and M14, and two more for the fixes of
+  the final review, M15 and M16: fourteen interruptions. The rows are reviewed one by one as
   a stack and merged from the bottom in one sitting at a quiet hour; the
   promotions queue and do not cancel each other
   (`.github/workflows/release.yml`). See open question 2.
@@ -582,7 +603,7 @@ assumed below. Questions 3 and 5 stand on their assumptions.
 2. **When the stack merges.** Assumed: all rows are reviewed first, then
    merged from the bottom in one sitting at an hour the operator picks. The
    other way: each row merges when it is ready, and live games end up to
-   eleven times.
+   fourteen times.
 3. **"Zoom works regardless of panes."** Read as both: a card's zoom view
    opens the same from every pane and is never clipped or covered by one
    (decision 4), and the Base can be zoomed by pinch whichever pane it shares

@@ -1691,14 +1691,15 @@ The glow on hover applies only where the device hovers (`@media (hover: hover)`)
 
 | Tokens | Use |
 | --- | --- |
-| `--layer-table`, `--layer-controls`, `--layer-dialogs`, `--layer-zoom`, `--layer-notices` | What is drawn over what, lowest first. The hand, the dialogs, the zoom view and the notices use them; the buttons over the table still write their own `z-index` |
+| `--layer-table`, `--layer-controls`, `--layer-dialogs`, `--layer-zoom`, `--layer-notices` | What is drawn over what, lowest first. The hand, the buttons over the table, the dialogs, the zoom view and the notices use them |
 | `--tap-min` (44 px) | The shortest side of a control that a finger presses. Close of the zoom view, the Base's +, - and Fit and the buttons of the phone table use it. Under `@media (pointer: coarse)` so do the buttons of every dialog and of the plain table, the options of the lobby, the report links, the card names in the log and the buttons of [a larger table](#a-finger-on-a-larger-table) |
 | `--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left` | What the notch, the rounded corners and the home bar take of each edge; 0 in a window without them |
+| `--usable-height` | The height of the window without the browser bars and the safe area at its top and bottom. The least heights of the table's rows are worked out from it |
 
 The Shell uses the hero nebula and logo for Name, Lobby and Waiting; the
-table uses the darkened footer nebula. It credits Plepic with a 160 px
-wordmark in the footer of every screen but the [phone table](#the-phone-table),
-which has no footer and holds all of this in Menu. Name's contour panel is the
+table uses the darkened footer nebula. It credits Plepic with a wordmark in the
+footer of every screen, 160 px wide and 100 px beside the picture table, but for
+the [phone table](#the-phone-table), which has no footer and holds all of this in Menu. Name's contour panel is the
 model for later panels. Beside the wordmark the footer holds the links
 "Report a problem" and "Suggest a change" and the build version (`src/client/ReportLink.tsx`); see
 [Overview, Problem reports and suggestions](./overview.md#problem-reports-and-suggestions).
@@ -1953,8 +1954,19 @@ its right. With five and six seats the opponents stay one row (from about 720 px
 wide) and are drawn denser: the name on a line of its own, a smaller dial, the
 hand under it and the achievements beside the hand. Supply has the full width, so
 nine cards and the piles are one row, the Base takes the height that is left
-beside the log and nothing but the log scrolls, and a card of the hand is 88 px
-wide. The lobby, waiting, result and plain-table screens keep a width of
+beside the log, and a card of the hand is 88 px
+wide. The effects printed under Influences can make Supply higher than that. It
+then scrolls inside, down to one whole card in view, so that the decision bar
+keeps all of its height and the Base at least 9rem: 208 px or more at 768x1024
+with six seats. The Influences of the game scroll above the log in the same way.
+Where Supply or the Influences are cut, the edge fades until their end is in view
+(a scroll-driven animation; a browser without them shows a plain edge).
+
+A name can be 20 letters with no place to break it. In the lobby, the waiting
+screen, the result, the log, the decision bar, the title of a Base and that of a
+seen hand it breaks anywhere; in a player's counters it can be cut.
+
+The lobby, waiting, result and plain-table screens keep a width of
 72rem; the plain table and the result scroll as an ordinary page.
 
 #### A finger on a larger table
@@ -1975,6 +1987,10 @@ a mouse none of it applies.
 - In the rail of a `wide` table with four opponents or more, the control that
   shows a Base stands beside the counters and not under them, so all of them fit
   at 1024x768.
+- In a `wide` table Supply gives up height before the Base does, down to one whole
+  card, and scrolls inside with the fading edge. So the Base is about 200 px high
+  at 1024x768 whatever is printed in Supply, and never lower than its buttons.
+  With a mouse the whole centre column scrolls instead.
 - Up to 72rem wide the gaps of Supply are 4 px, so that nine cards and the wider
   piles stay one row.
 - Help and Leave game, or Show result and Back to lobby, are in the footer band
@@ -2029,9 +2045,11 @@ scrolls; a pane scrolls inside.
 - A tab whose pane holds an option carries the tag "Pick", as the cards do. A
   Main Action marks none, because its buttons are in the bar.
 - The decision bar is as tall as its content, at most 30% of the window, and
-  scrolls inside past that. The pane keeps 13rem, or a third of a lower window,
-  before the bar grows. In a game with Influences their names stand above the
-  log, which then keeps 6rem, so that the bar has its room. The bar's buttons
+  scrolls inside past that. The pane keeps 13rem before the bar grows, less in a
+  window with under 38.5rem of usable height, such as 360x640 with a notch and a
+  home bar: there the text of a Build and its row of buttons come first. In a game
+  with Influences their names stand above the log, which then keeps 6rem; the names
+  scroll when both do not fit. The strip and the bar never give up height to them. The bar's buttons
   are at least 44 px high. The boxes of a Main Action stand without the small
   image of their card, whose name each button has, so the three of a Station
   are two rows. In `short` the name of the card stands once before its boxes and
@@ -2052,7 +2070,7 @@ scrolls; a pane scrolls inside.
   other side of the Station stands in that lane too, so a tap anywhere on the
   Station opens the Station, however small the Base is drawn. In a pane under
   188 px high, such as another player's Base at 360x640, the four buttons stand
-  two by two.
+  two by two, and so do three in a pane under 140 px.
 - The tab bar is a `tablist` and one stop of the Tab key; the arrow keys, Home
   and End move in it and show the pane at once. As a rail it is announced as
   vertical, and the arrows up and down move in it as well.
@@ -2432,6 +2450,20 @@ desktop are opened with touch, a device scale and a mobile user agent.
   pile, Help, the leave confirmation, the choices, a defence, a seen hand and the
   result. Each lies in the safe area, and its buttons stay whole and in view when
   its content is scrolled to the end.
+- The same spec repeats the lobby, the waiting screen, a seen hand, the result and
+  the panes of the table with the longest name, 20 times W. Whether something
+  scrolls sideways is measured against the window the test asked for and the
+  `clientWidth` of the page, because a phone widens `innerWidth` to what overflows,
+  and in each dialog and each scrolling part by itself.
+- `e2e/mobile-influences.spec.ts` takes its tables from the engine
+  (`e2e/mobile/engine-game.ts`): the first Build that six random players come to
+  with the wanted number of effects printed in Supply. At 768x1024 and 1024x768,
+  with one, three and six of them, it Builds by taps up to Confirm. At each step the
+  lead, every button of the bar and the buttons over the Base are whole and a press
+  reaches them, the Base is at least 200 px high and every card of Supply can be
+  scrolled into view. At 360x640, 375x667, 844x390 and 568x320 it opens the Log
+  under eight Influences, where each player's chip is whole, and Builds; but for the
+  last, which no phone with a notch has, it does both again inside a safe area.
 - `e2e/mobile-game.spec.ts` plays a game against the real server and one
   built-in player. At 390x844 it enters a name, creates the game, Drafts, opens
   and closes a card from Base, Supply, Players (an opponent's Base) and Log,
@@ -2460,6 +2492,7 @@ loads it once and sends the next state over the socket. With the cells of the ma
 268 s, 334 tests. With the three low windows it took 341 s, 432 tests; the audit and
 the phone table then shared more of their loads, and it takes 314 s, 369 tests.
 With the fixes of the final review to the zoom it takes 318 s, 377 tests.
+With those to the layout it takes 346 s, 394 tests.
 The budget was 180 s, 230 s since Menu and 290 s since the game by taps; it is
 395 s since the low windows, the measured time and a quarter.
 

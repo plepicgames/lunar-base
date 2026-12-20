@@ -6,10 +6,12 @@ import {
   type Box,
   boxOf,
   controlsTooSmallToPress,
+  partsOutOfReach,
   setSafeArea,
   showLobby,
   showPane,
   showTable,
+  sidewaysScroll,
   tableView,
   update,
 } from "./mobile/table.ts";
@@ -25,6 +27,10 @@ const openGame: LobbyGame = {
   humansWanted: 3,
   options: { influences: true, kickstarter: true, botBrain: "builtin" },
 };
+
+/** The longest name the lobby takes, at the widest letter and with no place to break it. */
+const LONGEST = "W".repeat(20);
+const longGame: LobbyGame = { ...openGame, creator: LONGEST, humans: [LONGEST] };
 
 const cards = (prefix: string, count: number, cardId = "mod-depot") =>
   Array.from({ length: count }, (_, i) => ({ instance: `${prefix}${String(i)}`, cardId }));
@@ -92,27 +98,6 @@ async function cutParts(page: Page, unsafe: Box): Promise<string[]> {
   }, unsafe);
 }
 
-async function sidewaysScroll(page: Page): Promise<number> {
-  return await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-}
-
-/** The corners and the middle of a control at which a press goes to something else. */
-async function partsOutOfReach(control: Locator): Promise<string[]> {
-  return await control.evaluate((element) => {
-    const { left, top, right, bottom, width, height } = element.getBoundingClientRect();
-    const points = {
-      "top left": [left + 1, top + 1],
-      "top right": [right - 1, top + 1],
-      middle: [left + width / 2, top + height / 2],
-      "bottom left": [left + 1, bottom - 1],
-      "bottom right": [right - 1, bottom - 1],
-    };
-    return Object.entries(points)
-      .filter(([, [x, y]]) => !element.contains(document.elementFromPoint(x, y)))
-      .map(([name]) => name);
-  });
-}
-
 for (const device of DEVICES) {
   test.describe(device.name, () => {
     test.use(device.options);
@@ -131,7 +116,7 @@ for (const device of DEVICES) {
                 .length,
           ),
       });
-      const none = { sideways: 0, small: [], zoomed: 0 };
+      const none = { sideways: [], small: [], zoomed: 0 };
 
       await page.goto("./");
       await expect(page.getByRole("textbox", { name: "Name" })).toBeVisible();
@@ -142,8 +127,15 @@ for (const device of DEVICES) {
       await expect(page.getByRole("combobox", { name: "Non-human brain" })).toBeVisible();
       expect(await faults(), "lobby").toEqual(none);
 
-      const joined = { ...openGame, humans: [...openGame.humans, "Ann"] };
-      socket.send(JSON.stringify({ type: "lobby.state", games: [joined] }));
+      const show = (...games: LobbyGame[]) => {
+        socket.send(JSON.stringify({ type: "lobby.state", games }));
+      };
+      show(longGame);
+      await expect(page.getByText(LONGEST)).toBeVisible();
+      expect(await faults(), "lobby, the longest name").toEqual(none);
+      expect(await partsOutOfReach(page.getByRole("button", { name: "Join" }), 3)).toEqual([]);
+
+      show({ ...longGame, humans: [...longGame.humans, "Ann"] });
       await expect(page.getByRole("heading", { name: "Waiting for players" })).toBeVisible();
       expect(await faults(), "waiting").toEqual(none);
     });
@@ -222,7 +214,44 @@ for (const device of DEVICES) {
       const result = { reason: "victory", winners: [5], scores: [0, 0, 0, 0, 0, 1] } as const;
       send({ pending: null, result }, [revealed]);
       await expectToFit("Game result", "p");
-      expect(await sidewaysScroll(page)).toBe(0);
+    });
+
+    test("the longest names fit on the table, its dialogs and the result", async ({ page }) => {
+      const long = (overrides: Partial<GameView>) => {
+        const state = table(overrides);
+        const players = state.players.map((each) => ({ ...each, name: LONGEST }));
+        return { ...state, players };
+      };
+      const text = `${LONGEST} drafted Depot.`;
+      const drafted = { type: "card_drafted", seat: 1, card: cards("l", 1)[0], text };
+      const { socket } = await showTable(page, table());
+      update(socket, 2, long({ pending: { seat: 1, kind: "agent" } as GameView["pending"] }), [
+        drafted,
+      ]);
+      await showPane(page, "Players");
+      const look = page.getByRole("button", { name: `View ${LONGEST}'s Base` }).first();
+      await look.dispatchEvent("click");
+      await expect(page.getByRole("heading", { name: `${LONGEST}'s Base` })).toBeVisible();
+      for (const pane of ["Base", "Players", "Log"]) {
+        await showPane(page, pane);
+        expect(await sidewaysScroll(page), pane).toEqual([]);
+      }
+
+      const seen = { type: "hand_seen", looker: 0, opponent: 1, cards: cards("o", 2), text };
+      update(socket, 3, long({ pending: null }), [seen]);
+      const hand = page.getByRole("dialog", { name: `${LONGEST}'s hand` });
+      await expect(hand).toBeVisible();
+      expect(await sidewaysScroll(page), "a seen hand").toEqual([]);
+      await hand.getByRole("button", { name: "Close" }).click();
+
+      const result = { reason: "victory", winners: [1, 2], scores: [0, 1, 1, 0, 0, 0] } as const;
+      update(socket, 4, long({ pending: null, result }));
+      const won = `${LONGEST} and ${LONGEST} share the victory`;
+      await expect(page.getByRole("heading", { name: won })).toBeVisible();
+      expect(await sidewaysScroll(page), "the result").toEqual([]);
+      for (const name of ["Explore the table", "Back to lobby"]) {
+        expect(await partsOutOfReach(page.getByRole("button", { name }), 3), name).toEqual([]);
+      }
     });
 
     if (!touch) return;

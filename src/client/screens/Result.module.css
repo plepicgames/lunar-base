@@ -18,6 +18,12 @@
   text-transform: uppercase;
 }
 
+/* A name can be 20 letters with no place to break it. */
+.result h2,
+.player h3 {
+  overflow-wrap: anywhere;
+}
+
 .result h2 {
   margin: 0 0 var(--spacing-8);
   font-size: clamp(1.75rem, 4vw, 3rem);
