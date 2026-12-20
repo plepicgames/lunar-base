@@ -1,4 +1,4 @@
-import type { Page, WebSocketRoute } from "@playwright/test";
+import type { Locator, Page, WebSocketRoute } from "@playwright/test";
 import type { GameView } from "../src/protocol/messages.ts";
 import { buildView } from "../src/client/testing/build-fixture.ts";
 import { player } from "../src/client/testing/view-fixture.ts";
@@ -16,15 +16,16 @@ import {
   visibleRegions,
 } from "./mobile/table.ts";
 
-// Row M6 of docs/working/mobile/plan.md: one pane at a time and the tab bar.
+// Rows M6 and M7 of docs/working/mobile/plan.md: one pane at a time, the tab bar, the players
+// strip and the Players pane.
 
 const PANES = {
   Base: ["Base"],
   Supply: ["Supply"],
-  Players: ["Opponents", "Ann (you)"],
+  Players: ["Opponents"],
   Log: ["Log"],
 } as const;
-const ALWAYS = ["Your decision", "Your hand"];
+const ALWAYS = ["Progress", "Your decision", "Your hand"];
 
 /** Four Modules around the Station, one on each side: the tallest Base they make. */
 function cross(seat: number): GameView["players"][number]["base"] {
@@ -54,8 +55,32 @@ function fullTable(seats: number, overrides: Partial<GameView> = {}): GameView {
   };
 }
 
+/** Six seats at the widest numbers, with names about as long as the lobby allows. */
+function sixWithLongNames(overrides: Partial<GameView> = {}): GameView {
+  const state = fullTable(6, overrides);
+  return {
+    ...state,
+    players: state.players.map((each) => ({
+      ...each,
+      name: `${each.name} of Tranquillity`,
+      credits: 20,
+      colonists: 10,
+      achievements: ["atom", "dog", "dna", "dome", "flag"],
+      handSize: 12,
+    })),
+  };
+}
+
 function update(socket: WebSocketRoute, seq: number, state: GameView, events: object[] = []): void {
   socket.send(JSON.stringify({ type: "game.update", game: "g1", seq, view: state, events }));
+}
+
+const strip = (page: Page) => page.getByRole("region", { name: "Progress" });
+const rail = (page: Page) => page.getByRole("region", { name: "Opponents" });
+
+async function expectLargeEnoughToPress(button: Locator): Promise<void> {
+  const { left, top, right, bottom } = await boxOf(button);
+  expect(Math.min(right - left, bottom - top), String(button)).toBeGreaterThanOrEqual(TAP_MIN_PX);
 }
 
 const tabInView = (page: Page) => page.getByRole("tab", { selected: true });
@@ -93,6 +118,36 @@ for (const device of DEVICES.filter((each) => each.class === "compact")) {
         expect(content, "the page does not scroll").toEqual(device.options.viewport);
       });
     }
+
+    test("six seats: the strip is one low row that shows each player whole", async ({ page }) => {
+      await showTable(page, sixWithLongNames());
+      const row = await boxOf(strip(page));
+      expect(row.bottom - row.top).toBeLessThanOrEqual(64);
+      const chips = strip(page).getByRole("button");
+      await expect(chips).toHaveCount(6);
+      await expect(chips.first()).toHaveText("You20/2010/105/512");
+      for (const chip of await chips.all()) {
+        await chip.scrollIntoViewIfNeeded();
+        await expectLargeEnoughToPress(chip);
+        const box = await boxOf(chip);
+        expect(box.left).toBeGreaterThanOrEqual(row.left - 0.5);
+        expect(box.right).toBeLessThanOrEqual(row.right + 0.5);
+        expect([box.top, box.bottom], "one row").toEqual([
+          (await boxOf(chips.first())).top,
+          (await boxOf(chips.first())).bottom,
+        ]);
+        const cut = await chip.evaluate((button) =>
+          [...button.querySelectorAll("span")].flatMap((each) =>
+            each.childElementCount === 0 &&
+            each.scrollWidth > each.clientWidth &&
+            /\d/.test(each.textContent)
+              ? [each.textContent]
+              : [],
+          ),
+        );
+        expect(cut, "no number is cut").toEqual([]);
+      }
+    });
 
     test("the Base has room for a Station with four Modules", async ({ page }) => {
       await showTable(page, fullTable(4));
@@ -236,6 +291,132 @@ test.describe("the panes at 390x844", () => {
     await showPane(page, "Base");
     await showPane(page, "Log");
     expect(await log.evaluate((element) => element.scrollTop)).toBe(300);
+  });
+});
+
+test.describe("the Players pane at 360x640 with six seats", () => {
+  test.use(DEVICES.filter(({ name }) => name === "360x640")[0].options);
+
+  const asked = (kind: string, options: readonly object[]) =>
+    sixWithLongNames({ pending: { id: "d9", seat: 0, kind, options } as GameView["pending"] });
+  const seats = [0, 1, 2, 3, 4, 5];
+  const decided = (sent: readonly { type: string; option?: string }[]) =>
+    sent.flatMap(({ type, option }) => (type === "game.decide" ? [option] : []));
+
+  test("a chip opens that player, at the top of the pane when there is room", async ({ page }) => {
+    await showTable(page, sixWithLongNames());
+    for (const [chip, seat] of [
+      [/^Dee /, 3],
+      [/^Flo /, 5],
+      [/^Ann .*\(you\)/, 0],
+    ] as const) {
+      await showPane(page, "Base");
+      await strip(page).getByRole("button", { name: chip }).tap();
+      await expect(tabInView(page)).toHaveText("Players");
+      const counters = rail(page).locator(`section[data-seat="${String(seat)}"]`);
+      await expect(counters).toBeInViewport({ ratio: 1 });
+      const pane = await boxOf(rail(page));
+      const { top } = await boxOf(counters);
+      if (seat !== 5) expect(top - pane.top).toBeLessThanOrEqual(12);
+      expect(top - pane.top, "room for the ring around it").toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  test("View Base shows that Base and Your Base returns", async ({ page }) => {
+    await showTable(page, tableView(6));
+    await strip(page).getByRole("button", { name: /^Cy:/ }).tap();
+    const look = rail(page).getByRole("button", { name: "View Cy's Base" });
+    await expectLargeEnoughToPress(look);
+    await look.tap();
+    await expect(tabInView(page)).toHaveText("Base");
+    const base = page.getByRole("region", { name: "Base", exact: true });
+    await expect(base.getByRole("heading", { name: "Cy's Base" })).toBeVisible();
+    const back = base.getByRole("button", { name: "Your Base" });
+    await expectLargeEnoughToPress(back);
+    await back.tap();
+    await expect(base.getByRole("heading", { name: "Your Base" })).toBeVisible();
+  });
+
+  test("a target and an Exchange are buttons on their players and send their option", async ({
+    page,
+  }) => {
+    const on = (verb: string, targets: readonly number[]) =>
+      targets.map((target) => ({
+        id: `${verb}-${String(target)}`,
+        label: `${verb} Player ${String(target + 1)}`,
+        target,
+      }));
+    const { sent, socket } = await showTable(page, asked("target", on("Rob", seats)));
+    await expect(tabInView(page)).toHaveText("Players Pick");
+    const buttons = rail(page).getByRole("button", { name: /^Rob / });
+    await expect(buttons).toHaveCount(6);
+    for (const button of await buttons.all()) await expectLargeEnoughToPress(button);
+    await buttons.last().tap();
+    update(socket, 2, asked("exchange_station", on("Swap with", seats.slice(1))));
+    const swap = rail(page).getByRole("button", { name: "Swap with Player 4" });
+    await expectLargeEnoughToPress(swap);
+    await swap.tap();
+    expect(decided(sent)).toEqual(["Rob-5", "Swap with-3"]);
+  });
+
+  test("a Flip of two Stations is picked on the players and confirmed", async ({ page }) => {
+    const options = seats.flatMap((one) =>
+      seats
+        .filter((other) => other > one)
+        .map((other) => ({
+          id: `${String(one)}+${String(other)}`,
+          label: "Flip",
+          seats: [one, other],
+        })),
+    );
+    const { sent } = await showTable(page, asked("flip", options));
+    for (const name of ["Player 1's Station", "Player 5's Station"]) {
+      const station = rail(page).getByRole("button", { name });
+      await expectLargeEnoughToPress(station);
+      await station.tap();
+      await expect(station).toHaveAttribute("aria-pressed", "true");
+    }
+    const confirm = page.getByRole("button", { name: "Confirm Stations" });
+    await expectLargeEnoughToPress(confirm);
+    await confirm.tap();
+    expect(decided(sent)).toEqual(["0+4"]);
+  });
+
+  test("a card an opponent Drafts flies from Supply to their chip", async ({ page }) => {
+    const { socket } = await showTable(page, tableView(6));
+    await showPane(page, "Supply");
+    const chip = await boxOf(strip(page).getByRole("button", { name: /^Bea:/ }));
+    await page.evaluate(() => {
+      new MutationObserver(() => {
+        const ghost = document.querySelector("[data-motion-ghost]");
+        if (ghost instanceof HTMLElement) document.body.dataset.flown = ghost.style.top;
+      }).observe(document.body, { subtree: true, attributeFilter: ["style"] });
+    });
+    const card = { instance: "s0", cardId: "mod-depot" };
+    update(socket, 2, tableView(6, { supply: tableView(6).supply.slice(1) }), [
+      { type: "card_drafted", seat: 1, card, text: "Bea drafts." },
+    ]);
+    await expect
+      .poll(async () =>
+        Number.parseFloat((await page.evaluate(() => document.body.dataset.flown)) ?? "NaN"),
+      )
+      .toBeLessThan(chip.bottom);
+  });
+
+  test("after the game the strip and the two buttons do not cover each other", async ({ page }) => {
+    const result = { reason: "victory", winners: [1], scores: [0, 1, 0, 0, 0, 0] } as const;
+    const { socket } = await showTable(page, sixWithLongNames());
+    update(socket, 2, sixWithLongNames({ result, pending: null } as Partial<GameView>));
+    await page.getByRole("button", { name: "Explore the table" }).tap();
+    const boxes = {
+      ...(await visibleRegions(page)),
+      result: await boxOf(page.getByRole("button", { name: "Show result" })),
+      back: await boxOf(page.getByRole("button", { name: "Back to lobby" })),
+      help: await boxOf(page.getByRole("button", { name: "Help" })),
+    };
+    expect(Object.keys(boxes)).toContain("Progress");
+    expect(overlaps(boxes)).toEqual([]);
+    expect(outsideWindow(page, boxes)).toEqual([]);
   });
 });
 

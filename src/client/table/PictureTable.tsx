@@ -2,10 +2,11 @@
 // the Deck and Discard counts, the Base area, the log, the decision bar, your
 // hand and your counters. It draws `view` and holds no rules. The elements are
 // in tab order, the grid places them: decision, hand, Base, Supply, opponents,
-// log.
+// log. The phone table has the players strip after the hand.
 
 import type { GameView } from "../../protocol/messages.ts";
 import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Card, DECK_BACK } from "../cards/Card.tsx";
 import { supplyInfluenceText } from "../cards.ts";
 import { ZoomCard } from "../cards/Zoom.tsx";
@@ -14,7 +15,7 @@ import { useViewportClass } from "../viewport.ts";
 import { BaseView } from "./BaseView.tsx";
 import { BUILD, BuildBar, useBuild, type Build } from "./build/Build.tsx";
 import { cardOptions, optionCard, strandedOptions, yourDecision } from "./card-options.ts";
-import { Counters } from "./Counters.tsx";
+import { Counters, PlayerChip } from "./Counters.tsx";
 import {
   ChoiceDialog,
   DIALOG_KINDS,
@@ -234,6 +235,33 @@ export function PictureTable({
   }>({ decision: undefined, seats: new Set() });
   const me = view.players.find((player) => player.seat === view.you);
   const opponents = view.players.filter((player) => player.seat !== view.you);
+  const yourCounters = me && (
+    <Counters
+      player={me}
+      targets={view.targets}
+      label={`${me.name} (you)`}
+      influenceCount={
+        view.config.influences
+          ? view.hand.filter(
+              (card) => card.cardId.startsWith("inf-") || card.cardId.startsWith("ks-inf-"),
+            ).length
+          : undefined
+      }
+    />
+  );
+  const panelId = (seat: number) => `${paneIds.players}-${String(seat)}`;
+  const openPlayer = (seat: number) => {
+    // A pane out of view has no boxes: show it before scrolling it.
+    flushSync(() => {
+      setPane("players");
+    });
+    const panel = document.getElementById(panelId(seat));
+    const list = panel?.parentElement;
+    const first = list?.firstElementChild;
+    if (!panel || !list || !(first instanceof HTMLElement)) return;
+    list.scrollTop = panel.offsetTop - first.offsetTop;
+    panel.focus({ preventScroll: true });
+  };
   const options = cardOptions(view);
   const asked = yourDecision(view);
   const targetOptions =
@@ -264,6 +292,8 @@ export function PictureTable({
       .map((option) => option.target)
       .filter((seat): seat is number => typeof seat === "number"),
   );
+  const offered = (seat: number) =>
+    targetOptions.has(seat) || stationSeats.has(seat) || exchangeOptions.has(seat);
   const firstCandidate = view.players.find((player) => candidateSeats.has(player.seat))?.seat;
   const selectedStations = selection.decision === asked?.id ? selection.seats : new Set<number>();
   const focusedSeat = focus.decision === asked?.id ? focus.seat : null;
@@ -332,23 +362,23 @@ export function PictureTable({
       <Decision view={view} build={build} onDecide={onDecide} selectedStations={selectedStations} />
       <div className={styles.mine}>
         <Hand cards={view.hand} actions={handActions} cardWidth={widths.hand} />
-        {me === undefined ? null : (
-          <div className={styles.you}>
-            <Counters
-              player={me}
-              targets={view.targets}
-              label={`${me.name} (you)`}
-              influenceCount={
-                view.config.influences
-                  ? view.hand.filter(
-                      (card) => card.cardId.startsWith("inf-") || card.cardId.startsWith("ks-inf-"),
-                    ).length
-                  : undefined
-              }
-            />
-          </div>
-        )}
+        {yourCounters && !paned && <div className={styles.you}>{yourCounters}</div>}
       </div>
+      {paned && (
+        <section aria-label="Progress" className={styles.strip}>
+          {[...(me ? [me] : []), ...opponents].map((player) => (
+            <PlayerChip
+              key={player.seat}
+              player={player}
+              targets={view.targets}
+              you={player === me}
+              onOpen={() => {
+                openPlayer(player.seat);
+              }}
+            />
+          ))}
+        </section>
+      )}
       <div className={styles.board}>
         <section id={paneIds.base} aria-label="Base" className={styles.base}>
           {shown === undefined ? null : (
@@ -470,62 +500,59 @@ export function PictureTable({
         </section>
       )}
       <section id={paneIds.players} aria-label="Opponents" className={styles.opponents}>
-        {me &&
-          (targetOptions.has(me.seat) ||
-            stationSeats.has(me.seat) ||
-            exchangeOptions.has(me.seat)) && (
-            <div className={styles.opponent} data-targeted="">
-              <span>{me.name} (you)</span>
-              {targetOptions.has(me.seat) && (
-                <button
-                  type="button"
-                  className={styles.option}
-                  onClick={() => {
-                    const option = targetOptions.get(me.seat);
-                    if (asked && option) onDecide(asked.id, option.id);
-                  }}
-                >
-                  {targetOptions.get(me.seat)?.label}
-                </button>
-              )}
-              {stationSeats.has(me.seat) && (
-                <button
-                  type="button"
-                  className={styles.option}
-                  aria-pressed={selectedStations.has(me.seat)}
-                  onClick={() => {
-                    stationPress(me.seat);
-                  }}
-                >
-                  {stationLabel(me.seat)}
-                </button>
-              )}
-              {exchangeOptions.has(me.seat) && (
-                <button
-                  type="button"
-                  className={styles.option}
-                  onClick={() => {
-                    const option = exchangeOptions.get(me.seat);
-                    if (asked && option) onDecide(asked.id, option.id);
-                  }}
-                >
-                  {exchangeOptions.get(me.seat)?.label}
-                </button>
-              )}
-            </div>
-          )}
+        {me && (paned || offered(me.seat)) && (
+          <div
+            id={panelId(me.seat)}
+            tabIndex={paned ? -1 : undefined}
+            className={styles.opponent}
+            data-targeted={offered(me.seat) ? "" : undefined}
+          >
+            {paned ? yourCounters : <span>{me.name} (you)</span>}
+            {targetOptions.has(me.seat) && (
+              <button
+                type="button"
+                className={styles.option}
+                onClick={() => {
+                  const option = targetOptions.get(me.seat);
+                  if (asked && option) onDecide(asked.id, option.id);
+                }}
+              >
+                {targetOptions.get(me.seat)?.label}
+              </button>
+            )}
+            {stationSeats.has(me.seat) && (
+              <button
+                type="button"
+                className={styles.option}
+                aria-pressed={selectedStations.has(me.seat)}
+                onClick={() => {
+                  stationPress(me.seat);
+                }}
+              >
+                {stationLabel(me.seat)}
+              </button>
+            )}
+            {exchangeOptions.has(me.seat) && (
+              <button
+                type="button"
+                className={styles.option}
+                onClick={() => {
+                  const option = exchangeOptions.get(me.seat);
+                  if (asked && option) onDecide(asked.id, option.id);
+                }}
+              >
+                {exchangeOptions.get(me.seat)?.label}
+              </button>
+            )}
+          </div>
+        )}
         {opponents.map((player) => (
           <div
             key={player.seat}
+            id={panelId(player.seat)}
+            tabIndex={paned ? -1 : undefined}
             className={styles.opponent}
-            data-targeted={
-              targetOptions.has(player.seat) ||
-              candidateSeats.has(player.seat) ||
-              stationSeats.has(player.seat) ||
-              exchangeOptions.has(player.seat)
-                ? ""
-                : undefined
-            }
+            data-targeted={offered(player.seat) || candidateSeats.has(player.seat) ? "" : undefined}
           >
             <Counters player={player} targets={view.targets} />
             {targetOptions.has(player.seat) && (

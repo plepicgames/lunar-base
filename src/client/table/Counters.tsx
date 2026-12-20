@@ -162,3 +162,53 @@ export function Counters({ player, targets, label, influenceCount }: CountersPro
     </section>
   );
 }
+
+interface PlayerChipProps {
+  readonly player: Player;
+  readonly targets: GameView["targets"];
+  /** The player is the one who looks. */
+  readonly you: boolean;
+  readonly onOpen: () => void;
+}
+
+/** One player of the strip of the phone table: the public counters as numbers, in one button. */
+export function PlayerChip({ player, targets, you, onOpen }: PlayerChipProps) {
+  const counters = [
+    { name: "Credits", badge: "credits", value: player.credits, target: targets.credits },
+    { name: "Colonists", badge: "colonists", value: player.colonists, target: targets.colonists },
+    {
+      name: "Achievements",
+      badge: "scientific-achievement",
+      value: player.achievements.length,
+      target: targets.achievements,
+    },
+  ];
+  const progress = counters.map(
+    ({ name, value, target }) => `${name} ${String(value)} of ${String(target)}`,
+  );
+  const label = [...progress, `Hand ${String(player.handSize)} cards`].join(", ");
+  return (
+    <button
+      type="button"
+      className={styles.chip}
+      data-seat={player.seat}
+      data-you={you ? "" : undefined}
+      aria-label={`${player.name}${you ? " (you)" : ""}: ${label}`}
+      onClick={onOpen}
+    >
+      <span className={styles.chipName}>{you ? "You" : player.name}</span>
+      {counters.map(({ name, badge, value, target }) => (
+        <span key={name} className={styles.chipCounter}>
+          <img className={styles.chipBadge} src={assetUrl(`brand/badges/${badge}.webp`)} alt="" />
+          <span>
+            {value}/{target}
+          </span>
+        </span>
+      ))}
+      <span className={styles.chipCounter}>
+        <img className={styles.chipBadge} src={assetUrl(`cards/w240/${DECK_BACK}.webp`)} alt="" />
+        <span>{player.handSize}</span>
+      </span>
+    </button>
+  );
+}

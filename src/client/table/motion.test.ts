@@ -235,7 +235,12 @@ describe("Card motion", () => {
     const resold = view({ players: [player(0), player(1)], hand: [], supply, discard: [hidden] });
 
     test.each([
-      ["the panel of its seat", ["Opponents"], afterDraft, opponentDrafted],
+      [
+        "the panel and the chip of its seat",
+        ["Opponents", "Progress"],
+        afterDraft,
+        opponentDrafted,
+      ],
       ["the Discard pile", ["Supply"], resold, opponentResold],
     ])("a card on its way to %s does not move", (_, hiddenNow, after, event) => {
       const { update } = mount(before);
@@ -245,7 +250,7 @@ describe("Card motion", () => {
     });
 
     test("a card that left it does not start from the corner of the window", () => {
-      undrawn = ["Supply", "Opponents"];
+      undrawn = ["Supply", "Opponents", "Progress"];
       const { update } = mount(before);
       undrawn = [];
       update(afterDraft, [opponentDrafted]);
@@ -257,7 +262,7 @@ describe("Card motion", () => {
       update(afterDraft, [opponentDrafted]);
       const ghost = document.querySelector<HTMLElement>("[data-motion-ghost]");
       expect(ghost).not.toBeNull();
-      undrawn = ["Opponents"];
+      undrawn = ["Opponents", "Progress"];
       act(() => {
         vi.advanceTimersByTime(270);
       });

@@ -1947,19 +1947,32 @@ its right. The lobby, waiting, result and plain-table screens keep a width of
 
 In a window of the class `compact` the table shows one pane at a time
 ([decision 0012](../decisions/0012-play-on-a-phone-one-pane-at-a-time.md)).
-From top to bottom: the pane in view, the decision bar, your hand and the tab
-bar. The page never scrolls; a pane scrolls inside.
+From top to bottom: the players strip, the pane in view, the decision bar, your
+hand and the tab bar. The page never scrolls; a pane scrolls inside.
 
 | Tab | Its pane |
 | --- | --- |
 | Base | Your Base, or the Base of the player you look at |
 | Supply | Supply, the Deck and the Discard pile |
-| Players | Your counters, then the opponents with their counters, the buttons of a decision and the control that shows their Base |
+| Players | One panel per player, you first: the counters, the buttons of a decision and, for an opponent, the control that shows their Base |
 | Log | The Influences of the game, when there are any, and the log |
 
 - The table carries the class as `data-viewport` and the pane as `data-pane`;
   `PictureTable.module.css` hides the other panes. The elements, their order,
-  roles and names are those of the desktop, and the tab bar comes last.
+  roles and names are those of the desktop but for the strip, your counters and
+  the tab bar.
+- The strip (the region "Progress") is one row of at most 64 px that scrolls
+  sideways, with a chip per player, you first: the name ("You" on yours),
+  Credits, colonists and achievements as `n/target`, and the hand size
+  (`PlayerChip` in `Counters.tsx`). It says nothing about Influences, yours
+  included. So every player's progress stays in reach whichever pane is in view.
+- A chip is a button. It brings the Players pane into view with that player's
+  panel at the top, as far as the pane scrolls, ringed and with the focus. A
+  card an opponent takes flies to their chip.
+- In the Players pane your counters are the first panel and scroll with the
+  others, and an option that targets you is a button in it. The buttons of a
+  target, a Flip and an exchange, Confirm Stations, View Base and Your Base are
+  at least 44 px high.
 - `src/client/table/panes.ts` says where a decision points: a Draft at Supply;
   a Build, a Main Action and a Module to steal at the Base; a target, a Flip and
   an exchange of Stations at Players. A decision that is answered in the hand,
@@ -1974,7 +1987,9 @@ bar. The page never scrolls; a pane scrolls inside.
 - An open Discard pile stays open when a decision moves the pane. The log
   follows its newest line while it is out of view, and keeps the place of a
   reader who has scrolled up.
-- Help and Leave game lie in a row of their own above the pane. The footer band
+- Help and Leave game lie at the right end of the strip's row, which leaves the
+  strip room for one whole chip on a narrow phone. After the game Show result
+  and Back to lobby are wider, and the strip goes below them. The footer band
   is not drawn, so the report links, the version and the wordmark are not on
   the phone table; row M9 of the [mobile plan](../working/mobile/plan.md) puts
   them, with Help and Leave game, into a fifth tab, Menu.
@@ -2004,8 +2019,9 @@ bar's buttons lie inside the window and no two regions overlap
 (`e2e/keyboard.spec.ts`). The zoom view shows the full card.
 
 **Tab order.** The document order is the tab order: the decision bar, your
-hand and counters, the Base, Supply, the opponents, the log, and on the phone
-table the tab bar. The grid places
+hand and counters, the Base, Supply, the opponents, the log. On the phone table
+the strip follows the hand, your counters come first in the Players pane, and
+the tab bar is last. The grid places
 the regions, so the order does not change what is seen: your counters follow
 your hand in the order and are drawn in the right column. Every option can be
 reached: an option that no card, Station or Module carries (its card is in no

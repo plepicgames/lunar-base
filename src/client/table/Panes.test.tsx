@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
 import { buildView } from "../testing/build-fixture.ts";
@@ -107,6 +107,48 @@ describe("the panes of the phone table", () => {
     fireEvent.click(screen.getByRole("button", { name: "View Bea's Base" }));
     expect(pane()).toBe("base");
     expect(screen.getByRole("heading", { name: "Bea's Base" })).toBeTruthy();
+  });
+
+  test("the strip has a chip per player, you first; a wide table has none", () => {
+    const players = [player(0), player(1), player(2, { name: "Cy" })];
+    open(view({ you: 1, players }));
+    const strip = screen.getByRole("region", { name: "Progress" });
+    const names = within(strip)
+      .getAllByRole("button")
+      .map((chip) => chip.getAttribute("aria-label")?.split(":")[0]);
+    expect(names).toEqual(["Bea (you)", "Ann", "Cy"]);
+    cleanup();
+    width = 1280;
+    open(view({ players }));
+    expect(screen.queryByRole("region", { name: "Progress" })).toBeNull();
+  });
+
+  test("a chip opens its player in the Players pane", () => {
+    open(view({ players: [player(0), player(1), player(2, { name: "Cy" })] }));
+    for (const [chip, panel] of [
+      [/^Cy:/, "Cy"],
+      [/^Ann \(you\):/, "Ann (you)"],
+    ] as const) {
+      fireEvent.click(tab("Base"));
+      fireEvent.click(screen.getByRole("button", { name: chip }));
+      expect(pane()).toBe("players");
+      const opened = document.activeElement as HTMLElement;
+      expect(within(opened).getByRole("group", { name: panel })).toBeTruthy();
+      expect(within(opened).getAllByRole("group", { name: /^Credits/ })).toHaveLength(1);
+    }
+  });
+
+  test("your own target button is in the panel of your counters", () => {
+    const options = [0, 1].map((seat) => ({
+      id: String(seat),
+      label: `Player ${String(seat + 1)} Discards`,
+      target: seat,
+    }));
+    open(view({ pending: { id: "d1", seat: 0, kind: "target", options } }));
+    const own = screen.getByRole("button", { name: "Player 1 Discards" }).parentElement;
+    if (own === null) throw new Error("the button has no panel");
+    expect(within(own).getByRole("group", { name: "Ann (you)" })).toBeTruthy();
+    expect(screen.getAllByRole("group", { name: "Ann (you)" })).toHaveLength(1);
   });
 
   test("the tabs are one stop of the keyboard, and the arrows, Home and End move in them", () => {

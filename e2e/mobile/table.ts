@@ -127,11 +127,21 @@ export interface VisibleRegion extends Box {
 
 export async function visibleRegions(page: Page): Promise<Record<string, VisibleRegion>> {
   return await page.evaluate((rounding) => {
-    const names = ["Opponents", "Supply", "Base", "Log", "Your decision", "Your hand", "Ann (you)"];
-    const found = names.map((name): [string, Element | null] => [
-      name,
-      document.querySelector(`section[aria-label="${name}"]`),
-    ]);
+    const names = [
+      "Progress",
+      "Opponents",
+      "Supply",
+      "Base",
+      "Log",
+      "Your decision",
+      "Your hand",
+      "Ann (you)",
+    ];
+    const found = names.map((name): [string, Element | null] => {
+      const region = document.querySelector(`section[aria-label="${name}"]`);
+      // On a phone your counters are a part of the Players pane and no region of their own.
+      return [name, region?.closest('[aria-label="Opponents"] *') ? null : region];
+    });
     const footer = [...document.querySelectorAll("footer a, footer img")].map(
       (element): [string, Element] => [
         `footer: ${element.getAttribute("alt") ?? element.textContent}`,

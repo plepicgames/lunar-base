@@ -394,26 +394,27 @@
   }
 }
 
-/* The phone table: one pane at a time above the decision, the hand and the tab
-   bar. The room on top is for Help and Leave game, which lie over the table. */
+/* The phone table: the players strip, then one pane at a time above the
+   decision, the hand and the tab bar. */
 .table[data-viewport="compact"] {
   --base-min-height: 0;
 
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
   grid-template-areas:
+    "strip"
     "pane"
     "decision"
     "hand"
     "tabs";
   gap: var(--spacing-2);
-  padding: 3.5rem var(--spacing-3) 0;
+  padding: 2px var(--spacing-3) 0;
 }
 
-.table[data-pane="players"]:has(.you),
 .table[data-pane="log"]:has(> .influences) {
-  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
   grid-template-areas:
+    "strip"
     "above"
     "pane"
     "decision"
@@ -435,7 +436,6 @@
   grid-area: pane;
 }
 
-.table[data-viewport="compact"] .you,
 .table[data-viewport="compact"] .influences {
   grid-area: above;
 }
@@ -444,7 +444,6 @@
 .table[data-pane]:not([data-pane="supply"]) .supply,
 .table[data-pane="players"] .board,
 .table[data-pane="log"] .board,
-.table[data-pane]:not([data-pane="players"]) .you,
 .table[data-pane]:not([data-pane="players"]) .opponents,
 .table[data-pane]:not([data-pane="log"]) .influences,
 .table[data-pane]:not([data-pane="log"]) > [aria-label="Log"] {
@@ -465,4 +464,45 @@
   align-content: flex-start;
   padding: 0.375rem;
   overflow-y: auto;
+}
+
+/* As low as it can be: a low phone needs the height for the Base. Help and
+   Leave game lie over the right end of the row until row M9 moves them into
+   Menu. */
+.strip {
+  display: flex;
+  min-width: 0;
+  grid-area: strip;
+  gap: var(--spacing-1);
+  margin: 0 12.25rem calc(-1 * var(--spacing-1)) 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* Show result and Back to lobby leave it no room beside them. */
+.table:has(~ [data-explore]) .strip {
+  margin: 3rem 0 0;
+}
+
+.table[data-viewport="compact"] .opponents {
+  --preview-height: 3.5rem;
+
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+
+/* The player a chip has opened. */
+.opponent:focus {
+  border-radius: var(--radius-sm);
+  outline: 3px solid var(--paper);
+  outline-offset: 2px;
+}
+
+.table[data-viewport="compact"] .opponents .option,
+.table[data-viewport="compact"] .decision[data-kind="flip"] .option,
+.table[data-viewport="compact"] .baseHeading button {
+  min-height: var(--tap-min);
+}
+
+.table[data-viewport="compact"] .baseHeading button {
+  padding: 0 var(--spacing-3);
 }

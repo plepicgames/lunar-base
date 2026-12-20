@@ -5,6 +5,7 @@ import { App } from "../App.tsx";
 import type { GameState } from "../connection.ts";
 import { FakeWebSocket } from "../testing/fake-socket.ts";
 import { buildPending, player, view } from "../testing/view-fixture.ts";
+import { PlayerChip } from "./Counters.tsx";
 import { Table } from "./Table.tsx";
 
 type View = ReturnType<typeof view>;
@@ -165,6 +166,45 @@ describe("Opponents strip", () => {
     for (const name of ["Bea", "Cy"]) {
       expect(opponent(name).textContent).not.toMatch(/influence/i);
     }
+  });
+});
+
+describe("Player chip", () => {
+  const targets = { credits: 27, colonists: 14, achievements: 6 };
+  const bea = player(1, { credits: 7, colonists: 4, achievements: ["atom", "dog"], handSize: 5 });
+  function chip(each: View["players"][number], you = false) {
+    const onOpen = vi.fn();
+    const { container } = render(createElement(PlayerChip, { player: each, targets, you, onOpen }));
+    return { button: screen.getByRole("button"), onOpen, markup: () => container.innerHTML };
+  }
+
+  test("shows the name, the progress against the targets and the hand size", () => {
+    const { button } = chip(bea);
+    expect(button.getAttribute("aria-label")).toBe(
+      "Bea: Credits 7 of 27, Colonists 4 of 14, Achievements 2 of 6, Hand 5 cards",
+    );
+    const shown = [...button.querySelectorAll("span")]
+      .filter((each) => each.childElementCount === 0)
+      .map((each) => each.textContent);
+    expect(shown).toEqual(["Bea", "7/27", "4/14", "2/6", "5"]);
+  });
+
+  test("yours says so", () => {
+    const { button } = chip(player(0), true);
+    expect(button.textContent).toMatch(/^You/);
+    expect(button.getAttribute("aria-label")).toMatch(/^Ann \(you\): Credits 3 of 27,/);
+  });
+
+  test("a press opens the player", () => {
+    const { button, onOpen } = chip(bea);
+    fireEvent.click(button);
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  test("says nothing about Influences or the cards of a hand (R2.3)", () => {
+    const hand = [{ instance: "x1", cardId: "inf-power" }];
+    const { markup } = chip({ ...bea, hand } as View["players"][number]);
+    expect(markup()).not.toMatch(/influence|inf-|x1/i);
   });
 });
 
