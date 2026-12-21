@@ -21,6 +21,8 @@ if (!existsSync(chromium)) {
 
 export default defineConfig({
   testDir: "e2e",
+  // Pictures for a reviewer, not a check: `npm run shots`.
+  testIgnore: "phone-shots.spec.ts",
   fullyParallel: false,
   workers: 1,
   retries: 0,

@@ -2102,7 +2102,9 @@ Close, the tap that opens the reader, an update of Supply under the reader, the
 `e2e/phone-choices.spec.ts` answers the bodies of the decision's sheet, a Flip of two of six
 Stations and a sheet hidden and opened again among them, steals a Module on its Base, reads a seen
 hand card by card, taps 4 px outside every button that sends in each body, and double-taps, at the
-three portrait sizes, every control that opens a sheet or changes one.
+three portrait sizes, every control that opens a sheet or changes one. Those double taps hold the
+page's own clock still (`clock` in `e2e/phone/touch.ts`), so the 60, 450 and 640 ms between two taps
+are exact and take no real time.
 `e2e/phone-build.spec.ts` places a Module of a real offer: Module, place, Turn
 and Confirm send one option, places and the preview send nothing, Back steps
 back, the sheet with Do not Build opens at each step, a near miss, a double tap
@@ -2118,7 +2120,9 @@ with one, two and three buttons, a Build from the hand to Confirm with one turn
 and three, with the widest offer, with three Orbs and on another Base, Supply during a Draft, a long name and the bar
 after the end, each body of the decision's sheet with its longest label and six players, Steal a
 Module and a seen hand at the four sizes, into `test-results/phone-shots/`. The pictures
-are evidence for a reviewer, not a baseline. The games are played by the
+are evidence for a reviewer, not a baseline, and the picture run asserts nothing that another
+spec does not, so `playwright test` and `npm run check` leave it out: `npm run shots` draws them
+(`playwright.shots.config.ts`). The games are played by the
 built-in players from fixed seeds; the late game is the game of the
 concept's mockups.
 
@@ -2195,7 +2199,10 @@ failure. `npm run check` runs `scripts/check.sh`, which runs the gate with
 cache. If that Chromium is missing the browser step fails with a message
 that names it; the tests never download a browser. Install it with
 `npx playwright install chromium`. Run one check at a time: the browser
-tests own port 4791. Longer random runs are `npm run soak`, outside both
+tests own port 4791. The CI job of the browser tests stops at 15 minutes; a
+probe of a wait belongs on the page's held clock, not on real time. `npm run
+shots` runs `e2e/phone-shots.spec.ts` alone, which draws pictures for a
+reviewer. Longer random runs are `npm run soak`, outside both
 commands.
 
 The suite runs at `/`. `e2e/base-path.spec.ts` starts a second server in its

@@ -63,6 +63,17 @@ export class Touch {
   }
 }
 
+/**
+ * The page's own clock, held still: `Date.now` and every timer of the page move only by `wait`,
+ * which takes no real time. A probe at 640 ms of a wait of 700 is then at 640 ms on any machine,
+ * and hundreds of them take seconds. Call `hold` before the page loads and `still` after it.
+ */
+export const clock = {
+  hold: (page: Page) => page.clock.install(),
+  still: (page: Page) => page.clock.pauseAt(Date.now() + 60_000),
+  wait: (page: Page, ms: number) => page.clock.runFor(ms),
+};
+
 /** A tap `by` pixels outside the middle of one side of `target`, where a finger just misses it. */
 export async function tapOutside(
   page: Page,

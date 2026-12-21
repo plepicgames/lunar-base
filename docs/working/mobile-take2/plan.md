@@ -22,7 +22,8 @@ here is done only when all four hold:
    browser tests pass without a change to them.
 2. **Behaviour tests.** The row's tests say what a tap does and does not do.
    They do not measure boxes, except a control's least size.
-3. **A reviewer looks.** `e2e/phone-shots.spec.ts` draws every screen the row
+3. **A reviewer looks.** `npm run shots` (`e2e/phone-shots.spec.ts`, which
+   the check leaves out) draws every screen the row
    names at 360x640, 390x664, 390x844 and 844x390 from the fixed games of
    `e2e/phone/games.ts`, and saves the pictures under
    `test-results/phone-shots/`. The reviewer opens each picture beside its
