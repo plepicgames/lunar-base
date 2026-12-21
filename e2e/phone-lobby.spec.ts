@@ -164,5 +164,58 @@ for (const [width, height] of PHONES) {
       );
       expect(kinds()).toEqual(["hello", "lobby.create", "game.leave"]);
     });
+
+    test("a name, a game for two, the wait and the start, by touch alone", async ({
+      page,
+      newPlayer,
+    }) => {
+      const phone = `P${String(width)}${String(height)}`;
+      const whole = async (screen: string) => {
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        expect(wide, screen).toBeLessThanOrEqual(0);
+        const small = await page
+          .locator("main button, main input:not([type=checkbox]), main label:has([type=checkbox])")
+          .or(page.locator("footer a"))
+          .evaluateAll((all) =>
+            all.flatMap((one) => {
+              const box = one.getBoundingClientRect();
+              return box.width < 44 || box.height < 44 ? [one.textContent] : [];
+            }),
+          );
+        expect(small, screen).toEqual([]);
+      };
+      await page.goto("./");
+      const name = page.getByRole("textbox", { name: "Name" });
+      await name.tap();
+      await name.pressSequentially(phone);
+      await whole("Name");
+      await page.getByRole("button", { name: "Enter the lobby" }).tap();
+      const create = page.getByRole("button", { name: "Create game" });
+      await expect(create).toBeVisible();
+      await whole("Lobby");
+      // Typing "3" into a field that holds "2" is held to 6; the buttons beside it count.
+      const more = page.getByRole("button", { name: "More players", exact: true });
+      for (let tap = 0; tap < 2; tap += 1) await more.tap();
+      await page.getByRole("button", { name: "More non-human players" }).tap();
+      await page.getByRole("button", { name: "More non-human players" }).tap();
+      await expect(page.getByRole("spinbutton", { name: "Players", exact: true })).toHaveValue("4");
+      await expect(page.getByRole("spinbutton", { name: "Non-human players" })).toHaveValue("2");
+      await page.getByRole("checkbox", { name: "Influences" }).tap();
+      await create.tap();
+      await expect(page.getByRole("heading", { name: "Waiting for players" })).toBeVisible();
+      await expect(page.getByRole("listitem")).toHaveCount(4);
+      await whole("Waiting");
+      const other = await newPlayer();
+      await other.goto("./");
+      await other.getByRole("textbox", { name: "Name" }).fill(`Q${phone}`);
+      await other.getByRole("button", { name: "Enter the lobby" }).click();
+      await other
+        .getByRole("listitem")
+        .filter({ hasText: phone })
+        .getByRole("button", { name: "Join" })
+        .click();
+      await expect(page.locator('[data-layout="phone"]')).toBeVisible();
+      await expect(page.getByRole("tab")).toHaveCount(4);
+    });
   });
 }

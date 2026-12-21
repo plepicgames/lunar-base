@@ -32,3 +32,10 @@
   color: color-mix(in srgb, var(--paper) 72%, transparent);
   text-overflow: ellipsis;
 }
+
+/* A phone: a line as high as a finger. */
+@media (pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  .link {
+    min-height: 44px;
+  }
+}

@@ -27,6 +27,56 @@ function clamp(text: string, min: number, max: number, fallback: number): number
   return Math.min(max, Math.max(min, value));
 }
 
+interface CountProps {
+  readonly name: string;
+  readonly value: number;
+  readonly min: number;
+  readonly max: number;
+  readonly onChange: (value: number) => void;
+}
+
+/**
+ * A number held between two others. A phone has no arrows in the field, and typing into it is
+ * held to the nearest number at each key, so there two buttons stand beside it.
+ */
+function Count({ name, value, min, max, onChange }: CountProps) {
+  const noun = name.toLowerCase();
+  const steps = [
+    { by: -1, sign: "−", label: `Fewer ${noun}`, ends: value <= min },
+    { by: 1, sign: "+", label: `More ${noun}`, ends: value >= max },
+  ];
+  return (
+    <div className={styles.count}>
+      <label className={styles.field}>
+        {name}
+        <input
+          type="number"
+          min={min}
+          max={max}
+          value={value}
+          onChange={(event) => {
+            onChange(clamp(event.target.value, min, max, value));
+          }}
+        />
+      </label>
+      {steps.map(({ by, sign, label, ends }) => (
+        <button
+          key={sign}
+          type="button"
+          className={styles.step}
+          aria-label={label}
+          disabled={ends}
+          onClick={() => {
+            onChange(value + by);
+          }}
+        >
+          <span aria-hidden="true">{sign}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProps) {
   const [seats, setSeats] = useState(MIN_PLAYERS);
   const [bots, setBots] = useState(0);
@@ -87,32 +137,17 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
       </div>
       <form className={styles.panel} onSubmit={submit}>
         <h2>Create a game</h2>
-        <label className={styles.field}>
-          Players
-          <input
-            type="number"
-            min={MIN_PLAYERS}
-            max={MAX_PLAYERS}
-            value={seats}
-            onChange={(event) => {
-              const next = clamp(event.target.value, MIN_PLAYERS, MAX_PLAYERS, seats);
-              setSeats(next);
-              setBots((current) => Math.min(current, next));
-            }}
-          />
-        </label>
-        <label className={styles.field}>
-          Non-human players
-          <input
-            type="number"
-            min={0}
-            max={seats}
-            value={bots}
-            onChange={(event) => {
-              setBots(clamp(event.target.value, 0, seats, bots));
-            }}
-          />
-        </label>
+        <Count
+          name="Players"
+          value={seats}
+          min={MIN_PLAYERS}
+          max={MAX_PLAYERS}
+          onChange={(next) => {
+            setSeats(next);
+            setBots((current) => Math.min(current, next));
+          }}
+        />
+        <Count name="Non-human players" value={bots} min={0} max={seats} onChange={setBots} />
         {jev ? (
           <label className={styles.field}>
             Non-human brain

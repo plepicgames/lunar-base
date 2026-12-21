@@ -1729,6 +1729,15 @@ comes down in that time and lifts after it does nothing either. After the
 mouse or the keyboard nothing waits. A sheet of the phone table that opened by
 itself uses the same rule.
 
+On a phone (the query of `shell.ts`) the Name, Lobby and Waiting screens have
+controls at least 44 px high and no sideways scroll, and Create a game has
+buttons for one player fewer or more beside each number, because a number
+field that corrects each digit cannot be typed over with a phone's keyboard;
+a wider window hides them. On its side the Lobby's two panels stand beside
+each other and Waiting shows three seats a row. The page reaches under a notch
+(`viewport-fit=cover`) and keeps what it holds inside the safe area; its
+height is `100dvh`, with `100vh` for a browser without it.
+
 The Lobby's Create sends `seats`, `bots`, and the selected `influences` and
 `kickstarter` values. It defaults to the built-in player and omits
 `botBrain` for that choice. When `welcome.jev` is true, a Non-human brain
