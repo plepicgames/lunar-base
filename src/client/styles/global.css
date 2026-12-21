@@ -56,6 +56,12 @@ button:disabled {
   background-size: cover;
 }
 
+/* A screen that came under a finger (settling.ts): the shell alone takes each touch, and does
+   nothing with it. */
+.shell[data-settling] > * {
+  pointer-events: none;
+}
+
 .hero {
   background-image:
     linear-gradient(

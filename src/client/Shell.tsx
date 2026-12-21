@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { assetUrl } from "./base.ts";
 import { ReportLink, type ReportContext } from "./ReportLink.tsx";
+import { useScreenSettling } from "./settling.ts";
 
 interface ShellProps {
   readonly screen: "name" | "lobby" | "waiting" | "table";
@@ -26,8 +27,9 @@ export function Shell({
 }: ShellProps) {
   const isTable = screen === "table";
   const locked = interruption !== "none";
+  const settling = useScreenSettling(screen);
   return (
-    <div className={`shell ${isTable ? "table" : "hero"}`}>
+    <div className={`shell ${isTable ? "table" : "hero"}`} {...settling}>
       {!isTable && (
         <header className={`header ${screen === "name" ? "" : "headerCompact"}`}>
           <img

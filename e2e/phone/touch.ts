@@ -100,6 +100,17 @@ export const PORTRAITS = [
   [390, 844],
 ] as const;
 
+/**
+ * A phone on its side: with the browser's bars hidden, and with them showing, which is also what
+ * the notch leaves of it.
+ */
+export const SIDES = [
+  [844, 390],
+  [750, 340],
+] as const;
+
+export const PHONES = [...PORTRAITS, ...SIDES] as const;
+
 export interface Spot {
   readonly x: number;
   readonly y: number;
@@ -110,16 +121,17 @@ export interface Spot {
  * only where a tap reaches the target itself: not one scrolled out of its sheet or covered.
  */
 export const middles = (targets: Locator, reached = false): Promise<Spot[]> =>
-  targets.evaluateAll(
-    (all, reached) =>
-      all.flatMap((target) => {
-        const { x, y, width, height } = target.getBoundingClientRect();
-        const spot = { x: x + width / 2, y: y + height / 2 };
-        if (reached && !target.contains(document.elementFromPoint(spot.x, spot.y))) return [];
-        return spot.y < 0 || spot.y > innerHeight ? [] : [spot];
-      }),
-    reached,
-  );
+  targets.evaluateAll(async (all, reached) => {
+    // A sheet that opened by itself rises for a moment: where its controls come to rest counts.
+    const rising = all.flatMap((target) => target.closest("[data-rises]")?.getAnimations() ?? []);
+    await Promise.all(rising.map(({ finished }) => finished));
+    return all.flatMap((target) => {
+      const { x, y, width, height } = target.getBoundingClientRect();
+      const spot = { x: x + width / 2, y: y + height / 2 };
+      if (reached && !target.contains(document.elementFromPoint(spot.x, spot.y))) return [];
+      return spot.y < 0 || spot.y > innerHeight ? [] : [spot];
+    });
+  }, reached);
 
 export async function stageCentre(page: Page) {
   const box = await page.getByTestId("phone-stage").boundingBox();

@@ -1721,6 +1721,14 @@ Beside the wordmark the footer holds the links "Report a problem" and
 | `lobby` holds a game whose `humans` has the player's name | Waiting: seats in seat order (creator, non-human, joined humans, free), and Leave (`game.leave`) |
 | Otherwise | Lobby |
 
+A screen that replaces another after a touch takes no touch for 700 ms
+(`src/client/settling.ts`, on the shell; `data-settling`), so a second tap on
+"Back to lobby" or on the confirming "Leave game" creates, joins and changes
+nothing, and one on "Create game" presses nothing on the table. A finger that
+comes down in that time and lifts after it does nothing either. After the
+mouse or the keyboard nothing waits. A sheet of the phone table that opened by
+itself uses the same rule.
+
 The Lobby's Create sends `seats`, `bots`, and the selected `influences` and
 `kickstarter` values. It defaults to the built-in player and omits
 `botBrain` for that choice. When `welcome.jev` is true, a Non-human brain

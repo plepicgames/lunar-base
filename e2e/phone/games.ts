@@ -14,7 +14,7 @@ import {
   type ViewEvent,
 } from "../../src/engine/index.ts";
 import { layoutOf } from "../../src/client/table/layout.ts";
-import type { ErrorCode, GameView } from "../../src/protocol/messages.ts";
+import type { ErrorCode, GameView, LobbyGame } from "../../src/protocol/messages.ts";
 import { expect } from "../fixtures.ts";
 
 export const NAMES = ["Ann", "Bea", "Cy", "Dee", "Eve", "Flo"];
@@ -273,6 +273,8 @@ export interface FakeServer {
   readonly sent: Sent[];
   /** Sends the next update of the game, or of another game, as the server does after a choice. */
   readonly update: (moment: Moment, game?: string) => void;
+  /** The player has no game now: the lobby with `games`, or the game among them they wait in. */
+  readonly lobby: (games: readonly LobbyGame[]) => void;
   /** Refuses the last choice. */
   readonly refuse: (code: ErrorCode) => void;
   /** Closes the socket, as a phone's lock screen does; the page's reconnect is held unanswered. */
@@ -283,13 +285,37 @@ export interface FakeServer {
 
 /** Opens the table on `moment` with a stand-in for the server, and waits for its images. */
 export async function openTable(page: Page, moment: Moment, query = ""): Promise<FakeServer> {
+  const server = await standIn(page, moment);
+  await page.goto(`./${query}`);
+  await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+  // By the mouse: after a finger the table would take no touch at first (settling.ts).
+  await page.getByRole("button", { name: "Enter the lobby" }).click();
+  await expect(page.locator("[data-layout]")).toBeAttached();
+  await page.waitForFunction(() => [...document.images].every((image) => image.complete));
+  return server;
+}
+
+/** Opens the Name screen with a stand-in for the server that has `games` open and none of yours. */
+export async function openLobby(page: Page, games: readonly LobbyGame[]): Promise<FakeServer> {
+  const server = await standIn(page, games);
+  await page.goto("./");
+  await expect(page.getByRole("button", { name: "Enter the lobby" })).toBeEnabled();
+  return server;
+}
+
+/** The stand-in: it greets a player with `first`, a game of theirs or the open games. */
+async function standIn(page: Page, first: Moment | readonly LobbyGame[]): Promise<FakeServer> {
   const sent: Sent[] = [];
   const open: { socket?: WebSocketRoute; held?: WebSocketRoute } = {};
-  let latest = moment;
+  let latest = first;
   let dropped = false;
   let seq = 1;
-  const message = ({ view, events }: Moment, game = "g1") =>
-    JSON.stringify({ type: "game.update", game, seq: seq++, view, events });
+  const message = (now: Moment | readonly LobbyGame[], game = "g1") =>
+    JSON.stringify(
+      "view" in now
+        ? { type: "game.update", game, seq: seq++, ...now }
+        : { type: "lobby.state", games: now },
+    );
   const token = "0123456789abcdef0123456789abcdef";
   const greet = (socket: WebSocketRoute) => {
     socket.send(JSON.stringify({ type: "welcome", protocol: 1, token, name: "Ann", jev: false }));
@@ -305,16 +331,15 @@ export async function openTable(page: Page, moment: Moment, query = ""): Promise
       else greet(socket);
     });
   });
-  await page.goto(`./${query}`);
-  await page.getByRole("textbox", { name: "Name" }).fill("Ann");
-  await page.getByRole("button", { name: "Enter the lobby" }).click();
-  await expect(page.locator("[data-layout]")).toBeAttached();
-  await page.waitForFunction(() => [...document.images].every((image) => image.complete));
   return {
     sent,
     update: (next, game) => {
       latest = next;
       open.socket?.send(message(next, game));
+    },
+    lobby: (games) => {
+      latest = games;
+      open.socket?.send(message(games));
     },
     refuse: (code) => {
       open.socket?.send(JSON.stringify({ type: "error", code, message: "Not now." }));

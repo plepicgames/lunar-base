@@ -9,10 +9,11 @@
 // buttons, its cards, Close, nor a tap outside it (concept, rule 6). The focus
 // and the keyboard work meanwhile.
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { MouseEvent, PointerEvent, ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import type { PointerEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { useSettling } from "../settling.ts";
 import { ArmContext, COVER_ARM_MS, COVERED_MS } from "./commit.ts";
 import styles from "./Sheet.module.css";
 
@@ -25,37 +26,15 @@ const MORE_PX = 20;
 /** When a sheet takes no touch for a while: as it opens, or also as the reader over it closes. */
 export type Settles = "opened" | "uncovered" | null;
 
-/**
- * What a layer that `settles` does with touches. While it does, its style sheet gives it every
- * touch (`data-settling`); a tap whose finger came down meanwhile and lifts after does nothing
- * either.
- */
-function useSettling(settles: Settles, covered: boolean) {
-  const [settling, setSettling] = useState(settles !== null);
+/** The layer of a sheet that `settles`, once more when the reader over it goes. */
+function useSheetSettling(settles: Settles, covered: boolean) {
+  const { start, layer } = useSettling(settles !== null);
   const [under, setUnder] = useState(covered);
   if (under !== covered) {
     setUnder(covered);
-    if (!covered && settles === "uncovered") setSettling(true);
+    if (!covered && settles === "uncovered") start();
   }
-  useEffect(() => {
-    if (!settling) return;
-    const timer = window.setTimeout(() => {
-      setSettling(false);
-    }, COVER_ARM_MS);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [settling]);
-  const early = useRef(false);
-  return {
-    "data-settling": settling ? "" : undefined,
-    onPointerDownCapture: () => {
-      early.current = settling;
-    },
-    onClickCapture: (event: MouseEvent) => {
-      if (early.current && event.detail !== 0) event.stopPropagation();
-    },
-  };
+  return layer;
 }
 
 /** A drag down on the header, except on Close. */
@@ -151,7 +130,7 @@ export function Sheet(props: SheetProps) {
   const { covered = false, settles = null } = props;
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const settling = useSettling(settles, covered);
+  const settling = useSheetSettling(settles, covered);
   const { drag, header } = useDragDown(onClose);
   useModalFocus(panel, {
     onEscape: onClose,

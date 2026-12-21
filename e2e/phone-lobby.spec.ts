@@ -1,0 +1,168 @@
+import type { Locator, Page } from "@playwright/test";
+import type { LobbyGame } from "../src/protocol/messages.ts";
+import { expect, test } from "./fixtures.ts";
+import { late, openLobby, openTable, over, waitingOn, type Moment } from "./phone/games.ts";
+import { PHONES, clock, middles, type Spot } from "./phone/touch.ts";
+
+// Row P7 of docs/working/mobile-take2/plan.md: the screens outside the table on a phone, and the
+// way there. A screen that replaces another under a finger takes no touch for 700 ms, so a second
+// tap on "Back to lobby" creates and joins nothing.
+
+let four: Moment;
+let ended: Moment;
+test.beforeAll(async () => {
+  four = await late();
+  ended = await over();
+});
+
+const open = (id: string): LobbyGame => ({
+  id,
+  creator: "Bartholomew",
+  seats: 4,
+  humansWanted: 3,
+  humans: ["Bartholomew", "Cy"],
+  bots: 1,
+  options: { influences: true, kickstarter: false, botBrain: "builtin" },
+});
+/** Enough open games that "Join" stands under most of a small screen. */
+const OPEN = ["o1", "o2", "o3", "o4"].map(open);
+
+const dialog = (page: Page) => page.getByRole("dialog").last();
+const spotOf = async (target: Locator): Promise<Spot> => {
+  const [spot] = await middles(target);
+  if (spot === undefined) throw new Error("not on the screen");
+  return spot;
+};
+
+/** The three ways out of a game: the moment, the taps that lead there, and the press that leaves. */
+const ways: Record<string, (page: Page) => readonly [Moment, () => Promise<void>, Locator]> = {
+  "Back to lobby in the result": (page) => [
+    ended,
+    async () => {
+      await expect(dialog(page)).toContainText("Bea wins");
+    },
+    dialog(page).getByRole("button", { name: "Back to lobby" }),
+  ],
+  "Back to lobby in the prompt": (page) => [
+    ended,
+    async () => {
+      await clock.wait(page, 700);
+      await dialog(page).getByRole("button", { name: "Explore the table" }).tap();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    },
+    page.getByRole("button", { name: "Back to lobby" }),
+  ],
+  "the confirming Leave game": (page) => [
+    waitingOn(four, 1),
+    async () => {
+      await page.getByRole("navigation").getByRole("button", { name: "More" }).tap();
+      await clock.wait(page, 700);
+      await dialog(page).getByRole("button", { name: "Leave game" }).tap();
+      await expect(dialog(page)).toContainText("Leave game?");
+    },
+    dialog(page).getByRole("button", { name: "Leave game" }),
+  ],
+};
+
+for (const [width, height] of PHONES) {
+  test.describe(`${String(width)}x${String(height)}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test("a second tap where a game was left creates, joins and changes nothing", async ({
+      page,
+    }) => {
+      await clock.hold(page);
+      const server = await openTable(page, waitingOn(four, 1));
+      await clock.still(page);
+      const asked = () => server.sent.filter(({ type }) => type.startsWith("lobby."));
+      const leaves = () => server.sent.filter(({ type }) => type === "game.leave").length;
+      let game = 1;
+      for (const [name, way] of Object.entries(ways)) {
+        const [moment, opens, button] = way(page);
+        // With games to join, and once with none, where the form lies higher.
+        for (const listed of game === 1 ? [[], OPEN] : [OPEN]) {
+          const what = `${name}, ${String(listed.length)} games`;
+          game += 1;
+          server.update(moment, `g${String(game)}`);
+          await expect(page.locator('[data-layout="phone"]'), what).toBeAttached();
+          // The table came under a finger too: it settles first.
+          await clock.wait(page, 700);
+          await opens();
+          await clock.wait(page, 700);
+          const { x, y } = await spotOf(button);
+          const before = leaves();
+          await page.touchscreen.tap(x, y);
+          await expect.poll(leaves, what).toBe(before + 1);
+          server.lobby(listed);
+          await expect(page.getByRole("button", { name: "Create game" }), what).toBeAttached();
+          // Every control on the screen as well as the place itself, with its top and its foot:
+          // what lies under the finger depends on the lobby.
+          const spots = [
+            ...[0, -18, 18].map((by) => ({ x, y: y + by })),
+            ...(await middles(page.locator("main button, main input"))),
+          ];
+          let now = 0;
+          for (const at of [60, 300, 690]) {
+            await clock.wait(page, at - now);
+            now = at;
+            for (const spot of spots) await page.touchscreen.tap(spot.x, spot.y);
+            expect(asked(), `${what}, ${String(at)} ms`).toEqual([]);
+          }
+          expect(leaves(), what).toBe(before + 1);
+          await expect(page.locator("main :focus"), what).toHaveCount(0);
+          await expect(page.locator("main input:checked"), what).toHaveCount(0);
+          await expect(page.getByRole("spinbutton").first(), what).toHaveValue("2");
+        }
+      }
+      // After the wait one tap is one press.
+      await clock.wait(page, 10);
+      await page.getByRole("button", { name: "Create game" }).tap();
+      expect(asked()).toHaveLength(1);
+    });
+
+    test("each screen takes no second tap of the press that led to it", async ({ page }) => {
+      await clock.hold(page);
+      const server = await openLobby(page, OPEN);
+      await clock.still(page);
+      const kinds = () => server.sent.map(({ type }) => type);
+      await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+      const twice = async (button: Locator, next: () => void, shows: Locator) => {
+        await button.scrollIntoViewIfNeeded();
+        const { x, y } = await spotOf(button);
+        const before = kinds().length;
+        await page.touchscreen.tap(x, y);
+        await expect.poll(() => kinds().length).toBe(before + 1);
+        next();
+        await expect(shows).toBeVisible();
+        for (const wait of [120, 570]) {
+          await clock.wait(page, wait);
+          await page.touchscreen.tap(x, y);
+          for (const spot of await middles(page.locator("main button"))) {
+            await page.touchscreen.tap(spot.x, spot.y);
+          }
+        }
+        expect(kinds().length).toBe(before + 1);
+        await clock.wait(page, 20);
+      };
+      const lobby = page.getByRole("heading", { name: "Create a game" });
+      const waiting = page.getByRole("heading", { name: "Waiting for players" });
+      const mine: LobbyGame = { ...open("mine"), creator: "Ann", humans: ["Ann"] };
+      await twice(page.getByRole("button", { name: "Enter the lobby" }), () => {}, lobby);
+      await twice(
+        page.getByRole("button", { name: "Create game" }),
+        () => {
+          server.lobby([mine]);
+        },
+        waiting,
+      );
+      await twice(
+        page.getByRole("button", { name: "Leave" }),
+        () => {
+          server.lobby(OPEN);
+        },
+        lobby,
+      );
+      expect(kinds()).toEqual(["hello", "lobby.create", "game.leave"]);
+    });
+  });
+}
