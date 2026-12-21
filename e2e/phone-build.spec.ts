@@ -318,6 +318,29 @@ test.describe("the Build bar's buttons", () => {
         }
       });
 
+      test("a second tap on Other options… sends nothing; one press after the wait sends", async ({
+        page,
+      }) => {
+        const server = await openTable(page, moment);
+        await pick(page, "Oort Dome");
+        const other = bar(page).getByRole("button", { name: "Other options…" });
+        const box = await other.boundingBox();
+        if (box === null) throw new Error("no button");
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        for (const wait of [450, 650]) {
+          await page.touchscreen.tap(x, y);
+          await page.waitForTimeout(wait);
+          await page.touchscreen.tap(x, y);
+          await page.waitForTimeout(100);
+          expect(decides(server)).toEqual([]);
+          await dialog(page).getByRole("button", { name: "Close" }).tap();
+        }
+        await other.tap();
+        await press(dialog(page).getByRole("button", { name: "Do not Build" }));
+        await page.waitForTimeout(100);
+        expect(decides(server)).toEqual([{ decision: decisionId(moment), option: "skip" }]);
+      });
+
       test("nothing lies within 16 px of Confirm, and three Orbs fit", async ({ page }) => {
         await openTable(page, threeOrbs(moment));
         await pick(page, "Oort Dome");

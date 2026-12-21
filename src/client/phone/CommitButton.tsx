@@ -1,5 +1,6 @@
 // The only control on the phone table that sends a choice (concept, rules 1
-// to 5). It is bound to one option of one decision. For 400 ms after it is
+// to 5). It is bound to one option of one decision. For 400 ms (700 in a
+// sheet or the reader) after it is
 // drawn, after it starts sending another option, or after it was disabled
 // (as while the connection is down), it is muted and drops
 // presses, so a finger already on its way lands on nothing. A press counts
@@ -9,7 +10,7 @@
 
 import { useContext, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ARM_MS, CommitContext, MOVE_PX } from "./commit.ts";
+import { ArmContext, CommitContext, MOVE_PX } from "./commit.ts";
 import type { Choice } from "./decision-model.ts";
 
 interface CommitButtonProps {
@@ -30,6 +31,7 @@ interface Press {
 
 export function CommitButton({ choice, className, onSent, children }: CommitButtonProps) {
   const committer = useContext(CommitContext);
+  const wait = useContext(ArmContext);
   const { decision, option } = choice;
   const disabled =
     committer === null ||
@@ -40,15 +42,15 @@ export function CommitButton({ choice, className, onSent, children }: CommitButt
   const [armed, setArmed] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a button that starts sending another option, or is enabled again, waits again
   useLayoutEffect(() => {
-    armedAt.current = Date.now() + ARM_MS;
+    armedAt.current = Date.now() + wait;
     setArmed(false);
     const timer = window.setTimeout(() => {
       setArmed(true);
-    }, ARM_MS);
+    }, wait);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [decision, option, disabled]);
+  }, [decision, option, disabled, wait]);
   const press = useRef<Press | null>(null);
   const far = (from: Press, x: number, y: number) => Math.hypot(x - from.x, y - from.y) >= MOVE_PX;
 

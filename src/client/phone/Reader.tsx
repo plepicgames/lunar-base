@@ -16,6 +16,7 @@ import type { GameView } from "../../protocol/messages.ts";
 import { DECK_BACK } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { cardName, cardTexts } from "../cards.ts";
+import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import type { Choice } from "./decision-model.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
@@ -191,131 +192,133 @@ export function Reader({
   };
 
   return createPortal(
-    <div
-      ref={root}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      tabIndex={-1}
-      className={styles.reader}
-      data-text={text ? "" : undefined}
-      onContextMenu={(event) => {
-        event.preventDefault();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "ArrowRight") step(1);
-        if (event.key === "ArrowLeft") step(-1);
-      }}
-    >
-      <header className={styles.head}>
-        <div className={styles.titles}>
-          <h2 id={titleId}>{cardName(face)}</h2>
-          <p>
-            {groupLabel(view, group)} · {TYPES.get(face) ?? "Card"}
-          </p>
-        </div>
-        <button
-          type="button"
-          className={styles.textButton}
-          aria-pressed={text}
-          onClick={() => {
-            setText(!text);
-          }}
-        >
-          Text
-        </button>
-        <button type="button" className={styles.round} aria-label="Close" onClick={onClose}>
-          <span aria-hidden="true">✕</span>
-        </button>
-      </header>
-      <ul
-        ref={slides}
-        className={styles.slides}
-        aria-label={groupLabel(view, group)}
-        onTouchStart={hold}
-        onTouchEnd={lift}
-        onTouchCancel={lift}
-        onPointerDown={(event) => {
-          if (event.pointerType === "mouse") hold();
+    <ArmContext value={COVER_ARM_MS}>
+      <div
+        ref={root}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className={styles.reader}
+        data-text={text ? "" : undefined}
+        onContextMenu={(event) => {
+          event.preventDefault();
         }}
-        onPointerUp={(event) => {
-          if (event.pointerType === "mouse") lift();
-        }}
-        onScroll={(event) => {
-          const row = event.currentTarget;
-          if (held !== null && !touching.current) settleLater();
-          if (row.clientWidth === 0) return;
-          const at = list[Math.round(row.scrollLeft / row.clientWidth)];
-          if (!gone && at !== undefined && at.instance !== instance) onRead(at.instance);
+        onKeyDown={(event) => {
+          if (event.key === "ArrowRight") step(1);
+          if (event.key === "ArrowLeft") step(-1);
         }}
       >
-        {list.map((card, at) => {
-          const near = Math.abs(at - index) <= NEAR;
-          const cardFace = faceOf(card);
-          return (
-            <li
-              key={card.instance}
-              className={styles.slide}
-              aria-current={at === index ? "true" : undefined}
-            >
-              {near && (
-                <>
-                  <figure className={styles.figure}>
-                    <PhoneCard cardId={cardFace} large />
-                  </figure>
-                  <article className={styles.article}>
-                    <h3>{cardName(cardFace)}</h3>
-                    <p className={styles.type}>{TYPES.get(cardFace) ?? "Card"}</p>
-                    {cardTexts(cardFace).map((paragraph) => (
-                      <p key={paragraph}>{paragraph}</p>
-                    ))}
-                  </article>
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <p className={styles.count} data-note={gone ? "" : undefined} aria-live="polite">
-        {line}
-      </p>
-      <footer className={styles.foot}>
-        <div className={styles.side}>
-          {other !== null && (
-            <button
-              type="button"
-              className={styles.other}
-              aria-pressed={flipped === current.instance}
-              onClick={() => {
-                setFlipped(flipped === current.instance ? null : current.instance);
-              }}
-            >
-              Other side
-            </button>
-          )}
-          <button type="button" className={styles.close} onClick={onClose}>
-            Close
+        <header className={styles.head}>
+          <div className={styles.titles}>
+            <h2 id={titleId}>{cardName(face)}</h2>
+            <p>
+              {groupLabel(view, group)} · {TYPES.get(face) ?? "Card"}
+            </p>
+          </div>
+          <button
+            type="button"
+            className={styles.textButton}
+            aria-pressed={text}
+            onClick={() => {
+              setText(!text);
+            }}
+          >
+            Text
           </button>
-        </div>
-        <div className={styles.slot}>
-          {moves.map(({ label, onPress }) => (
-            <button key={label} type="button" className={styles.step} onClick={onPress}>
-              {label}
+          <button type="button" className={styles.round} aria-label="Close" onClick={onClose}>
+            <span aria-hidden="true">✕</span>
+          </button>
+        </header>
+        <ul
+          ref={slides}
+          className={styles.slides}
+          aria-label={groupLabel(view, group)}
+          onTouchStart={hold}
+          onTouchEnd={lift}
+          onTouchCancel={lift}
+          onPointerDown={(event) => {
+            if (event.pointerType === "mouse") hold();
+          }}
+          onPointerUp={(event) => {
+            if (event.pointerType === "mouse") lift();
+          }}
+          onScroll={(event) => {
+            const row = event.currentTarget;
+            if (held !== null && !touching.current) settleLater();
+            if (row.clientWidth === 0) return;
+            const at = list[Math.round(row.scrollLeft / row.clientWidth)];
+            if (!gone && at !== undefined && at.instance !== instance) onRead(at.instance);
+          }}
+        >
+          {list.map((card, at) => {
+            const near = Math.abs(at - index) <= NEAR;
+            const cardFace = faceOf(card);
+            return (
+              <li
+                key={card.instance}
+                className={styles.slide}
+                aria-current={at === index ? "true" : undefined}
+              >
+                {near && (
+                  <>
+                    <figure className={styles.figure}>
+                      <PhoneCard cardId={cardFace} large />
+                    </figure>
+                    <article className={styles.article}>
+                      <h3>{cardName(cardFace)}</h3>
+                      <p className={styles.type}>{TYPES.get(cardFace) ?? "Card"}</p>
+                      {cardTexts(cardFace).map((paragraph) => (
+                        <p key={paragraph}>{paragraph}</p>
+                      ))}
+                    </article>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <p className={styles.count} data-note={gone ? "" : undefined} aria-live="polite">
+          {line}
+        </p>
+        <footer className={styles.foot}>
+          <div className={styles.side}>
+            {other !== null && (
+              <button
+                type="button"
+                className={styles.other}
+                aria-pressed={flipped === current.instance}
+                onClick={() => {
+                  setFlipped(flipped === current.instance ? null : current.instance);
+                }}
+              >
+                Other side
+              </button>
+            )}
+            <button type="button" className={styles.close} onClick={onClose}>
+              Close
             </button>
-          ))}
-          {sends.map((choice) => (
-            <CommitButton
-              key={`${choice.decision}:${choice.option}`}
-              className={styles.send}
-              choice={choice}
-              onSent={onSent}
-            >
-              {choice.label}
-            </CommitButton>
-          ))}
-        </div>
-      </footer>
-    </div>,
+          </div>
+          <div className={styles.slot}>
+            {moves.map(({ label, onPress }) => (
+              <button key={label} type="button" className={styles.step} onClick={onPress}>
+                {label}
+              </button>
+            ))}
+            {sends.map((choice) => (
+              <CommitButton
+                key={`${choice.decision}:${choice.option}`}
+                className={styles.send}
+                choice={choice}
+                onSent={onSent}
+              >
+                {choice.label}
+              </CommitButton>
+            ))}
+          </div>
+        </footer>
+      </div>
+    </ArmContext>,
     document.body,
   );
 }

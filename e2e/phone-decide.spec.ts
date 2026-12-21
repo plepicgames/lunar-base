@@ -411,3 +411,105 @@ test.describe("each of the 14 kinds is answered by taps", () => {
     });
   }
 });
+
+/** The middle of what two boxes share, or null when they share nothing a finger can hit. */
+function shared(one: Box, other: Box) {
+  const left = Math.max(one.x, other.x);
+  const top = Math.max(one.y, other.y);
+  const right = Math.min(one.x + one.width, other.x + other.width);
+  const bottom = Math.min(one.y + one.height, other.y + other.height);
+  return right - left < 4 || bottom - top < 4
+    ? null
+    : { x: (left + right) / 2, y: (top + bottom) / 2 };
+}
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+const boxOf = async (target: Locator): Promise<Box> => {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error("not drawn");
+  return box;
+};
+
+test.describe("a second tap where the first opened a sheet or the reader", () => {
+  for (const [width, height] of [
+    [360, 640],
+    [390, 664],
+    [390, 844],
+  ] as const) {
+    test.describe(`${String(width)}x${String(height)}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+      /** Two taps on `at`, `wait` ms apart: nothing is sent. */
+      const twice = async (
+        page: Page,
+        server: FakeServer,
+        at: { x: number; y: number },
+        wait: number,
+      ) => {
+        const { x, y } = at;
+        await page.touchscreen.tap(x, y);
+        await page.waitForTimeout(wait);
+        await page.touchscreen.tap(x, y);
+        await page.waitForTimeout(100);
+        expect(decides(server)).toEqual([]);
+      };
+
+      test("on Choose… sends nothing; one press after the wait sends once", async ({ page }) => {
+        // A sheet of twelve rows, so that one lies under the prompt's button.
+        const rows = Array.from({ length: 12 }, (_, at) => ({
+          id: String(at),
+          label: `Choice ${String(at + 1)}`,
+        }));
+        const server = await openTable(page, asking(moment, "choose_one", rows));
+        const close = () => dialog(page).getByRole("button", { name: "Close" }).tap();
+        await close();
+        const choose = page.getByRole("button", { name: "Choose…" });
+        const box = await boxOf(choose);
+        await choose.tap();
+        const options = await dialog(page).locator("[data-commit]").all();
+        const spots: { x: number; y: number }[] = [];
+        for (const option of options) {
+          const spot = shared(await boxOf(option), box);
+          if (spot !== null) spots.push(spot);
+        }
+        expect(spots.length).toBeGreaterThan(0);
+        await close();
+        for (const wait of [450, 650]) {
+          await twice(page, server, spots[0], wait);
+          await close();
+        }
+        await choose.tap();
+        await press(dialog(page).locator("[data-commit]").first());
+        await page.waitForTimeout(100);
+        expect(decides(server)).toHaveLength(1);
+      });
+
+      test("on a card of your hand under the reader's button sends nothing", async ({ page }) => {
+        const server = await openTable(page, kind("discard").moment);
+        const cards = hand(page).getByRole("button");
+        const close = () => dialog(page).getByRole("button", { name: "Close" }).last().tap();
+        const boxes: Box[] = [];
+        for (const card of await cards.all()) boxes.push(await boxOf(card));
+        await cards.first().tap();
+        const send = await boxOf(dialog(page).locator("[data-commit]"));
+        await close();
+        const [spot] = boxes.flatMap((box) => shared(box, send) ?? []);
+        expect(spot).toBeDefined();
+        for (const wait of [450, 650]) {
+          await twice(page, server, spot, wait);
+          await close();
+        }
+        await cards.first().tap();
+        await press(dialog(page).locator("[data-commit]"));
+        await page.waitForTimeout(100);
+        expect(decides(server)).toHaveLength(1);
+      });
+    });
+  }
+});

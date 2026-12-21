@@ -251,9 +251,10 @@ impossible by construction:
 2. **A button belongs to one decision.** It carries the decision id and the
    option id it was drawn with. A press is dropped when the pending decision
    has another id.
-3. **A new button waits.** For 400 ms after a button is drawn, which a new
-   decision, an opened sheet and the reader all do, the buttons are drawn muted and drop presses. A finger already on
-   its way lands on nothing. A press counts only when the finger came down
+3. **A new button waits.** For 400 ms after a button is drawn, or 700 ms in
+   a sheet or the reader, it is drawn muted and drops presses. A new decision
+   starts the wait again, in an open sheet too. A finger already on its way,
+   or a second tap on what opened the sheet or the reader, lands on nothing. A press counts only when the finger came down
    inside the button's own box; a browser's nearest-button correction does not
    count.
 4. **Down and up on the same button.** The press counts when the pointer

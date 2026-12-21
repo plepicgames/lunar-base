@@ -13,6 +13,11 @@ import { yours } from "./decision-model.ts";
 
 /** A button drops presses for this long after it is drawn or starts sending another option. */
 export const ARM_MS = 400;
+/**
+ * In a sheet or the reader it drops them for this long: these come over the control that opened
+ * them, so the second tap of an impatient finger lands on what they draw there.
+ */
+export const COVER_ARM_MS = 700;
 /** A finger that moves this far from where it came down is no press. */
 export const MOVE_PX = 10;
 
@@ -26,6 +31,9 @@ export interface Committer {
   /** Sends `option` of `decision` when the rules allow it; says whether it sent. */
   readonly send: (decision: string, option: string) => boolean;
 }
+
+/** How long the buttons drawn here wait. A sheet and the reader set `COVER_ARM_MS`. */
+export const ArmContext = createContext(ARM_MS);
 
 export const CommitContext = createContext<Committer | null>(null);
 

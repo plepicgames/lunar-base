@@ -90,7 +90,7 @@ export function BuildBar({ view, build, overflow, away, onRead, onList }: BuildB
         <button
           type="button"
           className={styles.buildButton}
-          disabled={option === null || turns.length < 2}
+          disabled={option === null || away || turns.length < 2}
           onClick={turn}
         >
           Turn <span aria-hidden="true">⟳</span>

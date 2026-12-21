@@ -7,6 +7,7 @@ import { view } from "../testing/view-fixture.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import { ARM_MS, CommitContext, useCommitter } from "./commit.ts";
 import type { Choice } from "./decision-model.ts";
+import { Sheet } from "./Sheet.tsx";
 
 // Rules 1 to 5 of the concept's "A tap never sends by accident".
 
@@ -37,17 +38,25 @@ interface Props {
   readonly onDecide: (decision: string, option: string) => void;
   readonly interrupted?: boolean;
   readonly onSent?: () => void;
+  readonly inSheet?: boolean;
 }
 
-function Harness({ game, choices, onDecide, interrupted = false, onSent }: Props) {
+function Harness({ game, choices, onDecide, interrupted = false, onSent, inSheet = false }: Props) {
   const committer = useCommitter(game, onDecide, interrupted);
+  const buttons = choices.map((choice) => (
+    <CommitButton key={`${choice.decision}:${choice.option}`} choice={choice} onSent={onSent}>
+      {choice.label}
+    </CommitButton>
+  ));
   return (
     <CommitContext value={committer}>
-      {choices.map((choice) => (
-        <CommitButton key={`${choice.decision}:${choice.option}`} choice={choice} onSent={onSent}>
-          {choice.label}
-        </CommitButton>
-      ))}
+      {inSheet ? (
+        <Sheet title="Choose" onClose={() => {}}>
+          {buttons}
+        </Sheet>
+      ) : (
+        buttons
+      )}
     </CommitContext>
   );
 }
@@ -261,6 +270,39 @@ describe("CommitButton", () => {
     arm();
     tap(button("Cy"));
     expect(onDecide).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a button in a sheet", () => {
+  const wait = (ms: number) => {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+
+  test("waits 700 ms after the sheet opens, and again when a new decision fills it", () => {
+    const onDecide = vi.fn();
+    const drawn = (decision: string) => (
+      <Harness
+        game={view({ pending: pending(decision) })}
+        choices={[bea(decision)]}
+        onDecide={onDecide}
+        inSheet
+      />
+    );
+    const { rerender } = render(drawn("d1"));
+    wait(650);
+    expect(button("Bea").dataset["armed"]).toBeUndefined();
+    tap(button("Bea"));
+    wait(100);
+    expect(button("Bea").dataset["armed"]).toBe("");
+    rerender(drawn("d2"));
+    wait(650);
+    tap(button("Bea"));
+    expect(onDecide).not.toHaveBeenCalled();
+    wait(100);
+    tap(button("Bea"));
+    expect(onDecide.mock.calls).toEqual([["d2", "1"]]);
   });
 });
 

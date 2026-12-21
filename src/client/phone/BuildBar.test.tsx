@@ -201,6 +201,8 @@ describe("BuildBar", () => {
     expect(status()).toContain("Depot: return to your Base");
     expect(status()).not.toContain("here?");
     expect(button("Confirm Build")).toHaveProperty("disabled", true);
+    // Two turns cover the place, but the Module is out of view.
+    expect(button(/^Turn/)).toHaveProperty("disabled", true);
     tap(button("Confirm Build"));
     expect(onDecide).not.toHaveBeenCalled();
   });
