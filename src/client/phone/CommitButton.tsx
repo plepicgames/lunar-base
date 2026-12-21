@@ -6,11 +6,13 @@
 // presses, so a finger already on its way lands on nothing. A press counts
 // when the finger came down inside this button's box after it was armed, moved
 // less than 10 px and lifted on it; a tap beside it, which the browser moves
-// to the nearest button, does not count. The keyboard presses an armed button.
+// to the nearest button, does not count. A press is forgotten when the button
+// waits again, when its finger lifts outside the box, and when no click of the
+// same pointer follows the lift. The keyboard presses an armed button.
 
-import { useContext, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ArmContext, CommitContext, MOVE_PX } from "./commit.ts";
+import { ArmContext, CLICK_MS, CommitContext, MOVE_PX } from "./commit.ts";
 import type { Choice } from "./decision-model.ts";
 
 interface CommitButtonProps {
@@ -29,6 +31,11 @@ interface Press {
   readonly ok: boolean;
 }
 
+function inside(element: Element, x: number, y: number): boolean {
+  const box = element.getBoundingClientRect();
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+}
+
 export function CommitButton({ choice, className, onSent, children }: CommitButtonProps) {
   const committer = useContext(CommitContext);
   const wait = useContext(ArmContext);
@@ -40,9 +47,12 @@ export function CommitButton({ choice, className, onSent, children }: CommitButt
     committer.interrupted;
   const armedAt = useRef(Number.POSITIVE_INFINITY);
   const [armed, setArmed] = useState(false);
+  const press = useRef<Press | null>(null);
+  const lifted = useRef<number | undefined>(undefined);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a button that starts sending another option, or is enabled again, waits again
   useLayoutEffect(() => {
     armedAt.current = Date.now() + wait;
+    press.current = null;
     setArmed(false);
     const timer = window.setTimeout(() => {
       setArmed(true);
@@ -51,7 +61,12 @@ export function CommitButton({ choice, className, onSent, children }: CommitButt
       window.clearTimeout(timer);
     };
   }, [decision, option, disabled, wait]);
-  const press = useRef<Press | null>(null);
+  useEffect(
+    () => () => {
+      window.clearTimeout(lifted.current);
+    },
+    [],
+  );
   const far = (from: Press, x: number, y: number) => Math.hypot(x - from.x, y - from.y) >= MOVE_PX;
 
   return (
@@ -63,14 +78,10 @@ export function CommitButton({ choice, className, onSent, children }: CommitButt
       data-commit=""
       onPointerDown={(event) => {
         // A browser gives a near miss to the nearest button, but the point stays where it was.
-        const box = event.currentTarget.getBoundingClientRect();
-        const inside =
-          event.clientX >= box.left &&
-          event.clientX <= box.right &&
-          event.clientY >= box.top &&
-          event.clientY <= box.bottom;
-        const ok = inside && Date.now() >= armedAt.current;
-        press.current = { id: event.pointerId, x: event.clientX, y: event.clientY, ok };
+        const { clientX: x, clientY: y } = event;
+        const ok = inside(event.currentTarget, x, y) && Date.now() >= armedAt.current;
+        window.clearTimeout(lifted.current);
+        press.current = { id: event.pointerId, x, y, ok };
       }}
       onPointerMove={(event) => {
         const down = press.current;
@@ -78,16 +89,31 @@ export function CommitButton({ choice, className, onSent, children }: CommitButt
           press.current = { ...down, ok: false };
         }
       }}
-      onPointerCancel={() => {
-        press.current = null;
+      onPointerUp={(event) => {
+        if (press.current?.id !== event.pointerId) return;
+        if (!inside(event.currentTarget, event.clientX, event.clientY)) press.current = null;
+        // The click comes after the lift, for a touch in a task of its own.
+        lifted.current = window.setTimeout(() => {
+          press.current = null;
+        }, CLICK_MS);
+      }}
+      // Held and gone: a mouse lifts elsewhere, unseen. A touch leaves only after its lift.
+      onPointerLeave={(event) => {
+        if (event.buttons !== 0 && press.current?.id === event.pointerId) press.current = null;
+      }}
+      onPointerCancel={(event) => {
+        if (press.current?.id === event.pointerId) press.current = null;
       }}
       onClick={(event) => {
         const down = press.current;
         press.current = null;
+        // Older browsers' clicks carry no pointer id.
+        const { pointerId } = event.nativeEvent as Partial<PointerEvent>;
+        const same = pointerId === undefined || pointerId === down?.id;
         const keyboard = event.detail === 0 && down === null;
         const ok = keyboard
           ? Date.now() >= armedAt.current
-          : down !== null && down.ok && !far(down, event.clientX, event.clientY);
+          : down !== null && same && down.ok && !far(down, event.clientX, event.clientY);
         if (ok && committer?.send(decision, option) === true) onSent?.();
       }}
     >

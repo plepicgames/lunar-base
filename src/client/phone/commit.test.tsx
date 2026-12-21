@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
 import { view } from "../testing/view-fixture.ts";
 import { CommitButton } from "./CommitButton.tsx";
-import { ARM_MS, CommitContext, useCommitter } from "./commit.ts";
+import { ARM_MS, CLICK_MS, CommitContext, useCommitter } from "./commit.ts";
 import type { Choice } from "./decision-model.ts";
 import { Sheet } from "./Sheet.tsx";
 
@@ -163,6 +163,80 @@ describe("CommitButton", () => {
     arm();
     fireEvent.click(button("Bea"), { detail: 1 });
     expect(onDecide).not.toHaveBeenCalled();
+  });
+
+  test("a press that never got its click does not outlive its lift", () => {
+    const { onDecide } = mount();
+    arm();
+    fireEvent.pointerDown(button("Bea"), { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(button("Bea"), { pointerId: 1, clientX: 10, clientY: 10 });
+    act(() => {
+      vi.advanceTimersByTime(CLICK_MS);
+    });
+    fireEvent.click(button("Bea"), { detail: 1, clientX: 10, clientY: 10 });
+    expect(onDecide).not.toHaveBeenCalled();
+    // The keyboard is not held back by the forgotten press.
+    fireEvent.click(button("Bea"));
+    expect(onDecide).toHaveBeenCalledTimes(1);
+  });
+
+  test("a finger that slides off the button and lifts elsewhere is forgotten", () => {
+    const { onDecide } = mount();
+    arm();
+    fireEvent.pointerDown(button("Bea"), { pointerId: 1, clientX: 98, clientY: 10 });
+    fireEvent.pointerUp(button("Bea"), { pointerId: 1, clientX: 104, clientY: 10 });
+    fireEvent.click(button("Bea"), { detail: 1, clientX: 98, clientY: 10 });
+    expect(onDecide).not.toHaveBeenCalled();
+  });
+
+  test("a mouse that leaves the button while pressed is forgotten; a touch leaves after its lift", () => {
+    const { onDecide } = mount();
+    arm();
+    const at = { pointerId: 1, clientX: 10, clientY: 10 };
+    fireEvent.pointerDown(button("Bea"), at);
+    fireEvent.pointerOut(button("Bea"), { ...at, buttons: 1, relatedTarget: document.body });
+    fireEvent.click(button("Bea"), { detail: 1, clientX: 10, clientY: 10 });
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.pointerDown(button("Bea"), at);
+    fireEvent.pointerUp(button("Bea"), at);
+    fireEvent.pointerOut(button("Bea"), { ...at, buttons: 0, relatedTarget: document.body });
+    fireEvent.click(button("Bea"), { detail: 1, clientX: 10, clientY: 10 });
+    expect(onDecide).toHaveBeenCalledTimes(1);
+  });
+
+  test("a press begun before the button waited anew is forgotten", () => {
+    const { onDecide, again } = mount([bea()]);
+    arm();
+    fireEvent.pointerDown(button("Bea"), { pointerId: 1, clientX: 10, clientY: 10 });
+    // It sends another option for a moment, then waits and is armed again under the finger.
+    again(view({ pending: pending("d1") }), [cy()]);
+    arm();
+    fireEvent.pointerUp(button("Cy"), { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.click(button("Cy"), { detail: 1, clientX: 10, clientY: 10 });
+    expect(onDecide).not.toHaveBeenCalled();
+  });
+
+  test("a click of another pointer than the one that pressed sends nothing", () => {
+    const { onDecide } = mount();
+    arm();
+    const click = (pointerId: number) => {
+      const event = new MouseEvent("click", {
+        bubbles: true,
+        detail: 1,
+        clientX: 10,
+        clientY: 10,
+      });
+      Object.defineProperty(event, "pointerId", { value: pointerId });
+      fireEvent(button("Bea"), event);
+    };
+    fireEvent.pointerDown(button("Bea"), { pointerId: 4, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(button("Bea"), { pointerId: 4, clientX: 10, clientY: 10 });
+    click(5);
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.pointerDown(button("Bea"), { pointerId: 4, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(button("Bea"), { pointerId: 4, clientX: 10, clientY: 10 });
+    click(4);
+    expect(onDecide).toHaveBeenCalledTimes(1);
   });
 
   test("the keyboard presses an armed button", () => {
