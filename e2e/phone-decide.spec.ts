@@ -27,7 +27,10 @@ const decides = (server: FakeServer) =>
 
 /** The engine's label as the table shows it: players by name. */
 const shown = (label: string) =>
-  label.replace(/\bPlayer (\d)\b/g, (_, seat: string) => NAMES[Number(seat) - 1]);
+  label
+    .replace(/\bPlayer (\d)\b/g, (_, seat: string) => NAMES[Number(seat) - 1])
+    // Where a Module to steal lies says nothing when its name and owner do.
+    .replace(/ at -?\d+,-?\d+(?= from )/, "");
 
 const exact = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 

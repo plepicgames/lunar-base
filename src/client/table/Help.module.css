@@ -105,3 +105,33 @@
     max-height: none;
   }
 }
+/* Over the phone table (docs/current/architecture.md, Phone table, More): buttons for a finger,
+   and the title with Close stays in view. */
+:global(body:has([data-layout="phone"])) {
+  .backdrop {
+    padding: 0;
+  }
+  .dialog {
+    height: 100dvh;
+    max-height: none;
+    padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+    overscroll-behavior: contain;
+  }
+  .header {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    padding: calc(6px + env(safe-area-inset-top)) 0 6px;
+    background: var(--space-900);
+  }
+  .header h2 {
+    margin: 0;
+    font-size: 20px;
+  }
+  .dialog button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

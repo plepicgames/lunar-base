@@ -57,7 +57,7 @@ export function HandDock({ view, onRead, picks = NO_PICKS }: HandDockProps) {
   return (
     <div className={styles.hand}>
       <p className={styles.handLabel}>
-        <span>Your hand · {hand.length}</span>
+        <span>{view.you === null ? "You are watching" : `Your hand · ${String(hand.length)}`}</span>
         {more && <span>Swipe for more →</span>}
       </p>
       <ul
@@ -96,7 +96,11 @@ export function HandDock({ view, onRead, picks = NO_PICKS }: HandDockProps) {
             </button>
           </li>
         ))}
-        {hand.length === 0 && <li className={styles.empty}>No cards in your hand</li>}
+        {hand.length === 0 && (
+          <li className={styles.empty}>
+            {view.you === null ? "You have no seat in this game" : "No cards in your hand"}
+          </li>
+        )}
       </ul>
     </div>
   );

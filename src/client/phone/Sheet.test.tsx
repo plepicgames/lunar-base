@@ -13,9 +13,12 @@ describe("the sheet", () => {
     const origin = render(<button type="button">Origin</button>);
     within(origin.container).getByRole("button").focus();
     const sheet = render(
-      <Sheet title="Supply" onClose={onClose}>
-        <button type="button">Inside</button>
-      </Sheet>,
+      <Sheet
+        name="supply"
+        title="Supply"
+        onClose={onClose}
+        body={<button type="button">Inside</button>}
+      />,
     );
     return { onClose, sheet, origin: within(origin.container).getByRole("button") };
   }
@@ -52,11 +55,48 @@ describe("the sheet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  test("a drag down on the title closes it; a finger that slides off Close does not", () => {
+    const { onClose } = mount();
+    const drag = (target: Element) => {
+      fireEvent.pointerDown(target, { pointerId: 1, clientY: 300 });
+      fireEvent.pointerMove(target, { pointerId: 1, clientY: 420 });
+      fireEvent.pointerUp(target, { pointerId: 1, clientY: 420 });
+    };
+    drag(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).not.toHaveBeenCalled();
+    drag(screen.getByRole("heading", { name: "Supply" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test("another content keeps the focus inside, and closing returns it to the first opener", () => {
+    const origin = render(<button type="button">Origin</button>);
+    const opener = within(origin.container).getByRole("button");
+    opener.focus();
+    const drawn = (name: string) => (
+      <Sheet
+        name={name}
+        title={name}
+        onClose={vi.fn()}
+        body={<button key={name}>{name} 1</button>}
+      />
+    );
+    const sheet = render(drawn("supply"));
+    screen.getByRole("button", { name: "supply 1" }).focus();
+    sheet.rerender(drawn("discard"));
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+    sheet.unmount();
+    expect(document.activeElement).toBe(opener);
+  });
+
   test("a foot stays outside the body that scrolls", () => {
     render(
-      <Sheet title="Supply" onClose={vi.fn()} foot={<p>Deck 35</p>}>
-        <p>Cards</p>
-      </Sheet>,
+      <Sheet
+        name="supply"
+        title="Supply"
+        onClose={vi.fn()}
+        foot={<p>Deck 35</p>}
+        body={<p>Cards</p>}
+      />,
     );
     const foot = screen.getByText("Deck 35");
     expect(foot.closest('[role="dialog"]')).not.toBeNull();
@@ -85,9 +125,7 @@ describe("a sheet that opened by itself", () => {
 
   test("gives its touches to the layer for 700 ms, and only then", () => {
     render(
-      <Sheet title="Choose" onClose={vi.fn()} alone>
-        <p>Cards</p>
-      </Sheet>,
+      <Sheet name="choose" title="Choose" onClose={vi.fn()} settles="opened" body={<p>Cards</p>} />,
     );
     wait(COVER_ARM_MS - 1);
     expect(layer().dataset["settling"]).toBe("");
@@ -98,9 +136,7 @@ describe("a sheet that opened by itself", () => {
   test("a finger that came down meanwhile and lifts after closes nothing", () => {
     const onClose = vi.fn();
     render(
-      <Sheet title="Choose" onClose={onClose} alone>
-        <p>Cards</p>
-      </Sheet>,
+      <Sheet name="choose" title="Choose" onClose={onClose} settles="opened" body={<p>Cards</p>} />,
     );
     wait(COVER_ARM_MS - 10);
     fireEvent.pointerDown(layer(), { pointerId: 1 });
@@ -113,11 +149,7 @@ describe("a sheet that opened by itself", () => {
   });
 
   test("one opened by a tap takes touches at once", () => {
-    render(
-      <Sheet title="Choose" onClose={vi.fn()}>
-        <p>Cards</p>
-      </Sheet>,
-    );
+    render(<Sheet name="choose" title="Choose" onClose={vi.fn()} body={<p>Cards</p>} />);
     expect(layer().dataset["settling"]).toBeUndefined();
   });
 });

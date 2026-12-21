@@ -1,0 +1,294 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { GameView } from "../../protocol/messages.ts";
+import { reportUrl } from "../report.ts";
+import type { LogEvent } from "../table/Log.tsx";
+import { player, view } from "../testing/view-fixture.ts";
+import { COVER_ARM_MS } from "./commit.ts";
+import { PhoneTable } from "./PhoneTable.tsx";
+
+// Log, More and the end of the game on the phone table. The browser tests press the buttons by
+// touch; these say what each sheet holds and what leaves.
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const event = (type: string, text: string, fields: object = {}) =>
+  ({ type, text, ...fields }) as unknown as LogEvent;
+
+function mount(first: GameView, history: readonly LogEvent[] = []) {
+  const onLeave = vi.fn();
+  const table = (now: GameView, events: readonly LogEvent[], interrupted = false) => (
+    <PhoneTable
+      game="g1"
+      view={now}
+      log={events.map(({ text }) => text)}
+      history={events}
+      onDecide={vi.fn()}
+      onLeave={onLeave}
+      interrupted={interrupted}
+    />
+  );
+  const { rerender } = render(table(first, history));
+  return {
+    onLeave,
+    update: (next: GameView, events = history, interrupted = false) => {
+      rerender(table(next, events, interrupted));
+    },
+  };
+}
+
+const wait = (ms = COVER_ARM_MS) => {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+};
+const top = () => {
+  const dialogs = screen.getAllByRole("dialog");
+  return dialogs[dialogs.length - 1];
+};
+const press = (name: string | RegExp, scope = document.body) => {
+  fireEvent.click(within(scope).getByRole("button", { name }));
+};
+
+const influences = {
+  config: { seats: 2, influences: true, kickstarter: false },
+  influencesInGame: ["Quarantine", "Lunar Alliance"],
+  hand: [
+    { instance: "c1", cardId: "inf-quarantine" },
+    { instance: "c2", cardId: "mod-depot" },
+  ],
+};
+
+describe("More", () => {
+  test("shows everyone's counters against the targets, and only your own Influences", () => {
+    mount(
+      view({
+        ...influences,
+        players: [
+          player(0, { credits: 12, achievements: ["rover"] }),
+          player(1, { colonists: 7, handSize: 6 }),
+        ],
+      }),
+    );
+    press("More");
+    const rows = within(within(top()).getByRole("list", { name: "Players" })).getAllByRole(
+      "listitem",
+    );
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Ann (you)12/200/101/5Hand 2Influences 1/4",
+      "Bea3/207/100/5Hand 6",
+    ]);
+    expect(within(rows[1]).getByRole("img", { name: "colonists 7 of 10" })).toBeDefined();
+  });
+
+  test("an Influence in this game opens its card, and nothing there answers", () => {
+    mount(view(influences));
+    press("More");
+    press("Lunar Alliance", top());
+    expect(within(top()).getByRole("heading", { level: 2 }).textContent).toBe("Lunar Alliance");
+    expect(top().textContent).toContain("Influences in this game · Influence");
+    expect(top().textContent).toContain("2 of 2");
+    expect(document.querySelector("[data-commit]")).toBeNull();
+  });
+
+  test("the report links carry what the desktop's carry", () => {
+    mount(view());
+    press("More");
+    const link = (name: string) =>
+      within(top()).getByRole("link", { name }).getAttribute("href") ?? "";
+    const facts = {
+      screen: "table",
+      game: "g1",
+      turn: 3,
+      build: "dev",
+      userAgent: navigator.userAgent,
+    } as const;
+    expect(link("Report a problem")).toBe(reportUrl(facts, "problem"));
+    expect(link("Suggest a change")).toBe(reportUrl(facts, "idea"));
+  });
+
+  test("Help opens over it, closes, and gives the focus back", () => {
+    mount(view());
+    press("More");
+    const help = within(top()).getByRole("button", { name: "Rules help" });
+    help.focus();
+    fireEvent.click(help);
+    expect(within(top()).getByRole("heading", { name: "Rulebook help" })).toBeDefined();
+    press("Close", top());
+    expect(document.activeElement).toBe(help);
+  });
+
+  test("a watcher has no hand, no Influences of their own and no game to leave", () => {
+    mount(view({ ...influences, you: null, hand: [] }));
+    expect(screen.getByText("You are watching")).toBeDefined();
+    press("More");
+    expect(within(top()).queryByRole("button", { name: "Leave game" })).toBeNull();
+    expect(top().textContent).not.toContain("Influences 0/4");
+  });
+});
+
+describe("Leave game", () => {
+  const ask = () => {
+    press("More");
+    wait();
+    press("Leave game", top());
+    expect(within(top()).getByRole("heading", { name: "Leave game?" })).toBeDefined();
+  };
+
+  test("asks once, takes no press for 700 ms, and leaves once", () => {
+    const { onLeave } = mount(view());
+    ask();
+    press("Leave game", top());
+    wait(COVER_ARM_MS - 1);
+    press("Leave game", top());
+    expect(onLeave).not.toHaveBeenCalled();
+    wait(1);
+    press("Leave game", top());
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    // The table stays until the server answers; it cannot be asked twice.
+    const again = within(top()).getByRole("button", { name: "Leave game" });
+    expect((again as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test("Stay has the focus, and leaves nothing", () => {
+    const { onLeave } = mount(view());
+    ask();
+    expect(document.activeElement?.textContent).toBe("Stay");
+    press("Stay", top());
+    wait();
+    expect(screen.queryByRole("heading", { name: "Leave game?" })).toBeNull();
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  test("while the connection is down nothing leaves; after it, one may leave again", () => {
+    const game = view();
+    const { onLeave, update } = mount(game);
+    ask();
+    wait();
+    update(game, [], true);
+    press("Leave game", top());
+    expect(onLeave).not.toHaveBeenCalled();
+    update(game, [], false);
+    wait();
+    press("Leave game", top());
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    update(game, [], true);
+    update(game, [], false);
+    wait();
+    press("Leave game", top());
+    expect(within(top()).getByRole("heading", { name: "Leave game?" })).toBeDefined();
+  });
+});
+
+const history = [
+  event("turn_started", "Player 1 started turn 3.", { seat: 0, turn: 3 }),
+  event("card_drafted", "Player 1 drafted Depot.", {
+    seat: 0,
+    card: { instance: "c9", cardId: "mod-depot" },
+  }),
+  event("shuttles_arrived", "The Shuttles arrived."),
+  event(
+    "station_flipped",
+    "Player 1's Station Flipped to Shackleton, Player 2's to Terran Outpost.",
+    {
+      flips: [
+        { seat: 0, card: { instance: "s0", cardId: "stn-shackleton" } },
+        { seat: 1, card: { instance: "s1", cardId: "stn-terran-outpost" } },
+      ],
+    },
+  ),
+];
+
+describe("the Log", () => {
+  test("heads each turn, names the players, and a line reads the cards it names", () => {
+    mount(view(), history);
+    press("Log");
+    expect(within(top()).getByRole("heading", { level: 3 }).textContent).toBe("Turn 3 · Ann (you)");
+    expect(
+      within(top())
+        .getAllByRole("listitem")
+        .map((line) => line.textContent),
+    ).toEqual([
+      "Turn 3 · Ann (you)",
+      "Ann drafted Depot.",
+      "The Shuttles arrived.",
+      "Ann's Station Flipped to Shackleton, Bea's to Terran Outpost.",
+    ]);
+    fireEvent.click(within(top()).getByText("Terran Outpost"));
+    expect(within(top()).getByRole("heading", { level: 2 }).textContent).toBe("Terran Outpost");
+    expect(top().textContent).toContain("Log · Station");
+    expect(top().textContent).toContain("2 of 2");
+  });
+
+  test("the prompt opens it while another player decides, and not while you do", () => {
+    const { update } = mount(view({ pending: { seat: 1, kind: "draft" } }), history);
+    press(/^Bea is drafting a card/);
+    expect(within(top()).getByRole("heading", { level: 2 }).textContent).toBe("Log");
+    press("Close", top());
+    const options = [{ id: "a", label: "A" }];
+    update(view({ pending: { id: "d1", seat: 0, kind: "target", options } }));
+    expect(screen.queryByRole("button", { name: /^Choose a player/ })).toBeNull();
+  });
+});
+
+describe("the end of the game", () => {
+  const over = view({
+    ...influences,
+    result: { reason: "victory", winners: [1], scores: [0, 1] },
+    players: [player(0), player(1, { credits: 21 })],
+  });
+  const reveal = event("influences_revealed", "Player 2 revealed 1 Influences: Quarantine.", {
+    seat: 1,
+    cards: [{ instance: "i1", cardId: "inf-quarantine" }],
+  });
+
+  test("the result opens by itself once, says who won with what, and shows their Influences", () => {
+    mount(over, [reveal]);
+    expect(within(top()).getByRole("heading", { level: 2 }).textContent).toBe("Bea wins");
+    expect(within(top()).getByRole("img", { name: "Credits 21 of 20, met" })).toBeDefined();
+    const revealed = within(top()).getByRole("region", { name: "Revealed Influences" });
+    expect(within(revealed).getAllByRole("button")).toHaveLength(1);
+    press("Explore the table", top());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("region", { name: "Decision" }).textContent).toContain("Bea wins");
+    press("Show result");
+    expect(within(top()).getByRole("heading", { level: 2 }).textContent).toBe("Bea wins");
+  });
+
+  test("it waits until what you read is closed", () => {
+    const { update } = mount(view());
+    press(/^Supply/);
+    update(over);
+    expect(within(top()).getByRole("heading", { level: 2 }).textContent).toMatch(/^Supply/);
+    press("Close", top());
+    expect(within(top()).getByRole("heading", { level: 2 }).textContent).toBe("Bea wins");
+  });
+
+  test("Back to lobby waits 700 ms, in the result and in the prompt, and leaves once", () => {
+    const { onLeave } = mount(over);
+    press("Back to lobby", top());
+    expect(onLeave).not.toHaveBeenCalled();
+    press("Explore the table", top());
+    wait(COVER_ARM_MS - 1);
+    press("Back to lobby");
+    expect(onLeave).not.toHaveBeenCalled();
+    wait(1);
+    press("Back to lobby");
+    press("Back to lobby");
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+});

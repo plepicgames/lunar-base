@@ -25,7 +25,8 @@ interface TableProps {
  * table at `?plain=1`. Once the game has a
  * result the table stays drawn and the result opens over it as a dialog. When
  * the player closes the dialog they can look at the final table, open the
- * result again, or go back to the lobby.
+ * result again, or go back to the lobby. The phone table has the result, Leave
+ * game and Help in sheets of its own.
  */
 export function Table({
   game,
@@ -40,28 +41,31 @@ export function Table({
   const Chosen = plain ? PlainTable : PictureTable;
   const history = game.history ?? game.events;
   const ended = game.view.result !== null;
+  if (phone) {
+    return (
+      <PhoneTable
+        // Another game starts with nothing sent, no sheet open and no event seen.
+        key={game.game}
+        game={game.game}
+        view={game.view}
+        log={game.log}
+        history={history}
+        onDecide={onDecide}
+        onLeave={onLeave}
+        interrupted={interrupted}
+        refusal={refusal}
+      />
+    );
+  }
   return (
     <>
-      {phone ? (
-        <PhoneTable
-          // Another game starts with nothing sent, no sheet open and no event seen.
-          key={game.game}
-          view={game.view}
-          log={game.log}
-          history={history}
-          onDecide={onDecide}
-          interrupted={interrupted}
-          refusal={refusal}
-        />
-      ) : (
-        <Chosen
-          view={game.view}
-          log={game.log}
-          history={history}
-          events={game.events}
-          onDecide={onDecide}
-        />
-      )}
+      <Chosen
+        view={game.view}
+        log={game.log}
+        history={history}
+        events={game.events}
+        onDecide={onDecide}
+      />
       {ended ? (
         showResult ? (
           <ResultDialog

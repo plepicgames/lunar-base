@@ -128,9 +128,27 @@ describe("decisionModel", () => {
       }),
     );
     expect(model.cards.get("m-rover")).toEqual([
-      { decision: "d9", option: "m-rover", label: "Steal Rover at 1,0 from Bea" },
+      { decision: "d9", option: "m-rover", label: "Steal Rover from Bea" },
     ]);
     expect(model).toMatchObject({ where: "base", seats: [1], opens: "decision", autoOpen: false });
+  });
+
+  test("two Modules of one name on one Base keep their places in the labels", () => {
+    const rovers = [
+      { id: "r1", label: "Steal Rover at 1,0 from Player 2", card: "r1" },
+      { id: "r2", label: "Steal Rover at -1,2 from Player 2", card: "r2" },
+      { id: "d1", label: "Steal Depot at 0,-1 from Player 2", card: "d1" },
+      { id: "r3", label: "Steal Rover at 1,0 from Player 1", card: "r3" },
+    ];
+    const game = view({ pending: asked("steal_module", rovers) });
+    const asks = decisionModel(game).asked;
+    if (asks === null) throw new Error("nothing asked");
+    expect(optionGroups(game, asks)[0].choices.map(({ label }) => label)).toEqual([
+      "Steal Rover at 1,0 from Bea",
+      "Steal Rover at -1,2 from Bea",
+      "Steal Depot from Bea",
+      "Steal Rover from Ann",
+    ]);
   });
 
   test("a Module to steal that no Base shows is chosen in the sheet", () => {

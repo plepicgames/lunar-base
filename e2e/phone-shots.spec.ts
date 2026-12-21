@@ -9,6 +9,7 @@ import {
   early,
   late,
   openTable,
+  over,
   six,
   threeOrbs,
   waitingOn,
@@ -292,25 +293,14 @@ for (const [width, height] of SIZES) {
       await shoot(page, `read-3-buttons-${size}`);
     });
 
-    test(`a long name, and the bar after the end, at ${size}`, async ({ page }) => {
+    test(`a long name, at ${size}`, async ({ page }) => {
       const { view, events } = games[1].moment;
       const players = view.players.map((player) =>
         player.seat === 2 ? { ...player, name: "Maximiliana Wolkenstein" } : player,
       );
-      const server = await openTable(page, { view: { ...view, players }, events });
+      await openTable(page, { view: { ...view, players }, events });
       await page.getByRole("tab", { name: /^Maximiliana/ }).tap();
       await shoot(page, `long-name-${size}`);
-      server.update({
-        view: {
-          ...view,
-          pending: null,
-          result: { reason: "victory", winners: [0], scores: [20, 6, 2, 3] },
-        },
-        events,
-      });
-      await page.getByRole("button", { name: "Explore the table" }).tap();
-      await expect(page.locator("[data-explore]")).toBeVisible();
-      await shoot(page, `game-over-${size}`);
     });
   });
 }
@@ -463,6 +453,77 @@ for (const [width, height] of SIZES) {
       await dialog.getByRole("button", { name: "Go on to your choice" }).tap();
       await expect(dialog.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
       await shoot(page, `seen-3-choice-${size}`);
+    });
+  });
+}
+
+/** The late game as two players see it. */
+function pair({ view, events }: Moment): Moment {
+  return {
+    view: { ...view, players: view.players.slice(0, 2), config: { ...view.config, seats: 2 } },
+    events,
+  };
+}
+
+// Row P6: the Log of 200 events, More with two and six players, the dialogs it opens, and the end
+// of the game with one winner and with two.
+for (const [width, height] of SIZES) {
+  const size = `${String(width)}x${String(height)}`;
+  test.describe(`${size} more`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+    const top = (page: Page) => page.getByRole("dialog").last();
+    const opens = async (page: Page, name: string) => {
+      await page.getByRole("navigation", { name: "Table" }).getByRole("button", { name }).tap();
+      await expect(page.locator("[data-settling]")).toHaveCount(0);
+    };
+
+    test(`the Log, More, Leave game and Help, at ${size}`, async ({ page }) => {
+      const four = games[1].moment;
+      const server = await openTable(page, waitingOn(four, 1));
+      await opens(page, "Log");
+      await shoot(page, `log-end-${size}`);
+      await top(page)
+        .getByRole("listitem")
+        .nth(60)
+        .evaluate((line) => {
+          line.scrollIntoView();
+        });
+      await shoot(page, `log-middle-${size}`);
+      await page.keyboard.press("Escape");
+      server.update(waitingOn(pair(four), 1));
+      await opens(page, "More");
+      await shoot(page, `more-two-${size}`);
+      await page.keyboard.press("Escape");
+      server.update(games[2].moment);
+      await opens(page, "More");
+      await shoot(page, `more-six-${size}`);
+      const last = top(page).getByText(/^Turn \d+ · Version/);
+      await last.scrollIntoViewIfNeeded();
+      await shoot(page, `more-six-end-${size}`);
+      await expect(top(page).locator("[data-armed]")).toHaveText("Leave game");
+      await top(page).getByRole("button", { name: "Leave game" }).tap();
+      await expect(top(page).locator("[data-armed]")).toHaveText("Leave game");
+      await shoot(page, `leave-${size}`);
+      await top(page).getByRole("button", { name: "Stay" }).tap();
+      await top(page).getByRole("button", { name: "Rules help" }).tap();
+      await shoot(page, `help-${size}`);
+    });
+
+    test(`the result, at ${size}`, async ({ page }) => {
+      const server = await openTable(page, waitingOn(games[1].moment, 1));
+      server.update(await over());
+      await expect(top(page).locator("[data-armed]")).toHaveText("Back to lobby");
+      await shoot(page, `result-one-${size}`);
+      await top(page).getByRole("button", { name: "Explore the table" }).tap();
+      await expect(page.locator("[data-armed]")).toHaveText("Back to lobby");
+      await shoot(page, `game-over-${size}`);
+    });
+
+    test(`the result of two winners, at ${size}`, async ({ page }) => {
+      await openTable(page, await over(true));
+      await expect(top(page).locator("[data-armed]")).toHaveText("Back to lobby");
+      await shoot(page, `result-two-${size}`);
     });
   });
 }

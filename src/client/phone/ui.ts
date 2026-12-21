@@ -19,9 +19,11 @@ export type Group =
   | { readonly kind: "discard" }
   | { readonly kind: "base"; readonly seat: number }
   /** Another player's hand as it was when you looked at it. */
-  | { readonly kind: "seen"; readonly seat: number; readonly cards: readonly GroupCard[] };
+  | { readonly kind: "seen"; readonly seat: number; readonly cards: readonly GroupCard[] }
+  /** Cards named outside the table's groups, as by a line of the Log. Nothing answers from it. */
+  | { readonly kind: "named"; readonly from: string; readonly cards: readonly GroupCard[] };
 
-export type SheetName = "supply" | "discard" | "decision" | "seen";
+export type SheetName = "supply" | "discard" | "log" | "more" | "decision" | "seen" | "result";
 
 /** The reader holds its card by instance, never by its place in a list. */
 export interface Reading {
@@ -129,6 +131,7 @@ export function groupCards(view: GameView, group: Group): readonly GroupCard[] {
       return base === undefined ? [] : [base.station, ...base.modules].map(pick);
     }
     case "seen":
+    case "named":
       return group.cards;
   }
 }
@@ -158,6 +161,8 @@ export function groupLabel(view: GameView, group: Group): string {
       return group.seat === view.you ? "Your Base" : `${nameOf(view, group.seat)}’s Base`;
     case "seen":
       return `${nameOf(view, group.seat)}’s hand`;
+    case "named":
+      return group.from;
   }
 }
 

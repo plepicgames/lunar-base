@@ -2,13 +2,16 @@
 // stage and the hand. Your decision: a cyan edge, what to do and how, and at
 // most two buttons: the options that name no card, which send, or one button
 // that opens the decision's sheet or Supply. Another player's decision: who
-// decides and the newest log sentence. It pulses when a decision arrives that
-// the table did not open by itself.
+// decides and the newest log sentence, and a tap opens the Log. After the game:
+// who won, the result again, and the way back to the lobby. It pulses when a
+// decision arrives that the table did not open by itself.
 
 import type { GameView } from "../../protocol/messages.ts";
 import { BUILD } from "../table/build/Build.tsx";
 import { CommitButton } from "./CommitButton.tsx";
 import { withNames, type DecisionModel, type Opens } from "./decision-model.ts";
+import { headline } from "../screens/Result.tsx";
+import { LeaveButton, type Leaving } from "./LeaveButton.tsx";
 import styles from "./phone.module.css";
 
 interface PromptProps {
@@ -24,17 +27,28 @@ interface PromptProps {
     readonly bases: string;
     readonly onPress: () => void;
   } | null;
-  readonly onOpen: (what: Opens) => void;
+  readonly onOpen: (what: Opens | "log" | "result") => void;
+  readonly leaving: Leaving;
 }
 
 /** The kinds answered from cards on the table: their list of options is only the other way. */
 const LISTED: ReadonlySet<string> = new Set([BUILD, "steal_module"]);
 
-export function Prompt({ view, log, model, pulse, goTo, onOpen }: PromptProps) {
+export function Prompt({ view, log, model, pulse, goTo, onOpen, leaving }: PromptProps) {
   const yours = model.asked !== null;
   const hint = goTo === null ? model.hint : `Look on ${goTo.bases}`;
   const listed = model.asked !== null && LISTED.has(model.asked.kind);
   const last = log.at(-1);
+  const { result } = view;
+  let under = last === undefined ? null : `Last: ${withNames(last, view.players)}`;
+  if (result !== null) under = headline(view, result);
+  else if (hint !== null) under = hint;
+  const text = (
+    <>
+      <span className={styles.promptLine}>{model.line}</span>
+      {under !== null && <span className={styles.promptLast}>{under}</span>}
+    </>
+  );
   return (
     <section
       key={pulse ?? "still"}
@@ -44,16 +58,42 @@ export function Prompt({ view, log, model, pulse, goTo, onOpen }: PromptProps) {
       data-yours={yours ? "" : undefined}
       data-pulse={pulse ?? undefined}
     >
-      <div className={styles.promptText}>
-        <p className={styles.promptLine}>{model.line}</p>
-        {hint !== null ? (
-          <p className={styles.promptLast}>{hint}</p>
-        ) : (
-          last !== undefined && (
-            <p className={styles.promptLast}>Last: {withNames(last, view.players)}</p>
-          )
-        )}
-      </div>
+      {yours || result !== null ? (
+        <p className={styles.promptText}>{text}</p>
+      ) : (
+        <button
+          type="button"
+          className={styles.promptText}
+          aria-haspopup="dialog"
+          onClick={() => {
+            onOpen("log");
+          }}
+        >
+          {text}
+        </button>
+      )}
+      {result !== null && (
+        <div className={styles.promptButtons}>
+          <button
+            type="button"
+            className={styles.promptOpen}
+            data-quiet=""
+            aria-haspopup="dialog"
+            onClick={() => {
+              onOpen("result");
+            }}
+          >
+            Show result
+          </button>
+          <LeaveButton
+            className={styles.promptOpen}
+            disabled={leaving.disabled}
+            onPress={leaving.leave}
+          >
+            Back to lobby
+          </LeaveButton>
+        </div>
+      )}
       {(model.loose.length > 0 || model.opens !== null) && (
         <div className={styles.promptButtons}>
           {model.loose.map((choice) => (

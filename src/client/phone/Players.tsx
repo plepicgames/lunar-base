@@ -15,7 +15,7 @@ export function Badge({ name }: { readonly name: string }) {
   return <img className={styles.badge} src={assetUrl(`brand/badges/${name}.webp`)} alt="" />;
 }
 
-function Achievements({ player }: { readonly player: Player }) {
+export function Achievements({ player }: { readonly player: Player }) {
   return player.achievements.map((name) => (
     <img
       key={name}

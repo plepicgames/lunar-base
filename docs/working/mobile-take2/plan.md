@@ -202,9 +202,10 @@ Accepted when:
 
 | Files | Change |
 | --- | --- |
-| `src/client/phone/LogSheet.tsx`, `MoreSheet.tsx`, `More.module.css` (+ tests) | The log by turn with card links into the reader; everyone's counters and targets, your Influences, the Influences in the game, Help, the two report links, the version, Leave game |
+| `src/client/phone/LogSheet.tsx`, `MoreSheet.tsx`, `ResultSheet.tsx`, `Standings.tsx`, `LeaveButton.tsx`, `press.ts`, `More.module.css` (+ `More.test.tsx`, `e2e/phone-more.spec.ts`) | The log by turn with card links into the reader; everyone's counters and targets, your Influences, the Influences in the game, Help, the two report links, the version, Leave game |
 | `src/client/phone/Prompt.tsx`, `NavBar.tsx` | The newest sentence while you wait; Log and More on the bar |
-| `src/client/table/Table.tsx`, `src/client/screens/Result.module.css` | On the phone table Help and Leave live in More; the Result dialog fits a phone; "Show result" and "Back to lobby" in the prompt after the end |
+| `src/client/table/Table.tsx`, `Help.module.css` | On the phone table Help and Leave live in More; the Result is a sheet of the phone table; "Show result" and "Back to lobby" in the prompt after the end |
+| `src/client/phone/ui.ts`, `arrival.ts`, `commit.ts`, `Sheet.tsx`, `e2e/phone-rest.spec.ts` | Rule 6 with the decision that follows your own choice; a refusal and another game enable the buttons |
 
 Accepted when:
 

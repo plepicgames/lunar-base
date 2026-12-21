@@ -218,6 +218,44 @@ export async function six(): Promise<Moment> {
   };
 }
 
+/**
+ * The end of the late game: Bea shows her four Influences and wins, or Bea and Cy share the
+ * victory by what everyone can see.
+ */
+export async function over(shared = false): Promise<Moment> {
+  const { view, events } = await late();
+  const cards = ["quarantine", "lunar-alliance", "entropic-cascade", "terran-embargo"].map(
+    (name) => ({ instance: `won-${name}`, cardId: `inf-${name}` }),
+  );
+  const result = shared
+    ? { reason: "victory" as const, winners: [1, 2], scores: [2, 21, 21, 3] }
+    : { reason: "victory" as const, winners: [1], scores: [2, 6, 2, 3] };
+  const met = [{ credits: 21 }, { colonists: 11, credits: 10 }];
+  const players = view.players.map((player) =>
+    shared && result.winners.includes(player.seat)
+      ? { ...player, ...met[player.seat - 1] }
+      : player,
+  );
+  const last: ViewEvent[] = [
+    ...(shared
+      ? []
+      : [
+          {
+            type: "influences_revealed" as const,
+            seat: 1,
+            cards,
+            text: "Player 2 revealed 4 Influences: Quarantine, Lunar Alliance, Entropic Cascade, Terran Embargo.",
+          },
+        ]),
+    {
+      type: "game_ended",
+      ...result,
+      text: `The game ended with ${shared ? "Player 2 and Player 3" : "Player 2"} winning.`,
+    },
+  ];
+  return { view: { ...view, players, pending: null, result }, events: [...events, ...last] };
+}
+
 /** The same moment while another player decides. */
 export function waitingOn({ view, events }: Moment, seat: number): Moment {
   return {

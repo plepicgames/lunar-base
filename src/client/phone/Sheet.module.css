@@ -52,14 +52,19 @@
   outline: none;
 }
 
-/* The handle: a bar to drag the sheet down by. Close is the control sized for a finger. */
+/* The handle and the title: all of it but Close drags the sheet down. */
+.grip {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  touch-action: none;
+}
+
 .handle {
   display: flex;
   height: 18px;
-  flex: none;
   align-items: center;
   justify-content: center;
-  touch-action: none;
 }
 
 .handle::before {
@@ -108,6 +113,21 @@
   overflow-y: auto;
   padding: 0 12px 14px;
   overscroll-behavior: contain;
+}
+
+/* Rows lie above what the body shows: they fade under the title, with a word that says so. */
+[data-above] .grip::after {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 26px;
+  background: linear-gradient(var(--space-800) 45%, transparent);
+  content: "↑ more above";
+  font-size: 12px;
+  line-height: 14px;
+  pointer-events: none;
+  text-align: center;
 }
 
 .hint {

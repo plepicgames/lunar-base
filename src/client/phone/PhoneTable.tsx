@@ -1,7 +1,8 @@
 // The phone table (architecture, Phone table; docs/working/mobile-take2/concept.md).
 // Four fixed parts: the seat tabs, the stage with one whole Base, the prompt
 // and the hand, over the bar. It draws `view` and holds the interface state.
-// A tap on a card opens the reader; Supply and the Discard open as sheets.
+// A tap on a card opens the reader; Supply, the Discard, the Log and More open as
+// sheets, and so does the result at the end.
 // Only `CommitButton` sends: this file hands `onDecide` to the committer and
 // to nothing else. A new decision moves the table by itself only at rest
 // (concept, rule 6); otherwise the prompt pulses. Under a sheet or the reader
@@ -15,12 +16,13 @@ import { useReducer, useState } from "react";
 import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
 import { BUILD, useBuild } from "../table/build/Build.tsx";
 import type { LogEvent } from "../table/Log.tsx";
-import { useArrival } from "./arrival.ts";
+import { useArrival, useEnd } from "./arrival.ts";
 import { BaseCanvas } from "./BaseCanvas.tsx";
 import { BuildBar } from "./BuildBar.tsx";
 import { ARM_MS, ArmContext, CommitContext, COVERED_MS, useCommitter } from "./commit.ts";
 import { decisionModel } from "./decision-model.ts";
 import { HandDock } from "./HandDock.tsx";
+import { useLeaving } from "./LeaveButton.tsx";
 import { useLook } from "./look.ts";
 import { NavBar } from "./NavBar.tsx";
 import { SeatTabs, STAGE_ID, StageHeader } from "./Players.tsx";
@@ -31,12 +33,16 @@ import { initialUi, seatOrder, uiReducer, type Group, type SheetName } from "./u
 import styles from "./phone.module.css";
 
 interface PhoneTableProps {
+  /** The public id of the game. */
+  readonly game: string;
   readonly view: GameView;
   /** One sentence per event, oldest first. */
   readonly log: readonly string[];
   /** The events themselves, in the same order: a hand you looked at is among them. */
   readonly history?: readonly LogEvent[];
   readonly onDecide: (decision: string, option: string) => void;
+  /** Leaves the game: called after the player confirmed, or once the game is over. */
+  readonly onLeave: () => void;
   /** The connection is down: a choice sent may be lost, so it may be sent again. */
   readonly interrupted?: boolean;
   /** The server's latest refusal: the choice it refused may be sent again. */
@@ -46,16 +52,19 @@ interface PhoneTableProps {
 const NO_EVENTS: readonly LogEvent[] = [];
 
 export function PhoneTable({
+  game,
   view,
   log,
   history = NO_EVENTS,
   onDecide,
+  onLeave,
   interrupted = false,
   refusal = null,
 }: PhoneTableProps) {
   const order = seatOrder(view.players.length, view.you);
   const [ui, dispatch] = useReducer(uiReducer, view.you, initialUi);
   const committer = useCommitter(view, onDecide, interrupted, refusal);
+  const leaving = useLeaving(onLeave, interrupted);
   const model = decisionModel(view);
   const openSheet = (sheet: SheetName | null) => {
     dispatch({ type: "sheet", sheet });
@@ -63,6 +72,9 @@ export function PhoneTable({
   const covered = ui.sheet !== null || ui.reader !== null;
   const { look, current, fresh } = useLook(history, covered, () => {
     dispatch({ type: "sheet", sheet: "seen", alone: true });
+  });
+  useEnd(view.result !== null, covered || fresh, () => {
+    dispatch({ type: "sheet", sheet: "result", alone: true });
   });
   // A hand you looked at comes first; the choice that follows it waits in the prompt.
   const pulse = useArrival(view, model, ui, fresh, committer.sentBy, dispatch);
@@ -193,6 +205,7 @@ export function PhoneTable({
                   }
             }
             onOpen={openSheet}
+            leaving={leaving}
           />
           <HandDock
             view={view}
@@ -221,6 +234,10 @@ export function PhoneTable({
         <NavBar view={view} onOpen={openSheet} />
         <TableSheets
           view={view}
+          game={game}
+          log={log}
+          history={history}
+          leaving={leaving}
           model={model}
           open={ui.sheet}
           alone={ui.alone}

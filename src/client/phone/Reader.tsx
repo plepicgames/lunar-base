@@ -78,6 +78,7 @@ function placeOf(view: GameView, group: Group): string {
       return "the Discard";
     case "base":
     case "seen":
+    case "named":
       return groupLabel(view, group).replace(/^Your/, "your");
   }
 }

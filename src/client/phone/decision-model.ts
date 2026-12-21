@@ -89,8 +89,20 @@ export function withNames(text: string, players: GameView["players"]): string {
   });
 }
 
+/** Where a Module to steal lies in its Base, which tells a player little. */
+const AT = / at -?\d+,-?\d+(?= from )/;
+
+/** The engine's label; the place of a Module to steal only tells two of one name and owner apart. */
+function labelOf(asked: Asked, { label }: Option): string {
+  if (asked.kind !== "steal_module") return label;
+  const short = label.replace(AT, "");
+  const same = asked.options.filter((option) => option.label.replace(AT, "") === short);
+  return same.length > 1 ? label : short;
+}
+
 export function choiceOf(view: GameView, asked: Asked, option: Option): Choice {
-  return { decision: asked.id, option: option.id, label: withNames(option.label, view.players) };
+  const label = withNames(labelOf(asked, option), view.players);
+  return { decision: asked.id, option: option.id, label };
 }
 
 function instancesOf(view: GameView, where: Where): ReadonlySet<string> {

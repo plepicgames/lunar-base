@@ -514,11 +514,21 @@
 .promptText {
   min-width: 0;
   flex: 1;
+  margin: 0;
 }
 
-.promptText p {
+/* While you wait, the text opens the Log: all of the strip is the button. */
+button.promptText {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.promptText span {
+  display: block;
   overflow: hidden;
-  margin: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -792,8 +802,7 @@
   opacity: 0.75;
 }
 
-/* The bar: Supply and Discard with their counts. Until the More sheet comes,
-   Help and Leave game sit at its right. */
+/* The bar: Supply and Discard with their counts, Log and More, a quarter of the width each. */
 .bar {
   display: flex;
   height: calc(50px + env(safe-area-inset-bottom));
@@ -808,12 +817,13 @@
 
 .barButton {
   display: flex;
-  min-width: 76px;
+  min-width: 0;
   height: 46px;
+  flex: 1 1 0;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 0 8px;
+  padding: 0 4px;
   border: 0;
   border-radius: 10px;
   background: none;
@@ -825,39 +835,19 @@
   font-size: 16px;
 }
 
-.table ~ button {
-  top: auto !important;
-  bottom: calc(3px + env(safe-area-inset-bottom)) !important;
-  min-height: 44px;
+/* The page's footer lies under the table: the More sheet has its links. */
+:global(.shell):has(.table) :global(.footer) {
+  display: none;
 }
 
-.table ~ button:last-of-type {
-  right: 0.5rem !important;
-}
-
-.table ~ button:not(:last-of-type) {
-  right: 4.5rem !important;
-}
-
-/* After the game, Show result and Back to lobby take Leave game's place in the bar. */
-.table ~ nav[data-explore] {
-  top: auto;
-  right: 4.25rem;
-  bottom: calc(3px + env(safe-area-inset-bottom));
-  gap: 4px;
-}
-
-.table ~ nav[data-explore] button {
-  min-height: 44px;
-  max-width: 4.75rem;
-  padding: 0 8px;
-  font-size: 13px;
-  line-height: 1.1;
-}
-
-/* Supply and Discard give the two buttons room. */
-:global(html):has(nav[data-explore]) .barButton {
-  min-width: 58px;
+/* What the server refused, over the seat tabs: at the foot it would lie on the bar or on a
+   sheet's buttons. It takes no touch. */
+:global(.shell):has(.table) :global(.serverNotice) {
+  top: 0;
+  bottom: auto;
+  width: max-content;
+  border: 1px solid var(--credit);
+  pointer-events: none;
 }
 
 @media (max-height: 699px) and (orientation: portrait) {

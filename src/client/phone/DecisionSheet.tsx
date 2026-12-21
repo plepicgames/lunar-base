@@ -5,8 +5,8 @@
 // button each, so no decision can be unplayable. Only a `CommitButton` sends:
 // a switch only chooses. "Hide and look at the table" closes the sheet, and
 // the prompt opens it again. The foot keeps Confirm and Hide in one place,
-// 16 px apart, whatever the body holds. A card of an order shows the start of
-// its text; a tap on it opens the reader, which sends nothing, over the sheet.
+// 16 px apart, whatever the body holds. A tap on a card opens the reader over
+// the sheet, which sends nothing; a card of an order shows the start of its text.
 
 import type { ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
@@ -16,7 +16,8 @@ import { bodyOf, bodyTitle, type Body, type PlayerChoice } from "./decision-body
 import { optionGroups, sheetTitle, type Asked, type Choice } from "./decision-model.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
 import { Badge } from "./Players.tsx";
-import { Sheet } from "./Sheet.tsx";
+import { useOwnBox } from "./press.ts";
+import type { SheetParts } from "./Sheet.tsx";
 import { ConfirmStations, StationFace, StationSwitches, you } from "./StationSwitches.tsx";
 import { whereIs, type Group } from "./ui.ts";
 import styles from "./DecisionSheet.module.css";
@@ -32,23 +33,19 @@ interface DecisionSheetProps {
   readonly hides: boolean;
   /** The hand just looked at, which the choice may turn on. */
   readonly look: { readonly label: string; readonly onOpen: () => void } | null;
-  /** The reader lies over the sheet. */
-  readonly covered: boolean;
-  /** The sheet opened by itself. */
-  readonly alone: boolean;
   /** Opens the reader on a card of `group`. */
   readonly onRead: (group: Group) => (instance: string) => void;
   readonly onClose: () => void;
 }
 
-export function DecisionSheet(props: DecisionSheetProps) {
-  const { view, asked, chosen, onChoose, hides, look, covered, alone, onRead, onClose } = props;
+/** What the sheet holds for your pending decision. */
+export function decisionParts(props: DecisionSheetProps): SheetParts {
+  const { view, asked, chosen, onChoose, hides, look, onRead, onClose } = props;
   if (asked === null) {
-    return (
-      <Sheet title="Your decision" onClose={onClose}>
-        <p className={sheet.hint}>Nothing is asked of you now.</p>
-      </Sheet>
-    );
+    return {
+      title: "Your decision",
+      body: <p className={sheet.hint}>Nothing is asked of you now.</p>,
+    };
   }
   const body = bodyOf(view, asked);
   const foot = (body.kind === "stations" || hides || look !== null) && (
@@ -63,23 +60,14 @@ export function DecisionSheet(props: DecisionSheetProps) {
               {look.label}
             </button>
           )}
-          {hides && (
-            <button type="button" className={styles.way} onClick={onClose}>
-              Hide and look at the table
-            </button>
-          )}
+          {hides && <Hide onPress={onClose} />}
         </div>
       )}
     </div>
   );
-  return (
-    <Sheet
-      title={bodyTitle(view, asked) ?? sheetTitle(asked.kind)}
-      onClose={onClose}
-      foot={foot === false ? undefined : foot}
-      covered={covered}
-      alone={alone}
-    >
+  return {
+    title: bodyTitle(view, asked) ?? sheetTitle(asked.kind),
+    body: (
       <Content
         view={view}
         asked={asked}
@@ -89,7 +77,17 @@ export function DecisionSheet(props: DecisionSheetProps) {
         onRead={onRead}
         onSent={onClose}
       />
-    </Sheet>
+    ),
+    foot: foot === false ? undefined : foot,
+  };
+}
+
+/** A tap that just misses Confirm or the last option is not a tap on this one. */
+function Hide({ onPress }: { readonly onPress: () => void }) {
+  return (
+    <button type="button" className={styles.way} {...useOwnBox(onPress)}>
+      Hide and look at the table
+    </button>
   );
 }
 
@@ -102,7 +100,7 @@ interface ContentProps extends Pick<DecisionSheetProps, "view" | "chosen" | "onC
 function Content({ view, asked, body, chosen, onChoose, onRead, onSent }: ContentProps) {
   switch (body.kind) {
     case "card":
-      return <CardChoice {...body} onSent={onSent} />;
+      return <CardChoice {...body} onRead={onRead} onSent={onSent} />;
     case "cards":
       return (
         <ul className={styles.rows} aria-label="Cards">
@@ -189,19 +187,27 @@ function OrderCard({ view, instance, cardId, onRead }: OrderCardProps) {
   );
 }
 
-/** A card and its printed text as real text. */
-function CardAndText({
-  cardId,
-  children,
-}: {
+interface CardAndTextProps extends Pick<DecisionSheetProps, "onRead"> {
   readonly cardId: string;
   readonly children?: ReactNode;
-}) {
+}
+
+/** A card and its printed text as real text. A tap on the card reads that one card at full size. */
+function CardAndText({ cardId, onRead, children }: CardAndTextProps) {
+  const cards = [{ instance: cardId, cardId }];
   return (
     <div className={styles.card}>
-      <span className={styles.face}>
+      <button
+        type="button"
+        className={styles.face}
+        aria-label={`Read ${cardName(cardId)}`}
+        aria-haspopup="dialog"
+        onClick={() => {
+          onRead({ kind: "named", from: "Your decision", cards })(cardId);
+        }}
+      >
         <PhoneCard cardId={cardId} large />
-      </span>
+      </button>
       <div className={styles.text}>
         <h3>{cardName(cardId)}</h3>
         {cardTexts(cardId).map((paragraph) => (
@@ -218,11 +224,12 @@ function CardChoice({
   note,
   choices,
   quiet,
+  onRead,
   onSent,
-}: Extract<Body, { kind: "card" }> & { readonly onSent: () => void }) {
+}: Extract<Body, { kind: "card" }> & Pick<ContentProps, "onRead" | "onSent">) {
   return (
     <div className={styles.choice}>
-      <CardAndText cardId={cardId}>
+      <CardAndText cardId={cardId} onRead={onRead}>
         {note !== null && <p className={styles.note}>{note}</p>}
       </CardAndText>
       <section className={sheet.options} aria-label="Options">

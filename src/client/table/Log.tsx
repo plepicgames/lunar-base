@@ -17,13 +17,46 @@ interface LogProps {
 export type LogEvent = GameState["events"][number];
 type ViewEvent = LogEvent;
 
-function cardIds(event: ViewEvent | undefined): readonly string[] {
+interface NamedCard {
+  readonly instance: string;
+  readonly cardId: string;
+}
+
+/** The cards an event names, as far as this seat was told. */
+export function cardsOf(event: ViewEvent | undefined): readonly NamedCard[] {
   if (event === undefined) return [];
-  if ("card" in event) return [event.card.cardId];
-  if (event.type === "hand_seen" && "cards" in event) return event.cards.map((card) => card.cardId);
-  if (event.type === "station_flipped") return event.flips.map((flip) => flip.card.cardId);
-  if (event.type === "influences_revealed") return event.cards.map((card) => card.cardId);
+  if ("card" in event) return [event.card];
+  if (event.type === "hand_seen" && "cards" in event) return event.cards;
+  if (event.type === "station_flipped") return event.flips.map((flip) => flip.card);
+  if (event.type === "influences_revealed") return event.cards;
   return [];
+}
+
+/** A sentence cut at the names of `cards`: text, and each name with its card. */
+export function splitNames(
+  text: string,
+  cards: readonly NamedCard[],
+): readonly (string | { readonly name: string; readonly card: NamedCard })[] {
+  const names = cards
+    .map((card) => ({ card, name: cardName(card.cardId) }))
+    .sort((a, b) => b.name.length - a.name.length);
+  const parts = [];
+  let rest = text;
+  while (rest.length > 0) {
+    const matches = names
+      .map(({ card, name }) => ({ card, name, at: rest.indexOf(name) }))
+      .filter((match) => match.at >= 0);
+    matches.sort((a, b) => a.at - b.at || b.name.length - a.name.length);
+    if (matches.length === 0) {
+      parts.push(rest);
+      break;
+    }
+    const { card, name, at } = matches[0];
+    if (at > 0) parts.push(rest.slice(0, at));
+    parts.push({ name, card });
+    rest = rest.slice(at + name.length);
+  }
+  return parts;
 }
 
 function Sentence({
@@ -35,40 +68,26 @@ function Sentence({
   readonly event: ViewEvent | undefined;
   readonly onZoom: (cardId: string) => void;
 }) {
-  const cards = cardIds(event);
-  const names = cards
-    .map((id) => ({ id, name: cardName(id) }))
-    .sort((a, b) => b.name.length - a.name.length);
-  if (cards.length === 0) return <>{text}</>;
-  const parts = [];
-  let rest = text;
-  let key = 0;
-  while (rest.length > 0) {
-    const matches = names
-      .map(({ id, name }) => ({ id, name, at: rest.indexOf(name) }))
-      .filter((match) => match.at >= 0);
-    matches.sort((a, b) => a.at - b.at || b.name.length - a.name.length);
-    if (matches.length === 0) {
-      parts.push(rest);
-      break;
-    }
-    const match = matches[0];
-    if (match.at > 0) parts.push(rest.slice(0, match.at));
-    parts.push(
-      <button
-        className={styles.cardLink}
-        type="button"
-        key={key++}
-        onClick={() => {
-          onZoom(match.id);
-        }}
-      >
-        {match.name}
-      </button>,
-    );
-    rest = rest.slice(match.at + match.name.length);
-  }
-  return <>{parts}</>;
+  return (
+    <>
+      {splitNames(text, cardsOf(event)).map((part, key) =>
+        typeof part === "string" ? (
+          part
+        ) : (
+          <button
+            className={styles.cardLink}
+            type="button"
+            key={key}
+            onClick={() => {
+              onZoom(part.card.cardId);
+            }}
+          >
+            {part.name}
+          </button>
+        ),
+      )}
+    </>
+  );
 }
 
 const RETURN_TO =

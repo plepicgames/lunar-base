@@ -60,9 +60,7 @@ function Harness({
   return (
     <CommitContext value={committer}>
       {inSheet ? (
-        <Sheet title="Choose" onClose={() => {}}>
-          {buttons}
-        </Sheet>
+        <Sheet name="decision" title="Choose" onClose={() => {}} body={buttons} />
       ) : (
         buttons
       )}

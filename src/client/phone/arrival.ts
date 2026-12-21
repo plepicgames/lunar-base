@@ -9,6 +9,20 @@ import type { Committer } from "./commit.ts";
 import type { DecisionModel } from "./decision-model.ts";
 import { atRest, type Ui, type UiAction } from "./ui.ts";
 
+/**
+ * The end of the game: `open` is called once, as soon as nothing lies over the table or `waits`
+ * to. The result sends nothing, so like a hand you looked at it needs no table at rest.
+ */
+export function useEnd(ended: boolean, waits: boolean, open: () => void): void {
+  const opened = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs at the end, and when what waited is gone
+  useEffect(() => {
+    if (!ended || waits || opened.current) return;
+    opened.current = true;
+    open();
+  }, [ended, waits]);
+}
+
 /** Fingers on the screen, the time of the last touch and which came down last, for rule 6. */
 function useTouches() {
   const fingers = useRef(new Set<number>());

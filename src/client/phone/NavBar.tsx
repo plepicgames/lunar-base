@@ -1,6 +1,5 @@
 // The bar at the foot of the phone table (architecture, Phone table): Supply
-// and Discard with their counts, each opening its sheet. Log and More join it
-// later.
+// and Discard with their counts, Log and More. Each opens its sheet.
 
 import type { GameView } from "../../protocol/messages.ts";
 import type { SheetName } from "./ui.ts";
@@ -11,25 +10,29 @@ interface NavBarProps {
   readonly onOpen: (sheet: SheetName) => void;
 }
 
+const cards = (count: number) => `${String(count)} ${count === 1 ? "card" : "cards"}`;
+
 export function NavBar({ view, onOpen }: NavBarProps) {
   const items = [
-    ["supply", "Supply", view.supply.length],
-    ["discard", "Discard", view.discardCount],
+    ["supply", "Supply", view.supply.length, `Supply, ${cards(view.supply.length)}`],
+    ["discard", "Discard", view.discardCount, `Discard, ${cards(view.discardCount)}`],
+    ["log", "Log", "≡", "Log"],
+    ["more", "More", "⋯", "More"],
   ] as const;
   return (
     <nav className={styles.bar} aria-label="Table">
-      {items.map(([sheet, name, count]) => (
+      {items.map(([sheet, name, sign, label]) => (
         <button
           key={sheet}
           type="button"
           className={styles.barButton}
-          aria-label={`${name}, ${String(count)} ${count === 1 ? "card" : "cards"}`}
+          aria-label={label}
           aria-haspopup="dialog"
           onClick={() => {
             onOpen(sheet);
           }}
         >
-          <b>{count}</b>
+          <b aria-hidden="true">{sign}</b>
           {name}
         </button>
       ))}

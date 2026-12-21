@@ -1,0 +1,298 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import * as choices from "./phone/choices.ts";
+import { late, openTable, over, six, waitingOn, type Moment } from "./phone/games.ts";
+import { PORTRAITS, clock, middles, tapOutside } from "./phone/touch.ts";
+
+// The bar, Log, More, Leave game and the result on the phone table, pressed by touch. In all but
+// the last group the page's clock is held still, so the time between two taps is exact.
+
+let four: Moment;
+let ended: Moment;
+test.beforeAll(async () => {
+  four = await late();
+  ended = await over();
+});
+
+const dialog = (page: Page) => page.getByRole("dialog").last();
+const title = (page: Page) => dialog(page).getByRole("heading", { level: 2 });
+const bar = (page: Page) => page.getByRole("navigation", { name: "Table" });
+const button = (page: Page, name: string | RegExp) =>
+  dialog(page).getByRole("button", { name, exact: true });
+
+const table = async (page: Page, moment: Moment) => {
+  await clock.hold(page);
+  const server = await openTable(page, moment);
+  await clock.still(page);
+  return server;
+};
+
+const more = async (page: Page) => {
+  await bar(page).getByRole("button", { name: "More" }).tap();
+  await expect(title(page)).toHaveText("Game");
+  await clock.wait(page, 700);
+};
+
+for (const [width, height] of PORTRAITS) {
+  test.describe(`${String(width)}x${String(height)}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    /** What a double tap may fall on: how the screen opens, its controls, and the fewest there are. */
+    const screens: Record<string, (page: Page) => readonly [() => Promise<void>, Locator, number]> =
+      {
+        "the bar and the prompt": (page) => [
+          async () => {},
+          page.locator("nav button").or(page.getByRole("region").getByRole("button")),
+          5,
+        ],
+        "the Log": (page) => [
+          async () => {
+            await bar(page).getByRole("button", { name: "Log" }).tap();
+            await expect(title(page)).toHaveText("Log");
+            await clock.wait(page, 700);
+          },
+          dialog(page).getByRole("button"),
+          3,
+        ],
+        More: (page) => [() => more(page), dialog(page).getByRole("button"), 3],
+        "the report links": (page) => [() => more(page), dialog(page).getByRole("link"), 2],
+      };
+    for (const [where, screen] of Object.entries(screens)) {
+      test(`a double tap on any control of ${where} sends and leaves nothing`, async ({ page }) => {
+        const server = await table(page, waitingOn(four, 1));
+        const quiet = server.sent.length;
+        // A report link opens another site in a tab of its own.
+        const context = page.context();
+        await context.route(/github\.com/, (route) => route.fulfill({ body: "report" }));
+        const closeAll = async () => {
+          for (const other of context.pages()) if (other !== page) await other.close();
+          while ((await page.getByRole("dialog").count()) > 0) await page.keyboard.press("Escape");
+          await clock.wait(page, 700);
+        };
+        const [opens, controls, least] = screen(page);
+        await opens();
+        const all = await middles(controls, true);
+        expect(all.length).toBeGreaterThanOrEqual(least);
+        // The lines of the Log are alike: Close, the first in view and the last.
+        const spots = where === "the Log" ? [...all.slice(0, 2), ...all.slice(-1)] : all;
+        await closeAll();
+        for (const wait of [60, 450, 640]) {
+          for (const { x, y } of spots) {
+            await opens();
+            await page.touchscreen.tap(x, y);
+            await clock.wait(page, wait);
+            await page.touchscreen.tap(x, y);
+            await clock.wait(page, 700);
+            await expect(page.locator('[data-layout="phone"]')).toBeAttached();
+            await closeAll();
+          }
+        }
+        expect(server.sent.length).toBe(quiet);
+      });
+    }
+
+    test("a second tap where a sheet opened or closed never reaches Leave game or Help", async ({
+      page,
+    }) => {
+      const server = await table(page, waitingOn(four, 1));
+      const quiet = server.sent.length;
+      const [button0] = await middles(bar(page).getByRole("button", { name: "More" }));
+      for (const at of [60, 350, 640]) {
+        await page.touchscreen.tap(button0.x, button0.y);
+        await clock.wait(page, at);
+        await page.touchscreen.tap(button0.x, button0.y);
+        await expect(page.getByRole("dialog"), `${String(at)} ms`).toHaveCount(1);
+        await expect(title(page)).toHaveText("Game");
+        // The reader over More closes under a finger that taps again on every place of the foot.
+        await clock.wait(page, 700);
+        const foot = await middles(
+          dialog(page).getByRole("button", { name: /^(Leave game|Rules help)$/ }),
+        );
+        expect(foot).toHaveLength(2);
+        for (const { x, y } of foot) {
+          await dialog(page)
+            .getByRole("region", { name: "Influences in this game" })
+            .getByRole("button")
+            .first()
+            .tap();
+          await expect(page.getByRole("dialog")).toHaveCount(2);
+          await page.keyboard.press("Escape");
+          await clock.wait(page, at);
+          await page.touchscreen.tap(x, y);
+          await expect(page.getByRole("dialog")).toHaveCount(1);
+          await clock.wait(page, 700);
+        }
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      }
+      expect(server.sent.length).toBe(quiet);
+    });
+
+    test("Leave game asks in another place, and sends game.leave once", async ({ page }) => {
+      const server = await table(page, waitingOn(four, 1));
+      const leaves = () => server.sent.filter(({ type }) => type === "game.leave");
+      await more(page);
+      const first = await button(page, "Leave game").boundingBox();
+      await button(page, "Leave game").tap();
+      await expect(title(page)).toHaveText("Leave game?");
+      const second = await button(page, "Leave game").boundingBox();
+      const stay = await button(page, "Stay").boundingBox();
+      if (first === null || second === null || stay === null) throw new Error("not drawn");
+      expect(first.y).toBeGreaterThan(second.y + second.height + 48);
+      expect(first.y).toBeGreaterThan(stay.y + stay.height + 48);
+      await clock.wait(page, 690);
+      await page.touchscreen.tap(second.x + second.width / 2, second.y + second.height / 2);
+      expect(leaves()).toEqual([]);
+      await button(page, "Stay").tap();
+      await expect(title(page)).toHaveText("Game");
+      await button(page, "Leave game").tap();
+      await clock.wait(page, 700);
+      await button(page, "Leave game").tap();
+      await clock.wait(page, 700);
+      expect(leaves()).toHaveLength(1);
+      await expect(button(page, "Leave game")).toBeDisabled();
+    });
+
+    test("Help opens and closes by touch, and turns its pages", async ({ page }) => {
+      await table(page, waitingOn(four, 1));
+      await more(page);
+      await button(page, "Rules help").tap();
+      await expect(title(page)).toHaveText("Rulebook help");
+      for (const control of await dialog(page).getByRole("button").all()) {
+        const box = await control.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+      }
+      await button(page, "Next").tap();
+      await expect(dialog(page).getByText(/2 of \d/)).toBeVisible();
+      await button(page, "Close").tap();
+      await expect(title(page)).toHaveText("Game");
+    });
+
+    test("the Log shows its newest line, and a card's name in it opens the reader", async ({
+      page,
+    }) => {
+      await table(page, waitingOn(four, 1));
+      await page.getByRole("region", { name: "Decision" }).getByRole("button").first().tap();
+      await expect(title(page)).toHaveText("Log");
+      await clock.wait(page, 700);
+      const lines = dialog(page).getByRole("listitem");
+      await expect(lines.last()).toBeInViewport({ ratio: 1 });
+      const named = dialog(page).locator("[data-named]").last();
+      const name = await named.innerText();
+      await named.tap();
+      await expect(title(page)).toHaveText(name);
+      await expect(page.locator("[data-commit]")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(title(page)).toHaveText("Log");
+      await expect(lines.last()).toBeInViewport({ ratio: 1 });
+    });
+
+    test("an opponent's Influences never show before the result", async ({ page }) => {
+      const server = await table(page, waitingOn(four, 1));
+      const [yours, ...others] = four.view.players;
+      const secret = /Influences? \d/;
+      const words = async () => (await page.locator("body").innerText()).replaceAll("\n", " ");
+      for (const player of others) {
+        await page.getByRole("tab", { name: new RegExp(`^${player.name}`) }).tap();
+        expect(await words(), player.name).not.toMatch(secret);
+      }
+      await bar(page).getByRole("button", { name: "Log" }).tap();
+      expect(await words()).not.toMatch(/revealed/);
+      await page.keyboard.press("Escape");
+      await more(page);
+      const rows = dialog(page).getByRole("list", { name: "Players" }).getByRole("listitem");
+      await expect(rows).toHaveCount(4);
+      await expect(rows.filter({ hasText: yours.name })).toContainText(/Influences \d\/4/);
+      for (const player of others) {
+        await expect(rows.filter({ hasText: player.name })).not.toContainText(secret);
+      }
+      await page.keyboard.press("Escape");
+      server.update(ended);
+      await expect(dialog(page).getByRole("region", { name: "Revealed Influences" })).toBeVisible();
+    });
+
+    test("the result is read, closed, opened again and left for the lobby", async ({ page }) => {
+      const server = await table(page, waitingOn(four, 1));
+      const leaves = () => server.sent.filter(({ type }) => type === "game.leave");
+      server.update(ended);
+      await expect(title(page)).toHaveText("Bea wins");
+      // It came by itself: a tap already on its way neither closes it nor leaves.
+      const spots = await middles(dialog(page).getByRole("button"));
+      for (const wait of [60, 600]) {
+        await clock.wait(page, wait);
+        for (const { x, y } of spots) await page.touchscreen.tap(x, y);
+      }
+      await expect(title(page)).toHaveText("Bea wins");
+      await clock.wait(page, 700);
+      await button(page, "Explore the table").tap();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      // The prompt's own Back to lobby waits too.
+      const decision = page.getByRole("region", { name: "Decision" });
+      const [back] = await middles(decision.getByRole("button", { name: "Back to lobby" }));
+      await clock.wait(page, 640);
+      await page.touchscreen.tap(back.x, back.y);
+      expect(leaves()).toEqual([]);
+      await decision.getByRole("button", { name: "Show result" }).tap();
+      await expect(title(page)).toHaveText("Bea wins");
+      await clock.wait(page, 700);
+      await button(page, "Back to lobby").tap();
+      expect(leaves()).toHaveLength(1);
+    });
+  });
+}
+
+test.describe("a decision and the table's own sheets", () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+
+  test("a tap 8 px under Confirm or the last option does not close the sheet", async ({ page }) => {
+    const server = await table(page, waitingOn(four, 1));
+    for (const moment of [choices.flip(four, "any"), choices.target(four)]) {
+      await clock.wait(page, 700);
+      server.update(moment);
+      await clock.wait(page, 700);
+      for (const by of [4, 8, 12]) {
+        await tapOutside(page, dialog(page).locator("[data-commit]").last(), "below", by);
+      }
+      await expect(page.getByRole("dialog")).toHaveCount(1);
+      await button(page, "Hide and look at the table").tap();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      server.update(waitingOn(four, 1));
+    }
+    expect(server.sent.filter(({ type }) => type === "game.decide")).toEqual([]);
+  });
+
+  test("one that comes while More is open waits for its tap", async ({ page }) => {
+    const server = await table(page, waitingOn(four, 1));
+    await more(page);
+    server.update(choices.target(four));
+    await clock.wait(page, 700);
+    await expect(title(page)).toHaveText("Game");
+    await button(page, "Close").tap();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Choose…" }).tap();
+    await expect(title(page)).toHaveText("Choose a player");
+  });
+
+  test("the card a choice is about is read at full size, without a button that sends", async ({
+    page,
+  }) => {
+    const server = await table(page, waitingOn(four, 1));
+    server.update(choices.chooseOne(four));
+    await clock.wait(page, 700);
+    const card = dialog(page).getByRole("button", { name: /^Read / });
+    const name = ((await card.getAttribute("aria-label")) ?? "").slice("Read ".length);
+    await card.tap();
+    await expect(title(page)).toHaveText(name);
+    await expect(dialog(page).locator("[data-commit]")).toHaveCount(0);
+  });
+
+  test("six players and the Influences fit in More without a sideways scroll", async ({ page }) => {
+    await table(page, await six());
+    await more(page);
+    await expect(
+      dialog(page).getByRole("list", { name: "Players" }).getByRole("listitem"),
+    ).toHaveCount(6);
+    const wide = await dialog(page).evaluate((sheet) => sheet.scrollWidth - sheet.clientWidth);
+    expect(wide).toBe(0);
+  });
+});

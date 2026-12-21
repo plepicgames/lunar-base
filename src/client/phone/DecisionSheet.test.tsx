@@ -36,7 +36,14 @@ const game = (kind: string, options: Options, more: Partial<GameView> = {}, id =
 function mount(first: GameView, history: readonly LogEvent[] = []) {
   const onDecide = vi.fn();
   const table = (now: GameView, events: readonly LogEvent[]) => (
-    <PhoneTable view={now} log={[]} history={events} onDecide={onDecide} />
+    <PhoneTable
+      game="g1"
+      view={now}
+      log={[]}
+      history={events}
+      onDecide={onDecide}
+      onLeave={vi.fn()}
+    />
   );
   const { rerender } = render(table(first, history));
   return {
@@ -77,7 +84,7 @@ describe("a Flip", () => {
     press(/^Flip Ann \(you\)/, "switch");
     press(/^Flip Cy/, "switch");
     expect(onDecide).not.toHaveBeenCalled();
-    const confirm = "Confirm: flip your and Cy’s Stations";
+    const confirm = "Confirm: flip your Station and Cy’s";
     press(confirm);
     // It sends another option now, so it waits again.
     expect(onDecide).not.toHaveBeenCalled();
@@ -112,7 +119,7 @@ describe("a Flip", () => {
     const cy = within(dialog()).getByRole("switch", { name: /^Flip Cy/ });
     expect((cy as HTMLButtonElement).disabled).toBe(true);
     expect(
-      within(dialog()).getByRole("button", { name: /^Confirm: flip your and Bea/ }),
+      within(dialog()).getByRole("button", { name: /^Confirm: flip your Station and Bea/ }),
     ).toBeDefined();
   });
 });

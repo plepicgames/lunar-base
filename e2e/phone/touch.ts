@@ -105,14 +105,20 @@ export interface Spot {
   readonly y: number;
 }
 
-/** The middle of each of `targets` that is on the screen, asked in one question. */
-export const middles = (targets: Locator): Promise<Spot[]> =>
-  targets.evaluateAll((all) =>
-    all.flatMap((target) => {
-      const { x, y, width, height } = target.getBoundingClientRect();
-      const spot = { x: x + width / 2, y: y + height / 2 };
-      return spot.y < 0 || spot.y > innerHeight ? [] : [spot];
-    }),
+/**
+ * The middle of each of `targets` that is on the screen, asked in one question. With `reached`,
+ * only where a tap reaches the target itself: not one scrolled out of its sheet or covered.
+ */
+export const middles = (targets: Locator, reached = false): Promise<Spot[]> =>
+  targets.evaluateAll(
+    (all, reached) =>
+      all.flatMap((target) => {
+        const { x, y, width, height } = target.getBoundingClientRect();
+        const spot = { x: x + width / 2, y: y + height / 2 };
+        if (reached && !target.contains(document.elementFromPoint(spot.x, spot.y))) return [];
+        return spot.y < 0 || spot.y > innerHeight ? [] : [spot];
+      }),
+    reached,
   );
 
 export async function stageCentre(page: Page) {
