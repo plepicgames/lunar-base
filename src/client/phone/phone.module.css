@@ -716,6 +716,10 @@ button.promptText {
   text-transform: uppercase;
 }
 
+.handCards {
+  position: relative;
+}
+
 .handRow {
   display: flex;
   justify-content: flex-start;
@@ -758,6 +762,40 @@ button.promptText {
   height: 92px;
   overflow: hidden;
   border-radius: 5px 5px 0 0;
+}
+
+/* None of the cards that answer is in view: from the side where one lies, the way to it. */
+.table .handMore {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  width: 60px;
+  height: 100%;
+  min-height: 44px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(to right, transparent, rgb(8 11 32 / 88%) 45%);
+}
+
+.handMore[data-side="left"] {
+  left: 0;
+  background: linear-gradient(to left, transparent, rgb(8 11 32 / 88%) 45%);
+}
+
+.handMore[data-side="right"] {
+  right: 0;
+  justify-content: flex-end;
+}
+
+.handMore span {
+  padding: 5px 7px;
+  border-radius: 9px;
+  background: var(--action);
+  color: var(--space-900);
+  font-size: 12.5px;
+  font-weight: 750;
+  line-height: 1.2;
 }
 
 /* A card that answers your decision glows in the action colour and carries "Pick". */
@@ -955,6 +993,11 @@ button.promptText {
   .shortHand {
     display: inline;
   }
+  /* Over the stage, clear of the prompt and of a sheet's Close. */
+  :global(.shell):has(.table) :global(.serverNotice) {
+    left: calc((100vw - 342px + env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
+    max-width: calc(100vw - 360px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
   /* The dots lie under the Base, in the room it leaves; the button in the header. */
   .stage .stageFoot,
   .stage:not([data-mine]) .stageFoot {
@@ -992,11 +1035,6 @@ button.promptText {
 @media (max-height: 419px) and (orientation: portrait), (max-height: 419px) and (max-width: 559px) {
   .crop {
     height: 31px;
-  }
-  /* Over the stage, clear of the prompt and of a sheet's Close. */
-  :global(.shell):has(.table) :global(.serverNotice) {
-    left: calc((100vw - 342px + env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
-    max-width: calc(100vw - 360px - env(safe-area-inset-left) - env(safe-area-inset-right));
   }
   .caption {
     height: 13px;

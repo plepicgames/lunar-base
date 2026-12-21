@@ -240,6 +240,24 @@ for (const [width, height] of SIZES) {
       }
       server.update(waitingOn(games[1].moment, 2));
       await shoot(page, `prompt-waiting-${size}`);
+      // The only card to pick is the last of eight, then the first, out of view.
+      const agent = kindOf("agent");
+      const [first, ...rest] = agent.view.hand;
+      const more = agent.view.supply
+        .slice(0, 3)
+        .map((card, at) => ({ ...card, instance: `more-${String(at)}` }));
+      const row = page.getByRole("list", { name: "Your hand" });
+      const marker = page.getByRole("button", { name: /^Show the card to pick/ });
+      const holding = (hand: typeof rest): Moment => ({ ...agent, view: { ...agent.view, hand } });
+      server.update(holding([...rest, ...more, first]));
+      await expect(marker).toBeVisible();
+      await shoot(page, `prompt-pick-right-${size}`);
+      server.update(holding([first, ...rest, ...more]));
+      await row.evaluate((list) => {
+        list.scrollLeft = list.scrollWidth;
+      });
+      await expect(marker).toBeVisible();
+      await shoot(page, `prompt-pick-left-${size}`);
     });
 
     test(`the decision's sheet with 3 and 12 options, and the main action's, at ${size}`, async ({
@@ -394,6 +412,7 @@ for (const [width, height] of SIZES) {
         ["choose-one", choices.chooseOne(four)],
         ["defer", choices.defer(four)],
         ["defence", choices.defence(four)],
+        ["defence-4", again(choices.defence(four, ["inf-runaway-bureaucracy"]))],
         ["order", choices.order(four)],
         ["target-4", choices.target(four)],
         ["target-6", choices.target(sixSeats)],
@@ -412,7 +431,6 @@ for (const [width, height] of SIZES) {
       await expect(sheet.getByRole("button", { name: "Choose two Stations" })).toBeDisabled();
       await sheet.getByRole("switch", { name: /^Flip Bea/ }).tap();
       await shoot(page, `choice-flip-two-1-${size}`);
-        ["defence-4", again(choices.defence(four, ["inf-runaway-bureaucracy"]))],
       await sheet.getByRole("switch", { name: /^Flip Eve/ }).tap();
       await armed();
       await shoot(page, `choice-flip-two-2-${size}`);

@@ -279,8 +279,8 @@ impossible by construction:
 | Where | Handling |
 | --- | --- |
 | Stage | `touch-action: none` and `gestures.ts`. One pointer that moves under 10 px and lifts within 500 ms is a tap. One pointer dragged sideways at the fitted size turns the page after 60 px. Two pointers pinch. A drag while zoomed pans |
-| Hand, reader | The browser's own sideways scroll with scroll snapping. No code reads the touch |
-| Sheets | The browser's own scroll inside. Only the handle listens for a drag down |
+| Hand, reader | The browser's own sideways scroll with scroll snapping. No code reads the touch. The hand never scrolls by itself: "Pick →" at its edge says where a card to pick lies out of view, and a tap on it scrolls there |
+| Sheets | The browser's own scroll inside. The whole header but Close listens for a drag down. A swipe on "more above" or "Swipe up for more" scrolls the sheet |
 | Page | `overscroll-behavior: none`, so a drag does not reload the page. The page's own pinch zoom stays on |
 
 Every control is a real button with a name, at least 44 px in both

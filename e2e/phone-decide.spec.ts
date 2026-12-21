@@ -339,6 +339,55 @@ test.describe("a tap that just misses a button that sends", () => {
   }
 });
 
+test.describe("a card to pick that lies out of view in the hand", () => {
+  for (const [width, height] of [[390, 664] as const, [360, 340] as const, ...SIDES]) {
+    test.describe(`${String(width)}x${String(height)}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+      test("is pointed at from its side; a tap there scrolls to it and sends nothing", async ({
+        page,
+      }) => {
+        const agent = kind("agent").moment;
+        const { view } = agent;
+        const [first, ...rest] = view.hand;
+        const more = view.supply.slice(0, 3).map((card, at) => ({ ...card, instance: `m${at}` }));
+        const long = [...rest, ...more, first];
+        const server = await openHeld(
+          page,
+          waitingOn({ ...agent, view: { ...view, hand: long } }, 1),
+        );
+        const pick = hand(page).getByRole("button", { name: /answers your decision/ });
+        const marker = page.getByRole("button", { name: /^Show the card to pick/ });
+        const row = () => hand(page).evaluate((list) => list.scrollLeft);
+        await expect(marker).toHaveCount(0);
+        server.update({ ...agent, view: { ...view, hand: long } });
+        await expect(marker).toHaveText(/→/);
+        await clock.wait(page, 700);
+        // The hand does not move by itself, under a finger or without one.
+        // Its first card snaps to the edge, 2 px in.
+        expect(await row()).toBeLessThan(4);
+        const box = await marker.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+        expect(box?.x ?? 0).toBeGreaterThan(width - 80);
+        await marker.tap();
+        await expect(pick).toBeInViewport({ ratio: 1 });
+        await expect(marker).toHaveCount(0);
+        // Now the one to pick is the first card, out of view at the left.
+        server.update({ ...agent, view: { ...view, hand: [first, ...rest, ...more] } });
+        await hand(page).evaluate((list) => {
+          list.scrollLeft = list.scrollWidth;
+        });
+        await expect(marker).toHaveText(/←/);
+        await marker.tap();
+        await expect(pick).toBeInViewport({ ratio: 1 });
+        await expect(dialog(page)).toHaveCount(0);
+        expect(decides(server)).toEqual([]);
+      });
+    });
+  }
+});
+
 /** Answers the decision of `asking` by taps alone, from the table as it opens. */
 async function answer(page: Page, asking: Asking) {
   const label = exact(shown(asking.label));
