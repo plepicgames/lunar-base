@@ -154,6 +154,8 @@ for (const [width, height] of SIZES) {
       await opened("Shackleton");
       await shoot(page, `read-station-${size}`);
       await close();
+      // The bar takes no tap at first where the reader's Close was.
+      await page.waitForTimeout(400);
       await page.getByRole("button", { name: /^Supply/ }).tap();
       await page.getByRole("list", { name: "Supply" }).getByRole("button").first().tap();
       await opened("Double Agent");
@@ -597,3 +599,32 @@ for (const [width, height, insets] of [
     });
   });
 }
+
+test.describe("an upright table in a low window", () => {
+  test.use({
+    viewport: { width: 390, height: 364 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  });
+
+  test("your Base, another's, and a decision, at 390x364 and 360x340", async ({ page }) => {
+    const server = await openTable(page, games[1].moment);
+    for (const [width, height] of [
+      [390, 364],
+      [360, 340],
+    ]) {
+      const size = `${String(width)}x${String(height)}`;
+      await page.setViewportSize({ width, height });
+      await shoot(page, `low-table-${size}`);
+      await page.getByRole("tab", { name: /^Cy/ }).tap();
+      await shoot(page, `low-opponent-${size}`);
+      await page.getByRole("tab").first().tap();
+      server.update(richBuild(games[1].moment));
+      await expect(page.getByRole("button", { name: "List…" })).toBeVisible();
+      await shoot(page, `low-build-${size}`);
+      server.update(games[1].moment);
+      await expect(page.getByRole("button", { name: "List…" })).toHaveCount(0);
+    }
+  });
+});

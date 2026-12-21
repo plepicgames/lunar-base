@@ -31,6 +31,8 @@ interface DecisionSheetProps {
   readonly onChoose: (seats: ReadonlySet<number>) => void;
   /** The sheet came over the table by itself: it offers to hide. */
   readonly hides: boolean;
+  /** A phone on its side: the prompt's button that opened the list lies under the list's top. */
+  readonly onSide?: boolean;
   /** The hand just looked at, which the choice may turn on. */
   readonly look: { readonly label: string; readonly onOpen: () => void } | null;
   /** Opens the reader on a card of `group`. */
@@ -40,7 +42,7 @@ interface DecisionSheetProps {
 
 /** What the sheet holds for your pending decision. */
 export function decisionParts(props: DecisionSheetProps): SheetParts {
-  const { view, asked, chosen, onChoose, hides, look, onRead, onClose } = props;
+  const { view, asked, chosen, onChoose, hides, onSide = false, look, onRead, onClose } = props;
   if (asked === null) {
     return {
       title: "Your decision",
@@ -48,8 +50,14 @@ export function decisionParts(props: DecisionSheetProps): SheetParts {
     };
   }
   const body = bodyOf(view, asked);
-  const foot = (body.kind === "stations" || hides || look !== null) && (
+  // On its side "Do not Build" stands in the foot: a second tap on "List…" must not reach it.
+  const apart = onSide && asked.kind === "build" ? optionGroups(view, asked).filter(isLoose) : [];
+  const last = apart.flatMap(({ choices }) => choices);
+  const foot = (body.kind === "stations" || hides || look !== null || last.length > 0) && (
     <div className={styles.foot}>
+      {last.map((choice) => (
+        <Send key={`${choice.decision}:${choice.option}`} choice={choice} onSent={onClose} />
+      ))}
       {body.kind === "stations" && (
         <ConfirmStations view={view} sets={body.sets} chosen={chosen} onSent={onClose} />
       )}
@@ -77,12 +85,16 @@ export function decisionParts(props: DecisionSheetProps): SheetParts {
           onChoose={onChoose}
           onRead={onRead}
           onSent={onClose}
+          apart={last.length > 0}
         />
       </div>
     ),
     foot: foot === false ? undefined : foot,
   };
 }
+
+/** The options of a Build that name no Module. */
+const isLoose = ({ title }: { readonly title: string | null }) => title === null;
 
 /** A tap that just misses Confirm or the last option is not a tap on this one. */
 function Hide({ onPress }: { readonly onPress: () => void }) {
@@ -97,9 +109,11 @@ interface ContentProps extends Pick<DecisionSheetProps, "view" | "chosen" | "onC
   readonly asked: Asked;
   readonly body: Body;
   readonly onSent: () => void;
+  /** The foot holds the options that name no card. */
+  readonly apart: boolean;
 }
 
-function Content({ view, asked, body, chosen, onChoose, onRead, onSent }: ContentProps) {
+function Content({ view, asked, body, chosen, onChoose, onRead, onSent, apart }: ContentProps) {
   switch (body.kind) {
     case "card":
       return <CardChoice {...body} onRead={onRead} onSent={onSent} />;
@@ -119,7 +133,7 @@ function Content({ view, asked, body, chosen, onChoose, onRead, onSent }: Conten
     case "stations":
       return <StationSwitches view={view} {...body} chosen={chosen} onChoose={onChoose} />;
     case "list":
-      return <OptionList view={view} asked={asked} onSent={onSent} />;
+      return <OptionList view={view} asked={asked} onSent={onSent} apart={apart} />;
   }
 }
 
@@ -310,12 +324,18 @@ const LIST_HINTS: Readonly<Record<string, string>> = {
 };
 
 /** One button for each option, a main action's and a Build's under the name of their card. */
-function OptionList({ view, asked, onSent }: Pick<ContentProps, "view" | "asked" | "onSent">) {
+function OptionList({
+  view,
+  asked,
+  onSent,
+  apart,
+}: Pick<ContentProps, "view" | "asked" | "onSent" | "apart">) {
+  const groups = optionGroups(view, asked).filter((group) => !apart || !isLoose(group));
   const hint = LIST_HINTS[asked.kind];
   return (
     <>
       {hint !== undefined && <p className={sheet.hint}>{hint}</p>}
-      {optionGroups(view, asked).map(({ title, choices }, at) => (
+      {groups.map(({ title, choices }, at) => (
         <section
           // Two Modules of one name are two groups of the same title.
           key={at}

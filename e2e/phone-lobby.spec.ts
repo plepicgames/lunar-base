@@ -235,7 +235,7 @@ for (const [width, height] of PHONES) {
       await players.tap();
       await page.keyboard.type("5");
       await expect(players).toHaveValue("5");
-      await players.tap();
+      // So does the next digit, without another tap.
       await page.keyboard.type("3");
       await expect(players).toHaveValue("3");
       await page.getByRole("button", { name: "More players", exact: true }).tap();

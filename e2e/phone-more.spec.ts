@@ -131,6 +131,37 @@ for (const [width, height] of PHONES) {
       expect(server.sent.length).toBe(quiet);
     });
 
+    test("a second tap where the reader closed opens nothing from the bar", async ({ page }) => {
+      const server = await openHeld(page, waitingOn(four, 1));
+      const quiet = server.sent.length;
+      const cards = page.getByRole("list", { name: "Your hand" }).getByRole("button");
+      for (const at of [30, 120, 390]) {
+        await cards.first().tap();
+        await expect(page.getByRole("dialog")).toHaveCount(1);
+        const [{ x, y }] = (await middles(button(page, "Close"))).slice(-1);
+        // Where the finger was, and on each button of the bar.
+        const spots = [{ x, y }, ...(await middles(bar(page).getByRole("button")))];
+        await page.touchscreen.tap(x, y);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await clock.wait(page, at);
+        const under = await page.evaluate(
+          (spot) => document.elementFromPoint(spot.x, spot.y)?.closest("nav") !== null,
+          { x, y },
+        );
+        for (const spot of under ? spots : spots.slice(1)) {
+          await page.touchscreen.tap(spot.x, spot.y);
+        }
+        await page.waitForTimeout(40);
+        await expect(page.getByRole("dialog"), `${String(at)} ms`).toHaveCount(0);
+        await clock.wait(page, 400);
+      }
+      await bar(page)
+        .getByRole("button", { name: /^Discard/ })
+        .tap();
+      await expect(title(page)).toHaveText(/^Discard/);
+      expect(server.sent.length).toBe(quiet);
+    });
+
     test("Leave game asks in another place, and sends game.leave once", async ({ page }) => {
       const server = await openHeld(page, waitingOn(four, 1));
       const leaves = () => server.sent.filter(({ type }) => type === "game.leave");

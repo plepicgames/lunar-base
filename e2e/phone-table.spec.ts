@@ -152,6 +152,8 @@ test.describe("on a phone", () => {
       await page.getByRole("dialog").getByRole("button", { name: "Text" }).tap();
       await closeReader().tap();
     }
+    // The bar takes no tap at first where the reader's Close was.
+    await page.waitForTimeout(400);
     await page.getByRole("button", { name: /^Supply/ }).tap();
     await page
       .getByRole("dialog")

@@ -13,7 +13,7 @@ import {
   withPiles,
   type Moment,
 } from "./phone/games.ts";
-import { SIDES, clock, middles, risen } from "./phone/touch.ts";
+import { SIDES, clock, middles, risen, tapOutside } from "./phone/touch.ts";
 
 // A phone on its side: the Base on the left, all that is pressed on the right. The prompt's
 // buttons lie where a sheet has its title there, so each control that opens or closes something
@@ -34,6 +34,13 @@ const kind = (name: string) => {
   if (found === undefined) throw new Error(name);
   return found.moment;
 };
+
+/** The moment with a decision id of its own: the table sends one id only once. */
+function fresh({ view, events }: Moment, id: string): Moment {
+  const { pending } = view;
+  if (pending === null || !("options" in pending)) throw new Error("nothing asked");
+  return { view: { ...view, pending: { ...pending, id } }, events };
+}
 
 const dialog = (page: Page) => page.getByRole("dialog");
 const stage = (page: Page) => page.getByTestId("phone-stage");
@@ -85,6 +92,18 @@ for (const [width, height] of SIDES) {
         document.documentElement.scrollWidth - innerWidth,
       ]);
       expect(scrolls).toEqual([0, 0]);
+    });
+
+    test("another player's Base names its Orbs and its hand in one line", async ({ page }) => {
+      await openHeld(page, four);
+      for (const { name, handSize } of four.view.players.slice(1)) {
+        await page.getByRole("tab", { name: new RegExp(`^${name}`) }).tap();
+        const hand = page
+          .getByRole("tabpanel")
+          .getByText(`Hand ${String(handSize)}`)
+          .first();
+        await expect(hand, name).toBeInViewport({ ratio: 0.9 });
+      }
     });
 
     test("a double tap on what opens or closes a sheet or the reader never sends", async ({
@@ -149,6 +168,7 @@ for (const [width, height] of SIDES) {
         ["choose one", choices.chooseOne(four), "Choose…"],
         ["players", choices.target(four), "Choose…"],
         ["the list", choices.steal(four), "List…"],
+        ["a Build", kind("build"), "List…"],
       ] as const) {
         await clock.wait(page, 700);
         server.update(moment);
@@ -160,7 +180,18 @@ for (const [width, height] of SIDES) {
         await risen(dialog(page));
         const foot = (await boxOf(dialog(page))).bottom - (await boxOf(last)).bottom;
         const more = await dialog(page).getAttribute("data-more");
-        if (more === null) expect(foot, name).toBeLessThan(40);
+        // Do not Build is pinned there, away from the button that opened the list.
+        if (more === null || name === "a Build") expect(foot, name).toBeLessThan(40);
+        if (name === "a Build") {
+          await expect(last).toHaveText("Do not Build");
+          await clock.wait(page, 700);
+          await expect(last).toHaveAttribute("data-armed", "");
+          for (const side of ["above", "below", "left", "right"] as const) {
+            await tapOutside(page, last, side);
+          }
+          await page.waitForTimeout(40);
+          expect(sent(server)).toEqual([]);
+        }
         await page.keyboard.press("Escape");
         await expect(dialog(page)).toHaveCount(0);
       }
@@ -289,6 +320,70 @@ test.describe("a phone that is turned", () => {
           }
         }
       });
+
+      test("the Build bar keeps its Module and its place, and the reader its button", async ({
+        page,
+      }) => {
+        const server = await openHeld(page, waitingOn(four, 1));
+        const build = page.getByRole("region", { name: "Build", exact: true });
+        const confirm = build.getByRole("button", { name: "Confirm Build" });
+        const reader = dialog(page).locator("[data-commit]");
+        const turn = async (to: typeof upright) => {
+          await page.setViewportSize(to);
+          await expect.poll(() => page.evaluate(() => innerHeight)).toBe(to.height);
+        };
+        const pressed = async (button: Locator, what: string) => {
+          await expect(button, what).toBeInViewport({ ratio: 1 });
+          await clock.wait(page, 700);
+          await expect(button, what).toHaveAttribute("data-armed", "");
+          await button.tap();
+        };
+        let count = 0;
+        for (const [from, to] of [
+          [upright, side],
+          [side, upright],
+        ]) {
+          const what = `from ${String(from.width)} to ${String(to.width)} wide`;
+          await turn(from);
+          await clock.wait(page, 700);
+          server.update(fresh(kind("build"), `b${String(count)}`));
+          await hand(page)
+            .getByRole("button", { name: /^J. Lagg Telescope/ })
+            .tap();
+          await dialog(page).getByRole("button", { name: "Build this Module" }).tap();
+          await stage(page).locator('[data-offer-cell="-3,-3"]').tap();
+          const says = await build.getByRole("status").innerText();
+          expect(says).toContain("J. Lagg Telescope here?");
+          await turn(to);
+          expect(await build.getByRole("status").innerText(), what).toBe(says);
+          for (const control of await build.getByRole("button").all()) {
+            await expect(control, what).toBeInViewport({ ratio: 1 });
+          }
+          await expect(stage(page).locator("[data-offer-preview]"), what).toBeInViewport();
+          await pressed(confirm, what);
+          count += 1;
+          await expect.poll(() => sent(server).length, what).toBe(count);
+          expect(sent(server).at(-1), what).toMatchObject({ option: "c55:-3,-3,0" });
+
+          await turn(from);
+          server.update(waitingOn(four, 1));
+          await clock.wait(page, 700);
+          server.update(fresh(kind("discard"), `r${String(count)}`));
+          await hand(page)
+            .getByRole("button", { name: /^Oort Dome/ })
+            .tap();
+          const label = await reader.innerText();
+          await turn(to);
+          await expect(reader, what).toHaveText(label);
+          for (const close of await dialog(page).getByRole("button", { name: "Close" }).all()) {
+            await expect(close, what).toBeInViewport({ ratio: 1 });
+          }
+          await pressed(reader, what);
+          count += 1;
+          await expect.poll(() => sent(server).length, what).toBe(count);
+          server.update(waitingOn(four, 1));
+        }
+      });
     });
   }
 });
@@ -329,6 +424,29 @@ test.describe("other windows of a phone", () => {
         row.slice(0, 4).filter(({ cut }) => cut),
         size,
       ).toEqual([]);
+    }
+  });
+
+  test("an upright table in a low window keeps a Base to see and a hand to press", async ({
+    page,
+  }) => {
+    await openHeld(page, four);
+    for (const [width, height, room] of [
+      [390, 364, 70],
+      [360, 340, 44],
+    ] as const) {
+      const size = `${String(width)}x${String(height)}`;
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => page.evaluate(() => innerHeight)).toBe(height);
+      expect((await boxOf(stage(page))).height, size).toBeGreaterThanOrEqual(room);
+      const card = await boxOf(hand(page).getByRole("button").first());
+      expect(card.height, size).toBeGreaterThanOrEqual(44);
+      expect((await boxOf(bar(page))).bottom, size).toBeLessThanOrEqual(height + 0.5);
+      await page.getByRole("tab", { name: /^Cy/ }).tap();
+      expect((await boxOf(stage(page))).height, size).toBeGreaterThanOrEqual(room - 20);
+      const back = page.getByRole("button", { name: "Your Base" });
+      expect((await boxOf(back)).height, size).toBeGreaterThanOrEqual(44);
+      await back.tap();
     }
   });
 

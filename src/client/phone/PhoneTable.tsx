@@ -231,7 +231,7 @@ export function PhoneTable({
             />
           )}
         </ArmContext>
-        <NavBar view={view} onOpen={openSheet} />
+        <NavBar view={view} covered={ui.reader !== null} onOpen={openSheet} />
         <TableSheets
           view={view}
           game={game}

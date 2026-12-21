@@ -963,6 +963,10 @@ button.promptText {
     height: 12px;
     padding-bottom: 5px;
   }
+  /* No swipe turns to another Base while a Module is placed, and its cards may reach the end. */
+  .table[data-placing] .dots {
+    visibility: hidden;
+  }
   .yours {
     top: 1px;
     right: 4px;
@@ -970,5 +974,76 @@ button.promptText {
   }
   .stage:not([data-mine]) .fit {
     right: 122px;
+  }
+}
+
+/* Wide enough for another player's Orbs and hand beside about six letters of the name. */
+@media (min-width: 740px) and (max-height: 500px) {
+  .stage:not([data-mine]) h2 {
+    min-width: 0;
+  }
+  .stage:not([data-mine]) .shortDetails {
+    min-width: 162px;
+    /* The achievements give way first, then the name. */
+    flex-shrink: 1000;
+  }
+}
+
+/* An upright table in half a screen, or over a keyboard: the hand gives its room to the Base. */
+@media (max-height: 419px) and (orientation: portrait), (max-height: 419px) and (max-width: 559px) {
+  .crop {
+    height: 31px;
+  }
+  .caption {
+    height: 13px;
+    margin-top: 2px;
+    -webkit-line-clamp: 1;
+  }
+  .empty {
+    min-height: 46px;
+    padding-block: 12px;
+  }
+  .handLabel {
+    display: none;
+  }
+  .prompt,
+  .hand {
+    margin-top: 4px;
+  }
+  .prompt {
+    height: 52px;
+  }
+  .stageHead {
+    padding-block: 2px 0;
+  }
+  .headLine {
+    min-height: 22px;
+  }
+  /* The way back to your Base stands in the header, as on a phone on its side. */
+  .stage:not([data-mine]) .stageHead {
+    padding-right: 124px;
+  }
+  .stage:not([data-mine]) .headLine {
+    min-height: 40px;
+  }
+  .stage .stageFoot,
+  .stage:not([data-mine]) .stageFoot {
+    position: static;
+    height: 11px;
+    padding-bottom: 2px;
+  }
+  .yours {
+    top: 1px;
+    right: 4px;
+    bottom: auto;
+  }
+  .stage:not([data-mine]) .fit {
+    right: 122px;
+  }
+  .shortDetails {
+    height: 20px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    line-height: 20px;
   }
 }

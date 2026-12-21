@@ -103,6 +103,7 @@ export function TableSheets(props: TableSheetsProps) {
           },
           // On its side the sheet lies beside the Base: Close alone hides it, and no row is lost.
           hides: model.autoOpen && !onSide,
+          onSide,
           onRead,
           look:
             look !== null && lookIsCurrent

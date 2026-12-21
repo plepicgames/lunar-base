@@ -343,12 +343,15 @@ button.pile {
     position: sticky;
     bottom: -10px;
     display: block;
-    height: 24px;
-    margin: -24px -10px 0 -12px;
-    background: linear-gradient(transparent, var(--space-800) 7px);
+    box-sizing: border-box;
+    height: 32px;
+    margin: -32px -10px 0 -12px;
+    padding-top: 14px;
+    /* The label stands on the sheet's own colour; only over it do the rows show through. */
+    background: linear-gradient(transparent, var(--space-800) 14px);
     content: "Swipe up for more ↓";
     font-size: 12px;
-    line-height: 24px;
+    line-height: 16px;
     pointer-events: none;
     text-align: center;
   }

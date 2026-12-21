@@ -38,7 +38,7 @@ interface CountProps {
 /**
  * A number held between two others. A phone has no arrows in the field, so there two buttons
  * stand beside it; and each key is held to the nearest number, so a touch selects the field's
- * content and a digit replaces it.
+ * content, and so does each change after it: a digit always replaces the number.
  */
 function Count({ name, value, min, max, onChange }: CountProps) {
   const noun = name.toLowerCase();
@@ -64,7 +64,14 @@ function Count({ name, value, min, max, onChange }: CountProps) {
             if (touched.current) event.currentTarget.select();
           }}
           onChange={(event) => {
-            onChange(clamp(event.target.value, min, max, value));
+            const field = event.currentTarget;
+            onChange(clamp(field.value, min, max, value));
+            // The next digit replaces this one, once React has written the number held.
+            if (touched.current) {
+              queueMicrotask(() => {
+                field.select();
+              });
+            }
           }}
         />
       </label>
