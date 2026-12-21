@@ -3,13 +3,12 @@
 // stage keeps its size. It says what to do next, and for the place chosen the
 // price, the Orbs it forms and which turn of how many is shown. Back steps
 // back, Turn shows the next placement of that place, and Confirm Build sends
-// the engine's option for exactly that placement. Do not Build and the list
-// of every option stay in reach. It reads the selection of `useBuild`, which
-// the desktop shares; only its two `CommitButton`s send.
+// the engine's option for exactly that placement; nothing else in the bar
+// sends. "Other options…" opens the list of every option, Do not Build first. It reads the selection of `useBuild`, which
+// the desktop shares; only Confirm Build is a `CommitButton`.
 
 import type { GameView } from "../../protocol/messages.ts";
 import type { Build } from "../table/build/Build.tsx";
-import { plainOptions } from "../table/build/selection.ts";
 import { cardIdOf } from "../table/card-options.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import { PhoneCard } from "./PhoneCard.tsx";
@@ -20,6 +19,8 @@ interface BuildBarProps {
   readonly build: Build;
   /** The places reach past the stage: the player drags the Base to see them all. */
   readonly overflow: boolean;
+  /** Another player's Base is on the stage: the place chosen is out of view, so nothing sends. */
+  readonly away: boolean;
   /** Opens the reader on the Module. */
   readonly onRead: (instance: string) => void;
   /** Opens the decision's sheet: every option as a labelled button. */
@@ -30,13 +31,20 @@ function credits(price: number): string {
   return `${String(price)} ${price === 1 ? "Credit" : "Credits"}`;
 }
 
+/** The Orbs in one short part: "forms yellow, red and blue Orbs", "forms 2 red Orbs". */
 function formed(orbs: readonly string[]): string {
-  return orbs.length === 0
-    ? "forms no Orb"
-    : `forms ${orbs.map((orb) => `a ${orb} Orb`).join(" and ")}`;
+  if (orbs.length === 0) return "forms no Orb";
+  if (orbs.length === 1) return `forms a ${orbs[0]} Orb`;
+  const colours = [...new Set(orbs)];
+  const names = colours.map((colour) => {
+    const count = orbs.filter((orb) => orb === colour).length;
+    return colours.length < orbs.length ? `${String(count)} ${colour}` : colour;
+  });
+  const last = names.pop() ?? "";
+  return `forms ${names.length === 0 ? last : `${names.join(", ")} and ${last}`} Orbs`;
 }
 
-export function BuildBar({ view, build, overflow, onRead, onList }: BuildBarProps) {
+export function BuildBar({ view, build, overflow, away, onRead, onList }: BuildBarProps) {
   const { pending, selection, name } = build;
   const { module, option, turns, cells } = selection;
   if (module === null || name === null) return null;
@@ -48,11 +56,10 @@ export function BuildBar({ view, build, overflow, onRead, onList }: BuildBarProp
     const count = `${String(cells.length)} ${cells.length === 1 ? "place" : "places"}`;
     parts = overflow ? [count, "drag the Base to see them all"] : [`${count} on your Base`];
   } else {
-    title = `${name} here?`;
+    title = away ? `${name}: return to your Base` : `${name} here?`;
     const at = `turn ${String(turns.indexOf(option) + 1)} of ${String(turns.length)}`;
     parts = [`Price ${credits(option.price)}`, formed(option.orbs), at];
   }
-  const skips = plainOptions(pending.options);
   return (
     <section className={styles.buildBar} aria-label="Build">
       <div className={styles.buildHead}>
@@ -88,7 +95,7 @@ export function BuildBar({ view, build, overflow, onRead, onList }: BuildBarProp
         >
           Turn <span aria-hidden="true">⟳</span>
         </button>
-        {option === null ? (
+        {option === null || away ? (
           <button type="button" className={styles.buildConfirm} disabled>
             Confirm Build
           </button>
@@ -101,18 +108,9 @@ export function BuildBar({ view, build, overflow, onRead, onList }: BuildBarProp
           </CommitButton>
         )}
       </div>
-      <div className={styles.buildMore}>
-        {skips.map((skip) => (
-          <CommitButton
-            key={skip.id}
-            className={styles.buildSkip}
-            choice={{ decision: pending.id, option: skip.id, label: skip.label }}
-          >
-            {skip.label}
-          </CommitButton>
-        ))}
+      <div>
         <button type="button" className={styles.buildList} aria-haspopup="dialog" onClick={onList}>
-          List…
+          Other options…
         </button>
       </div>
     </section>

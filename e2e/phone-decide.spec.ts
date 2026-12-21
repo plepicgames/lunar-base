@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { asking, everyKind, type Asking } from "./phone/decisions.ts";
 import { NAMES, late, openTable, waitingOn, type FakeServer, type Moment } from "./phone/games.ts";
-import { Touch, stageCentre } from "./phone/touch.ts";
+import { Touch, stageCentre, tapOutside } from "./phone/touch.ts";
 
 // Row P3 of docs/working/mobile-take2/plan.md: every decision can be answered by taps, and only
 // a labelled button sends, once (concept, "A tap never sends by accident"). The first tests are
@@ -263,6 +263,47 @@ test.describe("the guard of a button that sends", () => {
     await page.waitForTimeout(100);
     server.update(kind("target").moment);
     await expect(dialog(page).getByRole("heading", { level: 2 })).toHaveText("Choose a player");
+  });
+});
+
+test.describe("a tap that just misses a button that sends", () => {
+  test.use(PHONE);
+
+  test("the prompt's sends nothing", async ({ page }) => {
+    const server = await openTable(page, kind("build").moment);
+    const skip = prompt(page).getByRole("button", { name: "Do not Build" });
+    await expect(skip).toHaveAttribute("data-armed", "");
+    await tapOutside(page, skip, "left");
+    await tapOutside(page, skip, "above");
+    await tapOutside(page, skip, "below");
+    await tapOutside(page, skip, "right", 2);
+    await page.waitForTimeout(450);
+    expect(decides(server)).toEqual([]);
+  });
+
+  test("a sheet's sends nothing", async ({ page }) => {
+    const server = await openTable(page, kind("target").moment);
+    const options = dialog(page).locator("[data-commit]");
+    await expect(options.nth(1)).toHaveAttribute("data-armed", "");
+    await tapOutside(page, options.nth(1), "above");
+    await tapOutside(page, options.nth(1), "below");
+    await tapOutside(page, options.nth(1), "left");
+    await page.waitForTimeout(450);
+    expect(decides(server)).toEqual([]);
+  });
+
+  test("the reader's sends nothing", async ({ page }) => {
+    const server = await openTable(page, kind("discard").moment);
+    await hand(page)
+      .getByRole("button", { name: /^Oort Dome/ })
+      .tap();
+    const send = dialog(page).locator("[data-commit]");
+    await expect(send).toHaveAttribute("data-armed", "");
+    await tapOutside(page, send, "above");
+    await tapOutside(page, send, "below");
+    await tapOutside(page, send, "right");
+    await page.waitForTimeout(450);
+    expect(decides(server)).toEqual([]);
   });
 });
 

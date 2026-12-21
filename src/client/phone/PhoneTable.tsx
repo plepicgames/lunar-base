@@ -179,6 +179,7 @@ export function PhoneTable({ view, log, onDecide, interrupted = false }: PhoneTa
             view={view}
             build={build}
             overflow={least > 1}
+            away={!mine}
             onRead={reader({ kind: "hand" })}
             onList={() => {
               dispatch({ type: "sheet", sheet: "decision" });

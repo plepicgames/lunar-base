@@ -335,6 +335,7 @@
   min-height: 0;
   flex: 1;
   /* Not `hidden`: a focus on a place out of view would scroll the canvas. */
+  overflow: hidden;
   overflow: clip;
   touch-action: none;
   user-select: none;
@@ -631,15 +632,13 @@
   white-space: pre;
 }
 
-.buildSteps,
-.buildMore {
+.buildSteps {
   display: flex;
   gap: 8px;
 }
 
 .table .buildButton,
 .table .buildConfirm,
-.table .buildSkip,
 .table .buildList {
   height: 46px;
   padding: 0 14px;
@@ -651,31 +650,28 @@
   transition: opacity 120ms;
 }
 
-.table .buildMore > button {
-  height: 44px;
-  font-size: 14px;
-}
-
 .table .buildButton:disabled {
   opacity: 0.4;
 }
 
+/* Clear of Turn, so that a finger that misses one does not hit the other. */
 .table .buildConfirm {
   flex: 1;
+  margin-left: 8px;
   border-color: var(--action);
   background: var(--action);
   color: var(--space-900);
 }
 
 .table .buildConfirm:not([data-armed]),
-.table .buildConfirm:disabled,
-.table .buildSkip:not([data-armed]),
-.table .buildSkip:disabled {
+.table .buildConfirm:disabled {
   opacity: 0.45;
 }
 
+/* At the left, so that nothing lies under Confirm. */
 .table .buildList {
-  margin-left: auto;
+  height: 44px;
+  font-size: 14px;
   border-color: rgb(247 244 236 / 30%);
   font-weight: 600;
 }

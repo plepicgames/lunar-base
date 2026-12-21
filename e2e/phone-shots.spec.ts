@@ -9,6 +9,7 @@ import {
   late,
   openTable,
   six,
+  threeOrbs,
   waitingOn,
   widest,
   withPiles,
@@ -346,10 +347,7 @@ for (const [width, height] of SIZES) {
       await hand.getByRole("button", { name: /^Oort Dome/ }).tap();
       await shoot(page, `build-2-reader-${size}`);
       await reader.getByRole("button", { name: "Build this Module" }).tap();
-      await expect(bar.getByRole("button", { name: "Do not Build" })).toHaveAttribute(
-        "data-armed",
-        "",
-      );
+      await expect(bar).toBeVisible();
       await shoot(page, `build-3-places-${size}`);
       await place(1, 1);
       await armed();
@@ -379,6 +377,15 @@ for (const [width, height] of SIZES) {
       }
       await armed();
       await shoot(page, `build-7-widest-place-${size}`);
+      const longest = threeOrbs(moment);
+      server.update(longest);
+      await expect(bar).toBeHidden();
+      await pick(/^Bacon Printer/);
+      await place(-3, -2);
+      await armed();
+      await shoot(page, `build-8-three-orbs-${size}`);
+      await page.getByRole("tab", { name: /^Cy/ }).tap();
+      await shoot(page, `build-9-other-base-${size}`);
     });
   });
 }

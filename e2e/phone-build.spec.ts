@@ -1,12 +1,19 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { buildSelection, type Option } from "../src/client/table/build/selection.ts";
-import { building, openTable, widest, type FakeServer, type Moment } from "./phone/games.ts";
-import { Touch, stageCentre } from "./phone/touch.ts";
+import {
+  building,
+  openTable,
+  threeOrbs,
+  widest,
+  type FakeServer,
+  type Moment,
+} from "./phone/games.ts";
+import { Touch, stageCentre, tapOutside } from "./phone/touch.ts";
 
 // Row P4 of docs/working/mobile-take2/plan.md: Build on the stage. Pick a Module in the hand,
-// see its places outlined on your Base, tap one to see the Module there, turn it, confirm. Only
-// Confirm Build and Do not Build send; places, the preview and Back never do.
+// see its places outlined on your Base, tap one to see the Module there, turn it, confirm. In the
+// Build bar only Confirm Build sends; Do not Build is in the prompt and in the sheet of options.
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 
@@ -119,33 +126,73 @@ test.describe("Build on the stage", () => {
     expect(decides(server)).toEqual([]);
   });
 
-  test("Back steps back, and Do not Build stays in reach at every step", async ({ page }) => {
+  test("Back steps back to the prompt, and every step has the sheet with Do not Build", async ({
+    page,
+  }) => {
     const server = await openTable(page, moment);
     const skip = page.getByRole("button", { name: "Do not Build" });
+    const other = bar(page).getByRole("button", { name: "Other options…" });
+    const viaSheet = async () => {
+      await expect(skip).toHaveCount(0);
+      await other.tap();
+      await expect(dialog(page).locator("[data-commit]").first()).toHaveText("Do not Build");
+      await dialog(page).getByRole("button", { name: "Close" }).tap();
+      await expect(dialog(page)).toHaveCount(0);
+    };
     await expect(skip).toBeVisible();
     await pick(page, "Oort Dome");
-    await expect(skip).toBeVisible();
+    await viaSheet();
     await place(page, 1, 1).tap();
     await expect(preview(page)).toHaveCount(1);
-    await expect(skip).toBeVisible();
+    await viaSheet();
     await bar(page).getByRole("button", { name: "Back" }).tap();
     await expect(preview(page)).toHaveCount(0);
     await expect(bar(page)).toContainText("Oort Dome: tap a place");
     await bar(page).getByRole("button", { name: "Back" }).tap();
     await expect(bar(page)).toHaveCount(0);
     // The prompt's button is drawn new: it waits before it takes a press.
-    const armed = await skip.getAttribute("data-armed");
-    expect(armed).toBeNull();
+    expect(await skip.getAttribute("data-armed")).toBeNull();
     await expect(skip).toHaveAttribute("data-armed", "");
-    await expect(hand(page)).toBeVisible();
     await expect(hand(page).getByRole("button", { name: /^Oort Dome/ })).toBeFocused();
     await expect(places(page)).toHaveCount(0);
     await pick(page, "Oort Dome");
     await place(page, 1, 1).tap();
     expect(decides(server)).toEqual([]);
-    await press(skip);
+    await other.tap();
+    await press(dialog(page).getByRole("button", { name: "Do not Build" }));
     await page.waitForTimeout(450);
     expect(decides(server)).toEqual([{ decision: decisionId(moment), option: "skip" }]);
+  });
+
+  test("a tap that just misses Confirm Build sends nothing", async ({ page }) => {
+    const server = await openTable(page, moment);
+    await pick(page, "Oort Dome");
+    await place(page, 1, 1).tap();
+    const confirm = bar(page).getByRole("button", { name: "Confirm Build" });
+    await expect(confirm).toHaveAttribute("data-armed", "");
+    for (const side of ["left", "above", "below"] as const) await tapOutside(page, confirm, side);
+    await page.waitForTimeout(450);
+    expect(decides(server)).toEqual([]);
+  });
+
+  test("on another player's Base the bar says to return, and Confirm sends nothing", async ({
+    page,
+  }) => {
+    const server = await openTable(page, moment);
+    await pick(page, "Oort Dome");
+    await place(page, 1, 1).tap();
+    await page.getByRole("tab", { name: /^Cy/ }).tap();
+    await expect(bar(page)).toContainText("Oort Dome: return to your Base");
+    const confirm = bar(page).getByRole("button", { name: "Confirm Build" });
+    await expect(confirm).toBeDisabled();
+    await page.waitForTimeout(450);
+    await confirm.tap({ force: true });
+    expect(decides(server)).toEqual([]);
+    await page.getByRole("button", { name: "Your Base" }).tap();
+    await expect(bar(page)).toContainText("Oort Dome here?");
+    await press(confirm);
+    await page.waitForTimeout(100);
+    expect(decides(server)).toHaveLength(1);
   });
 
   test("the list stays as a fallback, and a drag while placing keeps your Base", async ({
@@ -157,7 +204,7 @@ test.describe("Build on the stage", () => {
     const centre = await stageCentre(page);
     await touch.drag({ ...centre, id: 1 }, { x: centre.x - 160, y: centre.y });
     await expect(page.getByRole("heading", { level: 2 })).toHaveText("Your Base");
-    await bar(page).getByRole("button", { name: "List…" }).tap();
+    await bar(page).getByRole("button", { name: "Other options…" }).tap();
     await expect(dialog(page).getByRole("heading", { level: 2 })).toHaveText("Build");
     await expect(
       dialog(page).getByRole("button", { name: "Build J. Lagg Telescope at -3,-3 upright, pay 0" }),
@@ -237,6 +284,70 @@ test.describe("the widest offer", () => {
         await expect(page.getByRole("heading", { level: 2 })).toHaveText("Your Base");
         await page.waitForTimeout(450);
         expect(decides(server)).toEqual([]);
+      });
+    });
+  }
+});
+
+test.describe("the Build bar's buttons", () => {
+  for (const [width, height] of [
+    [360, 640],
+    [390, 664],
+    [390, 844],
+  ] as const) {
+    test.describe(`${String(width)}x${String(height)}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+      test("a double tap on Build this Module sends nothing", async ({ page }) => {
+        const server = await openTable(page, moment);
+        for (const wait of [450, 700]) {
+          await hand(page)
+            .getByRole("button", { name: /^Oort Dome/ })
+            .tap();
+          const build = dialog(page).getByRole("button", { name: "Build this Module" });
+          const box = await build.boundingBox();
+          if (box === null) throw new Error("no button");
+          await page.touchscreen.tap(box.x + 4, box.y + 4);
+          await page.waitForTimeout(wait);
+          await page.touchscreen.tap(box.x + 4, box.y + 4);
+          await page.waitForTimeout(450);
+          expect(decides(server)).toEqual([]);
+          const close = dialog(page).getByRole("button", { name: "Close" });
+          if ((await close.count()) > 0) await close.tap();
+          await bar(page).getByRole("button", { name: "Back" }).tap();
+        }
+      });
+
+      test("nothing lies within 16 px of Confirm, and three Orbs fit", async ({ page }) => {
+        await openTable(page, threeOrbs(moment));
+        await pick(page, "Oort Dome");
+        await place(page, 1, 1).tap();
+        const confirm = await bar(page)
+          .getByRole("button", { name: "Confirm Build" })
+          .boundingBox();
+        if (confirm === null) throw new Error("no Confirm");
+        for (const button of await page.getByRole("button").all()) {
+          if ((await button.textContent()) === "Confirm Build") continue;
+          const one = await button.boundingBox();
+          if (one === null) continue;
+          const dx = Math.max(one.x - confirm.x - confirm.width, confirm.x - one.x - one.width, 0);
+          const dy = Math.max(
+            one.y - confirm.y - confirm.height,
+            confirm.y - one.y - one.height,
+            0,
+          );
+          expect(Math.hypot(dx, dy), (await button.textContent()) ?? "").toBeGreaterThanOrEqual(16);
+        }
+        const cut = await bar(page).evaluate((element) => {
+          const edge = element.getBoundingClientRect();
+          return [...element.querySelectorAll("*")].flatMap((one) => {
+            const { right, bottom, top } = one.getBoundingClientRect();
+            const card = one.closest("[aria-label^=Read]") !== null;
+            const out = right > edge.right + 0.5 || bottom > edge.bottom + 0.5 || top < edge.top;
+            return out && !card ? [one.textContent] : [];
+          });
+        });
+        expect(cut).toEqual([]);
       });
     });
   }

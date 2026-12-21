@@ -166,7 +166,9 @@ Accepted when:
 Accepted when:
 
 - Module, place, Turn, Confirm sends the engine's option for exactly that
-  placement; Back steps back; "Do not Build" stays in reach at every step.
+  placement; Back steps back; "Do not Build" is one sheet away at
+  every step ("Other options…"), and no other control lies within 16 px of
+  Confirm Build.
 - A tap on a place or on the preview sends nothing.
 - With places over 11x11 cells every outline is at least 44 px and all can be
   reached by panning.

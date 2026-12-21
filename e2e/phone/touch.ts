@@ -1,7 +1,7 @@
 // Fingers on a phone's screen for the phone table's browser tests, sent through the browser's
 // touch input as a phone sends them.
 
-import type { CDPSession, Page } from "@playwright/test";
+import type { CDPSession, Locator, Page } from "@playwright/test";
 
 export interface Finger {
   readonly x: number;
@@ -61,6 +61,25 @@ export class Touch {
     }
     await this.lift();
   }
+}
+
+/** A tap `by` pixels outside the middle of one side of `target`, where a finger just misses it. */
+export async function tapOutside(
+  page: Page,
+  target: Locator,
+  side: "left" | "right" | "above" | "below",
+  by = 4,
+) {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error("nothing to miss");
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const at = {
+    left: [box.x - by, y],
+    right: [box.x + box.width + by, y],
+    above: [x, box.y - by],
+    below: [x, box.y + box.height + by],
+  }[side];
+  await page.touchscreen.tap(at[0], at[1]);
 }
 
 export async function stageCentre(page: Page) {

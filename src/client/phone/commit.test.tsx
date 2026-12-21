@@ -12,10 +12,13 @@ import type { Choice } from "./decision-model.ts";
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // jsdom lays nothing out: every element is 100x40 at the top left.
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 100, 40));
 });
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const pending = (id: string): NonNullable<GameView["pending"]> => ({
@@ -129,6 +132,21 @@ describe("CommitButton", () => {
     expect(onDecide).not.toHaveBeenCalled();
     tap(button("Bea"), 4);
     expect(onDecide).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    [-4, 10],
+    [104, 10],
+    [10, -4],
+    [10, 44],
+  ])("a finger that came down outside the button, at %i,%i, sends nothing (rule 3)", (x, y) => {
+    const { onDecide } = mount();
+    arm();
+    // As a browser corrects a near miss: the button gets the events, the raw point stays outside.
+    fireEvent.pointerDown(button("Bea"), { pointerId: 1, clientX: x, clientY: y });
+    fireEvent.pointerUp(button("Bea"), { pointerId: 1, clientX: x, clientY: y });
+    fireEvent.click(button("Bea"), { detail: 1, clientX: x, clientY: y });
+    expect(onDecide).not.toHaveBeenCalled();
   });
 
   test("a click with no finger down on the button sends nothing", () => {

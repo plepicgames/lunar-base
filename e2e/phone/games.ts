@@ -151,6 +151,18 @@ export function widest({ view, events }: Moment): Moment {
   };
 }
 
+/** `moment`'s Build with the longest status: every placement costs 12 and forms three Orbs. */
+export function threeOrbs({ view, events }: Moment): Moment {
+  const { pending } = view;
+  if (pending === null || !("options" in pending)) throw new Error("no Build");
+  const options = pending.options.map((option) =>
+    typeof option.card === "string"
+      ? { ...option, price: 12, orbs: ["yellow", "red", "blue"] }
+      : option,
+  );
+  return { view: { ...view, pending: { ...pending, options } }, events };
+}
+
 /** A Base of ten Modules over 6x7 cells, the largest the 60 measured games made. */
 async function largestBase(): Promise<Player["base"]> {
   const config = { seats: 3, influences: true, kickstarter: false };

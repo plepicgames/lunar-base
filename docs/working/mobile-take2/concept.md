@@ -63,7 +63,7 @@ width.
 | Element | On the desktop table | Size in a game | On a phone |
 | --- | --- | --- | --- |
 | Base grid | Cells of 90 px, scaled up to 135 | One cell is one card width. Station and Modules cover two cells each. Median 3 Modules, 9 in 10 at most 6, most 10. Bounding box median 4x4 cells, 9 in 10 at most 6x5, most 7x7 | The stage is about 374 wide and 280 to 430 high. Whole Base: 4x4 gives cells of 86 to 93, 6x5 gives 57 to 62, 7x7 gives 40 to 53 |
-| Places offered by a Build | Dashed outlines of 90 px | Base and places together: median 5x5 cells, 9 in 10 at most 7x6, most 11x11 | 7x6 gives outlines of 49 to 53, enough for a finger. 11x11 gives 31: the stage zooms until an outline is 48 and the player pans |
+| Places offered by a Build | Dashed outlines of 90 px | Base and places together: median 5x5 cells, 9 in 10 at most 7x6, most 11x11 | 7x6 gives outlines of 49 to 53, enough for a finger. Under 44 the stage zooms until an outline is 48, opens on the place nearest the middle, and the player pans (11x11 would give 31) |
 | Hand | A fan, cards 64 to 110 wide | Median 2 cards, 9 in 10 at most 4, most 10 | A row of card tops 70 wide with the name under each. 4 fit at 360, 5 at 390; more scroll sideways. Cards never overlap |
 | Supply | 44 px cards in a strip | Seats + 3, so 5 to 9 cards; 12 seen | A sheet with 4 columns: cards 80 to 87 wide with names. 8 show without a scroll at 390x844; 4 at 390x664 and 360x640 |
 | Deck, Discard | 31 px piles with counts | Discard median 24 cards at the end, most 43 | Counts on the bottom bar. The Discard opens as the same grid |
@@ -167,7 +167,7 @@ a label, never by a tap on a card, a place or a player.
 | Main action | The cards of your Base that have a box glow. Tap one: the reader shows it with one button for each of its boxes. Or press "Choose..." for a sheet that lists every box by card |
 | Draft | The prompt's button opens Supply; the cards you may take glow. Tap one, read it, press "Draft ..." |
 | Play an Agent, Discard, Resell | The cards that answer glow in the hand, or in Supply. Tap one, press its button. "Go on" and the like are buttons in the prompt |
-| Build | The Modules you can build glow in the hand. Tap one, press "Build this Module". The stage shows your Base fitted around every place, as dashed outlines, and the hand gives its room to the Build bar. Tap a place: the Module lies there. The bar reads "Price 0 Credits, forms a yellow Orb, turn 1 of 2" with Back, Turn and "Confirm Build" |
+| Build | The Modules you can build glow in the hand. Tap one, press "Build this Module". The stage shows your Base fitted around every place, as dashed outlines, and the hand gives its room to the Build bar. Tap a place: the Module lies there. The bar reads "Price 0 Credits, forms a yellow Orb, turn 1 of 2" with Back, Turn and "Confirm Build", the bar's only button that sends, and "Other options…", which opens the list with "Do not Build" first |
 | Choose one, defer, defence, order | A sheet shows the card in question at scanning size, its text as real text, and one button for each option. "Hide and look at the table" closes the sheet; the prompt opens it again |
 | Target a player, exchange Stations | A sheet lists the players the options name, each with its counters and the engine's label on its button |
 | Flip Stations | A sheet with one switch per Station and one "Confirm Stations" button, enabled when the chosen set is an option |
@@ -253,7 +253,9 @@ impossible by construction:
    has another id.
 3. **A new button waits.** For 400 ms after a button is drawn, which a new
    decision, an opened sheet and the reader all do, the buttons are drawn muted and drop presses. A finger already on
-   its way lands on nothing.
+   its way lands on nothing. A press counts only when the finger came down
+   inside the button's own box; a browser's nearest-button correction does not
+   count.
 4. **Down and up on the same button.** The press counts when the pointer
    went down on the button after it was armed, and moved less than 10 px.
 5. **One send per decision.** After a press every `CommitButton` is disabled
