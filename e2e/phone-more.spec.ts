@@ -61,11 +61,18 @@ for (const [width, height] of PHONES) {
       test(`a double tap on any control of ${where} sends and leaves nothing`, async ({ page }) => {
         const server = await table(page, waitingOn(four, 1));
         const quiet = server.sent.length;
-        // A report link opens another site in a tab of its own.
-        const context = page.context();
-        await context.route(/github\.com/, (route) => route.fulfill({ body: "report" }));
+        // A report link opens another site in a tab of its own, which takes long. The app has the
+        // press before this listener does; only the tab stays away.
+        await page.evaluate(() => {
+          window.addEventListener("click", (event) => {
+            if ((event.target as Element).closest("a[target=_blank]") === null) return;
+            event.preventDefault();
+            document.body.dataset["links"] = String(
+              Number(document.body.dataset["links"] ?? 0) + 1,
+            );
+          });
+        });
         const closeAll = async () => {
-          for (const other of context.pages()) if (other !== page) await other.close();
           while ((await page.getByRole("dialog").count()) > 0) await page.keyboard.press("Escape");
           await clock.wait(page, 700);
         };
@@ -76,8 +83,7 @@ for (const [width, height] of PHONES) {
         // The lines of the Log are alike: Close, the first in view and the last.
         const spots = where === "the Log" ? [...all.slice(0, 2), ...all.slice(-1)] : all;
         await closeAll();
-        // Each press of a report link opens a tab, which takes long: before and after 400 ms.
-        for (const wait of where === "the report links" ? [60, 640] : [60, 450, 640]) {
+        for (const wait of [60, 450, 640]) {
           for (const { x, y } of spots) {
             await opens();
             await page.touchscreen.tap(x, y);
@@ -89,6 +95,8 @@ for (const [width, height] of PHONES) {
           }
         }
         expect(server.sent.length).toBe(quiet);
+        const links = await page.evaluate(() => Number(document.body.dataset["links"] ?? 0));
+        if (where === "the report links") expect(links).toBeGreaterThanOrEqual(spots.length * 3);
       });
     }
 

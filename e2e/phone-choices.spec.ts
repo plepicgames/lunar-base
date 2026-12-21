@@ -408,7 +408,8 @@ test.describe("a double tap on what opens a sheet or changes it sends nothing", 
 
       const opened = async (page: Page) => {
         await clear(page);
-        await page.getByRole("button", { name: "Choose…" }).tap();
+        // Nothing moves here with the clock held: `force` saves the wait for that.
+        await page.getByRole("button", { name: "Choose…" }).tap({ force: true });
       };
 
       test("on Choose… and on Hide, for each body", async ({ page }) => {
@@ -493,7 +494,7 @@ test.describe("a double tap on what opens a sheet or changes it sends nothing", 
         const server = await held(page, choices.steal(four));
         const on = (name: string) => async () => {
           await clear(page);
-          await page.getByRole("tab", { name: new RegExp(`^${name}`) }).tap();
+          await page.getByRole("tab", { name: new RegExp(`^${name}`) }).tap({ force: true });
         };
         await twice(page, server, () => page.getByRole("button", { name: "Go to Cy" }), on("Ann"));
         await twice(page, server, () => page.getByRole("button", { name: "List…" }), on("Cy"));

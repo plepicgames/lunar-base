@@ -858,7 +858,7 @@ button.promptText {
   pointer-events: none;
 }
 
-@media (max-height: 699px) and (orientation: portrait) {
+@media (max-height: 699px) and (orientation: portrait), (max-height: 699px) and (max-width: 559px) {
   .counters,
   .headDetails {
     display: none;
@@ -883,7 +883,7 @@ button.promptText {
 /* A phone on its side: tabs and stage at the left, prompt, hand and bar in a column at the right.
    The stage's header is one line, with the way back to your Base in it, so five rows of a Base
    keep 48 px each at 390 px of height. */
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 500px) {
   .table {
     grid-template-columns: minmax(0, 1fr) 330px;
     grid-template-rows: 48px 10px minmax(0, 1fr) auto;
@@ -927,6 +927,9 @@ button.promptText {
     padding-bottom: 0;
     border: 1px solid rgb(247 244 236 / 14%);
     border-radius: 12px;
+  }
+  .stage[data-mine] h2 {
+    flex-shrink: 0;
   }
   .stageHead {
     padding-bottom: 0;

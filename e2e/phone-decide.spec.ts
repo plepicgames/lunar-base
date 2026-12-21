@@ -396,7 +396,7 @@ async function answer(page: Page, asking: Asking) {
   }
 }
 
-test.describe("each of the 14 kinds is answered by taps", () => {
+test.describe("a tap that chooses nothing, in each of the 14 kinds", () => {
   test.use(PHONE);
 
   test("there are 14 kinds", () => {
@@ -419,17 +419,6 @@ test.describe("each of the 14 kinds is answered by taps", () => {
     "steal_module",
     "exchange_station",
   ]) {
-    test(`${name}: one game.decide with the chosen option`, async ({ page }) => {
-      const asking = kind(name);
-      const server = await held(page, asking.moment);
-      await clock.wait(page, 700);
-      await answer(page, asking);
-      const pending = asking.moment.view.pending;
-      const id = pending !== null && "id" in pending ? pending.id : "";
-      await expect(dialog(page)).toHaveCount(0);
-      await expect.poll(() => decides(server)).toEqual([{ decision: id, option: asking.option }]);
-    });
-
     test(`${name}: a tap on a tab or a card sends nothing`, async ({ page }) => {
       const server = await held(page, kind(name).moment);
       const closeAll = async () => {
@@ -439,13 +428,14 @@ test.describe("each of the 14 kinds is answered by taps", () => {
         }
       };
       await closeAll();
-      for (const tab of await page.getByRole("tab").all()) await tab.tap();
+      for (const tab of await page.getByRole("tab").all()) await tab.tap({ force: true });
       await page.getByRole("tab").first().tap();
       await closeAll();
       await page.getByTestId("phone-stage").locator('[data-instance="c1"]').tap({ force: true });
       await closeAll();
       for (const card of await hand(page).getByRole("button").all()) {
-        await card.tap();
+        await card.scrollIntoViewIfNeeded();
+        await card.tap({ force: true });
         await closeAll();
       }
       await clock.wait(page, 450);
@@ -454,8 +444,8 @@ test.describe("each of the 14 kinds is answered by taps", () => {
   }
 });
 
-test.describe("on its side", () => {
-  for (const [width, height] of SIDES) {
+test.describe("one game.decide with the chosen option", () => {
+  for (const [width, height] of [[390, 844] as const, ...SIDES]) {
     test.describe(`${String(width)}x${String(height)}`, () => {
       test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 

@@ -3,7 +3,7 @@
 // Close button, a tap outside, Escape, or a drag down on its header. It is a
 // modal dialog with the focus rules of `modal-focus.ts`. While it is open it
 // never gets lower: a sheet anchored at the bottom that shrank would move
-// every card in it down, under a finger. The table keeps one sheet mounted and
+// every card in it down, under a finger; turning the phone starts anew. The table keeps one sheet mounted and
 // changes what it holds, so on close the focus returns to what opened the
 // first. One that opened by itself takes no touch at all for 700 ms: not its
 // buttons, its cards, Close, nor a tap outside it (concept, rule 6). The focus
@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { useSettling } from "../settling.ts";
 import { ArmContext, COVER_ARM_MS, COVERED_MS } from "./commit.ts";
+import { useOnSide } from "./shell.ts";
 import styles from "./Sheet.module.css";
 
 /** A drag on the header longer than this closes the sheet. */
@@ -141,9 +142,17 @@ export function Sheet(props: SheetProps) {
   const ends = useEnds(fromEnd);
   const tallest = useRef(0);
   const drawn = useRef(name);
+  const onSide = useOnSide();
+  const kept = useRef(onSide);
   useLayoutEffect(() => {
     const element = panel.current;
     if (element === null) return;
+    if (kept.current !== onSide) {
+      // The phone was turned: the height kept for the other way would reach over the screen's top.
+      kept.current = onSide;
+      tallest.current = 0;
+      element.style.minHeight = "";
+    }
     if (drawn.current !== name) {
       drawn.current = name;
       tallest.current = 0;
@@ -154,7 +163,8 @@ export function Sheet(props: SheetProps) {
     }
     if (element.offsetHeight <= tallest.current) return;
     tallest.current = element.offsetHeight;
-    element.style.minHeight = `${String(tallest.current)}px`;
+    // Never over what the sheet may have, also in a window that got lower since.
+    element.style.minHeight = `min(${String(tallest.current)}px, 70%)`;
   });
   return createPortal(
     <ArmContext value={covered ? COVERED_MS : COVER_ARM_MS}>

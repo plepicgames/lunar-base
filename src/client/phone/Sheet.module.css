@@ -306,7 +306,7 @@ button.pile {
 /* A phone on its side: the sheet is the right column, over the prompt, the hand and the bar, and
    the Base stays in view beside it. Close stands at the left of the title: at the right it would
    lie over the prompt's buttons that send, and take the first tap of two. */
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 500px) {
   .outside {
     background: rgb(4 6 20 / 35%);
   }
@@ -371,5 +371,34 @@ button.pile {
   }
   .pileCard {
     width: 24px;
+  }
+}
+
+/* Low, as with the browser's bars showing: a row of the Supply stands with its names clear of the
+   Deck and the Discard under it, and of the label over its end. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 379px) {
+  .sheet:has(.piles) .hint {
+    margin-bottom: 4px;
+  }
+  .sheet:has(.piles) .gridFace {
+    width: min(
+      100%,
+      calc((100dvh - 208px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2)
+    );
+    margin-inline: auto;
+  }
+  .foot .piles {
+    padding-top: 6px;
+  }
+  .sheet:has(.piles) .foot {
+    padding-bottom: 6px;
+  }
+  .pile {
+    min-height: 46px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .pileCard {
+    width: 20px;
   }
 }

@@ -10,8 +10,11 @@ export type ShellKind = "phone" | "desk";
 export const PHONE_QUERY =
   "(pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 500px)";
 
-/** A phone on its side, as the style sheets of `phone/` have it: a sheet lies beside the Base. */
-const SIDE_QUERY = "(orientation: landscape) and (max-height: 500px)";
+/**
+ * A phone on its side, as every style sheet has it: a sheet lies beside the Base. The narrowest is
+ * 568 px wide; an upright phone whose keyboard leaves the page wider than high is none.
+ */
+export const SIDE_QUERY = "(orientation: landscape) and (min-width: 560px) and (max-height: 500px)";
 
 export function chooseShell(search: string, matches: (query: string) => boolean): ShellKind {
   const forced = new URLSearchParams(search).get("shell");

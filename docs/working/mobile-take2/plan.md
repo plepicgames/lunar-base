@@ -40,7 +40,7 @@ here is done only when all four hold:
 | V2 | Can you say whose Base it is within a second, without reading small text? |
 | V3 | Is the hand on screen, with a readable name under each card? |
 | V4 | In the reader, can you read every printed word of the card, or its text view? |
-| V5 | Is every button that sends at least 46 px high, in the lower half of the screen, and named by what it does? |
+| V5 | Is every button that sends at least 46 px high, in the lower half of the screen in portrait and in the right column on its side, and named by what it does? |
 | V6 | Is anything cut off, covered, overlapping or scrolling sideways? (The answer must be no.) |
 | V7 | Does it look like its mockup? Name each difference and say whether it is better or worse |
 
@@ -231,6 +231,8 @@ Accepted when:
 - A player can enter a name, create a game, wait and start on a phone by
   touch, at the four sizes.
 - At 844x390 every flow of P1 to P6 works.
+- Turning the phone with a sheet open, either way, leaves its title, Close and
+  every option in reach.
 - Pictures: every screen outside the table at the four sizes; the table, the
   reader, a sheet and Build in landscape. V2 to V7 against mockup 06.
 

@@ -231,7 +231,7 @@ form.panel .button {
 }
 
 /* On its side the two panels stand side by side. */
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+@media (pointer: coarse) and (orientation: landscape) and (min-width: 560px) and (max-height: 500px) {
   .layout {
     grid-template-columns: 1fr 1.15fr;
   }
@@ -259,5 +259,33 @@ form.panel .button {
 
   .field {
     gap: 4px;
+  }
+}
+
+/* The narrowest phones on their side: room for the number between its label and its buttons. */
+@media (pointer: coarse) and (orientation: landscape) and (min-width: 560px) and (max-width: 659px) and (max-height: 500px) {
+  .layout {
+    gap: 8px;
+    grid-template-columns: 1fr 1.35fr;
+  }
+
+  .panel {
+    padding-inline: 10px;
+  }
+
+  form.panel {
+    column-gap: 10px;
+  }
+
+  .count {
+    gap: 4px;
+  }
+
+  .field {
+    font-size: 14px;
+  }
+
+  .field input {
+    padding-inline: 10px 4px;
   }
 }

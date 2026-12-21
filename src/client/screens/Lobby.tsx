@@ -1,4 +1,4 @@
-import { useState, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
 import type { BotBrain, ErrorMessage, LobbyGame } from "../../protocol/messages.ts";
 import styles from "./Lobby.module.css";
 
@@ -36,11 +36,13 @@ interface CountProps {
 }
 
 /**
- * A number held between two others. A phone has no arrows in the field, and typing into it is
- * held to the nearest number at each key, so there two buttons stand beside it.
+ * A number held between two others. A phone has no arrows in the field, so there two buttons
+ * stand beside it; and each key is held to the nearest number, so a touch selects the field's
+ * content and a digit replaces it.
  */
 function Count({ name, value, min, max, onChange }: CountProps) {
   const noun = name.toLowerCase();
+  const touched = useRef(false);
   const steps = [
     { by: -1, sign: "−", label: `Fewer ${noun}`, ends: value <= min },
     { by: 1, sign: "+", label: `More ${noun}`, ends: value >= max },
@@ -54,6 +56,13 @@ function Count({ name, value, min, max, onChange }: CountProps) {
           min={min}
           max={max}
           value={value}
+          onPointerDown={(event) => {
+            touched.current = event.pointerType === "touch";
+          }}
+          // The browser sets the caret when the finger lifts: the selection comes after it.
+          onClick={(event) => {
+            if (touched.current) event.currentTarget.select();
+          }}
           onChange={(event) => {
             onChange(clamp(event.target.value, min, max, value));
           }}

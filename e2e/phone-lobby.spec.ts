@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import type { LobbyGame } from "../src/protocol/messages.ts";
 import { expect, test } from "./fixtures.ts";
 import { late, openLobby, openTable, over, waitingOn, type Moment } from "./phone/games.ts";
-import { PHONES, clock, middles, type Spot } from "./phone/touch.ts";
+import { PHONES, Touch, clock, middles, type Spot } from "./phone/touch.ts";
 
 // Row P7 of docs/working/mobile-take2/plan.md: the screens outside the table on a phone, and the
 // way there. A screen that replaces another under a finger takes no touch for 700 ms, so a second
@@ -120,6 +120,43 @@ for (const [width, height] of PHONES) {
       expect(asked()).toHaveLength(1);
     });
 
+    test("a finger down before the lobby comes presses nothing when it lifts after 700 ms", async ({
+      page,
+    }) => {
+      await clock.hold(page);
+      const server = await openLobby(page, OPEN);
+      await clock.still(page);
+      await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+      await page.getByRole("button", { name: "Enter the lobby" }).tap();
+      const main = page.locator("main button, main input");
+      await expect(page.getByRole("button", { name: "Create game" })).toBeAttached();
+      const spots = await middles(main);
+      const touch = await Touch.on(page);
+      const asked = () => server.sent.filter(({ type }) => type.startsWith("lobby.")).length;
+      let game = 1;
+      for (const spot of spots) {
+        game += 1;
+        server.update(waitingOn(four, 1), `g${String(game)}`);
+        await expect(page.locator('[data-layout="phone"]')).toBeAttached();
+        await clock.wait(page, 700);
+        await touch.send("touchStart", [{ ...spot, id: 1 }]);
+        server.lobby(OPEN);
+        await expect(page.getByRole("button", { name: "Create game" })).toBeAttached();
+        await clock.wait(page, 800);
+        await touch.send("touchEnd", []);
+        // The browser's click comes in a task of its own.
+        await page.waitForTimeout(40);
+        const what = `${String(spot.x)},${String(spot.y)}`;
+        expect(asked(), what).toBe(0);
+        await expect(page.locator("main input:checked"), what).toHaveCount(0);
+        await expect(page.locator("main :focus"), what).toHaveCount(0);
+        await expect(page.getByRole("spinbutton").first(), what).toHaveValue("2");
+      }
+      // The next touch is a press again.
+      await page.getByRole("button", { name: "Create game" }).tap();
+      expect(asked()).toBe(1);
+    });
+
     test("each screen takes no second tap of the press that led to it", async ({ page }) => {
       await clock.hold(page);
       const server = await openLobby(page, OPEN);
@@ -193,9 +230,15 @@ for (const [width, height] of PHONES) {
       const create = page.getByRole("button", { name: "Create game" });
       await expect(create).toBeVisible();
       await whole("Lobby");
-      // Typing "3" into a field that holds "2" is held to 6; the buttons beside it count.
-      const more = page.getByRole("button", { name: "More players", exact: true });
-      for (let tap = 0; tap < 2; tap += 1) await more.tap();
+      // A tap selects the number, so that a digit replaces it; the buttons beside it count.
+      const players = page.getByRole("spinbutton", { name: "Players", exact: true });
+      await players.tap();
+      await page.keyboard.type("5");
+      await expect(players).toHaveValue("5");
+      await players.tap();
+      await page.keyboard.type("3");
+      await expect(players).toHaveValue("3");
+      await page.getByRole("button", { name: "More players", exact: true }).tap();
       await page.getByRole("button", { name: "More non-human players" }).tap();
       await page.getByRole("button", { name: "More non-human players" }).tap();
       await expect(page.getByRole("spinbutton", { name: "Players", exact: true })).toHaveValue("4");
@@ -219,3 +262,35 @@ for (const [width, height] of PHONES) {
     });
   });
 }
+
+test.describe("a window that a keyboard made low", () => {
+  test.use({ viewport: { width: 390, height: 364 }, hasTouch: true, isMobile: true });
+
+  test("an upright phone keeps one column, and the narrowest on its side has two", async ({
+    page,
+  }) => {
+    await openLobby(page, OPEN);
+    await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+    await page.getByRole("button", { name: "Enter the lobby" }).tap();
+    const create = page.getByRole("heading", { name: "Create a game" });
+    const games = page.getByRole("heading", { name: "Open games" });
+    await expect(create).toBeVisible();
+    for (const [width, height, columns] of [
+      [390, 364, 1],
+      [568, 320, 2],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const left = async (target: Locator) => (await target.boundingBox())?.x ?? 0;
+      const apart = (await left(create)) - (await left(games));
+      expect(apart > 100 ? 2 : 1, `${String(width)} wide`).toBe(columns);
+      const cut = await page.locator("main button, main input, main p").evaluateAll((all) =>
+        all.flatMap((one) => {
+          const { right, width: wide } = one.getBoundingClientRect();
+          const least = one.matches("[type=number]") ? 32 : 20;
+          return right > innerWidth || wide < least ? [one.textContent] : [];
+        }),
+      );
+      expect(cut, `${String(width)} wide`).toEqual([]);
+    }
+  });
+});

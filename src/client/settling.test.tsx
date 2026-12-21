@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { SETTLE_MS, useScreenSettling } from "./settling.ts";
 
 beforeEach(() => {
@@ -97,4 +97,64 @@ test("after a mouse, and on the first screen, nothing waits", () => {
   press.mockClear();
   fireEvent.click(screen.getByRole("button", { name: "Join" }), { detail: 1 });
   expect(press).toHaveBeenCalledTimes(1);
+});
+
+describe("a finger that is already down when the screen comes", () => {
+  const finger = (pointerId: number, isPrimary = true) => ({
+    pointerType: "touch",
+    pointerId,
+    isPrimary,
+  });
+  const arrive = () => {
+    const { rerender } = render(<Screen name="table" />);
+    fireEvent.pointerDown(document.body, finger(1));
+    rerender(<Screen name="lobby" />);
+    press.mockClear();
+    submit.mockClear();
+  };
+
+  test("presses nothing when it lifts after the 700 ms, and the next touch does", () => {
+    arrive();
+    wait(SETTLE_MS + 200);
+    const join = screen.getByRole("button", { name: "Join" });
+    fireEvent.pointerUp(join, finger(1));
+    fireEvent.click(join, { detail: 1 });
+    expect(press).not.toHaveBeenCalled();
+    fireEvent.pointerDown(join, finger(2));
+    fireEvent.pointerUp(join, finger(2));
+    fireEvent.click(join, { detail: 1 });
+    expect(press).toHaveBeenCalledTimes(1);
+  });
+
+  test("leaves the screen alive when the browser takes its touch or loses its lift", () => {
+    for (const end of ["cancel", "lost"]) {
+      arrive();
+      wait(SETTLE_MS);
+      const join = screen.getByRole("button", { name: "Join" });
+      if (end === "cancel") {
+        fireEvent.pointerCancel(document.body, finger(1));
+        // A screen reader's press has no touch before it.
+        fireEvent.click(join, { detail: 1 });
+        expect(press, end).toHaveBeenCalledTimes(1);
+        press.mockClear();
+      }
+      fireEvent.pointerDown(join, finger(7));
+      fireEvent.click(join, { detail: 1 });
+      expect(press, end).toHaveBeenCalledTimes(1);
+      cleanup();
+    }
+  });
+
+  test("a second finger beside it does not make its lift a press", () => {
+    arrive();
+    wait(SETTLE_MS);
+    const join = screen.getByRole("button", { name: "Join" });
+    fireEvent.pointerDown(join, finger(2, false));
+    fireEvent.pointerUp(join, finger(2, false));
+    fireEvent.pointerUp(join, finger(1));
+    fireEvent.click(join, { detail: 1 });
+    expect(press).not.toHaveBeenCalled();
+    tap("Join");
+    expect(press).toHaveBeenCalledTimes(1);
+  });
 });

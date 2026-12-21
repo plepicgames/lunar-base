@@ -68,15 +68,17 @@ export function decisionParts(props: DecisionSheetProps): SheetParts {
   return {
     title: bodyTitle(view, asked) ?? sheetTitle(asked.kind),
     body: (
-      <Content
-        view={view}
-        asked={asked}
-        body={body}
-        chosen={chosen}
-        onChoose={onChoose}
-        onRead={onRead}
-        onSent={onClose}
-      />
+      <div className={styles.content}>
+        <Content
+          view={view}
+          asked={asked}
+          body={body}
+          chosen={chosen}
+          onChoose={onChoose}
+          onRead={onRead}
+          onSent={onClose}
+        />
+      </div>
     ),
     foot: foot === false ? undefined : foot,
   };

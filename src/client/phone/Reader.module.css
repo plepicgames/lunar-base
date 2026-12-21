@@ -258,7 +258,7 @@
 /* A phone on its side: the card at the left, as high as the screen, its text beside it,
    and the header, the count and the buttons in a column at the right. Close stands at the left of
    the name: at the right it would lie over the prompt's buttons that send. */
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 500px) {
   .reader {
     grid-template-columns: minmax(0, 1fr) 260px;
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -319,7 +319,7 @@
   }
 }
 
-@media (orientation: landscape) and (max-height: 359px) {
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 359px) {
   .reader .send,
   .reader .step,
   .reader .close,

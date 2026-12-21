@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { PHONE_QUERY, chooseShell } from "./shell.ts";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { PHONE_QUERY, SIDE_QUERY, chooseShell } from "./shell.ts";
 
 const phone = (query: string) => query === PHONE_QUERY;
 const desk = () => false;
@@ -30,4 +32,22 @@ describe("chooseShell", () => {
       "(pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 500px)",
     );
   });
+});
+
+test("every style sheet means the same phone on its side as `useOnSide`", () => {
+  const client = join(import.meta.dirname, "..");
+  const sheets = readdirSync(client, { recursive: true, encoding: "utf8" }).filter((file) =>
+    file.endsWith(".css"),
+  );
+  const width = SIDE_QUERY.replace(/ and \(max-height.*/, "");
+  const rules = sheets.flatMap((file) =>
+    (
+      readFileSync(join(client, file), "utf8").match(/@media[^{]*orientation: landscape[^{]*/g) ??
+      []
+    )
+      // Collapsed: a long query may be written over two lines.
+      .map((rule) => `${file}: ${rule.replace(/\s+/g, " ")}`),
+  );
+  expect(rules.length).toBeGreaterThan(5);
+  expect(rules.filter((rule) => !rule.includes(width))).toEqual([]);
 });
