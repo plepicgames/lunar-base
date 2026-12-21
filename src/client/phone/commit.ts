@@ -3,8 +3,9 @@
 // and `onDecide`; only `CommitButton` reads it. A press is dropped unless it
 // names your pending decision and one of its options (rule 2), and a decision
 // is sent at most once (rule 5): after a press every button is disabled until
-// the next decision. A lost connection may have lost the choice, so it lets
-// the decision be sent again.
+// the next decision. While the connection is down every button is disabled and
+// a press sends nothing; a lost connection may have lost the choice, so once
+// it is back the decision may be sent again.
 
 import { createContext, useEffect, useRef, useState } from "react";
 import type { GameView } from "../../protocol/messages.ts";
@@ -20,6 +21,8 @@ export interface Committer {
   readonly decision: string | null;
   /** Whether a choice of that decision has been sent. */
   readonly sent: boolean;
+  /** The connection is down: nothing can be sent. */
+  readonly interrupted: boolean;
   /** Sends `option` of `decision` when the rules allow it; says whether it sent. */
   readonly send: (decision: string, option: string) => boolean;
 }
@@ -34,8 +37,9 @@ export function useCommitter(
   const asked = yours(view);
   const sentIds = useRef(new Set<string>());
   const [, redraw] = useState(0);
+  // Both edges: a choice pressed just before the drop may be lost, so it may be sent again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the connection drops or returns
   useEffect(() => {
-    if (!interrupted) return;
     sentIds.current.clear();
     redraw((count) => count + 1);
   }, [interrupted]);
@@ -43,7 +47,9 @@ export function useCommitter(
   return {
     decision,
     sent: decision !== null && sentIds.current.has(decision),
+    interrupted,
     send: (id, option) => {
+      if (interrupted) return false;
       if (asked === null || asked.id !== id || sentIds.current.has(id)) return false;
       if (!asked.options.some((candidate) => candidate.id === option)) return false;
       sentIds.current.add(id);

@@ -137,6 +137,24 @@ describe("optionGroups", () => {
     ]);
   });
 
+  test("a Build groups its places by Module, Do not Build first and untitled", () => {
+    const pending = asked("build", [
+      { id: "skip", label: "Do not Build" },
+      { id: "h2:0,1,0", label: "Build Oort Dome at 0,1 upright, pay 1", card: "h2" },
+      { id: "h3:1,0,0", label: "Build Depot at 1,0 upright, pay 0", card: "h3" },
+      { id: "h2:2,0,1", label: "Build Oort Dome at 2,0 turned right, pay 1", card: "h2" },
+    ]);
+    const game = view({ hand: [...hand, { instance: "h3", cardId: "mod-depot" }], pending });
+    const groups = optionGroups(game, decisionModel(game).asked ?? (pending as never));
+    expect(
+      groups.map(({ title, choices }) => [title, choices.map(({ option }) => option)]),
+    ).toEqual([
+      [null, ["skip"]],
+      ["Oort Dome", ["h2:0,1,0", "h2:2,0,1"]],
+      ["Depot", ["h3:1,0,0"]],
+    ]);
+  });
+
   test("any other kind is one list in the engine's order", () => {
     const pending = asked("target", [
       { id: "1", label: "Player 2" },

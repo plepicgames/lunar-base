@@ -166,12 +166,16 @@ export function decisionModel(view: GameView): DecisionModel {
   };
 }
 
-/** The decision sheet's groups: the options of each card under its name, then the rest. */
+/**
+ * The decision sheet's groups. A main action's boxes under the name of their card, a Build's
+ * places under the name of their Module, options with no card untitled; any other kind is one
+ * list in the engine's order.
+ */
 export function optionGroups(
   view: GameView,
   asked: Asked,
 ): readonly { readonly title: string | null; readonly choices: readonly Choice[] }[] {
-  if (asked.kind !== "main_action") {
+  if (asked.kind !== "main_action" && asked.kind !== "build") {
     return [{ title: null, choices: asked.options.map((option) => choiceOf(view, asked, option)) }];
   }
   const groups = new Map<string | null, Choice[]>();
@@ -181,9 +185,10 @@ export function optionGroups(
   }
   const named = (instance: string | null) => {
     if (instance === null) return null;
-    const card = view.players
-      .flatMap(({ base }) => [base.station, ...base.modules])
-      .find((placed) => placed.instance === instance);
+    const card = [
+      ...view.hand,
+      ...view.players.flatMap(({ base }) => [base.station, ...base.modules]),
+    ].find((placed) => placed.instance === instance);
     return card === undefined ? null : cardName(card.cardId);
   };
   return [...groups].map(([instance, choices]) => ({ title: named(instance), choices }));

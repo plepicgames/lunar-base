@@ -208,8 +208,30 @@ describe("CommitButton", () => {
     const game = view({ pending: pending("d1") });
     again(game, [bea(), cy()], true);
     again(game, [bea(), cy()], false);
+    arm();
     tap(button("Bea"));
     expect(onDecide).toHaveBeenCalledTimes(2);
+  });
+
+  test("a press while the connection is down sends nothing; once it is back, one press sends", () => {
+    const { onDecide, onSent, again } = mount();
+    const game = view({ pending: pending("d1") });
+    arm();
+    again(game, [bea(), cy()], true);
+    expect((button("Bea") as HTMLButtonElement).disabled).toBe(true);
+    tap(button("Bea"));
+    fireEvent.click(button("Bea"));
+    expect(onDecide).not.toHaveBeenCalled();
+    expect(onSent).not.toHaveBeenCalled();
+    again(game, [bea(), cy()], false);
+    // The button was disabled: it waits again before it takes a press.
+    tap(button("Bea"));
+    expect(onDecide).not.toHaveBeenCalled();
+    arm();
+    tap(button("Bea"));
+    tap(button("Cy"));
+    expect(onDecide.mock.calls).toEqual([["d1", "1"]]);
+    expect(onSent).toHaveBeenCalledTimes(1);
   });
 
   test("a button that now sends another option waits again", () => {

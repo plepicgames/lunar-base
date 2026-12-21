@@ -233,6 +233,26 @@ test.describe("the guard of a button that sends", () => {
     await expect(agent).toBeInViewport({ ratio: 1 });
   });
 
+  test("a sheet stays open across a dropped socket and its decision is answered after", async ({
+    page,
+  }) => {
+    const target = kind("target");
+    const server = await openTable(page, target.moment);
+    const sheet = dialog(page);
+    const bea = sheet.getByRole("button", { name: "Steal from Bea" });
+    await expect(bea).toHaveAttribute("data-armed", "");
+    server.drop();
+    await expect(page.getByText(/Reconnecting/i).first()).toBeVisible();
+    await expect(bea).toBeDisabled();
+    await bea.tap({ force: true });
+    await expect(sheet).toHaveCount(1);
+    server.restore();
+    await expect(bea).toBeEnabled();
+    await press(bea);
+    await page.waitForTimeout(450);
+    expect(decides(server)).toEqual([{ decision: "d900", option: "1" }]);
+  });
+
   test("at rest, your decision brings your Base or its sheet", async ({ page }) => {
     const server = await openTable(page, waitingOn(moment, 1));
     await page.getByRole("tab", { name: /^Cy/ }).tap();

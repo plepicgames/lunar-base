@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
+import { cardName } from "../src/client/cards.ts";
 import { asking, everyKind, type Asking } from "./phone/decisions.ts";
 import { early, late, openTable, six, waitingOn, withPiles, type Moment } from "./phone/games.ts";
 
@@ -183,6 +184,26 @@ function twelveFlips(moment: Moment): Moment {
   return asking(moment, "flip", options, "d901");
 }
 
+/** A Build of the median size: three Modules of the hand at four places each, and Do not Build. */
+function richBuild(moment: Moment): Moment {
+  const places = [
+    [1, -1, 0],
+    [1, -1, 1],
+    [-3, 0, 0],
+    [3, 1, 2],
+  ];
+  const turns = ["upright", "turned right", "upside down", "turned left"];
+  const modules = moment.view.hand.filter((card) => card.cardId.startsWith("mod-"));
+  const options = modules.flatMap((card) =>
+    places.map(([x, y, q]) => ({
+      id: `${card.instance}:${String(x)},${String(y)},${String(q)}`,
+      label: `Build ${cardName(card.cardId)} at ${String(x)},${String(y)} ${turns[q]}, pay 1`,
+      card: card.instance,
+    })),
+  );
+  return asking(moment, "build", [{ id: "skip", label: "Do not Build" }, ...options], "d902");
+}
+
 /** A main action whose Station offers three boxes. */
 function threeBoxes(moment: Moment): Moment {
   const pending = moment.view.pending;
@@ -230,6 +251,11 @@ for (const [width, height] of SIZES) {
       await page.getByRole("button", { name: "Choose…" }).tap();
       await expect(sheet.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
       await shoot(page, `sheet-main-action-${size}`);
+      await sheet.getByRole("button", { name: "Close" }).tap();
+      server.update(richBuild(games[1].moment));
+      await page.getByRole("button", { name: "Choose…" }).tap();
+      await expect(sheet.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
+      await shoot(page, `sheet-build-${size}`);
     });
 
     test(`the reader with one, two and three buttons, at ${size}`, async ({ page }) => {

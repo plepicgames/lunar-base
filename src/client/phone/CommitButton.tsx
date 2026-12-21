@@ -1,6 +1,7 @@
 // The only control on the phone table that sends a choice (concept, rules 1
 // to 5). It is bound to one option of one decision. For 400 ms after it is
-// drawn, or after it starts sending another option, it is muted and drops
+// drawn, after it starts sending another option, or after it was disabled
+// (as while the connection is down), it is muted and drops
 // presses, so a finger already on its way lands on nothing. A press counts
 // when the finger came down on this button after it was armed, moved less
 // than 10 px and lifted on it. The keyboard presses an armed button.
@@ -29,9 +30,14 @@ interface Press {
 export function CommitButton({ choice, className, onSent, children }: CommitButtonProps) {
   const committer = useContext(CommitContext);
   const { decision, option } = choice;
+  const disabled =
+    committer === null ||
+    committer.decision !== decision ||
+    committer.sent ||
+    committer.interrupted;
   const armedAt = useRef(Number.POSITIVE_INFINITY);
   const [armed, setArmed] = useState(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a button that starts sending another option waits again
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a button that starts sending another option, or is enabled again, waits again
   useLayoutEffect(() => {
     armedAt.current = Date.now() + ARM_MS;
     setArmed(false);
@@ -41,9 +47,8 @@ export function CommitButton({ choice, className, onSent, children }: CommitButt
     return () => {
       window.clearTimeout(timer);
     };
-  }, [decision, option]);
+  }, [decision, option, disabled]);
   const press = useRef<Press | null>(null);
-  const disabled = committer?.decision !== decision || committer.sent;
   const far = (from: Press, x: number, y: number) => Math.hypot(x - from.x, y - from.y) >= MOVE_PX;
 
   return (

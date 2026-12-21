@@ -161,24 +161,34 @@ export interface FakeServer {
   readonly sent: Sent[];
   /** Sends the next update of the game, as the server does after a choice. */
   readonly update: (moment: Moment) => void;
+  /** Closes the socket, as a phone's lock screen does; the page's reconnect is held unanswered. */
+  readonly drop: () => void;
+  /** Answers the held reconnect with the latest moment. */
+  readonly restore: () => void;
 }
 
 /** Opens the table on `moment` with a stand-in for the server, and waits for its images. */
 export async function openTable(page: Page, moment: Moment, query = ""): Promise<FakeServer> {
   const sent: Sent[] = [];
-  const open: { socket?: WebSocketRoute } = {};
+  const open: { socket?: WebSocketRoute; held?: WebSocketRoute } = {};
+  let latest = moment;
+  let dropped = false;
   let seq = 1;
   const message = ({ view, events }: Moment) =>
     JSON.stringify({ type: "game.update", game: "g1", seq: seq++, view, events });
+  const token = "0123456789abcdef0123456789abcdef";
+  const greet = (socket: WebSocketRoute) => {
+    socket.send(JSON.stringify({ type: "welcome", protocol: 1, token, name: "Ann", jev: false }));
+    socket.send(message(latest));
+  };
   await page.routeWebSocket("**/ws", (socket) => {
     open.socket = socket;
     socket.onMessage((raw) => {
       const received = JSON.parse(String(raw)) as Sent;
       sent.push(received);
       if (received.type !== "hello") return;
-      const token = "0123456789abcdef0123456789abcdef";
-      socket.send(JSON.stringify({ type: "welcome", protocol: 1, token, name: "Ann", jev: false }));
-      socket.send(message(moment));
+      if (dropped) open.held = socket;
+      else greet(socket);
     });
   });
   await page.goto(`./${query}`);
@@ -189,7 +199,16 @@ export async function openTable(page: Page, moment: Moment, query = ""): Promise
   return {
     sent,
     update: (next) => {
+      latest = next;
       open.socket?.send(message(next));
+    },
+    drop: () => {
+      dropped = true;
+      void open.socket?.close();
+    },
+    restore: () => {
+      dropped = false;
+      if (open.held !== undefined) greet(open.held);
     },
   };
 }

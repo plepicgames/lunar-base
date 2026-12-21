@@ -251,13 +251,14 @@ impossible by construction:
 2. **A button belongs to one decision.** It carries the decision id and the
    option id it was drawn with. A press is dropped when the pending decision
    has another id.
-3. **A new button waits.** For 400 ms after a decision arrives or its sheet
-   opens, the buttons are drawn muted and drop presses. A finger already on
+3. **A new button waits.** For 400 ms after a button is drawn, which a new
+   decision, an opened sheet and the reader all do, the buttons are drawn muted and drop presses. A finger already on
    its way lands on nothing.
 4. **Down and up on the same button.** The press counts when the pointer
    went down on the button after it was armed, and moved less than 10 px.
 5. **One send per decision.** After a press every `CommitButton` is disabled
-   until the next update. A lost connection enables them again.
+   until the next decision; an update of the same decision does not enable
+   them. A lost connection enables them again once it is back.
 6. **Updates do not move the player.** A new view is drawn at once, because
    it is the truth. But the table changes the Base in view or opens a
    decision's sheet by itself only when no finger is down, no sheet or reader
