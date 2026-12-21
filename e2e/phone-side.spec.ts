@@ -134,8 +134,13 @@ for (const [width, height] of SIDES) {
         for (const [name, opener] of Object.entries(openers)) {
           await clear();
           const [spot] = await middles(opener);
-          await opener.tap({ force: true });
-          await expect(dialog(page), name).toHaveCount(1);
+          // The first tap after an update: what it started may begin its wait after the clock
+          // moved, and then waits anew.
+          await expect(async () => {
+            await clock.wait(page, 700);
+            if ((await dialog(page).count()) === 0) await opener.tap({ force: true });
+            await expect(dialog(page), name).toHaveCount(1, { timeout: 250 });
+          }).toPass({ timeout: 8_000 });
           const closes = await middles(dialog(page).getByRole("button", { name: "Close" }));
           expect(closes.length, name).toBeGreaterThan(0);
           for (const wait of [250, 640]) {
