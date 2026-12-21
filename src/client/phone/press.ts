@@ -1,5 +1,6 @@
 // The guard of a button whose press cannot be taken back (concept, rules 3
-// and 4): `CommitButton`, which sends a choice, and `LeaveButton`. For a while
+// and 4): `CommitButton`, which sends a choice, and `LeaveButton`; and of the
+// prompt's way to the Log, which appears where a button that sends was. For a while
 // after it is drawn, enabled again, or given something else to do, it is muted
 // and drops presses, so a finger already on its way lands on nothing. A press
 // counts when the finger came down inside this button's box after it was armed,

@@ -236,6 +236,10 @@ describe("the Log", () => {
 
   test("the prompt opens it while another player decides, and not while you do", () => {
     const { update } = mount(view({ pending: { seat: 1, kind: "draft" } }), history);
+    wait(COVER_ARM_MS - 1);
+    press(/^Bea is drafting a card/);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    wait(1);
     press(/^Bea is drafting a card/);
     expect(within(top()).getByRole("heading", { level: 2 }).textContent).toBe("Log");
     press("Close", top());

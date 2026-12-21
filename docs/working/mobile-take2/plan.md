@@ -213,6 +213,7 @@ Accepted when:
   touch. Both report links carry the same fields as on the desktop.
 - An opponent's Influences never show before the result.
 - The Result can be read, closed, reopened, and left for the lobby.
+- A second tap on a prompt button opens nothing when the turn passes.
 - Pictures: Log with 200 events, More with two and six players, the Result
   with one and two winners. V5, V6, V7 against mockup 07.
 

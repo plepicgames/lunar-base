@@ -172,6 +172,7 @@ for (const [width, height] of PORTRAITS) {
       page,
     }) => {
       await table(page, waitingOn(four, 1));
+      await clock.wait(page, 700);
       await page.getByRole("region", { name: "Decision" }).getByRole("button").first().tap();
       await expect(title(page)).toHaveText("Log");
       await clock.wait(page, 700);

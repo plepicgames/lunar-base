@@ -133,6 +133,45 @@ for (const [width, height] of PORTRAITS) {
       expect(decides(server)).toHaveLength(3);
     });
 
+    test("a second tap on a prompt button that sends opens nothing when the turn passes", async ({
+      page,
+    }) => {
+      const server = await open(page, waitingOn(four, 1));
+      const sends = prompt(page).locator("[data-commit]");
+      const log = page.getByRole("region", { name: "Decision", exact: true }).getByRole("button");
+      let sent = 0;
+      for (const kind of ["agent", "build"]) {
+        const asked = everyKind(four).find((asking) => asking.kind === kind);
+        if (asked === undefined) throw new Error(kind);
+        for (const wait of [60, 250, 450]) {
+          const what = `${kind}, ${String(wait)} ms`;
+          // At rest: a pulse would draw the buttons anew, perhaps after the clock has moved.
+          await clock.wait(page, 700);
+          server.update(fresh(asked.moment));
+          await expect(sends, what).toHaveCount(1);
+          await clock.wait(page, 700);
+          await expect(sends, what).toHaveAttribute("data-armed", "");
+          const [{ x, y }] = await middles(sends);
+          await page.touchscreen.tap(x, y);
+          sent += 1;
+          await expect.poll(() => decides(server).length, what).toBe(sent);
+          await clock.wait(page, 15);
+          server.update(waitingOn(four, 1));
+          await expect(log, what).toBeVisible();
+          await clock.wait(page, wait - 15);
+          await page.touchscreen.tap(x, y);
+          await clock.wait(page, 20);
+          await expect(dialog(page), what).toHaveCount(0);
+          await clock.wait(page, 700);
+          await log.tap();
+          await expect(title(page), what).toHaveText("Log");
+          await page.keyboard.press("Escape");
+          await expect(dialog(page)).toHaveCount(0);
+        }
+      }
+      expect(decides(server)).toHaveLength(sent);
+    });
+
     test("a sheet that opened by itself takes no touch for 700 ms", async ({ page }) => {
       const server = await open(page, waitingOn(four, 1));
       const touch = await Touch.on(page);

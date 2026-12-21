@@ -198,7 +198,7 @@ the desktop table cannot regress, and its browser tests run as they are.
 | Point | Decision |
 | --- | --- |
 | Which table | `src/client/phone/shell.ts`: phone when the pointer is coarse and the window is under 768 px wide or at most 500 px high (a phone on its side). `?shell=phone` and `?shell=desk` override it. A narrow desktop window with a mouse and a tablet keep the desktop table; a small tablet under 768 px wide in portrait gets the phone table |
-| Shared, unchanged | `connection.ts` and `App.tsx`; `Card` and `cards.ts`; `layoutOf`; `card-options.ts`; the Build reducer `build/selection.ts`; `modal-focus.ts`; the log sentences and their card links; the Help dialog; the headline of the result |
+| Shared, unchanged | `connection.ts`; `App.tsx`, which only hands the server's refusal to the table; `Card` and `cards.ts`; `layoutOf`; `card-options.ts`; the Build reducer `build/selection.ts`; `modal-focus.ts`; the log sentences and their card links; the Help dialog; the headline of the result |
 | New, in `src/client/phone/` | The components below. They import from `table/` and `cards/`; nothing there imports from `phone/` |
 | Not reused | `BaseView` (its own drag, wheel and keys, and buttons that send), `Hand`, `Decisions`, `ZoomCard`, `motion.ts`. The phone table has no flying cards: a new card pulses once, and reduced motion removes that |
 
@@ -264,7 +264,7 @@ impossible by construction:
 5. **One send per decision.** After a press every `CommitButton` is disabled
    until the next decision; an update of the same decision does not enable
    them. A lost connection enables them again once it is back.
-6. **Updates do not move the player.** A new view is drawn at once, because it is the truth. But the table changes the Base in view or opens a decision's sheet by itself only when no finger is down, no sheet or reader is open, and either the last touch is 600 ms old or the last touch was the press that sent your own choice. In that last case the decision that follows is the answer to your press, and you are waiting for it. Otherwise the prompt pulses and waits for a tap. A sheet that opens by itself takes no touch at all for 700 ms: not its buttons, its switches, its cards, Close, Hide, nor a tap outside it. A hand you looked at sends nothing, so its sheet opens as soon as no sheet or reader is open, and the choice that follows waits in the prompt.
+6. **Updates do not move the player.** A new view is drawn at once, because it is the truth. But the table changes the Base in view or opens a decision's sheet by itself only when no finger is down, no sheet or reader is open, and either the last touch is 600 ms old or the last touch was the press that sent your own choice. In that last case the decision that follows is the answer to your press, and you are waiting for it. Otherwise the prompt pulses and waits for a tap. A sheet that opens by itself takes no touch at all for 700 ms: not its buttons, its switches, its cards, Close, Hide, nor a tap outside it. A hand you looked at and the result of the game send nothing, so their sheets open as soon as no sheet or reader is open; they too take no touch for 700 ms. The choice that follows a hand you looked at waits in the prompt.
 7. **A gesture finishes.** A pan, pinch or swipe uses interface state only.
    When the Base changes under it, the fit is worked out again after the
    fingers lift.

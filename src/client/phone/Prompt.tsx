@@ -6,12 +6,15 @@
 // who won, the result again, and the way back to the lobby. It pulses when a
 // decision arrives that the table did not open by itself.
 
+import type { ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { BUILD } from "../table/build/Build.tsx";
 import { CommitButton } from "./CommitButton.tsx";
+import { COVER_ARM_MS } from "./commit.ts";
 import { withNames, type DecisionModel, type Opens } from "./decision-model.ts";
 import { headline } from "../screens/Result.tsx";
 import { LeaveButton, type Leaving } from "./LeaveButton.tsx";
+import { usePress } from "./press.ts";
 import styles from "./phone.module.css";
 
 interface PromptProps {
@@ -33,6 +36,24 @@ interface PromptProps {
 
 /** The kinds answered from cards on the table: their list of options is only the other way. */
 const LISTED: ReadonlySet<string> = new Set([BUILD, "steal_module"]);
+
+/**
+ * The strip while another player decides. It is drawn new when the prompt stops being yours, under
+ * a finger that may tap a button of it twice, so it waits as long as a sheet's buttons do.
+ */
+function LogButton(props: { readonly onPress: () => void; readonly children: ReactNode }) {
+  const press = usePress({
+    does: "log",
+    disabled: false,
+    wait: COVER_ARM_MS,
+    onPress: props.onPress,
+  });
+  return (
+    <button type="button" className={styles.promptText} aria-haspopup="dialog" {...press}>
+      {props.children}
+    </button>
+  );
+}
 
 export function Prompt({ view, log, model, pulse, goTo, onOpen, leaving }: PromptProps) {
   const yours = model.asked !== null;
@@ -61,16 +82,13 @@ export function Prompt({ view, log, model, pulse, goTo, onOpen, leaving }: Promp
       {yours || result !== null ? (
         <p className={styles.promptText}>{text}</p>
       ) : (
-        <button
-          type="button"
-          className={styles.promptText}
-          aria-haspopup="dialog"
-          onClick={() => {
+        <LogButton
+          onPress={() => {
             onOpen("log");
           }}
         >
           {text}
-        </button>
+        </LogButton>
       )}
       {result !== null && (
         <div className={styles.promptButtons}>
