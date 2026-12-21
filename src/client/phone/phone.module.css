@@ -849,13 +849,12 @@ button.promptText {
 }
 
 /* What the server refused, over the seat tabs: at the foot it would lie on the bar or on a
-   sheet's buttons. It takes no touch. */
+   sheet's buttons. A tap on it does nothing, so it never presses what it covers. */
 :global(.shell):has(.table) :global(.serverNotice) {
   top: env(safe-area-inset-top);
   bottom: auto;
   width: max-content;
   border: 1px solid var(--credit);
-  pointer-events: none;
 }
 
 @media (max-height: 699px) and (orientation: portrait), (max-height: 699px) and (max-width: 559px) {
@@ -993,6 +992,11 @@ button.promptText {
 @media (max-height: 419px) and (orientation: portrait), (max-height: 419px) and (max-width: 559px) {
   .crop {
     height: 31px;
+  }
+  /* Over the stage, clear of the prompt and of a sheet's Close. */
+  :global(.shell):has(.table) :global(.serverNotice) {
+    left: calc((100vw - 342px + env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
+    max-width: calc(100vw - 360px - env(safe-area-inset-left) - env(safe-area-inset-right));
   }
   .caption {
     height: 13px;

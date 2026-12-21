@@ -44,9 +44,9 @@ export const defer = ({ view, events }: Moment): Moment => {
   );
 };
 
-/** Bea's Double Agent reaches you, who hold two Influences. */
-export function defence(moment: Moment): Moment {
-  const ids = ["inf-space-cowboy-capitalism", "inf-lunar-alliance"];
+/** Bea's Double Agent reaches you, who hold two Influences, and `more`. */
+export function defence(moment: Moment, more: readonly string[] = []): Moment {
+  const ids = ["inf-space-cowboy-capitalism", "inf-lunar-alliance", ...more];
   const { view, events } = withPlay(moment, "agt-double-agent");
   const influences = ids.map((cardId, at) => ({ instance: `i${String(at)}`, cardId }));
   const action = { op: "flip", who: "neighbours_of_target" };
@@ -172,4 +172,24 @@ export function look(moment: Moment, size = 3): Moment {
     text: `Player 1 looked at Player 2's hand: ${cards.map(({ cardId }) => cardName(cardId)).join(", ")}.`,
   };
   return { view, events: [...events, seen] };
+}
+
+/** A Build of the median size: three Modules of the hand at four places each, and Do not Build. */
+export function richBuild(moment: Moment): Moment {
+  const places = [
+    [1, -1, 0],
+    [1, -1, 1],
+    [-3, 0, 0],
+    [3, 1, 2],
+  ];
+  const turns = ["upright", "turned right", "upside down", "turned left"];
+  const modules = moment.view.hand.filter((card) => card.cardId.startsWith("mod-"));
+  const options = modules.flatMap((card) =>
+    places.map(([x, y, q]) => ({
+      id: `${card.instance}:${String(x)},${String(y)},${String(q)}`,
+      label: `Build ${cardName(card.cardId)} at ${String(x)},${String(y)} ${turns[q]}, pay 1`,
+      card: card.instance,
+    })),
+  );
+  return asking(moment, "build", [{ id: "skip", label: "Do not Build" }, ...options], "d902");
 }

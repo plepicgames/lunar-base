@@ -1,7 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
-import { late, openHeld, six, waitingOn, type FakeServer, type Moment } from "./phone/games.ts";
+import { asking } from "./phone/decisions.ts";
+import {
+  building,
+  late,
+  openHeld,
+  six,
+  waitingOn,
+  type FakeServer,
+  type Moment,
+} from "./phone/games.ts";
 import { PHONES, SIDES, Touch, clock, risen, tapOutside } from "./phone/touch.ts";
 
 // Row P5 of docs/working/mobile-take2/plan.md: what a decision is about lies beside the buttons
@@ -332,6 +341,170 @@ test.describe("a tap 4 px outside a button that sends", () => {
           await expect(dialog(page), name).toHaveCount(1);
           await named(page, "Close").tap();
         }
+      });
+    });
+  }
+});
+
+/**
+ * Points of the buttons that send under something drawn over them that lets a tap through, as a
+ * label may: what the browser finds there changes once everything takes a tap.
+ */
+const letThrough = (page: Page) =>
+  page.evaluate(() => {
+    const spots = [...document.querySelectorAll("[data-commit], [data-armed]")].flatMap((one) => {
+      const { x, y, width, height } = one.getBoundingClientRect();
+      return [0.05, 0.3, 0.5, 0.7, 0.95].flatMap((across) =>
+        Array.from({ length: Math.ceil(height / 3) }, (_, at) => ({
+          one,
+          x: x + width * across,
+          y: y + 1 + at * 3,
+        })),
+      );
+    });
+    const hits = () => spots.map(({ one, x, y }) => one.contains(document.elementFromPoint(x, y)));
+    const before = hits();
+    const style = document.createElement("style");
+    style.textContent = "*, *::before, *::after { pointer-events: auto !important; }";
+    document.head.append(style);
+    const after = hits();
+    style.remove();
+    return spots.flatMap(({ x, y }, at) => (before[at] && !after[at] ? [{ x, y }] : []));
+  });
+
+const scrollTo = (page: Page, share: number) =>
+  dialog(page)
+    .last()
+    .evaluate((sheet, share) => {
+      const body = [...sheet.children].find((one) => one.scrollHeight > one.clientHeight + 20);
+      if (body !== undefined) body.scrollTop = (body.scrollHeight - body.clientHeight) * share;
+    }, share);
+
+test.describe("what lies over a button that sends", () => {
+  for (const [width, height] of PHONES) {
+    test.describe(`${String(width)}x${String(height)}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+      test("takes the tap itself: a label sends nothing, nor what it covers", async ({ page }) => {
+        test.slow();
+        const server = await openHeld(page, waitingOn(four, 1));
+        const four4 = choices.defence(four, ["inf-runaway-bureaucracy"]);
+        const asked = four4.view.pending;
+        if (asked === null || !("options" in asked)) throw new Error("nothing asked");
+        const labels = dialog(page).getByText(/^(Swipe up for more|↑ more above)/);
+        let seen = 0;
+        for (const [name, moment] of [
+          ...bodies(),
+          ["a Build", choices.richBuild(four)] as const,
+          [
+            "four options",
+            { ...four4, view: { ...four4.view, pending: { ...asked, id: "d912-4" } } },
+          ] as const,
+          ["six players", choices.target(sixSeats)] as const,
+        ]) {
+          await arrive(page, server, moment);
+          if (name === "a look") {
+            await clock.wait(page, 700);
+            await named(page, "Go on to your choice").tap();
+          }
+          if (["the list", "a Build"].includes(name)) {
+            await page.getByRole("button", { name: "List…" }).tap();
+          }
+          await expect(sends(page).first(), name).toBeAttached();
+          await risen(dialog(page).last());
+          for (const share of [0, 0.4, 0.55, 1]) {
+            await scrollTo(page, share);
+            await clock.wait(page, 700);
+            await expect(sends(page).first(), name).toHaveAttribute("data-armed", "");
+            const through = await letThrough(page);
+            for (const { x, y } of through.slice(0, 5)) await page.touchscreen.tap(x, y);
+            const boxes = await labels.evaluateAll((all) =>
+              all.map((one) => {
+                const { x, y, width, height } = one.getBoundingClientRect();
+                return { x, y, width, height };
+              }),
+            );
+            for (const box of boxes) {
+              if (box.height === 0) continue;
+              seen += 1;
+              for (const across of [0.1, 0.4, 0.5, 0.6, 0.9]) {
+                for (const down of [1, box.height / 2, box.height - 1]) {
+                  await page.touchscreen.tap(box.x + box.width * across, box.y + down);
+                }
+              }
+            }
+            await page.waitForTimeout(40);
+            expect(decides(server), `${name} at ${String(share)}`).toEqual([]);
+            expect(through, `${name} at ${String(share)}`).toEqual([]);
+            await expect(dialog(page), name).toHaveCount(1);
+          }
+          await page.keyboard.press("Escape");
+          await expect(dialog(page), name).toHaveCount(0);
+        }
+        expect(seen).toBeGreaterThan(3);
+      });
+
+      test("is no refusal, over the prompt, the reader, the Build bar or Leave game", async ({
+        page,
+      }) => {
+        const server = await openHeld(page, await building());
+        const notice = page.getByRole("alert").filter({ hasText: "Not now." });
+        const clear = async (where: string) => {
+          server.refuse("not_your_decision");
+          await expect(notice, where).toBeVisible();
+          await clock.wait(page, 700);
+          await expect(page.locator("[data-commit], [data-armed]").last(), where).toBeVisible();
+          expect(await letThrough(page), where).toEqual([]);
+        };
+        await clear("the prompt");
+        await page
+          .getByRole("list", { name: "Your hand" })
+          .getByRole("button", { name: /^Oort Dome/ })
+          .tap();
+        await expect(dialog(page)).toBeVisible();
+        await clock.wait(page, 700);
+        await named(page, "Build this Module").tap();
+        await expect(dialog(page)).toHaveCount(0);
+        await clock.wait(page, 700);
+        await stage(page).locator('[data-offer-cell="1,1"]').tap();
+        await clear("the Build bar");
+        const { hand } = four.view;
+        const discards = hand.map(({ instance }) => ({
+          id: instance,
+          label: `Discard ${instance}`,
+          card: instance,
+        }));
+        await arrive(page, server, asking(four, "discard", discards, "d920"));
+        await page.getByRole("list", { name: "Your hand" }).getByRole("button").first().tap();
+        await expect(dialog(page)).toBeVisible();
+        await clear("the reader");
+        await page.keyboard.press("Escape");
+        await expect(dialog(page)).toHaveCount(0);
+        await clock.wait(page, 700);
+        await page.getByRole("navigation", { name: "Table" }).getByRole("button").last().tap();
+        await clock.wait(page, 700);
+        await named(page, "Leave game").tap();
+        await clear("Leave game");
+      });
+    });
+  }
+
+  for (const [width, height] of SIDES) {
+    test.describe(`${String(width)}x${String(height)}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+      test("a swipe that starts on the label scrolls the list", async ({ page }) => {
+        const server = await openHeld(page, choices.richBuild(four));
+        await page.getByRole("button", { name: "List…" }).tap();
+        const box = await dialog(page).getByText("Swipe up for more").boundingBox();
+        if (box === null) throw new Error("no label");
+        const first = sends(page).first();
+        const before = (await first.boundingBox())?.y ?? 0;
+        const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        await clock.wait(page, 700);
+        await (await Touch.on(page)).drag({ ...from, id: 1 }, { x: from.x, y: from.y - 120 });
+        expect((await first.boundingBox())?.y ?? 0).toBeLessThan(before - 80);
+        expect(decides(server)).toEqual([]);
       });
     });
   }

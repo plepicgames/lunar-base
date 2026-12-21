@@ -380,9 +380,12 @@ button.quiet.quiet {
   .foot {
     gap: 10px;
   }
-  /* The sheet says it at the end of its body. */
+  /* The sheet says it in a row of its own, which keeps the foot clear of the last option. */
   [data-more] .foot::before {
     content: none;
+  }
+  [data-scrolls] .foot {
+    padding-top: 0;
   }
   .stations .switch {
     min-height: 56px;

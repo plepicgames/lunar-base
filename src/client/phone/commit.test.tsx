@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
 import { view } from "../testing/view-fixture.ts";
 import { CommitButton } from "./CommitButton.tsx";
-import { ARM_MS, CLICK_MS, CommitContext, useCommitter } from "./commit.ts";
+import { CLICK_MS } from "../settling.ts";
+import { ARM_MS, CommitContext, useCommitter } from "./commit.ts";
 import type { Choice } from "./decision-model.ts";
 import { Sheet } from "./Sheet.tsx";
 
@@ -169,6 +170,24 @@ describe("CommitButton", () => {
     fireEvent.pointerUp(button("Bea"), { pointerId: 1, clientX: x, clientY: y });
     fireEvent.click(button("Bea"), { detail: 1, clientX: x, clientY: y });
     expect(onDecide).not.toHaveBeenCalled();
+  });
+
+  test("a finger on a part that something covers sends nothing; on the rest it sends", () => {
+    const { onDecide } = mount();
+    arm();
+    // A label lies over the lower half; the browser still hands the button the near miss.
+    const found = (_: number, y: number) => (y > 20 ? document.body : button("Bea"));
+    Object.assign(document, { elementFromPoint: found });
+    try {
+      for (const y of [30, 10]) {
+        fireEvent.pointerDown(button("Bea"), { pointerId: 1, clientX: 10, clientY: y });
+        fireEvent.pointerUp(button("Bea"), { pointerId: 1, clientX: 10, clientY: y });
+        fireEvent.click(button("Bea"), { detail: 1, clientX: 10, clientY: y });
+        expect(onDecide).toHaveBeenCalledTimes(y === 10 ? 1 : 0);
+      }
+    } finally {
+      Reflect.deleteProperty(document, "elementFromPoint");
+    }
   });
 
   test("a click with no finger down on the button sends nothing", () => {

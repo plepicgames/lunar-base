@@ -11,8 +11,8 @@ import type { MouseEvent } from "react";
 /** Longer than the time between the two taps of an impatient finger. */
 export const SETTLE_MS = 700;
 
-/** A click comes no longer than this after its finger lifted. */
-const CLICK_MS = 500;
+/** A browser sends the click of a touch this soon after the lift; later it belongs to no press. */
+export const CLICK_MS = 500;
 
 // Which pointers are down, wherever they came down: a layer is drawn after the finger it is for.
 const down = new Set<number>();

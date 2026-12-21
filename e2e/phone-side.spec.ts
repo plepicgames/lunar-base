@@ -415,8 +415,7 @@ test.describe("other windows of a phone", () => {
           bottom: name.getBoundingClientRect().bottom,
           cut: name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth,
         }));
-        // The label "Swipe up for more" is 24 px high at the end of the body.
-        return [all, (body?.bottom ?? 0) - 24] as const;
+        return [all, body?.bottom ?? 0] as const;
       });
       const row = names.filter(({ bottom }) => bottom <= end + 0.5);
       expect(row.length, size).toBeGreaterThanOrEqual(4);

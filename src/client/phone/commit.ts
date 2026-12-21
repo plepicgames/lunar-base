@@ -21,9 +21,6 @@ export const ARM_MS = 400;
 export const COVER_ARM_MS = 700;
 /** A finger that moves this far from where it came down is no press. */
 export const MOVE_PX = 10;
-
-/** A browser sends the click of a touch this soon after the lift; later it belongs to no press. */
-export const CLICK_MS = 500;
 /** The wait of the table's own buttons under a sheet or the reader: they wait anew when it closes. */
 export const COVERED_MS = 2 ** 31 - 1;
 

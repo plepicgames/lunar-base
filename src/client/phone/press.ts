@@ -5,7 +5,8 @@
 // and drops presses, so a finger already on its way lands on nothing. A press
 // counts when the finger came down inside this button's box after it was armed,
 // moved less than 10 px and lifted on it; a tap beside it, which the browser
-// moves to the nearest button, does not count. A press is forgotten when the
+// moves to the nearest button, does not count, nor one on a part of the button
+// that a label or a sheet's edge covers. A press is forgotten when the
 // button waits again, when its finger lifts outside the box, and when no click
 // follows the lift. The click's own pointer id is not compared: a browser may
 // give the click another one than its touch had, and every button would be dead
@@ -13,7 +14,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, PointerEvent } from "react";
-import { CLICK_MS, MOVE_PX } from "./commit.ts";
+import { CLICK_MS } from "../settling.ts";
+import { MOVE_PX } from "./commit.ts";
 
 interface Press {
   readonly id: number;
@@ -25,9 +27,13 @@ interface Press {
   readonly ok: boolean;
 }
 
+/** Whether the point is on the part of `element` that a person can see: in its box, uncovered. */
 function inside(element: Element, x: number, y: number): boolean {
   const box = element.getBoundingClientRect();
-  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  if (x < box.left || x > box.right || y < box.top || y > box.bottom) return false;
+  // The test DOM draws nothing, and has no such question.
+  if (typeof document.elementFromPoint !== "function") return true;
+  return element.contains(document.elementFromPoint(x, y));
 }
 
 const far = (from: Press, x: number, y: number) => Math.hypot(x - from.x, y - from.y) >= MOVE_PX;

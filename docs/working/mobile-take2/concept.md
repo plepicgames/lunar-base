@@ -116,7 +116,7 @@ down, and it never changes arrangement during a game.
 | Prompt | Your decision: a cyan edge, one line that says what to do, and at most one or two buttons (the options that name no card, such as "Do not Build"). With more, one button opens the decision's sheet. Another player's decision: their name, the kind, and the newest log sentence. A tap opens the Log |
 | Hand | The top 92 px of each card at 70 wide: type, Orbs, title, artwork. The name is real text under it. A card that answers the decision glows and carries a "Pick" tag |
 | Bar | Supply and Discard with their counts, Log, More |
-| Sheet | Rises from the bottom over at most 70% of the height, so the tabs and part of the stage stay in view. It closes by its Close button, a tap outside, or a drag on its handle. Supply, Discard, Log, More, a seen hand and every decision's choices are sheets |
+| Sheet | Rises from the bottom over at most 70% of the height, so the tabs and part of the stage stay in view. It closes by its Close button, a tap outside, or a drag down on its header. Supply, Discard, Log, More, a seen hand and every decision's choices are sheets |
 | Reader | One card at reading size on a dark screen: 346 wide at 390x844, 244 at 360x640. It opens on a card of a group (your hand, Supply, the Discard, a Base, a seen hand) and a swipe goes to the next card of that group. A turned card of a Base is shown upright. "Text" shows the name and the printed text as real text. Close is at the top and at the bottom. When the card answers the decision, the button that sends it is at the bottom, with the engine's label |
 | Short screens | Under 700 px of height the stage's header is one line and the hand shows 62 px of each card. The Base keeps its room. Under 420 px, as in half a split screen, the hand shows 31 px |
 
@@ -260,8 +260,9 @@ impossible by construction:
    a sheet or the reader, it is drawn muted and drops presses. A new decision
    starts the wait again, in an open sheet too. A finger already on its way,
    or a second tap on what opened the sheet or the reader, lands on nothing. A press counts only when the finger came down
-   inside the button's own box; a browser's nearest-button correction does not
-   count.
+   inside the button's own box, on a part of it that nothing covers; a
+   browser's nearest-button correction does not count. What lies over a button,
+   as "↑ more above", takes the tap itself and does nothing.
 4. **Down and up on the same button.** The press counts when the pointer
    went down on the button after it was armed, and moved less than 10 px,
    and its click follows within 500 ms of the lift.

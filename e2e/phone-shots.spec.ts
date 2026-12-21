@@ -1,7 +1,6 @@
 import { mkdirSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { cardName } from "../src/client/cards.ts";
 import type { LobbyGame } from "../src/protocol/messages.ts";
 import * as choices from "./phone/choices.ts";
 import { asking, everyKind, type Asking } from "./phone/decisions.ts";
@@ -56,6 +55,14 @@ const hide = (page: Page) =>
     .getByRole("button", { name: /^(Hide and look at the table|Close)$/ })
     .last()
     .tap();
+
+/** `moment` with its decision as a new one. */
+function again({ view, events }: Moment): Moment {
+  const { pending: asked } = view;
+  if (asked === null || !("id" in asked)) throw new Error("nothing asked");
+  const pending = { ...asked, id: `${asked.id}-2` };
+  return { view: { ...view, pending }, events };
+}
 
 async function shoot(page: Page, name: string): Promise<void> {
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
@@ -205,26 +212,6 @@ function twelveFlips(moment: Moment): Moment {
   return asking(moment, "flip", options, "d901");
 }
 
-/** A Build of the median size: three Modules of the hand at four places each, and Do not Build. */
-function richBuild(moment: Moment): Moment {
-  const places = [
-    [1, -1, 0],
-    [1, -1, 1],
-    [-3, 0, 0],
-    [3, 1, 2],
-  ];
-  const turns = ["upright", "turned right", "upside down", "turned left"];
-  const modules = moment.view.hand.filter((card) => card.cardId.startsWith("mod-"));
-  const options = modules.flatMap((card) =>
-    places.map(([x, y, q]) => ({
-      id: `${card.instance}:${String(x)},${String(y)},${String(q)}`,
-      label: `Build ${cardName(card.cardId)} at ${String(x)},${String(y)} ${turns[q]}, pay 1`,
-      card: card.instance,
-    })),
-  );
-  return asking(moment, "build", [{ id: "skip", label: "Do not Build" }, ...options], "d902");
-}
-
 /** A main action whose Station offers three boxes. */
 function threeBoxes(moment: Moment): Moment {
   const pending = moment.view.pending;
@@ -273,7 +260,7 @@ for (const [width, height] of SIZES) {
       await expect(sheet.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
       await shoot(page, `sheet-main-action-${size}`);
       await sheet.getByRole("button", { name: "Close" }).tap();
-      server.update(richBuild(games[1].moment));
+      server.update(choices.richBuild(games[1].moment));
       await page.getByRole("button", { name: "List…" }).tap();
       await expect(sheet.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
       await shoot(page, `sheet-build-${size}`);
@@ -425,6 +412,7 @@ for (const [width, height] of SIZES) {
       await expect(sheet.getByRole("button", { name: "Choose two Stations" })).toBeDisabled();
       await sheet.getByRole("switch", { name: /^Flip Bea/ }).tap();
       await shoot(page, `choice-flip-two-1-${size}`);
+        ["defence-4", again(choices.defence(four, ["inf-runaway-bureaucracy"]))],
       await sheet.getByRole("switch", { name: /^Flip Eve/ }).tap();
       await armed();
       await shoot(page, `choice-flip-two-2-${size}`);
@@ -620,7 +608,7 @@ test.describe("an upright table in a low window", () => {
       await page.getByRole("tab", { name: /^Cy/ }).tap();
       await shoot(page, `low-opponent-${size}`);
       await page.getByRole("tab").first().tap();
-      server.update(richBuild(games[1].moment));
+      server.update(choices.richBuild(games[1].moment));
       await expect(page.getByRole("button", { name: "List…" })).toBeVisible();
       await shoot(page, `low-build-${size}`);
       server.update(games[1].moment);

@@ -21,7 +21,10 @@ import styles from "./Sheet.module.css";
 /** A drag on the header longer than this closes the sheet. */
 const CLOSE_PX = 80;
 
-/** No more than this out of view at an end of the body is its padding and its last row's. */
+/**
+ * No more than this out of view at an end of the body is its padding and its last row's. The row of
+ * the label under the body is as high, so that its coming and going never changes the answer.
+ */
 const MORE_PX = 20;
 
 /** When a sheet takes no touch for a while: as it opens, or also as the reader over it closes. */
@@ -75,6 +78,7 @@ function useEnds(fromEnd: boolean) {
   const [above, setAbove] = useState(false);
   const atEnd = useRef(true);
   const touching = useRef(false);
+  const panned = useRef<number | null>(null);
   const measure = () => {
     const element = scroller.current;
     if (element === null) return;
@@ -103,7 +107,28 @@ function useEnds(fromEnd: boolean) {
     onTouchEnd: lift,
     onTouchCancel: lift,
   };
-  return { more, above, scroller, body };
+  // The labels lie outside the scroll, so the browser does not scroll from them: a swipe on one
+  // moves the body along with the finger. A tap on one does nothing.
+  const letGo = () => {
+    panned.current = null;
+    lift();
+  };
+  const label = {
+    "aria-hidden": true,
+    onPointerDown: (event: PointerEvent) => {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      panned.current = event.clientY;
+      touching.current = true;
+    },
+    onPointerMove: (event: PointerEvent) => {
+      if (panned.current === null || scroller.current === null) return;
+      scroller.current.scrollTop += panned.current - event.clientY;
+      panned.current = event.clientY;
+    },
+    onPointerUp: letGo,
+    onPointerCancel: letGo,
+  };
+  return { more, above, scroller, body, label };
 }
 
 /** What one of the table's sheets holds. */
@@ -140,6 +165,9 @@ export function Sheet(props: SheetProps) {
     fallback: '[data-layout="phone"] [role="tab"][aria-selected="true"]',
   });
   const ends = useEnds(fromEnd);
+  // On its side the label under the body keeps its row while the body scrolls, so that no button
+  // moves under a finger as the end comes in view.
+  const scrolls = ends.more || ends.above;
   const tallest = useRef(0);
   const drawn = useRef(name);
   const onSide = useOnSide();
@@ -185,6 +213,7 @@ export function Sheet(props: SheetProps) {
           data-rises={rises ? "" : undefined}
           data-more={ends.more ? "" : undefined}
           data-above={ends.above ? "" : undefined}
+          data-scrolls={scrolls ? "" : undefined}
           style={drag > 0 ? { transform: `translateY(${String(drag)}px)` } : undefined}
           onContextMenu={(event) => {
             event.preventDefault();
@@ -199,9 +228,21 @@ export function Sheet(props: SheetProps) {
               </button>
             </header>
           </div>
+          <div className={styles.edge}>
+            {ends.above && (
+              <p className={styles.above} {...ends.label}>
+                ↑ more above
+              </p>
+            )}
+          </div>
           <div className={styles.body} {...ends.body}>
             {body}
           </div>
+          {scrolls && (
+            <p className={styles.more} {...ends.label}>
+              {ends.more && "Swipe up for more ↓"}
+            </p>
+          )}
           {foot !== undefined && <div className={styles.foot}>{foot}</div>}
         </div>
       </div>
