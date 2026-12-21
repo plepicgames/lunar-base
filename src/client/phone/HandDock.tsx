@@ -77,6 +77,7 @@ export function HandDock({ view, onRead, picks = NO_PICKS }: HandDockProps) {
             <button
               type="button"
               className={styles.handButton}
+              data-instance={card.instance}
               aria-label={`${cardName(card.cardId)}${picks.has(card.instance) ? ", answers your decision" : ""}`}
               aria-haspopup="dialog"
               onClick={() => {

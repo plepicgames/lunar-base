@@ -176,14 +176,26 @@ export function follow(camera: Camera, before: readonly Point[], after: readonly
   };
 }
 
+/**
+ * The offset that brings the stretch `from`..`to` into view with the least move, in a stage that
+ * reaches `half` either side of its centre. The stretch lies as it does with no offset.
+ */
+export function reveal(offset: number, from: number, to: number, half: number): number {
+  if (from + offset < -half) return -half - from;
+  return to + offset > half ? half - to : offset;
+}
+
 interface Size {
   readonly width: number;
   readonly height: number;
 }
 
-/** Keeps the scale between the fit and three times it, and the Base on the stage. */
-export function clampCamera(camera: Camera, fitted: Size, room: Size): Camera {
-  const scale = Math.min(MOST_SCALE, Math.max(1, camera.scale));
+/**
+ * Keeps the scale between `least`, the fit unless places are offered, and three times the fit,
+ * and the Base on the stage.
+ */
+export function clampCamera(camera: Camera, fitted: Size, room: Size, least = 1): Camera {
+  const scale = Math.min(Math.max(MOST_SCALE, least), Math.max(least, camera.scale));
   const limit = (base: number, space: number) =>
     Math.max(0, (base * scale - space) / 2) + MARGIN_PX;
   const clamp = (value: number, most: number) => Math.max(-most, Math.min(most, value));

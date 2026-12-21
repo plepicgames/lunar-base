@@ -26,6 +26,27 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Each part names its row, so that the Build bar can lie over the prompt and the hand. */
+.tabs {
+  grid-area: 1 / 1;
+}
+
+.stage {
+  grid-area: 2 / 1;
+}
+
+.prompt {
+  grid-area: 3 / 1;
+}
+
+.hand {
+  grid-area: 4 / 1;
+}
+
+.bar {
+  grid-area: 5 / 1;
+}
+
 .table button {
   color: inherit;
   font: inherit;
@@ -313,7 +334,8 @@
   position: relative;
   min-height: 0;
   flex: 1;
-  overflow: hidden;
+  /* Not `hidden`: a focus on a place out of view would scroll the canvas. */
+  overflow: clip;
   touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -335,6 +357,39 @@
   z-index: 1;
   outline: 3px solid var(--action);
   outline-offset: -3px;
+}
+
+/* A place a Module may go to: a dashed outline as large as a cell, all of it for the finger. */
+.place {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.place::before {
+  position: absolute;
+  border: 2px dashed var(--action);
+  border-radius: 8px;
+  background: rgb(40 190 220 / 12%);
+  content: "";
+  inset: 2px;
+}
+
+.place:focus-visible::before {
+  border-style: solid;
+  background: rgb(40 190 220 / 30%);
+}
+
+/* The Module on the place chosen: over any place under it, and glowing. */
+.preview {
+  z-index: 1;
+}
+
+.preview .card {
+  box-shadow:
+    0 0 0 3px var(--influence),
+    0 0 18px 4px rgb(255 140 60 / 70%);
 }
 
 /* The card stands upright in its box and is turned by a transform, so its own
@@ -496,6 +551,12 @@
   color: var(--space-900);
 }
 
+.prompt .promptOpen[data-quiet] {
+  border: 1.5px solid rgb(247 244 236 / 30%);
+  background: transparent;
+  color: inherit;
+}
+
 .prompt .promptSend {
   border: 1.5px solid var(--paper);
   background: transparent;
@@ -505,6 +566,118 @@
 .promptSend:not([data-armed]),
 .promptSend:disabled {
   opacity: 0.45;
+}
+
+/* Placing a Module: the Build bar takes the room of the prompt and the hand, which keep it,
+   so the stage never changes size under the places. */
+.table[data-placing] .prompt,
+.table[data-placing] .hand {
+  visibility: hidden;
+}
+
+.buildBar {
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  grid-area: 3 / 1 / 5 / 2;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 7px 8px 7px 10px;
+  border-left: 5px solid var(--influence);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--space-800) 85%, var(--colonist));
+}
+
+.buildHead {
+  display: flex;
+  min-height: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The top of the Module's card, as in the hand; a tap reads it. */
+.table .buildCard {
+  width: 44px;
+  height: 46px;
+  flex: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  line-height: 0;
+}
+
+.buildText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+
+.buildText strong {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A line that is too long breaks between its parts, never inside one. */
+.buildText span span {
+  display: inline-block;
+  white-space: pre;
+}
+
+.buildSteps,
+.buildMore {
+  display: flex;
+  gap: 8px;
+}
+
+.table .buildButton,
+.table .buildConfirm,
+.table .buildSkip,
+.table .buildList {
+  height: 46px;
+  padding: 0 14px;
+  border: 1.5px solid rgb(247 244 236 / 55%);
+  border-radius: 14px;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 700;
+  transition: opacity 120ms;
+}
+
+.table .buildMore > button {
+  height: 44px;
+  font-size: 14px;
+}
+
+.table .buildButton:disabled {
+  opacity: 0.4;
+}
+
+.table .buildConfirm {
+  flex: 1;
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--space-900);
+}
+
+.table .buildConfirm:not([data-armed]),
+.table .buildConfirm:disabled,
+.table .buildSkip:not([data-armed]),
+.table .buildSkip:disabled {
+  opacity: 0.45;
+}
+
+.table .buildList {
+  margin-left: auto;
+  border-color: rgb(247 244 236 / 30%);
+  font-weight: 600;
 }
 
 /* The hand: the top of each card and its name as text. It scrolls sideways and never overlaps. */
@@ -724,6 +897,12 @@
   }
   .hand {
     grid-area: 2 / 2;
+  }
+  .buildBar {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: start;
+    gap: 8px;
+    margin-top: 0;
   }
   .bar {
     grid-area: 3 / 2;

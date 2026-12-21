@@ -215,7 +215,8 @@
 
 .reader .close,
 .reader .other,
-.reader .send {
+.reader .send,
+.reader .step {
   min-height: 52px;
   border: 1.5px solid rgb(247 244 236 / 55%);
   border-radius: 14px;
@@ -239,7 +240,8 @@
 }
 
 /* The button that sends: the action colour once armed, muted while it waits. */
-.reader .send {
+.reader .send,
+.reader .step {
   padding: 6px 12px;
   border-color: var(--action);
   background: var(--action);

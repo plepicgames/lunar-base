@@ -75,18 +75,20 @@ export function everyKind(late: Moment): readonly Asking[] {
   if (telescope === undefined) throw new Error("no Telescope in the hand");
   const build = [
     { id: "skip", label: "Do not Build" },
+    // Three of the places the engine offers the Telescope on this Base.
     ...[
-      [1, -1, 0],
-      [1, -1, 1],
-      [-3, 0, 0],
+      [-3, -3, 0],
+      [-4, -2, 3],
+      [-3, -2, 1],
     ].map(([x, y, q]) => ({
       id: `${telescope.instance}:${String(x)},${String(y)},${String(q)}`,
-      label: `Build J. Lagg Telescope at ${String(x)},${String(y)} ${["upright", "turned right"][q]}, pay 1`,
+      label: `Build J. Lagg Telescope at ${String(x)},${String(y)} ${["upright", "turned right", "upside down", "turned left"][q]}, pay 0`,
       card: telescope.instance,
       x,
       y,
       q,
-      price: 1,
+      price: 0,
+      orbs: ["red"],
     })),
   ];
   const all: [string, Moment, number][] = [

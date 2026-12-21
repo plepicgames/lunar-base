@@ -13,6 +13,7 @@ import {
   type GameState,
   type ViewEvent,
 } from "../../src/engine/index.ts";
+import { layoutOf } from "../../src/client/table/layout.ts";
 import type { GameView } from "../../src/protocol/messages.ts";
 import { expect } from "../fixtures.ts";
 
@@ -88,6 +89,67 @@ export const late = (): Promise<Moment> =>
     MOCKUP_SEED,
     (state) => yourMainAction(state) && viewFor(state, 0).players[0].base.modules.length === 7,
   );
+
+/**
+ * The Build that follows the late game's main action, as the engine offers it: three Modules of
+ * the hand, thirteen placements, and Do not Build.
+ */
+export const building = (): Promise<Moment> =>
+  playUntil(
+    FOUR,
+    MOCKUP_SEED,
+    (state) =>
+      state.pending?.seat === 0 &&
+      state.pending.kind === "build" &&
+      viewFor(state, 0).players[0].base.modules.length === 7,
+  );
+
+/**
+ * A Build wider than any measured: the first Module of `moment`'s Build may go upright on a ring
+ * of places four cells around your Base, so the places span more than 11x11 cells.
+ */
+export function widest({ view, events }: Moment): Moment {
+  const { pending } = view;
+  if (pending === null || !("options" in pending)) throw new Error("no Build");
+  const card = pending.options.find((option) => typeof option.card === "string")?.card;
+  if (typeof card !== "string") throw new Error("no Module to Build");
+  const { modules } = view.players[0].base;
+  const cells = [{ x: 0, y: 0, q: 0 as const }, ...modules].flatMap((placed) => {
+    const box = layoutOf(placed, 1);
+    return [
+      { x: box.x, y: box.y },
+      { x: box.x + box.width - 1, y: box.y + box.height - 1 },
+    ];
+  });
+  const xs = cells.map(({ x }) => x);
+  const ys = cells.map(({ y }) => y);
+  const [left, right] = [Math.min(...xs) - 4, Math.max(...xs) + 4];
+  const [top, bottom] = [Math.min(...ys) - 4, Math.max(...ys) + 3];
+  const ring: { x: number; y: number }[] = [];
+  for (let x = left; x <= right; x += 1) ring.push({ x, y: top }, { x, y: bottom });
+  for (let y = top + 2; y < bottom - 1; y += 2) ring.push({ x: left, y }, { x: right, y });
+  const options = ring.map(({ x, y }) => ({
+    id: `${card}:${String(x)},${String(y)},0`,
+    label: `Build a Module at ${String(x)},${String(y)} upright, pay 0`,
+    card,
+    x,
+    y,
+    q: 0,
+    price: 0,
+    orbs: [],
+  }));
+  return {
+    view: {
+      ...view,
+      pending: {
+        ...pending,
+        id: "d903",
+        options: [{ id: "skip", label: "Do not Build" }, ...options],
+      },
+    },
+    events,
+  };
+}
 
 /** A Base of ten Modules over 6x7 cells, the largest the 60 measured games made. */
 async function largestBase(): Promise<Player["base"]> {

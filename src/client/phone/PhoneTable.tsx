@@ -5,11 +5,17 @@
 // Only `CommitButton` sends: this file hands `onDecide` to the committer and
 // to nothing else. A new decision moves the table by itself only at rest
 // (concept, rule 6); otherwise the prompt pulses.
+// A Build is placed on the stage: a Module picked in the reader shows its
+// places on your Base, and the Build bar takes the room of the prompt and the
+// hand, so the stage keeps its size. The selection is `useBuild`'s, as on the
+// desktop.
 
-import { useReducer } from "react";
+import { useReducer, useState } from "react";
 import type { GameView } from "../../protocol/messages.ts";
+import { BUILD, useBuild } from "../table/build/Build.tsx";
 import { useArrival } from "./arrival.ts";
 import { BaseCanvas } from "./BaseCanvas.tsx";
+import { BuildBar } from "./BuildBar.tsx";
 import { DiscardBody, Piles, SupplyBody } from "./CardGrid.tsx";
 import { CommitContext, useCommitter } from "./commit.ts";
 import { DecisionBody } from "./DecisionSheet.tsx";
@@ -39,9 +45,18 @@ export function PhoneTable({ view, log, onDecide, interrupted = false }: PhoneTa
   const model = decisionModel(view);
   const pulse = useArrival(view, model, ui, dispatch);
   const picks = new Set(model.cards.keys());
+  const build = useBuild(view, model.asked?.kind === BUILD ? model.asked : null, () => {
+    // A Module was picked in the reader: its places are on your Base.
+    closeAll();
+    if (view.you !== null) dispatch({ type: "show", seat: view.you });
+  });
+  const module = build?.selection.module ?? null;
+  const [least, setLeast] = useState(1);
   const shown = view.players[ui.shown] ?? view.players[order[0]];
   const place = order.indexOf(shown.seat);
   const mine = shown.seat === view.you;
+  const offer = mine ? build?.offer : undefined;
+  const zoomed = ui.camera.scale > least + 0.01;
   const show = (seat: number) => {
     dispatch({ type: "show", seat });
   };
@@ -60,6 +75,11 @@ export function PhoneTable({ view, log, onDecide, interrupted = false }: PhoneTa
     const kind = group.kind === "base" ? (group.seat === view.you ? "base" : null) : group.kind;
     return kind !== null && kind === model.where;
   };
+  // "Build this Module" on a Module of your hand that the engine lets you build.
+  const steps = (instance: string) => {
+    const pick = module === instance ? undefined : build?.modules.get(instance);
+    return pick === undefined ? [] : [{ label: "Build this Module", onPress: pick.onPress }];
+  };
   const supplyTitle =
     model.where === "supply" && model.asked !== null
       ? `Supply · pick a card to ${model.asked.kind === "draft" ? "Draft" : "Resell"}`
@@ -69,6 +89,7 @@ export function PhoneTable({ view, log, onDecide, interrupted = false }: PhoneTa
       <div
         className={styles.table}
         data-layout="phone"
+        data-placing={module === null ? undefined : ""}
         onContextMenu={(event) => {
           event.preventDefault();
         }}
@@ -80,13 +101,17 @@ export function PhoneTable({ view, log, onDecide, interrupted = false }: PhoneTa
           aria-label={mine ? "Your Base" : `${shown.name}’s Base`}
           className={styles.stage}
           data-mine={mine ? "" : undefined}
-          data-zoomed={ui.camera.scale > 1 ? "" : undefined}
+          data-zoomed={zoomed ? "" : undefined}
         >
           <StageHeader view={view} player={shown} />
           <BaseCanvas
             base={shown.base}
             camera={ui.camera}
-            ends={{ before: place > 0, after: place < order.length - 1 }}
+            // While a Module is placed a sideways drag keeps your Base: it holds the places.
+            ends={{
+              before: offer === undefined && place > 0,
+              after: offer === undefined && place < order.length - 1,
+            }}
             glow={mine && model.where === "base" ? picks : undefined}
             onCamera={(camera) => {
               dispatch({ type: "camera", camera });
@@ -95,8 +120,10 @@ export function PhoneTable({ view, log, onDecide, interrupted = false }: PhoneTa
               dispatch({ type: "turn", by, order });
             }}
             onRead={reader({ kind: "base", seat: shown.seat })}
+            offer={offer}
+            onLeast={setLeast}
           />
-          {ui.camera.scale > 1 && (
+          {zoomed && (
             <button
               type="button"
               className={styles.fit}
@@ -129,7 +156,8 @@ export function PhoneTable({ view, log, onDecide, interrupted = false }: PhoneTa
         <Prompt
           view={view}
           log={log}
-          model={model}
+          // Under the Build bar it has no buttons: they are drawn new, and wait, when it is back.
+          model={module === null ? model : { ...model, loose: [], opens: null }}
           pulse={pulse}
           onOpen={(what) => {
             dispatch({ type: "sheet", sheet: what });
@@ -138,8 +166,25 @@ export function PhoneTable({ view, log, onDecide, interrupted = false }: PhoneTa
         <HandDock
           view={view}
           onRead={reader({ kind: "hand" })}
-          picks={model.where === "hand" ? picks : undefined}
+          picks={
+            build !== null
+              ? new Set(build.modules.keys())
+              : model.where === "hand"
+                ? picks
+                : undefined
+          }
         />
+        {build !== null && module !== null && (
+          <BuildBar
+            view={view}
+            build={build}
+            overflow={least > 1}
+            onRead={reader({ kind: "hand" })}
+            onList={() => {
+              dispatch({ type: "sheet", sheet: "decision" });
+            }}
+          />
+        )}
         <NavBar
           view={view}
           onOpen={(sheet) => {
@@ -193,6 +238,7 @@ export function PhoneTable({ view, log, onDecide, interrupted = false }: PhoneTa
                 : []
             }
             onSent={closeAll}
+            steps={ui.reader.group.kind === "hand" ? steps : undefined}
           />
         )}
       </div>

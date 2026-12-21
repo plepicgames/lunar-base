@@ -88,6 +88,7 @@ describe("decisionModel", () => {
     const model = decisionModel(view({ pending: buildPending }));
     expect(model.loose.map(({ label }) => label)).toEqual(["Do not Build"]);
     expect(model.opens).toBe("decision");
+    expect(model.hint).toBe("Tap a glowing Module");
   });
 
   test.each([

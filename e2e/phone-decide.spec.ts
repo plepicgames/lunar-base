@@ -296,8 +296,15 @@ async function answer(page: Page, asking: Asking) {
       return;
     }
     case "build": {
-      await page.getByRole("button", { name: "Choose…" }).tap();
-      await press(sending(dialog(page)));
+      // Module, place, Confirm: the place's first turn is the option chosen.
+      await hand(page)
+        .getByRole("button", { name: /J. Lagg Telescope/ })
+        .tap();
+      await dialog(page).getByRole("button", { name: "Build this Module" }).tap();
+      const [, at] = asking.option.split(":");
+      const [x, y] = at.split(",");
+      await page.getByTestId("phone-stage").locator(`[data-offer-cell="${x},${y}"]`).tap();
+      await press(page.getByRole("button", { name: "Confirm Build" }));
       return;
     }
     default: {

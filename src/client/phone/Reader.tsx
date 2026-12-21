@@ -45,9 +45,18 @@ interface ReaderProps {
   readonly choices?: (instance: string) => readonly Choice[];
   /** A choice was sent from the reader. */
   readonly onSent?: () => void;
+  /** Buttons for a card of the group that change the table and send nothing. */
+  readonly steps?: (instance: string) => readonly ReaderStep[];
+}
+
+/** A button of the reader that sends nothing, such as "Build this Module". */
+export interface ReaderStep {
+  readonly label: string;
+  readonly onPress: () => void;
 }
 
 const NONE: readonly Choice[] = [];
+const NO_STEPS: readonly ReaderStep[] = [];
 
 /** Where a card lies, as the end of a sentence. */
 function placeOf(view: GameView, group: Group): string {
@@ -78,6 +87,7 @@ export function Reader({
   onClose,
   choices = () => NONE,
   onSent,
+  steps = () => NO_STEPS,
 }: ReaderProps) {
   const { group, instance } = reading;
   const root = useRef<HTMLDivElement>(null);
@@ -110,6 +120,7 @@ export function Reader({
   const face = faceOf(current);
   // A card that left its group answers nothing here, whatever the view says of it.
   const sends = gone ? NONE : choices(current.instance);
+  const moves = gone ? NO_STEPS : steps(current.instance);
 
   let line: string;
   if (gone) {
@@ -287,6 +298,11 @@ export function Reader({
           </button>
         </div>
         <div className={styles.slot}>
+          {moves.map(({ label, onPress }) => (
+            <button key={label} type="button" className={styles.step} onClick={onPress}>
+              {label}
+            </button>
+          ))}
           {sends.map((choice) => (
             <CommitButton
               key={`${choice.decision}:${choice.option}`}

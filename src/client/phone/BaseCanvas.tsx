@@ -3,9 +3,10 @@
 // to the next player, two fingers zoom up to three times, one finger pans
 // while zoomed, and a tap on a card opens the reader. Nothing here sends: it
 // changes the interface state only. A card that answers your decision glows.
+// While a Module is placed the Base is fitted around its places (`Places.tsx`).
 
 import { useLayoutEffect, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
 import { layoutOf, type Placement } from "../table/layout.ts";
@@ -21,6 +22,14 @@ import {
   type Point,
 } from "./gestures.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
+import {
+  leastZoom,
+  Places,
+  targetOf,
+  usePlacesCamera,
+  type Offer,
+  type Target,
+} from "./Places.tsx";
 import { FIT, type Camera } from "./ui.ts";
 import styles from "./phone.module.css";
 
@@ -41,6 +50,10 @@ interface BaseCanvasProps {
   readonly ends: { readonly before: boolean; readonly after: boolean };
   /** The cards that answer your decision. */
   readonly glow?: ReadonlySet<string>;
+  /** The places of the Module being placed, and the Module on the place chosen. */
+  readonly offer?: Offer;
+  /** The least zoom of the places now drawn, 1 without any. */
+  readonly onLeast?: (least: number) => void;
 }
 
 const NO_GLOW: ReadonlySet<string> = new Set();
@@ -69,6 +82,8 @@ export function BaseCanvas({
   onRead,
   ends,
   glow = NO_GLOW,
+  offer,
+  onLeast,
 }: BaseCanvasProps) {
   const element = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<Size>({ width: 0, height: 0 });
@@ -76,12 +91,11 @@ export function BaseCanvas({
   const gesture = useRef(IDLE);
   // The camera of the latest move, before React draws it: moves come faster than renders.
   const latest = useRef(camera);
-  latest.current = gesture.current === IDLE ? camera : latest.current;
   // While fingers are down the fit stays as it was when they came down (concept, rule 7).
   // It is state, so that releasing it draws the Base at the fit worked out again.
   const [frozen, setFrozen] = useState<number | null>(null);
-  // The card under the first finger, which a tap opens.
-  const pressed = useRef<string | null>(null);
+  // What lies under the first finger, which a tap opens or chooses.
+  const pressed = useRef<Target | null>(null);
   const toFit = useRef(onCamera);
   toFit.current = onCamera;
 
@@ -107,7 +121,8 @@ export function BaseCanvas({
   }, []);
 
   const cards = cardsOf(base);
-  const unit = cards.map((card) => layoutOf(card, 1));
+  // While a Module is placed the fit takes in every place it may go to.
+  const unit = [...cards, ...(offer?.extent ?? [])].map((placed) => layoutOf(placed, 1));
   const left = Math.min(...unit.map((box) => box.x));
   const top = Math.min(...unit.map((box) => box.y));
   const columns = Math.max(...unit.map((box) => box.x + box.width)) - left;
@@ -119,7 +134,17 @@ export function BaseCanvas({
     ),
   );
   const fit = frozen ?? fitted;
-  const cell = fit * camera.scale;
+  const least = leastZoom(offer, fit);
+  const drawn = camera.scale < least ? { ...camera, scale: least } : camera;
+  latest.current = gesture.current === IDLE ? drawn : latest.current;
+  const cell = fit * drawn.scale;
+  const tellLeast = useRef(onLeast);
+  tellLeast.current = onLeast;
+  useLayoutEffect(() => {
+    tellLeast.current?.(least);
+  }, [least]);
+
+  usePlacesCamera(offer, { left, top, columns, rows, fit, room, pad: PAD }, drawn, least, onCamera);
 
   const point = (event: ReactPointerEvent): Point => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -145,7 +170,12 @@ export function BaseCanvas({
         return;
       case "move": {
         const size = { width: columns * fit, height: rows * fit };
-        const next = clampCamera(follow(latest.current, effect.before, effect.after), size, room);
+        const next = clampCamera(
+          follow(latest.current, effect.before, effect.after),
+          size,
+          room,
+          least,
+        );
         latest.current = next;
         onCamera(next);
         return;
@@ -155,11 +185,32 @@ export function BaseCanvas({
         if (latest.current.scale < 1.05) onCamera(FIT);
         return;
       case "tap":
-        if (pressed.current !== null) onRead(pressed.current);
+        press(pressed.current);
         return;
       case "none":
         return;
     }
+  };
+
+  /** A tap or a key on a card, a place or the preview: it opens or chooses, and never sends. */
+  const press = (target: Target | null) => {
+    switch (target?.kind) {
+      case "card":
+        onRead(target.instance);
+        return;
+      case "cell":
+        offer?.onCell(target.x, target.y);
+        return;
+      case "preview":
+        offer?.onPreview();
+        return;
+      case undefined:
+        return;
+    }
+  };
+  // Fingers and the mouse press by the tap above; a click without a pointer is the keyboard.
+  const byKey = (target: Target) => (event: ReactMouseEvent) => {
+    if (event.detail === 0) press(target);
   };
 
   const settled = () => {
@@ -171,15 +222,12 @@ export function BaseCanvas({
       ref={element}
       className={styles.canvas}
       data-testid="phone-stage"
-      data-scale={Math.round(camera.scale * 100) / 100}
+      data-scale={Math.round(drawn.scale * 100) / 100}
       data-pan={`${String(Math.round(camera.x))},${String(Math.round(camera.y))}`}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         if (gesture.current === IDLE || event.isPrimary) setFrozen(fitted);
-        if (event.isPrimary) {
-          const card = (event.target as Element).closest<HTMLElement>("[data-instance]");
-          pressed.current = card?.dataset["instance"] ?? null;
-        }
+        if (event.isPrimary) pressed.current = targetOf(event.target as Element);
         const zoomed = latest.current.scale > 1;
         const [next, effect] = pointerDown(
           gesture.current,
@@ -228,8 +276,8 @@ export function BaseCanvas({
           style={{
             width: columns * cell,
             height: rows * cell,
-            left: `calc(50% + ${String(camera.x + slide)}px)`,
-            top: `calc(50% + ${String(camera.y)}px)`,
+            left: `calc(50% + ${String(drawn.x + slide)}px)`,
+            top: `calc(50% + ${String(drawn.y)}px)`,
           }}
         >
           {cards.map((card) => {
@@ -249,10 +297,7 @@ export function BaseCanvas({
                   width: box.width,
                   height: box.height,
                 }}
-                onClick={(event) => {
-                  // Fingers and the mouse open the reader by the tap above; this is the keyboard.
-                  if (event.detail === 0) onRead(card.instance);
-                }}
+                onClick={byKey({ kind: "card", instance: card.instance })}
               >
                 <span className={styles.centred}>
                   <PhoneCard cardId={card.cardId} width={cell} turns={card.q} />
@@ -260,6 +305,9 @@ export function BaseCanvas({
               </button>
             );
           })}
+          {offer !== undefined && (
+            <Places offer={offer} origin={{ x: left, y: top }} cell={cell} press={byKey} />
+          )}
         </div>
       )}
     </div>

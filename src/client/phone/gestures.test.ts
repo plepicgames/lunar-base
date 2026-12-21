@@ -7,6 +7,7 @@ import {
   pointerDown,
   pointerMove,
   pointerUp,
+  reveal,
   type GestureState,
   type Point,
 } from "./gestures.ts";
@@ -173,6 +174,21 @@ describe("clampCamera", () => {
     const camera = clampCamera({ scale: 2, x: 1000, y: -1000 }, base, room);
     expect(camera.x).toBe(90 + 24);
     expect(camera.y).toBe(-(160 + 24));
+  });
+
+  test("while places are offered the scale keeps a least one, past three if it must", () => {
+    expect(clampCamera({ scale: 1, x: 0, y: 0 }, base, room, 1.6).scale).toBe(1.6);
+    expect(clampCamera({ scale: 9, x: 0, y: 0 }, base, room, 1.6).scale).toBe(3);
+    expect(clampCamera({ scale: 1, x: 0, y: 0 }, base, room, 4).scale).toBe(4);
+  });
+});
+
+describe("reveal", () => {
+  test("moves only as far as the stretch needs to be in view", () => {
+    expect(reveal(10, -50, 50, 100)).toBe(10);
+    expect(reveal(0, -180, -132, 100)).toBe(80);
+    expect(reveal(0, 132, 180, 100)).toBe(-80);
+    expect(reveal(-80, -180, -132, 100)).toBe(80);
   });
 });
 

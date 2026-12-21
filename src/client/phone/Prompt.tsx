@@ -6,6 +6,7 @@
 // the table did not open by itself.
 
 import type { GameView } from "../../protocol/messages.ts";
+import { BUILD } from "../table/build/Build.tsx";
 import { CommitButton } from "./CommitButton.tsx";
 import { withNames, type DecisionModel, type Opens } from "./decision-model.ts";
 import styles from "./phone.module.css";
@@ -56,12 +57,18 @@ export function Prompt({ view, log, model, pulse, onOpen }: PromptProps) {
             <button
               type="button"
               className={styles.promptOpen}
+              // A Build is placed from the hand; its list is only the other way.
+              data-quiet={model.asked?.kind === BUILD ? "" : undefined}
               aria-haspopup="dialog"
               onClick={() => {
                 if (model.opens !== null) onOpen(model.opens);
               }}
             >
-              {model.opens === "supply" ? "Open Supply" : "Choose…"}
+              {model.opens === "supply"
+                ? "Open Supply"
+                : model.asked?.kind === BUILD
+                  ? "List…"
+                  : "Choose…"}
             </button>
           )}
         </div>

@@ -3,7 +3,17 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { cardName } from "../src/client/cards.ts";
 import { asking, everyKind, type Asking } from "./phone/decisions.ts";
-import { early, late, openTable, six, waitingOn, withPiles, type Moment } from "./phone/games.ts";
+import {
+  building,
+  early,
+  late,
+  openTable,
+  six,
+  waitingOn,
+  widest,
+  withPiles,
+  type Moment,
+} from "./phone/games.ts";
 
 // The pictures a reviewer judges each row of docs/working/mobile-take2/plan.md by. They are
 // evidence for one review, not a baseline: nothing compares them. They are written to
@@ -253,7 +263,7 @@ for (const [width, height] of SIZES) {
       await shoot(page, `sheet-main-action-${size}`);
       await sheet.getByRole("button", { name: "Close" }).tap();
       server.update(richBuild(games[1].moment));
-      await page.getByRole("button", { name: "Choose…" }).tap();
+      await page.getByRole("button", { name: "List…" }).tap();
       await expect(sheet.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
       await shoot(page, `sheet-build-${size}`);
     });
@@ -299,6 +309,76 @@ for (const [width, height] of SIZES) {
       await page.getByRole("button", { name: "Explore the table" }).tap();
       await expect(page.locator("[data-explore]")).toBeVisible();
       await shoot(page, `game-over-${size}`);
+    });
+  });
+}
+
+// Row P4: Build on the stage. The Modules to pick in the hand, the button in the reader, the
+// places, the Module on a place with one turn and with three, the widest offer, and the list.
+for (const [width, height] of SIZES) {
+  const size = `${String(width)}x${String(height)}`;
+  test.describe(`${size} building`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+    test(`a Build from the hand to Confirm, at ${size}`, async ({ page }) => {
+      const moment = await building();
+      const server = await openTable(page, moment);
+      const hand = page.getByRole("list", { name: "Your hand" });
+      const reader = page.getByRole("dialog");
+      const bar = page.getByRole("region", { name: "Build" });
+      const place = (x: number, y: number) =>
+        page
+          .getByTestId("phone-stage")
+          .locator(`[data-offer-cell="${String(x)},${String(y)}"]`)
+          .tap();
+      const pick = async (name: RegExp) => {
+        await hand.getByRole("button", { name }).tap();
+        await reader.getByRole("button", { name: "Build this Module" }).tap();
+      };
+      const armed = async () => {
+        await expect(bar.getByRole("button", { name: "Confirm Build" })).toHaveAttribute(
+          "data-armed",
+          "",
+        );
+      };
+      await expect(page.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
+      await shoot(page, `build-1-pick-${size}`);
+      await hand.getByRole("button", { name: /^Oort Dome/ }).tap();
+      await shoot(page, `build-2-reader-${size}`);
+      await reader.getByRole("button", { name: "Build this Module" }).tap();
+      await expect(bar.getByRole("button", { name: "Do not Build" })).toHaveAttribute(
+        "data-armed",
+        "",
+      );
+      await shoot(page, `build-3-places-${size}`);
+      await place(1, 1);
+      await armed();
+      await shoot(page, `build-4-one-turn-${size}`);
+      await bar.getByRole("button", { name: "Back" }).tap();
+      await bar.getByRole("button", { name: "Back" }).tap();
+      await pick(/^Bacon Printer/);
+      await place(-3, -2);
+      await armed();
+      await shoot(page, `build-5-three-turns-${size}`);
+      server.update(widest(moment));
+      await expect(bar).toBeHidden();
+      await pick(/^J. Lagg Telescope/);
+      await page.waitForTimeout(450);
+      await shoot(page, `build-6-widest-${size}`);
+      // The stage starts with a place in view; the Module laid there is wholly in view.
+      const stage = await page.getByTestId("phone-stage").boundingBox();
+      const spots = await page.locator("[data-offer-cell]").all();
+      for (const spot of spots) {
+        const at = await spot.boundingBox();
+        if (stage === null || at === null) throw new Error("nothing is drawn");
+        const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+        const inX = x > stage.x + 10 && x < stage.x + stage.width - 10;
+        if (!inX || y < stage.y + 10 || y > stage.y + stage.height - 10) continue;
+        await page.touchscreen.tap(x, y);
+        break;
+      }
+      await armed();
+      await shoot(page, `build-7-widest-place-${size}`);
     });
   });
 }

@@ -49,7 +49,7 @@ const ASKS: Readonly<Record<string, readonly [string, string, string]>> = {
     "Tap a glowing card on your Base",
   ],
   draft: ["Draft a card", "is drafting a card", "Pick a glowing card in Supply"],
-  build: ["Build", "is building", "Module, place and turn"],
+  build: ["Build", "is building", "Tap a glowing Module"],
   agent: ["Play an Agent", "may play an Agent", "Tap a glowing Agent"],
   discard: ["Discard a card", "is discarding", "Tap a glowing card in your hand"],
   resell: ["Resell a card", "is reselling", "Pick a glowing card in Supply"],
