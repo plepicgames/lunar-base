@@ -17,11 +17,23 @@ interface PromptProps {
   readonly model: DecisionModel;
   /** The id of the decision the prompt pulses for, or null. */
   readonly pulse: string | null;
+  /** The Base to look at first, when the one in view holds nothing that answers. */
+  readonly goTo: {
+    readonly name: string;
+    /** Every player whose Base holds one: "Cy’s or Dee’s Base". */
+    readonly bases: string;
+    readonly onPress: () => void;
+  } | null;
   readonly onOpen: (what: Opens) => void;
 }
 
-export function Prompt({ view, log, model, pulse, onOpen }: PromptProps) {
+/** The kinds answered from cards on the table: their list of options is only the other way. */
+const LISTED: ReadonlySet<string> = new Set([BUILD, "steal_module"]);
+
+export function Prompt({ view, log, model, pulse, goTo, onOpen }: PromptProps) {
   const yours = model.asked !== null;
+  const hint = goTo === null ? model.hint : `Look on ${goTo.bases}`;
+  const listed = model.asked !== null && LISTED.has(model.asked.kind);
   const last = log.at(-1);
   return (
     <section
@@ -34,8 +46,8 @@ export function Prompt({ view, log, model, pulse, onOpen }: PromptProps) {
     >
       <div className={styles.promptText}>
         <p className={styles.promptLine}>{model.line}</p>
-        {model.hint !== null ? (
-          <p className={styles.promptLast}>{model.hint}</p>
+        {hint !== null ? (
+          <p className={styles.promptLast}>{hint}</p>
         ) : (
           last !== undefined && (
             <p className={styles.promptLast}>Last: {withNames(last, view.players)}</p>
@@ -53,22 +65,22 @@ export function Prompt({ view, log, model, pulse, onOpen }: PromptProps) {
               {choice.label}
             </CommitButton>
           ))}
-          {model.opens !== null && (
+          {goTo !== null && (
+            <button type="button" className={styles.promptOpen} onClick={goTo.onPress}>
+              Go to {goTo.name}
+            </button>
+          )}
+          {goTo === null && model.opens !== null && (
             <button
               type="button"
               className={styles.promptOpen}
-              // A Build is placed from the hand; its list is only the other way.
-              data-quiet={model.asked?.kind === BUILD ? "" : undefined}
+              data-quiet={listed ? "" : undefined}
               aria-haspopup="dialog"
               onClick={() => {
                 if (model.opens !== null) onOpen(model.opens);
               }}
             >
-              {model.opens === "supply"
-                ? "Open Supply"
-                : model.asked?.kind === BUILD
-                  ? "List…"
-                  : "Choose…"}
+              {model.opens === "supply" ? "Open Supply" : listed ? "List…" : "Choose…"}
             </button>
           )}
         </div>

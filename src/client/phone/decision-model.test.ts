@@ -1,10 +1,13 @@
 import { describe, expect, test } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
-import { buildPending, view } from "../testing/view-fixture.ts";
+import { buildPending, player, view } from "../testing/view-fixture.ts";
 import { decisionModel, optionGroups, sheetTitle } from "./decision-model.ts";
 
-const asked = (kind: string, options: { id: string; label: string; card?: string }[], seat = 0) =>
-  ({ id: "d9", seat, kind, options }) as NonNullable<GameView["pending"]>;
+const asked = (
+  kind: string,
+  options: { id: string; label: string; card?: string; target?: number }[],
+  seat = 0,
+) => ({ id: "d9", seat, kind, options }) as NonNullable<GameView["pending"]>;
 
 const hand = [
   { instance: "h1", cardId: "agt-investor" },
@@ -91,29 +94,57 @@ describe("decisionModel", () => {
     expect(model.hint).toBe("Tap a glowing Module");
   });
 
-  test.each([
-    "choose_one",
-    "defer",
-    "defence",
-    "order",
-    "target",
-    "flip",
-    "steal_module",
-    "exchange_station",
-    "a_new_kind",
-  ])("%s is answered in the decision's sheet, which may open by itself", (kind) => {
+  test.each(["choose_one", "defer", "defence", "order", "target", "flip", "a_new_kind"])(
+    "%s is answered in the decision's sheet, which may open by itself",
+    (kind) => {
+      const model = decisionModel(
+        view({
+          pending: asked(kind, [
+            { id: "0", label: "First", card: "m-depot" },
+            { id: "1", label: "Second" },
+          ]),
+        }),
+      );
+      expect(model.opens).toBe("decision");
+      expect(model.autoOpen).toBe(true);
+      expect(model.cards.size).toBe(0);
+      expect(model.loose).toEqual([]);
+    },
+  );
+
+  const rover = { instance: "m-rover", cardId: "mod-rover-1", x: 1, y: 0, q: 0 as const };
+  const withRover = [
+    view().players[0],
+    player(1, { base: { ...player(1).base, modules: [rover] } }),
+  ];
+
+  test("Steal a Module: the Modules glow on their Base, and the sheet stays closed", () => {
     const model = decisionModel(
       view({
-        pending: asked(kind, [
-          { id: "0", label: "First", card: "m-depot" },
-          { id: "1", label: "Second" },
+        players: withRover,
+        pending: asked("steal_module", [
+          { id: "m-rover", label: "Steal Rover at 1,0 from Player 2", card: "m-rover" },
         ]),
       }),
     );
-    expect(model.opens).toBe("decision");
-    expect(model.autoOpen).toBe(true);
-    expect(model.cards.size).toBe(0);
-    expect(model.loose).toEqual([]);
+    expect(model.cards.get("m-rover")).toEqual([
+      { decision: "d9", option: "m-rover", label: "Steal Rover at 1,0 from Bea" },
+    ]);
+    expect(model).toMatchObject({ where: "base", seats: [1], opens: "decision", autoOpen: false });
+  });
+
+  test("a Module to steal that no Base shows is chosen in the sheet", () => {
+    const model = decisionModel(
+      view({ pending: asked("steal_module", [{ id: "zz", label: "Steal Lost", card: "zz" }]) }),
+    );
+    expect(model).toMatchObject({ seats: [], opens: "decision", autoOpen: true });
+  });
+
+  test("Exchange Stations: the sheet opens, and each player's Station answers on their Base", () => {
+    const options = [{ id: "1", label: "Exchange with Player 2's Station", target: 1 }];
+    const model = decisionModel(view({ pending: asked("exchange_station", options) }));
+    expect(model.cards.get("station-1")?.map(({ option }) => option)).toEqual(["1"]);
+    expect(model).toMatchObject({ where: "base", seats: [], opens: "decision", autoOpen: true });
   });
 
   test("the end of the game and a table at rest have their own lines", () => {

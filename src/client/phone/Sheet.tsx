@@ -15,6 +15,9 @@ import styles from "./Sheet.module.css";
 /** A drag on the handle longer than this closes the sheet. */
 const CLOSE_PX = 80;
 
+/** Less than this out of view at the foot of the body is its padding. */
+const MORE_PX = 16;
+
 interface SheetProps {
   readonly title: string;
   readonly onClose: () => void;
@@ -37,6 +40,15 @@ export function Sheet({ title, onClose, children, foot }: SheetProps) {
     tallest.current = element.offsetHeight;
     element.style.minHeight = `${String(tallest.current)}px`;
   });
+  // Whether the body holds more below what it shows, measured after each render and scroll.
+  const body = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const measure = () => {
+    const element = body.current;
+    if (element === null) return;
+    setMore(element.scrollHeight - element.scrollTop - element.clientHeight > MORE_PX);
+  };
+  useLayoutEffect(measure);
   const from = useRef<number | null>(null);
   const [drag, setDrag] = useState(0);
   return createPortal(
@@ -55,6 +67,7 @@ export function Sheet({ title, onClose, children, foot }: SheetProps) {
           aria-labelledby={titleId}
           tabIndex={-1}
           className={styles.sheet}
+          data-more={more ? "" : undefined}
           style={drag > 0 ? { transform: `translateY(${String(drag)}px)` } : undefined}
           onContextMenu={(event) => {
             event.preventDefault();
@@ -88,7 +101,9 @@ export function Sheet({ title, onClose, children, foot }: SheetProps) {
               <span aria-hidden="true">✕</span>
             </button>
           </header>
-          <div className={styles.body}>{children}</div>
+          <div ref={body} className={styles.body} onScroll={measure}>
+            {children}
+          </div>
           {foot !== undefined && <div className={styles.foot}>{foot}</div>}
         </div>
       </div>

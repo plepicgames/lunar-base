@@ -20,7 +20,15 @@ import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import type { Choice } from "./decision-model.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
-import { groupCards, groupLabel, whereIs, type Group, type GroupCard, type Reading } from "./ui.ts";
+import {
+  groupCards,
+  groupLabel,
+  stationBack,
+  whereIs,
+  type Group,
+  type GroupCard,
+  type Reading,
+} from "./ui.ts";
 import styles from "./Reader.module.css";
 
 const TYPES: ReadonlyMap<string, string> = new Map(
@@ -69,6 +77,7 @@ function placeOf(view: GameView, group: Group): string {
     case "discard":
       return "the Discard";
     case "base":
+    case "seen":
       return groupLabel(view, group).replace(/^Your/, "your");
   }
 }
@@ -78,7 +87,7 @@ function otherSide(view: GameView, group: Group, instance: string): string | nul
   if (group.kind !== "base") return null;
   const station = view.players[group.seat]?.base.station;
   if (station?.instance !== instance) return null;
-  return station.side === "named" ? "stn-terran-outpost" : station.named;
+  return stationBack(station);
 }
 
 export function Reader({

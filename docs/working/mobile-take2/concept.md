@@ -170,7 +170,7 @@ a label, never by a tap on a card, a place or a player.
 | Build | The Modules you can build glow in the hand. Tap one, press "Build this Module". The stage shows your Base fitted around every place, as dashed outlines, and the hand gives its room to the Build bar. Tap a place: the Module lies there. The bar reads "Price 0 Credits, forms a yellow Orb, turn 1 of 2" with Back, Turn and "Confirm Build", the bar's only button that sends, and "Other options…", which opens the list with "Do not Build" first |
 | Choose one, defer, defence, order | A sheet shows the card in question at scanning size, its text as real text, and one button for each option. "Hide and look at the table" closes the sheet; the prompt opens it again |
 | Target a player, exchange Stations | A sheet lists the players the options name, each with its counters and the engine's label on its button |
-| Flip Stations | A sheet with one switch per Station and one "Confirm Stations" button, enabled when the chosen set is an option |
+| Flip Stations | A sheet with one switch per Station and one "Confirm Stations" button, enabled when the chosen set is an option. The button says what it does: "Confirm: flip Bea’s and Cy’s Stations" |
 | Steal a Module | The stage shows the first Base that has a candidate; candidates glow. Tap one, read it, press its button |
 | Any other or new kind | A sheet with one button per option, named by the engine's label. No decision can be unplayable |
 

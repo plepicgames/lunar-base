@@ -11,7 +11,7 @@ import styles from "./phone.module.css";
 type Player = GameView["players"][number];
 export const STAGE_ID = "phone-stage-panel";
 
-function Badge({ name }: { readonly name: string }) {
+export function Badge({ name }: { readonly name: string }) {
   return <img className={styles.badge} src={assetUrl(`brand/badges/${name}.webp`)} alt="" />;
 }
 
@@ -50,10 +50,12 @@ interface SeatTabsProps {
   readonly view: GameView;
   readonly order: readonly number[];
   readonly shown: number;
+  /** The players whose Base holds a card that answers your decision. */
+  readonly candidates: readonly number[];
   readonly onShow: (seat: number) => void;
 }
 
-export function SeatTabs({ view, order, shown, onShow }: SeatTabsProps) {
+export function SeatTabs({ view, order, shown, candidates, onShow }: SeatTabsProps) {
   const deciding = view.pending?.seat ?? null;
   const move = (event: KeyboardEvent, seat: number) => {
     const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
@@ -77,7 +79,8 @@ export function SeatTabs({ view, order, shown, onShow }: SeatTabsProps) {
         const label =
           `${player.name}${you ? " (you)" : ""}: ${String(player.credits)} Credits, ` +
           `${String(player.colonists)} colonists, ${String(player.achievements.length)} achievements` +
-          (seat === deciding ? ", deciding" : "");
+          (seat === deciding ? ", deciding" : "") +
+          (candidates.includes(seat) ? ", has a card that answers your decision" : "");
         return (
           <button
             key={seat}
@@ -89,6 +92,7 @@ export function SeatTabs({ view, order, shown, onShow }: SeatTabsProps) {
             aria-controls={STAGE_ID}
             aria-label={label}
             tabIndex={seat === shown ? 0 : -1}
+            data-pick={candidates.includes(seat) ? "" : undefined}
             data-deciding={seat === deciding ? "" : undefined}
             onClick={() => {
               onShow(seat);

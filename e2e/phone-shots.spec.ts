@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { cardName } from "../src/client/cards.ts";
+import * as choices from "./phone/choices.ts";
 import { asking, everyKind, type Asking } from "./phone/decisions.ts";
 import {
   building,
@@ -386,6 +387,82 @@ for (const [width, height] of SIZES) {
       await shoot(page, `build-8-three-orbs-${size}`);
       await page.getByRole("tab", { name: /^Cy/ }).tap();
       await shoot(page, `build-9-other-base-${size}`);
+    });
+  });
+}
+
+// Row P5: what a decision is about. Each body of the decision's sheet with its longest label, the
+// Modules to steal on the stage, and a hand you looked at.
+for (const [width, height] of SIZES) {
+  const size = `${String(width)}x${String(height)}`;
+  test.describe(`${size} choosing`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+    test(`each body of the decision's sheet, at ${size}`, async ({ page }) => {
+      const [, { moment: four }, { moment: sixSeats }] = games;
+      const server = await openTable(page, waitingOn(four, 1));
+      const sheet = page.getByRole("dialog");
+      const armed = () =>
+        expect(sheet.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
+      const screens = [
+        ["choose-one", choices.chooseOne(four)],
+        ["defer", choices.defer(four)],
+        ["defence", choices.defence(four)],
+        ["order", choices.order(four)],
+        ["target-4", choices.target(four)],
+        ["target-6", choices.target(sixSeats)],
+        ["exchange-6", choices.exchange(sixSeats)],
+        ["flip-any-6", choices.flip(sixSeats, "any")],
+      ] as const;
+      for (const [name, moment] of screens) {
+        await page.waitForTimeout(700);
+        server.update(moment);
+        await armed();
+        await shoot(page, `choice-${name}-${size}`);
+        await sheet.getByRole("button", { name: "Hide and look at the table" }).tap();
+      }
+      await page.waitForTimeout(700);
+      server.update(choices.flip(sixSeats, 2));
+      await expect(sheet.getByRole("button", { name: "Choose two Stations" })).toBeDisabled();
+      await sheet.getByRole("switch", { name: /^Flip Bea/ }).tap();
+      await shoot(page, `choice-flip-two-1-${size}`);
+      await sheet.getByRole("switch", { name: /^Flip Eve/ }).tap();
+      await armed();
+      await shoot(page, `choice-flip-two-2-${size}`);
+      await sheet.getByRole("button", { name: "Hide and look at the table" }).tap();
+      await page.waitForTimeout(700);
+      server.update(choices.flip(four, 1));
+      await sheet.getByRole("switch", { name: /^Flip Bea/ }).tap();
+      await armed();
+      await shoot(page, `choice-flip-one-${size}`);
+      await sheet.getByRole("button", { name: "Hide and look at the table" }).tap();
+      await shoot(page, `choice-hidden-${size}`);
+    });
+
+    test(`Steal a Module, and a hand you looked at, at ${size}`, async ({ page }) => {
+      const { moment } = games[1];
+      const server = await openTable(page, waitingOn(moment, 1));
+      const dialog = page.getByRole("dialog");
+      await page.waitForTimeout(700);
+      const stealing = choices.steal(moment);
+      server.update(stealing);
+      await expect(page.getByRole("heading", { level: 2 })).toHaveText("Cy’s Base");
+      await shoot(page, `steal-1-stage-${size}`);
+      await page.getByTestId("phone-stage").locator("[data-pick]").first().tap();
+      await expect(dialog.locator("[data-commit]")).toHaveAttribute("data-armed", "");
+      await shoot(page, `steal-2-reader-${size}`);
+      await dialog.getByRole("button", { name: "Close" }).last().tap();
+      await page.getByRole("tab", { name: /^Ann/ }).tap();
+      await shoot(page, `steal-3-other-base-${size}`);
+      server.update(choices.look(moment));
+      await expect(dialog.getByRole("heading", { level: 2 })).toHaveText("Bea’s hand · 3");
+      await shoot(page, `seen-1-hand-${size}`);
+      await dialog.getByRole("listitem").first().getByRole("button").tap();
+      await shoot(page, `seen-2-reader-${size}`);
+      await dialog.last().getByRole("button", { name: "Close" }).last().tap();
+      await dialog.getByRole("button", { name: "Go on to your choice" }).tap();
+      await expect(dialog.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
+      await shoot(page, `seen-3-choice-${size}`);
     });
   });
 }

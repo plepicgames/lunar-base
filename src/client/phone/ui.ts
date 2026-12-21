@@ -17,9 +17,11 @@ export type Group =
   | { readonly kind: "hand" }
   | { readonly kind: "supply" }
   | { readonly kind: "discard" }
-  | { readonly kind: "base"; readonly seat: number };
+  | { readonly kind: "base"; readonly seat: number }
+  /** Another player's hand as it was when you looked at it. */
+  | { readonly kind: "seen"; readonly seat: number; readonly cards: readonly GroupCard[] };
 
-export type SheetName = "supply" | "discard" | "decision";
+export type SheetName = "supply" | "discard" | "decision" | "seen";
 
 /** The reader holds its card by instance, never by its place in a list. */
 export interface Reading {
@@ -110,7 +112,21 @@ export function groupCards(view: GameView, group: Group): readonly GroupCard[] {
       const base = view.players[group.seat]?.base;
       return base === undefined ? [] : [base.station, ...base.modules].map(pick);
     }
+    case "seen":
+      return group.cards;
   }
+}
+
+function nameOf(view: GameView, seat: number): string {
+  return view.players[seat]?.name ?? "A player";
+}
+
+/** The other face of a Station that this view may know, or null. */
+export function stationBack({
+  side,
+  named,
+}: GameView["players"][number]["base"]["station"]): string | null {
+  return side === "named" ? "stn-terran-outpost" : named;
 }
 
 /** The name of a group, as the reader's header shows it. */
@@ -123,9 +139,9 @@ export function groupLabel(view: GameView, group: Group): string {
     case "discard":
       return "Discard";
     case "base":
-      return group.seat === view.you
-        ? "Your Base"
-        : `${view.players[group.seat]?.name ?? "A player"}’s Base`;
+      return group.seat === view.you ? "Your Base" : `${nameOf(view, group.seat)}’s Base`;
+    case "seen":
+      return `${nameOf(view, group.seat)}’s hand`;
   }
 }
 

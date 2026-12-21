@@ -1,0 +1,315 @@
+/* What a decision's sheet shows beside its buttons (architecture, Phone table,
+   Decisions): a card with its text, players with their counters, Stations with
+   switches, and the foot with Confirm and Hide. */
+
+/* A card at scanning size with its text beside it. */
+.card {
+  display: flex;
+  min-width: 0;
+  gap: 12px;
+}
+
+.face {
+  width: 130px;
+  flex: none;
+}
+
+.card[data-small] .face {
+  width: 64px;
+}
+
+.text {
+  min-width: 0;
+  flex: 1;
+}
+
+.text h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.text p {
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.text p:last-child {
+  margin-bottom: 0;
+}
+
+.text .note {
+  opacity: 0.8;
+}
+
+.choice > section {
+  margin: 12px 0 0;
+}
+
+/* The option that does nothing, such as "Do not defend": an outline, not filled. */
+button.quiet.quiet {
+  border: 1.5px solid rgb(247 244 236 / 55%);
+  background: transparent;
+  color: inherit;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardRow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgb(247 244 236 / 7%);
+}
+
+.player {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 5px 5px 10px;
+  border-radius: 14px;
+  background: rgb(247 244 236 / 7%);
+}
+
+.rows .player > button {
+  flex: 1 1 0;
+  padding: 6px 8px;
+  font-size: 14.5px;
+}
+
+.who {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 112px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.who b,
+.side {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who b {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.side {
+  font-size: 12.5px;
+  opacity: 0.82;
+}
+
+.counters {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.station {
+  width: 28px;
+  flex: none;
+  --fill-radius: 3px;
+}
+
+/* One switch a Station: one column, or two from four Stations on, so that six show at once. */
+.stations {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stations:has(li:nth-child(4)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.switch {
+  display: flex;
+  width: 100%;
+  min-height: 66px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 6px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: rgb(247 244 236 / 9%);
+  text-align: left;
+}
+
+.switch .who {
+  flex: 1 1 0;
+}
+
+.owner {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.owner b {
+  flex: 1;
+}
+
+.switch[aria-checked="true"] {
+  border-color: var(--action);
+  background: rgb(40 190 220 / 18%);
+}
+
+.knob {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  flex: none;
+  border-radius: 10px;
+  background: rgb(247 244 236 / 28%);
+  transition: background 120ms;
+}
+
+.knob::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--paper);
+  content: "";
+  transition: transform 120ms;
+}
+
+.switch[aria-checked="true"] .knob {
+  background: var(--action);
+}
+
+.switch[aria-checked="true"] .knob::after {
+  transform: translateX(14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knob,
+  .knob::after {
+    transition: none;
+  }
+}
+
+/* Confirm, then 16 px of nothing, then the ways out: a finger that misses one hits no other. */
+.foot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 16px;
+}
+
+/* In the gap over the foot, so that an option wholly under the fold is not missed. */
+[data-more] .foot::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  content: "Swipe up for more ↓";
+  font-size: 12px;
+  line-height: 16px;
+  opacity: 0.8;
+  pointer-events: none;
+  text-align: center;
+}
+
+/* As high with two lines as with one, so that it stays where it is as the choice changes. */
+.confirm.confirm {
+  height: 52px;
+  padding-block: 4px;
+}
+
+.ways {
+  display: flex;
+  gap: 8px;
+}
+
+.way {
+  min-height: 46px;
+  flex: 1 1 0;
+  padding: 4px 10px;
+  border: 1.5px dashed rgb(247 244 236 / 50%);
+  border-radius: 12px;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+/* A short screen shows three options beside a smaller card, and six Stations. */
+@media (max-height: 699px) {
+  .face {
+    width: 72px;
+  }
+  .card[data-small] .face {
+    width: 44px;
+  }
+  .text p {
+    font-size: 14px;
+  }
+  .stations {
+    gap: 6px;
+  }
+  .switch {
+    min-height: 62px;
+    padding-block: 2px;
+  }
+}
+
+@media (max-height: 659px) {
+  .face {
+    width: 64px;
+  }
+}
+
+/* A phone on its side: the card at the left, its buttons at the right. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .face {
+    width: 72px;
+  }
+  .choice {
+    display: grid;
+    align-items: start;
+    gap: 16px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .choice > section {
+    margin: 0;
+  }
+  .rows,
+  .stations {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stations:has(li:nth-child(4)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .foot {
+    flex-direction: row;
+  }
+  .confirm,
+  .ways {
+    flex: 1 1 0;
+  }
+}

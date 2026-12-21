@@ -129,6 +129,12 @@
   color: var(--space-900);
 }
 
+/* A Base with a Module that answers your decision, as Steal a Module asks. */
+.tab[data-pick] {
+  border-color: var(--action);
+  box-shadow: inset 0 0 0 2px var(--action);
+}
+
 /* The player who decides. */
 .tab[data-deciding]::after {
   content: "";

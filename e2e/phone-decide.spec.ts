@@ -348,6 +348,23 @@ async function answer(page: Page, asking: Asking) {
       await press(page.getByRole("button", { name: "Confirm Build" }));
       return;
     }
+    case "flip": {
+      // A switch for each Station of the option, then the one Confirm.
+      await dialog(page)
+        .getByRole("switch", { name: /^Flip Bea/ })
+        .tap();
+      await dialog(page)
+        .getByRole("switch", { name: /^Flip Cy/ })
+        .tap();
+      await press(dialog(page).getByRole("button", { name: /^Confirm: flip Bea’s and Cy’s/ }));
+      return;
+    }
+    case "steal_module": {
+      // The table is at rest: the Base with the Module came by itself.
+      await page.getByTestId("phone-stage").locator(`[data-instance="${asking.option}"]`).tap();
+      await press(sending(dialog(page)));
+      return;
+    }
     default: {
       // The table is at rest: the decision's sheet opened by itself.
       await press(sending(dialog(page)));

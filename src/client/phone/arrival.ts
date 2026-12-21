@@ -37,12 +37,14 @@ function useTouches() {
 /**
  * Rule 6: when your decision arrives, the table shows your Base for a decision
  * that is answered on it or from your hand, or opens the decision's sheet, but
- * only at rest. Otherwise it returns the id the prompt pulses for.
+ * only at rest and unless it `waits` for something else that opens. Otherwise it returns the id the
+ * prompt pulses for. A Module to steal lies on another Base: the table shows the first that has one.
  */
 export function useArrival(
   view: GameView,
   model: DecisionModel,
   ui: Ui,
+  waits: boolean,
   dispatch: (action: UiAction) => void,
 ): string | null {
   const touches = useTouches();
@@ -61,14 +63,15 @@ export function useArrival(
       touches.fingers.current.size,
       Date.now() - touches.last.current,
     );
-    if (!rest) {
+    if (!rest || waits) {
       setPulse(id);
       return;
     }
     setPulse(null);
     if (model.autoOpen) dispatch({ type: "sheet", sheet: "decision" });
-    else if (model.where !== "supply" && view.you !== null && now.current.shown !== view.you) {
-      dispatch({ type: "show", seat: view.you });
+    else if (model.where !== "supply") {
+      const seat = model.seats[0] ?? view.you;
+      if (seat !== null && now.current.shown !== seat) dispatch({ type: "show", seat });
     }
   }, [id]);
   return pulse;
