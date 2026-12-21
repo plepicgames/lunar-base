@@ -29,7 +29,8 @@ and `?shell=desk` override that. A narrow desktop window with a mouse keeps
 the desktop table, as it had before. `Table.tsx` draws `PhoneTable` then, and the picture table
 otherwise. The phone table imports the shared data layer (`connection.ts`,
 `Card`, `cards.ts`, `layoutOf`, `card-options.ts`, the Build reducer, the
-dialogs) and nothing in `table/` or `cards/` imports from `phone/`.
+dialogs), and nothing in `table/` or `cards/` imports from `phone/` but
+`Table.tsx`, which chooses the table.
 
 On the phone table only a labelled button sends a choice. A card, a cell, a
 tab, a place or a player only selects or opens.

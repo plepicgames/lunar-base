@@ -24,8 +24,8 @@ here is done only when all four hold:
    They do not measure boxes, except a control's least size.
 3. **A reviewer looks.** `npm run shots` (`e2e/phone-shots.spec.ts`, which
    the check leaves out) draws every screen the row
-   names at 360x640, 390x664, 390x844 and 844x390 from the fixed games of
-   `e2e/phone/games.ts`, and saves the pictures under
+   names at 360x640, 390x664, 390x844, 844x390 and 750x340 from the fixed
+   games of `e2e/phone/games.ts`, and saves the pictures under
    `test-results/phone-shots/`. The reviewer opens each picture beside its
    mockup and answers the questions below. One "no" fails the row.
 4. **The invariants.** The reviewer reads the diff for the two rules that
@@ -168,7 +168,7 @@ Accepted when:
 
 - Module, place, Turn, Confirm sends the engine's option for exactly that
   placement; Back steps back; "Do not Build" is one sheet away at
-  every step ("Other options…"), and no other control lies within 16 px of
+  every step ("List…"), and no other control lies within 16 px of
   Confirm Build.
 - A tap on a place or on the preview sends nothing.
 - With places over 11x11 cells every outline is at least 44 px and all can be

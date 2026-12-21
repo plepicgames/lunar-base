@@ -225,7 +225,7 @@ describe("BuildBar", () => {
     expect(status()).toContain("forms 2 red Orbs");
   });
 
-  test("Other options opens the sheet of every option; the card opens the reader", () => {
+  test("List opens the sheet of every option; the card opens the reader", () => {
     const onList = vi.fn();
     const onRead = vi.fn();
     function Listing() {
@@ -250,7 +250,7 @@ describe("BuildBar", () => {
     render(<Listing />);
     pickModule();
     expect(status()).toContain("drag the Base");
-    tap(button("Other options…"));
+    tap(button("List…"));
     tap(button("Read Depot"));
     expect(onList).toHaveBeenCalledTimes(1);
     expect(onRead.mock.calls).toEqual([["c-1"]]);

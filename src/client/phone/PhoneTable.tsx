@@ -85,12 +85,12 @@ export function PhoneTable({
     if (view.you !== null) dispatch({ type: "show", seat: view.you });
   });
   const module = build?.selection.module ?? null;
-  const [least, setLeast] = useState(1);
+  const [places, setPlaces] = useState({ least: 1, all: true });
   const shown = view.players[ui.shown] ?? view.players[order[0]];
   const place = order.indexOf(shown.seat);
   const mine = shown.seat === view.you;
   const offer = mine ? build?.offer : undefined;
-  const zoomed = ui.camera.scale > least + 0.01;
+  const zoomed = ui.camera.scale > places.least + 0.01;
   const show = (seat: number) => {
     dispatch({ type: "show", seat });
   };
@@ -154,7 +154,9 @@ export function PhoneTable({
             }}
             onRead={reader({ kind: "base", seat: shown.seat })}
             offer={offer}
-            onLeast={setLeast}
+            onPlaces={(least, all) => {
+              setPlaces({ least, all });
+            }}
           />
           {zoomed && (
             <button
@@ -222,7 +224,7 @@ export function PhoneTable({
             <BuildBar
               view={view}
               build={build}
-              overflow={least > 1}
+              overflow={!places.all}
               away={!mine}
               onRead={reader({ kind: "hand" })}
               onList={() => {

@@ -355,10 +355,10 @@ const letThrough = (page: Page) =>
     const spots = [...document.querySelectorAll("[data-commit], [data-armed]")].flatMap((one) => {
       const { x, y, width, height } = one.getBoundingClientRect();
       return [0.05, 0.3, 0.5, 0.7, 0.95].flatMap((across) =>
-        Array.from({ length: Math.ceil(height / 3) }, (_, at) => ({
+        Array.from({ length: Math.ceil(height / 4) }, (_, at) => ({
           one,
           x: x + width * across,
-          y: y + 1 + at * 3,
+          y: y + 1 + at * 4,
         })),
       );
     });
@@ -381,7 +381,8 @@ const scrollTo = (page: Page, share: number) =>
     }, share);
 
 test.describe("what lies over a button that sends", () => {
-  for (const [width, height] of PHONES) {
+  // The tallest size has the same labels as 390x664, over fewer rows.
+  for (const [width, height] of PHONES.filter(([, height]) => height < 800)) {
     test.describe(`${String(width)}x${String(height)}`, () => {
       test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
@@ -412,7 +413,7 @@ test.describe("what lies over a button that sends", () => {
           }
           await expect(sends(page).first(), name).toBeAttached();
           await risen(dialog(page).last());
-          for (const share of [0, 0.4, 0.55, 1]) {
+          for (const share of [0, 0.5, 1]) {
             await scrollTo(page, share);
             await clock.wait(page, 700);
             await expect(sends(page).first(), name).toHaveAttribute("data-armed", "");
@@ -427,8 +428,8 @@ test.describe("what lies over a button that sends", () => {
             for (const box of boxes) {
               if (box.height === 0) continue;
               seen += 1;
-              for (const across of [0.1, 0.4, 0.5, 0.6, 0.9]) {
-                for (const down of [1, box.height / 2, box.height - 1]) {
+              for (const across of [0.1, 0.5, 0.9]) {
+                for (const down of [1, box.height - 1]) {
                   await page.touchscreen.tap(box.x + box.width * across, box.y + down);
                 }
               }

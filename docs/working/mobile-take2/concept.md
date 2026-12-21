@@ -169,7 +169,7 @@ a label, never by a tap on a card, a place or a player.
 | Main action | The cards of your Base that have a box glow. Tap one: the reader shows it with one button for each of its boxes. Or press "Choose..." for a sheet that lists every box by card |
 | Draft | The prompt's button opens Supply; the cards you may take glow. Tap one, read it, press "Draft ..." |
 | Play an Agent, Discard, Resell | The cards that answer glow in the hand, or in Supply. Tap one, press its button. "Go on" and the like are buttons in the prompt |
-| Build | The Modules you can build glow in the hand. Tap one, press "Build this Module". The stage shows your Base fitted around every place, as dashed outlines, and the hand gives its room to the Build bar. Tap a place: the Module lies there. The bar reads "Price 0 Credits, forms a yellow Orb, turn 1 of 2" with Back, Turn and "Confirm Build", the bar's only button that sends, and "Other options…", which opens the list with "Do not Build" first, at the foot on a phone on its side |
+| Build | The Modules you can build glow in the hand. Tap one, press "Build this Module". The stage shows your Base fitted around every place, as dashed outlines, and the hand gives its room to the Build bar. Tap a place: the Module lies there. The bar reads "Price 0 Credits, forms a yellow Orb, turn 1 of 2" with Back, Turn and "Confirm Build", the bar's only button that sends, and "List…", as in the prompt, which opens the list with "Do not Build" first, at the foot on a phone on its side |
 | Choose one, defer, defence, order | A sheet shows the card in question 130 px wide, 64 to 72 on a short screen, its text as real text, and one button for each option. "Hide and look at the table" closes the sheet; the prompt opens it again |
 | Target a player, exchange Stations | A sheet lists the players the options name, each with its counters and the engine's label on its button. An exchange can also be answered on the stage: the Stations glow, and the reader's button sends |
 | Flip Stations | A sheet with one switch per Station and one "Confirm Stations" button, enabled when the chosen set is an option. The button says what it does: "Confirm: flip Bea’s and Cy’s Stations" |
@@ -203,7 +203,7 @@ the desktop table cannot regress, and its browser tests run as they are.
 | --- | --- |
 | Which table | `src/client/phone/shell.ts`: phone when the pointer is coarse and the window is under 768 px wide or at most 500 px high (a phone on its side). `?shell=phone` and `?shell=desk` override it. A narrow desktop window with a mouse and a tablet keep the desktop table; a small tablet under 768 px wide in portrait gets the phone table |
 | Shared, unchanged | `connection.ts`; `App.tsx`, which only hands the server's refusal to the table; `Card` and `cards.ts`; `layoutOf`; `card-options.ts`; the Build reducer `build/selection.ts`; `modal-focus.ts`; the log sentences and their card links; the Help dialog; the headline of the result |
-| New, in `src/client/phone/` | The components below. They import from `table/` and `cards/`; nothing there imports from `phone/` |
+| New, in `src/client/phone/` | The components below. They import from `table/` and `cards/`; nothing there imports from `phone/` but `Table.tsx`, which chooses the table |
 | Not reused | `BaseView` (its own drag, wheel and keys, and buttons that send), `Hand`, `Decisions`, `ZoomCard`, `motion.ts`. The phone table has no flying cards: a new card pulses once, and reduced motion removes that |
 
 ### Components
@@ -233,10 +233,11 @@ Interface state is local to `PhoneTable` and never reaches the server.
 | State | Values |
 | --- | --- |
 | `shown` | The seat whose Base is on the stage. Starts as yours |
-| `zoom` | `fit`, or a scale and an offset |
-| `overlay` | None, a sheet (`supply`, `discard`, `log`, `more`, `decision`, `seen`), or the reader with its group and the instance of its card |
+| `camera` | The zoom and the offset of the stage; a zoom of 1 is the fit |
+| `sheet` | None, `supply`, `discard`, `log`, `more`, `decision`, `seen` or `result` |
+| `alone` | Whether that sheet opened by itself, and so takes no touch at first |
+| `reader` | None, or the group of cards and the instance of the one shown; it may lie over a sheet |
 | `build` | The Module, place and turn, held by `useBuild` for one decision id |
-| `hidden` | The id of a decision whose sheet the player hid |
 
 The reader holds a card by its instance, not by its place in a list. When an
 update removes that card, the reader keeps showing it, says where it went and
@@ -250,8 +251,8 @@ Take 1 sent a choice when a card slid under a finger. These rules make that
 impossible by construction:
 
 1. **Only `CommitButton` sends.** Cards, places, tabs, players and switches
-   only select or open. `CommitButton` exists in three places: the prompt, a
-   sheet and the reader's bar. A unit test fails when any other file in
+   only select or open. `CommitButton` exists in four places: the prompt, a
+   sheet, the reader's bar and the Build bar. A unit test fails when any other file in
    `phone/` names `onDecide`.
 2. **A button belongs to one decision.** It carries the decision id and the
    option id it was drawn with. A press is dropped when the pending decision
@@ -300,6 +301,25 @@ reader are dialogs with the focus rules the desktop dialogs have.
 | No card motion on the phone table | The desktop motion is tied to the desktop layout. A pulse marks what is new |
 | Tablets keep the desktop table | Take 1 measured it as close to usable at 768x1024. It is not this work |
 
+## Known limits
+
+Found in the review of the last row and left as they are.
+
+- Placing a Module in a window as low as 360x340 is nearly blind, because the
+  stage is 27 px high: use "List…" or a taller window.
+- Several Resells in a row cost three taps each, and Supply must be opened
+  again each time.
+- The whole game in the browser tests is one fixed game for each size, so it
+  does not meet every kind of decision.
+- With six players at 750x340 the stage's title cuts a name ("Eve's Ba…"); the
+  tab says whose Base it is.
+- A name of 23 letters at 390x664 cuts the achievements at the right edge of
+  the stage's header.
+- The reader's text view leaves out a card's price and Orbs, so it does not say
+  why a card does not glow.
+- The unit test of "only `CommitButton` sends" looks for the name `onDecide` in
+  `phone/`: a new file that calls `send` of `CommitContext` would pass it.
+
 ## Open questions for the operator
 
 Each has a default, so the build does not wait.
@@ -311,4 +331,4 @@ Each has a default, so the build does not wait.
 | Should each player have a colour? | No |
 | Is landscape needed at the first release? | Yes, as the last row, plain |
 | Should a tablet in portrait get the phone table? | No: under 768 px only |
-| Does "arch size override allowed" cover the rows of this plan? | Yes, up to 1,200 lines and 14 files, named in each pull request. P1 is the exception at about 2,200 lines and 15 files: it carries the shell, the gesture code, the style sheet and the test games every later row uses. P2 is a second exception at about 2,050 lines and 23 files: half is tests and CSS, and it moves `HandDock` and the browser tests' touch helper to their own files. P5 is a third exception at about 2,600 lines and 32 files: more than half is tests and CSS. P6 is a fourth exception at about 2,850 lines and 52 files, in three commits: the time of the browser tests, rule 6, and the row itself. Two fifths of it are tests, and one mounted sheet touches every sheet. P7 is a fifth exception at about 2,700 lines and 43 files, in four commits: the lobby double tap, the screens outside the table, landscape, and the fixes of its review. Half of it is tests, which repeat every flow at two landscape sizes, and landscape changes most style sheets. P8 is a sixth exception at about 1,200 lines and 26 files, in four commits: more than three quarters of it is tests, the player that plays a whole game by touch among them, and the time of the browser tests touches every phone spec |
+| Does "arch size override allowed" cover the rows of this plan? | Yes, up to 1,200 lines and 14 files, named in each pull request. P1 is the exception at about 2,200 lines and 15 files: it carries the shell, the gesture code, the style sheet and the test games every later row uses. P2 is a second exception at about 2,050 lines and 23 files: half is tests and CSS, and it moves `HandDock` and the browser tests' touch helper to their own files. P5 is a third exception at about 2,600 lines and 32 files: more than half is tests and CSS. P6 is a fourth exception at about 2,850 lines and 52 files, in three commits: the time of the browser tests, rule 6, and the row itself. Two fifths of it are tests, and one mounted sheet touches every sheet. P7 is a fifth exception at about 2,700 lines and 43 files, in four commits: the lobby double tap, the screens outside the table, landscape, and the fixes of its review. Half of it is tests, which repeat every flow at two landscape sizes, and landscape changes most style sheets. P8 is a sixth exception at about 2,100 lines and 40 files, in seven commits, the last three of them the fixes of its review: two thirds of it is tests, the player that plays a whole game by touch among them, and the time of the browser tests touches every phone spec |

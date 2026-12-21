@@ -40,7 +40,7 @@ const TYPES: ReadonlyMap<string, string> = new Map(
 );
 
 /** With no `scrollend`, a scroll is settled after this long without a scroll event. */
-const SETTLE_MS = 150;
+const SCROLL_END_MS = 150;
 
 /** Slides further than this from the card in view are drawn empty, so 40 cards load 5 images. */
 const NEAR = 2;
@@ -171,7 +171,7 @@ export function Reader({
   };
   const settleLater = () => {
     window.clearTimeout(settle.current);
-    settle.current = window.setTimeout(release, SETTLE_MS);
+    settle.current = window.setTimeout(release, SCROLL_END_MS);
   };
   const lift = () => {
     touching.current = false;

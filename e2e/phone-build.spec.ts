@@ -9,7 +9,7 @@ import {
   type FakeServer,
   type Moment,
 } from "./phone/games.ts";
-import { PHONES, Touch, clock, stageCentre, tapOutside } from "./phone/touch.ts";
+import { PHONES, SIDES, Touch, clock, stageCentre, tapOutside } from "./phone/touch.ts";
 
 // Row P4 of docs/working/mobile-take2/plan.md: Build on the stage. Pick a Module in the hand,
 // see its places outlined on your Base, tap one to see the Module there, turn it, confirm. In the
@@ -134,7 +134,7 @@ test.describe("Build on the stage", () => {
   }) => {
     const server = await openHeld(page, moment);
     const skip = page.getByRole("button", { name: "Do not Build" });
-    const other = bar(page).getByRole("button", { name: "Other options…" });
+    const other = bar(page).getByRole("button", { name: "List…" });
     const viaSheet = async () => {
       await expect(skip).toHaveCount(0);
       await other.tap();
@@ -198,7 +198,7 @@ test.describe("Build on the stage", () => {
     const centre = await stageCentre(page);
     await touch.drag({ ...centre, id: 1 }, { x: centre.x - 160, y: centre.y });
     await expect(page.getByRole("heading", { level: 2 })).toHaveText("Your Base");
-    await bar(page).getByRole("button", { name: "Other options…" }).tap();
+    await bar(page).getByRole("button", { name: "List…" }).tap();
     await expect(dialog(page).getByRole("heading", { level: 2 })).toHaveText("Build");
     await expect(
       dialog(page).getByRole("button", { name: "Build J. Lagg Telescope at -3,-3 upright, pay 0" }),
@@ -280,6 +280,71 @@ test.describe("the widest offer", () => {
   }
 });
 
+test.describe("how many places there are", () => {
+  for (const [width, height] of [PHONES[0], ...SIDES]) {
+    test.describe(`${String(width)}x${String(height)}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+      test("says to drag the Base only while a place is out of view", async ({ page }) => {
+        const server = await openHeld(page, moment);
+        const touch = await Touch.on(page);
+        const { pending } = moment.view;
+        if (pending === null || !("options" in pending)) throw new Error("no Build");
+        // The six places nearest to the Station too: enlarged to 44 px they may still fit.
+        type Option = (typeof pending.options)[number];
+        const reach = (one: Option) => Math.hypot(Number(one.x), Number(one.y));
+        const near = pending.options.slice(1).sort((one, other) => reach(one) - reach(other));
+        const card = near[0].card;
+        const six = near.slice(0, 6).map((option) => ({ ...option, card }));
+        for (const [at, options] of [pending.options, [pending.options[0], ...six]].entries()) {
+          const view = {
+            ...moment.view,
+            pending: { ...pending, id: `wide-${String(at)}`, options },
+          };
+          server.update({ ...moment, view });
+          await hand(page).locator("[data-pick] button").first().tap();
+          await dialog(page).getByRole("button", { name: "Build this Module" }).tap();
+          await expect(bar(page)).toBeVisible();
+          const box = await stage(page).boundingBox();
+          if (box === null) throw new Error("no stage");
+          const agree = async () => {
+            const out = await stage(page).evaluate((canvas) => {
+              const room = canvas.getBoundingClientRect();
+              return [...canvas.querySelectorAll("[data-offer-cell]")].filter((one) => {
+                const box = one.getBoundingClientRect();
+                return (
+                  box.left < room.left - 1 ||
+                  box.top < room.top - 1 ||
+                  box.right > room.right + 1 ||
+                  box.bottom > room.bottom + 1
+                );
+              }).length;
+            });
+            const says = await bar(page).getByRole("status").innerText();
+            expect(says.includes("drag the Base"), `${says}; ${String(out)} out of view`).toBe(
+              out > 0,
+            );
+            // The words come and go while a finger drags: the stage must not move with them.
+            expect(await stage(page).boundingBox()).toEqual(box);
+          };
+          await agree();
+          const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+          for (const [x, y] of [
+            [0, 30],
+            [40, -60],
+          ]) {
+            await touch.drag({ ...centre, id: 1 }, { x: centre.x + x, y: centre.y + y }, true);
+            await touch.letGo();
+            await agree();
+          }
+          await clock.wait(page, 700);
+          await bar(page).getByRole("button", { name: "Back" }).tap();
+        }
+      });
+    });
+  }
+});
+
 test.describe("the Build bar's buttons", () => {
   for (const [width, height] of PHONES) {
     test.describe(`${String(width)}x${String(height)}`, () => {
@@ -308,12 +373,12 @@ test.describe("the Build bar's buttons", () => {
         }
       });
 
-      test("a second tap on Other options… sends nothing; one press after the wait sends", async ({
+      test("a second tap on List… sends nothing; one press after the wait sends", async ({
         page,
       }) => {
         const server = await openHeld(page, moment);
         await pick(page, "Oort Dome");
-        const other = bar(page).getByRole("button", { name: "Other options…" });
+        const other = bar(page).getByRole("button", { name: "List…" });
         const box = await other.boundingBox();
         if (box === null) throw new Error("no button");
         const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];

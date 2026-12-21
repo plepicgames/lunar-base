@@ -34,6 +34,26 @@ describe("chooseShell", () => {
   });
 });
 
+test("every style sheet for a phone has the query that chooses the phone table", () => {
+  const client = join(import.meta.dirname, "..");
+  const rules = readdirSync(client, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".css"))
+    .flatMap((file) =>
+      (readFileSync(join(client, file), "utf8").match(/@media[^{]*pointer: coarse[^{]*/g) ?? [])
+        .map((rule) =>
+          rule
+            .replace(/^@media/, "")
+            .replace(/\s+/g, " ")
+            .trim(),
+        )
+        // The rules of a phone on its side alone are held to `SIDE_QUERY` below.
+        .filter((query) => !query.includes("orientation"))
+        .map((query) => ({ file, query })),
+    );
+  expect(rules).toHaveLength(5);
+  expect(rules.filter(({ query }) => query !== PHONE_QUERY)).toEqual([]);
+});
+
 test("every style sheet means the same phone on its side as `useOnSide`", () => {
   const client = join(import.meta.dirname, "..");
   const sheets = readdirSync(client, { recursive: true, encoding: "utf8" }).filter((file) =>

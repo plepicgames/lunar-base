@@ -248,7 +248,7 @@ export class Player {
     const [x, y] = [Number(option.x), Number(option.y)];
     const place = stage(this.page).locator(`[data-offer-cell="${String(x)},${String(y)}"]`);
     if ((await middles(place, true)).length === 0) {
-      await bar.getByRole("button", { name: "Other options…" }).tap();
+      await bar.getByRole("button", { name: "List…" }).tap();
       await press(this.sender(dialog(this.page), view, asked, option), this.held);
       return;
     }

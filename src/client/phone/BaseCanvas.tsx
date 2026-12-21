@@ -35,8 +35,8 @@ interface BaseCanvasProps {
   readonly glow?: ReadonlySet<string>;
   /** The places of the Module being placed, and the Module on the place chosen. */
   readonly offer?: Offer;
-  /** The least zoom of the places now drawn, 1 without any. */
-  readonly onLeast?: (least: number) => void;
+  /** The least zoom of the places now drawn, 1 without any, and whether all are in view. */
+  readonly onPlaces?: (least: number, all: boolean) => void;
 }
 
 const NO_GLOW: ReadonlySet<string> = new Set();
@@ -66,7 +66,7 @@ export function BaseCanvas({
   ends,
   glow = NO_GLOW,
   offer,
-  onLeast,
+  onPlaces,
 }: BaseCanvasProps) {
   const element = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<Size>({ width: 0, height: 0 });
@@ -141,20 +141,29 @@ export function BaseCanvas({
     least,
   });
   const cell = fit * drawn.scale;
-  const tellLeast = useRef(onLeast);
-  tellLeast.current = onLeast;
-  useLayoutEffect(() => {
-    tellLeast.current?.(least);
-  }, [least]);
-
   usePlacesCamera(offer, { left, top, columns, rows, fit, room, pad: PAD }, drawn, least, onCamera);
 
-  /** Whether any of a card at `box` of the Base lies on the stage as it is drawn now. */
+  /** Where the Base's top left corner lies on the stage as it is drawn now. */
+  const corner = {
+    x: room.width / 2 + drawn.x + pointers.slide - (columns * cell) / 2,
+    y: room.height / 2 + drawn.y - (rows * cell) / 2,
+  };
+  /** Whether any of a card at `box` of the Base lies on the stage. */
   const inView = (box: Size & { readonly x: number; readonly y: number }) => {
-    const x = room.width / 2 + drawn.x + pointers.slide - (columns * cell) / 2 + box.x;
-    const y = room.height / 2 + drawn.y - (rows * cell) / 2 + box.y;
+    const [x, y] = [corner.x + box.x, corner.y + box.y];
     return x < room.width && y < room.height && x + box.width > 0 && y + box.height > 0;
   };
+  /** Whether each place lies wholly on the stage. */
+  const all = (offer?.cells ?? []).every((place) => {
+    const x = corner.x + (place.x - left) * cell;
+    const y = corner.y + (place.y - top) * cell;
+    return x > -1 && y > -1 && x + cell < room.width + 1 && y + cell < room.height + 1;
+  });
+  const tellPlaces = useRef(onPlaces);
+  tellPlaces.current = onPlaces;
+  useLayoutEffect(() => {
+    tellPlaces.current?.(least, all);
+  }, [least, all]);
 
   return (
     <div

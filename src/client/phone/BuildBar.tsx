@@ -4,7 +4,7 @@
 // price, the Orbs it forms and which turn of how many is shown. Back steps
 // back, Turn shows the next placement of that place, and Confirm Build sends
 // the engine's option for exactly that placement; nothing else in the bar
-// sends. "Other options…" opens the list of every option, Do not Build first. It
+// sends. "List…" opens the list of every option, Do not Build first. It
 // reads the selection of `useBuild`, which the desktop shares; only Confirm Build is a `CommitButton`.
 
 import { useContext } from "react";
@@ -20,7 +20,7 @@ import styles from "./phone.module.css";
 interface BuildBarProps {
   readonly view: GameView;
   readonly build: Build;
-  /** The places reach past the stage: the player drags the Base to see them all. */
+  /** Some place is out of view: the player drags the Base to see them all. */
   readonly overflow: boolean;
   /** Another player's Base is on the stage: the place chosen is out of view, so nothing sends. */
   readonly away: boolean;
@@ -120,7 +120,7 @@ export function BuildBar({ view, build, overflow, away, onRead, onList }: BuildB
       </div>
       <div>
         <button type="button" className={styles.buildList} aria-haspopup="dialog" onClick={onList}>
-          Other options…
+          List…
         </button>
       </div>
     </section>

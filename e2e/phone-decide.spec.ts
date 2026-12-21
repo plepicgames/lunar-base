@@ -210,6 +210,58 @@ test.describe("the guard of a button that sends", () => {
     expect(decides(server)).toEqual([{ decision: "d901", option: "go_on" }]);
   });
 
+  test("an early press sends nothing in real time either: prompt, sheet and reader", async ({
+    page,
+  }) => {
+    // No held clock: the browser's own timers and time.
+    const server = await openTable(page, waitingOn(moment, 1));
+    const touch = await Touch.on(page);
+    let round = 0;
+    for (const [name, wait, asks, open, button] of [
+      ["prompt", 400, kind("agent"), null, "Go on to the Main Action"],
+      ["sheet", 700, kind("build"), "List…", "Do not Build"],
+      ["reader", 700, kind("discard"), /^Oort Dome/, /^Discard/],
+    ] as const) {
+      const { pending } = asks.moment.view;
+      if (pending === null || !("options" in pending)) throw new Error("nothing asked");
+      const scope = name === "prompt" ? prompt(page) : dialog(page);
+      const target = scope.getByRole("button", { name: button }).first();
+      // A machine that stalls may tap too late to be early: then once more, with a new decision.
+      for (let early = false; !early;) {
+        round += 1;
+        expect(round, "no press was early").toBeLessThan(12);
+        server.sent.length = 0;
+        await page.waitForTimeout(700);
+        const id = `real-${String(round)}`;
+        const view = { ...asks.moment.view, pending: { ...pending, id } };
+        let from = Date.now();
+        server.update({ ...asks.moment, view });
+        if (open !== null) {
+          const opener = page.getByRole("button", { name: open });
+          await expect(opener).toBeVisible();
+          from = Date.now();
+          await opener.tap();
+        }
+        await expect(target).toBeVisible();
+        const box = await target.boundingBox();
+        if (box === null) throw new Error("not drawn");
+        const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 };
+        await page.waitForTimeout(Math.max(0, wait - 150 - (Date.now() - from)));
+        await touch.send("touchStart", [finger]);
+        await touch.send("touchEnd", []);
+        early = Date.now() - from < wait;
+        if (!early) continue;
+        await page.waitForTimeout(wait);
+        expect(decides(server), name).toEqual([]);
+        await target.tap();
+        await expect.poll(() => decides(server).length, name).toBe(1);
+        expect(decides(server)[0].decision).toBe(id);
+      }
+      server.update(waitingOn(moment, 1));
+      await expect(dialog(page)).toHaveCount(0);
+    }
+  });
+
   test("with a sheet open, a new decision opens nothing: the prompt changes and pulses", async ({
     page,
   }) => {
@@ -287,6 +339,55 @@ test.describe("the guard of a button that sends", () => {
   });
 });
 
+test.describe("a card to pick that lies out of view in the hand", () => {
+  for (const [width, height] of [[390, 664] as const, [360, 340] as const, ...SIDES]) {
+    test.describe(`${String(width)}x${String(height)}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+      test("is pointed at from its side; a tap there scrolls to it and sends nothing", async ({
+        page,
+      }) => {
+        const agent = kind("agent").moment;
+        const { view } = agent;
+        const [first, ...rest] = view.hand;
+        const more = view.supply.slice(0, 3).map((card, at) => ({ ...card, instance: `m${at}` }));
+        const long = [...rest, ...more, first];
+        const server = await openHeld(
+          page,
+          waitingOn({ ...agent, view: { ...view, hand: long } }, 1),
+        );
+        const pick = hand(page).getByRole("button", { name: /answers your decision/ });
+        const marker = page.getByRole("button", { name: /^Show the card to pick/ });
+        const row = () => hand(page).evaluate((list) => list.scrollLeft);
+        await expect(marker).toHaveCount(0);
+        server.update({ ...agent, view: { ...view, hand: long } });
+        await expect(marker).toHaveText(/→/);
+        await clock.wait(page, 700);
+        // The hand does not move by itself, under a finger or without one.
+        // Its first card snaps to the edge, 2 px in.
+        expect(await row()).toBeLessThan(4);
+        const box = await marker.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+        expect(box?.x ?? 0).toBeGreaterThan(width - 80);
+        await marker.tap();
+        await expect(pick).toBeInViewport({ ratio: 1 });
+        await expect(marker).toHaveCount(0);
+        // Now the one to pick is the first card, out of view at the left.
+        server.update({ ...agent, view: { ...view, hand: [first, ...rest, ...more] } });
+        await hand(page).evaluate((list) => {
+          list.scrollLeft = list.scrollWidth;
+        });
+        await expect(marker).toHaveText(/←/);
+        await marker.tap();
+        await expect(pick).toBeInViewport({ ratio: 1 });
+        await expect(dialog(page)).toHaveCount(0);
+        expect(decides(server)).toEqual([]);
+      });
+    });
+  }
+});
+
 test.describe("a tap that just misses a button that sends", () => {
   for (const [width, height] of [[390, 844] as const, ...SIDES]) {
     test.describe(`${String(width)}x${String(height)}`, () => {
@@ -334,55 +435,6 @@ test.describe("a tap that just misses a button that sends", () => {
           expect(decides(server), name).toEqual([]);
           await dialog(page).getByRole("button", { name: "Close" }).last().tap();
         }
-      });
-    });
-  }
-});
-
-test.describe("a card to pick that lies out of view in the hand", () => {
-  for (const [width, height] of [[390, 664] as const, [360, 340] as const, ...SIDES]) {
-    test.describe(`${String(width)}x${String(height)}`, () => {
-      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
-
-      test("is pointed at from its side; a tap there scrolls to it and sends nothing", async ({
-        page,
-      }) => {
-        const agent = kind("agent").moment;
-        const { view } = agent;
-        const [first, ...rest] = view.hand;
-        const more = view.supply.slice(0, 3).map((card, at) => ({ ...card, instance: `m${at}` }));
-        const long = [...rest, ...more, first];
-        const server = await openHeld(
-          page,
-          waitingOn({ ...agent, view: { ...view, hand: long } }, 1),
-        );
-        const pick = hand(page).getByRole("button", { name: /answers your decision/ });
-        const marker = page.getByRole("button", { name: /^Show the card to pick/ });
-        const row = () => hand(page).evaluate((list) => list.scrollLeft);
-        await expect(marker).toHaveCount(0);
-        server.update({ ...agent, view: { ...view, hand: long } });
-        await expect(marker).toHaveText(/→/);
-        await clock.wait(page, 700);
-        // The hand does not move by itself, under a finger or without one.
-        // Its first card snaps to the edge, 2 px in.
-        expect(await row()).toBeLessThan(4);
-        const box = await marker.boundingBox();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-        expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-        expect(box?.x ?? 0).toBeGreaterThan(width - 80);
-        await marker.tap();
-        await expect(pick).toBeInViewport({ ratio: 1 });
-        await expect(marker).toHaveCount(0);
-        // Now the one to pick is the first card, out of view at the left.
-        server.update({ ...agent, view: { ...view, hand: [first, ...rest, ...more] } });
-        await hand(page).evaluate((list) => {
-          list.scrollLeft = list.scrollWidth;
-        });
-        await expect(marker).toHaveText(/←/);
-        await marker.tap();
-        await expect(pick).toBeInViewport({ ratio: 1 });
-        await expect(dialog(page)).toHaveCount(0);
-        expect(decides(server)).toEqual([]);
       });
     });
   }
