@@ -2145,6 +2145,14 @@ kinds there too.
 `e2e/phone-lobby.spec.ts` goes by touch from the Name screen through the Lobby and Waiting into a
 game on the real server at the five sizes, and taps again where a game was left, 60 to 690 ms after
 each way out: nothing is created, joined or changed.
+`e2e/phone-game.spec.ts` plays a whole game against the real server and its built-in players by taps
+alone, from the Name screen to the result and back to the lobby, at 390x664 with one of them and at
+844x390 with two. `e2e/phone/play.ts` is the player: the built-in maker chooses from the view the
+server sent, and the driver finds that choice on the screen in the prompt, the reader, a sheet, a
+Flip's switches or the stage, so it plays whatever is dealt. The way in, the first eight decisions
+and the way out run in real time; for the rest the page's clock is held and moved on by hand, with
+the same waits. The test compares every `game.decide` on the socket with what was meant, once each
+and in order, and wants no refusal and no page error. It stops with a failure after 150 decisions.
 `e2e/phone-build.spec.ts` places a Module of a real offer: Module, place, Turn
 and Confirm send one option, places and the preview send nothing, Back steps
 back, the sheet with Do not Build opens at each step, a near miss, a double tap
@@ -2184,7 +2192,7 @@ weight is on the engine, where a test runs in milliseconds with no browser.
 | Server | Vitest | Lobby, start, decide, errors, disconnect, takeover and resume through the in-memory `Connection`; one test over a real socket on `127.0.0.1` |
 | Bots | Vitest | Built-in maker: total, deterministic, beats random. Every maker gets the seat's events: Spybot.py with the defence declined and accepted, Blood Moon, and no other seat gets the cards. Jev adapter: prompt snapshots; six-seat Flip any number and a large hand; every failure row of the table above, with a stub `fetch` and fake timers |
 | Client | Vitest, Testing Library, jsdom | Each decision kind renders its options and sends the right choice, from view fixtures |
-| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One short flow keeps the plain table. Budget: under 60 s |
+| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One short flow keeps the plain table. The phone table has its own specs, most of them against a stand-in server, and one whole game by touch on the real one; see [Phone table](#phone-table). Goal for all of them: under 7 minutes |
 | Assets | `assets:verify` | Images and manifest agree with `cards.json` |
 
 `src/engine/scenarios/` pins eight complete built-in maker games: three base
@@ -2245,8 +2253,8 @@ probe of a wait belongs on the page's held clock (`openHeld` in
 `e2e/phone/games.ts`), not on real time. The specs of the phone table against
 the stand-in server run as the Playwright project `quick`, whose Chromium draws
 with no limit of 60 frames a second, so the taps between two checks cost less;
-no wait of the table counts frames. Every other spec runs as the project
-`real` with the browser's own frame rate. `npm run
+no wait of the table counts frames. Every other spec, the whole phone
+game among them, runs as the project `real` with the browser's own frame rate. `npm run
 shots` runs `e2e/phone-shots.spec.ts` alone, which draws pictures for a
 reviewer. Longer random runs are `npm run soak`, outside both
 commands.
