@@ -93,6 +93,28 @@ export async function tapOutside(
   await page.touchscreen.tap(at[0], at[1]);
 }
 
+/** The three sizes of a phone held upright. */
+export const PORTRAITS = [
+  [360, 640],
+  [390, 664],
+  [390, 844],
+] as const;
+
+export interface Spot {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The middle of each of `targets` that is on the screen, asked in one question. */
+export const middles = (targets: Locator): Promise<Spot[]> =>
+  targets.evaluateAll((all) =>
+    all.flatMap((target) => {
+      const { x, y, width, height } = target.getBoundingClientRect();
+      const spot = { x: x + width / 2, y: y + height / 2 };
+      return spot.y < 0 || spot.y > innerHeight ? [] : [spot];
+    }),
+  );
+
 export async function stageCentre(page: Page) {
   const box = await page.getByTestId("phone-stage").boundingBox();
   if (box === null) throw new Error("the stage is not drawn");

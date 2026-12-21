@@ -12,7 +12,7 @@
 // desktop.
 
 import { useReducer, useState } from "react";
-import type { GameView } from "../../protocol/messages.ts";
+import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
 import { BUILD, useBuild } from "../table/build/Build.tsx";
 import type { LogEvent } from "../table/Log.tsx";
 import { useArrival } from "./arrival.ts";
@@ -39,6 +39,8 @@ interface PhoneTableProps {
   readonly onDecide: (decision: string, option: string) => void;
   /** The connection is down: a choice sent may be lost, so it may be sent again. */
   readonly interrupted?: boolean;
+  /** The server's latest refusal: the choice it refused may be sent again. */
+  readonly refusal?: ErrorMessage | null;
 }
 
 const NO_EVENTS: readonly LogEvent[] = [];
@@ -49,20 +51,21 @@ export function PhoneTable({
   history = NO_EVENTS,
   onDecide,
   interrupted = false,
+  refusal = null,
 }: PhoneTableProps) {
   const order = seatOrder(view.players.length, view.you);
   const [ui, dispatch] = useReducer(uiReducer, view.you, initialUi);
-  const committer = useCommitter(view, onDecide, interrupted);
+  const committer = useCommitter(view, onDecide, interrupted, refusal);
   const model = decisionModel(view);
   const openSheet = (sheet: SheetName | null) => {
     dispatch({ type: "sheet", sheet });
   };
   const covered = ui.sheet !== null || ui.reader !== null;
   const { look, current, fresh } = useLook(history, covered, () => {
-    openSheet("seen");
+    dispatch({ type: "sheet", sheet: "seen", alone: true });
   });
   // A hand you looked at comes first; the choice that follows it waits in the prompt.
-  const pulse = useArrival(view, model, ui, fresh, dispatch);
+  const pulse = useArrival(view, model, ui, fresh, committer.sentBy, dispatch);
   const picks = new Set(model.cards.keys());
   const build = useBuild(view, model.asked?.kind === BUILD ? model.asked : null, () => {
     // A Module was picked in the reader: its places are on your Base.
@@ -220,6 +223,7 @@ export function PhoneTable({
           view={view}
           model={model}
           open={ui.sheet}
+          alone={ui.alone}
           look={look}
           lookIsCurrent={current}
           covered={ui.reader !== null}

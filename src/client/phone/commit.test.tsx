@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { GameView } from "../../protocol/messages.ts";
+import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
 import { view } from "../testing/view-fixture.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import { ARM_MS, CLICK_MS, CommitContext, useCommitter } from "./commit.ts";
@@ -37,12 +37,21 @@ interface Props {
   readonly choices: readonly Choice[];
   readonly onDecide: (decision: string, option: string) => void;
   readonly interrupted?: boolean;
+  readonly refusal?: ErrorMessage | null;
   readonly onSent?: () => void;
   readonly inSheet?: boolean;
 }
 
-function Harness({ game, choices, onDecide, interrupted = false, onSent, inSheet = false }: Props) {
-  const committer = useCommitter(game, onDecide, interrupted);
+function Harness({
+  game,
+  choices,
+  onDecide,
+  interrupted = false,
+  refusal = null,
+  onSent,
+  inSheet = false,
+}: Props) {
+  const committer = useCommitter(game, onDecide, interrupted, refusal);
   const buttons = choices.map((choice) => (
     <CommitButton key={`${choice.decision}:${choice.option}`} choice={choice} onSent={onSent}>
       {choice.label}
@@ -73,7 +82,12 @@ function mount(
   const result = render(
     <Harness game={game} choices={choices} onDecide={onDecide} onSent={onSent} />,
   );
-  const again = (next: GameView, nextChoices = choices, interrupted = false) => {
+  const again = (
+    next: GameView,
+    nextChoices = choices,
+    interrupted = false,
+    refusal: ErrorMessage | null = null,
+  ) => {
     result.rerender(
       <Harness
         game={next}
@@ -81,6 +95,7 @@ function mount(
         onDecide={onDecide}
         onSent={onSent}
         interrupted={interrupted}
+        refusal={refusal}
       />,
     );
   };
@@ -318,6 +333,44 @@ describe("CommitButton", () => {
     arm();
     tap(button("Bea"));
     expect(onDecide).toHaveBeenCalledTimes(2);
+  });
+
+  const refused = (code: ErrorMessage["code"]): ErrorMessage => ({
+    type: "error",
+    code,
+    message: "No",
+  });
+
+  test("a refusal enables the buttons again, after their wait", () => {
+    const { onDecide, again } = mount();
+    const game = view({ pending: pending("d1") });
+    arm();
+    tap(button("Bea"));
+    again(game, [bea(), cy()], false, refused("not_your_decision"));
+    expect((button("Cy") as HTMLButtonElement).disabled).toBe(false);
+    tap(button("Cy"));
+    expect(onDecide).toHaveBeenCalledTimes(1);
+    arm();
+    tap(button("Cy"));
+    expect(onDecide.mock.calls).toEqual([
+      ["d1", "1"],
+      ["d1", "2"],
+    ]);
+    // The same refusal, drawn again, enables nothing; a second one does.
+    again(game, [bea(), cy()], false, null);
+    expect((button("Bea") as HTMLButtonElement).disabled).toBe(true);
+    again(game, [bea(), cy()], false, refused("not_your_decision"));
+    expect((button("Bea") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  test("a stale refusal was of a decision now gone: the choice sent since stays sent", () => {
+    const { onDecide, again } = mount([bea("d2")], view({ pending: pending("d2") }));
+    arm();
+    tap(button("Bea"));
+    again(view({ pending: pending("d2") }), [bea("d2")], false, refused("stale_decision"));
+    arm();
+    tap(button("Bea"));
+    expect(onDecide).toHaveBeenCalledTimes(1);
   });
 
   test("a press while the connection is down sends nothing; once it is back, one press sends", () => {

@@ -48,6 +48,7 @@ export function App() {
           connection.send({ type: "game.leave" });
         }}
         interrupted={connection.interruption !== "none"}
+        refusal={connection.error}
       />
     );
   } else if (open !== undefined) {

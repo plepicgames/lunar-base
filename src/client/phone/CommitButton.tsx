@@ -29,6 +29,8 @@ interface Press {
   readonly id: number;
   readonly x: number;
   readonly y: number;
+  /** The time stamp of the event, by which rule 6 knows this press. */
+  readonly at: number;
   /** Whether the finger came down inside the armed button and has not moved too far. */
   readonly ok: boolean;
 }
@@ -83,7 +85,7 @@ export function CommitButton({ choice, className, onSent, children }: CommitButt
         const { clientX: x, clientY: y } = event;
         const ok = inside(event.currentTarget, x, y) && Date.now() >= armedAt.current;
         window.clearTimeout(lifted.current);
-        press.current = { id: event.pointerId, x, y, ok };
+        press.current = { id: event.pointerId, x, y, at: event.timeStamp, ok };
       }}
       onPointerMove={(event) => {
         const down = press.current;
@@ -113,7 +115,7 @@ export function CommitButton({ choice, className, onSent, children }: CommitButt
         const ok = keyboard
           ? Date.now() >= armedAt.current
           : down !== null && down.ok && !far(down, event.clientX, event.clientY);
-        if (ok && committer?.send(decision, option) === true) onSent?.();
+        if (ok && committer?.send(decision, option, down?.at ?? null) === true) onSent?.();
       }}
     >
       {children}

@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { view } from "../testing/view-fixture.ts";
 import { DiscardBody, Piles, SupplyBody } from "./CardGrid.tsx";
+import { COVER_ARM_MS } from "./commit.ts";
 import { Sheet } from "./Sheet.tsx";
 
 afterEach(cleanup);
@@ -60,6 +61,64 @@ describe("the sheet", () => {
     const foot = screen.getByText("Deck 35");
     expect(foot.closest('[role="dialog"]')).not.toBeNull();
     expect(screen.getByText("Cards").parentElement?.contains(foot)).toBe(false);
+  });
+});
+
+describe("a sheet that opened by itself", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const layer = () => {
+    const found = document.querySelector("[data-sheet-outside]")?.parentElement;
+    if (found == null) throw new Error("no layer");
+    return found;
+  };
+  const wait = (ms: number) => {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+
+  test("gives its touches to the layer for 700 ms, and only then", () => {
+    render(
+      <Sheet title="Choose" onClose={vi.fn()} alone>
+        <p>Cards</p>
+      </Sheet>,
+    );
+    wait(COVER_ARM_MS - 1);
+    expect(layer().dataset["settling"]).toBe("");
+    wait(1);
+    expect(layer().dataset["settling"]).toBeUndefined();
+  });
+
+  test("a finger that came down meanwhile and lifts after closes nothing", () => {
+    const onClose = vi.fn();
+    render(
+      <Sheet title="Choose" onClose={onClose} alone>
+        <p>Cards</p>
+      </Sheet>,
+    );
+    wait(COVER_ARM_MS - 10);
+    fireEvent.pointerDown(layer(), { pointerId: 1 });
+    wait(50);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }), { detail: 1 });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Close" }), { pointerId: 2 });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }), { detail: 1 });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test("one opened by a tap takes touches at once", () => {
+    render(
+      <Sheet title="Choose" onClose={vi.fn()}>
+        <p>Cards</p>
+      </Sheet>,
+    );
+    expect(layer().dataset["settling"]).toBeUndefined();
   });
 });
 

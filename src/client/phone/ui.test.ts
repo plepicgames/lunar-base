@@ -28,7 +28,7 @@ describe("uiReducer", () => {
   const start = initialUi(2);
 
   test("starts on your Base, fitted", () => {
-    expect(start).toEqual({ shown: 2, camera: FIT, sheet: null, reader: null });
+    expect(start).toEqual({ shown: 2, camera: FIT, sheet: null, alone: false, reader: null });
   });
 
   test("show puts that seat's Base on the stage, fitted", () => {
@@ -169,16 +169,20 @@ describe("groupLabel and whereIs", () => {
 
 describe("atRest", () => {
   const ui = initialUi(0);
-
-  test("no finger, no overlay and an old last touch: the table may move by itself", () => {
-    expect(atRest(ui, 0, REST_MS)).toBe(true);
+  const calm = { fingers: 0, since: REST_MS, sent: false };
+  test("the table may move by itself only when nothing touches it and nothing lies over it", () => {
+    expect(atRest(ui, calm)).toBe(true);
+    expect(atRest(ui, { ...calm, fingers: 1 })).toBe(false);
+    expect(atRest(ui, { ...calm, since: REST_MS - 1 })).toBe(false);
+    expect(atRest({ ...ui, sheet: "supply" }, calm)).toBe(false);
+    const reader = { group: { kind: "hand" }, instance: "h1" } as const;
+    expect(atRest({ ...ui, reader }, calm)).toBe(false);
   });
 
-  test("a finger down, a sheet, the reader or a fresh touch keep it still", () => {
-    expect(atRest(ui, 1, REST_MS)).toBe(false);
-    expect(atRest(ui, 0, REST_MS - 1)).toBe(false);
-    expect(atRest({ ...ui, sheet: "supply" }, 0, REST_MS)).toBe(false);
-    const reader = { group: { kind: "hand" as const }, instance: "c1" };
-    expect(atRest({ ...ui, reader }, 0, REST_MS)).toBe(false);
+  test("the press that sent your own choice does not unsettle it, but a finger or a sheet does", () => {
+    const pressed = { fingers: 0, since: 20, sent: true };
+    expect(atRest(ui, pressed)).toBe(true);
+    expect(atRest(ui, { ...pressed, fingers: 1 })).toBe(false);
+    expect(atRest({ ...ui, sheet: "supply" }, pressed)).toBe(false);
   });
 });

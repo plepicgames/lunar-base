@@ -25,6 +25,11 @@
   pointer-events: none;
 }
 
+/* A sheet that opened by itself: the layer alone takes each touch, and does nothing with it. */
+.layer[data-settling] > * {
+  pointer-events: none;
+}
+
 .outside {
   position: absolute;
   inset: 0;

@@ -34,6 +34,8 @@ export interface Ui {
   readonly shown: number;
   readonly camera: Camera;
   readonly sheet: SheetName | null;
+  /** The sheet opened by itself, not by a tap: it takes no touch at first (concept, rule 6). */
+  readonly alone: boolean;
   /** The reader lies over the table and over any sheet. */
   readonly reader: Reading | null;
 }
@@ -43,19 +45,33 @@ export type UiAction =
   | { readonly type: "turn"; readonly by: 1 | -1; readonly order: readonly number[] }
   | { readonly type: "camera"; readonly camera: Camera }
   | { readonly type: "fit" }
-  | { readonly type: "sheet"; readonly sheet: SheetName | null }
+  /** `alone`: the table opens the sheet by itself. */
+  | { readonly type: "sheet"; readonly sheet: SheetName | null; readonly alone?: true }
   | { readonly type: "read"; readonly group: Group; readonly instance: string }
   | { readonly type: "close-reader" };
 
 /** The table may move by itself only this long after the last touch (concept, rule 6). */
 export const REST_MS = 600;
 
+/** What the fingers did last, for rule 6. */
+export interface Touches {
+  /** How many are on the screen. */
+  readonly fingers: number;
+  /** Milliseconds since the last one came down or lifted. */
+  readonly since: number;
+  /** The last one to come down pressed the button that sent your choice. */
+  readonly sent: boolean;
+}
+
 /**
- * Whether the table may change the Base in view or open a sheet by itself: no
- * finger is down, no sheet or reader is open, and the last touch is old enough.
+ * Rule 6: whether the table may change the Base in view or open a decision's sheet by itself. No
+ * finger is down, no sheet or reader is open, and the last touch is old enough or was the press
+ * that sent your own choice: what comes then is the answer you wait for. This is the one place
+ * of that exception; without `|| touches.sent` a decision that follows your own waits in the prompt.
  */
-export function atRest(ui: Ui, fingers: number, sinceTouch: number): boolean {
-  return fingers === 0 && ui.sheet === null && ui.reader === null && sinceTouch >= REST_MS;
+export function atRest(ui: Ui, touches: Touches): boolean {
+  if (touches.fingers > 0 || ui.sheet !== null || ui.reader !== null) return false;
+  return touches.since >= REST_MS || touches.sent;
 }
 
 /** A camera this close to the fitted scale is the fit. */
@@ -68,7 +84,7 @@ export function seatOrder(seats: number, you: number | null): number[] {
 }
 
 export function initialUi(you: number | null): Ui {
-  return { shown: you ?? 0, camera: FIT, sheet: null, reader: null };
+  return { shown: you ?? 0, camera: FIT, sheet: null, alone: false, reader: null };
 }
 
 export function uiReducer(ui: Ui, action: UiAction): Ui {
@@ -85,7 +101,7 @@ export function uiReducer(ui: Ui, action: UiAction): Ui {
     case "fit":
       return { ...ui, camera: FIT };
     case "sheet":
-      return { ...ui, sheet: action.sheet };
+      return { ...ui, sheet: action.sheet, alone: action.alone ?? false };
     case "read":
       return { ...ui, reader: { group: action.group, instance: action.instance } };
     case "close-reader":

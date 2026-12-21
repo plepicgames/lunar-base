@@ -14,7 +14,7 @@ import {
   type ViewEvent,
 } from "../../src/engine/index.ts";
 import { layoutOf } from "../../src/client/table/layout.ts";
-import type { GameView } from "../../src/protocol/messages.ts";
+import type { ErrorCode, GameView } from "../../src/protocol/messages.ts";
 import { expect } from "../fixtures.ts";
 
 export const NAMES = ["Ann", "Bea", "Cy", "Dee", "Eve", "Flo"];
@@ -233,8 +233,10 @@ interface Sent {
 export interface FakeServer {
   /** Everything the page sent, in order. */
   readonly sent: Sent[];
-  /** Sends the next update of the game, as the server does after a choice. */
-  readonly update: (moment: Moment) => void;
+  /** Sends the next update of the game, or of another game, as the server does after a choice. */
+  readonly update: (moment: Moment, game?: string) => void;
+  /** Refuses the last choice. */
+  readonly refuse: (code: ErrorCode) => void;
   /** Closes the socket, as a phone's lock screen does; the page's reconnect is held unanswered. */
   readonly drop: () => void;
   /** Answers the held reconnect with the latest moment. */
@@ -248,8 +250,8 @@ export async function openTable(page: Page, moment: Moment, query = ""): Promise
   let latest = moment;
   let dropped = false;
   let seq = 1;
-  const message = ({ view, events }: Moment) =>
-    JSON.stringify({ type: "game.update", game: "g1", seq: seq++, view, events });
+  const message = ({ view, events }: Moment, game = "g1") =>
+    JSON.stringify({ type: "game.update", game, seq: seq++, view, events });
   const token = "0123456789abcdef0123456789abcdef";
   const greet = (socket: WebSocketRoute) => {
     socket.send(JSON.stringify({ type: "welcome", protocol: 1, token, name: "Ann", jev: false }));
@@ -268,13 +270,16 @@ export async function openTable(page: Page, moment: Moment, query = ""): Promise
   await page.goto(`./${query}`);
   await page.getByRole("textbox", { name: "Name" }).fill("Ann");
   await page.getByRole("button", { name: "Enter the lobby" }).click();
-  await expect(page.getByRole("button", { name: "Leave game" })).toBeAttached();
+  await expect(page.locator("[data-layout]")).toBeAttached();
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
   return {
     sent,
-    update: (next) => {
+    update: (next, game) => {
       latest = next;
-      open.socket?.send(message(next));
+      open.socket?.send(message(next, game));
+    },
+    refuse: (code) => {
+      open.socket?.send(JSON.stringify({ type: "error", code, message: "Not now." }));
     },
     drop: () => {
       dropped = true;

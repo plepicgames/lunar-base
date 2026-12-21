@@ -34,13 +34,15 @@ interface DecisionSheetProps {
   readonly look: { readonly label: string; readonly onOpen: () => void } | null;
   /** The reader lies over the sheet. */
   readonly covered: boolean;
+  /** The sheet opened by itself. */
+  readonly alone: boolean;
   /** Opens the reader on a card of `group`. */
   readonly onRead: (group: Group) => (instance: string) => void;
   readonly onClose: () => void;
 }
 
 export function DecisionSheet(props: DecisionSheetProps) {
-  const { view, asked, chosen, onChoose, hides, look, covered, onRead, onClose } = props;
+  const { view, asked, chosen, onChoose, hides, look, covered, alone, onRead, onClose } = props;
   if (asked === null) {
     return (
       <Sheet title="Your decision" onClose={onClose}>
@@ -76,6 +78,7 @@ export function DecisionSheet(props: DecisionSheetProps) {
       onClose={onClose}
       foot={foot === false ? undefined : foot}
       covered={covered}
+      alone={alone}
     >
       <Content
         view={view}

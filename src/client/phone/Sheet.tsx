@@ -3,10 +3,12 @@
 // Close button, a tap outside, Escape, or a drag down on its handle. It is a
 // modal dialog with the focus rules of `modal-focus.ts`. While it is open it
 // never gets lower: a sheet anchored at the bottom that shrank would move
-// every card in it down, under a finger.
+// every card in it down, under a finger. One that opened by itself takes no
+// touch at all for 700 ms: not its buttons, its cards, Close, nor a tap
+// outside it (concept, rule 6). The focus and the keyboard work meanwhile.
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { ArmContext, COVER_ARM_MS, COVERED_MS } from "./commit.ts";
@@ -18,6 +20,34 @@ const CLOSE_PX = 80;
 /** No more than this out of view at the foot of the body is its padding and its last row's. */
 const MORE_PX = 20;
 
+/**
+ * What a layer that opened by itself does with touches. While it settles its style sheet gives it
+ * every touch (`data-settling`); a tap whose finger came down meanwhile and lifts after does
+ * nothing either.
+ */
+function useSettling(alone: boolean) {
+  const [settling, setSettling] = useState(alone);
+  useEffect(() => {
+    if (!settling) return;
+    const timer = window.setTimeout(() => {
+      setSettling(false);
+    }, COVER_ARM_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [settling]);
+  const early = useRef(false);
+  return {
+    "data-settling": settling ? "" : undefined,
+    onPointerDownCapture: () => {
+      early.current = settling;
+    },
+    onClickCapture: (event: MouseEvent) => {
+      if (early.current && event.detail !== 0) event.stopPropagation();
+    },
+  };
+}
+
 interface SheetProps {
   readonly title: string;
   readonly onClose: () => void;
@@ -26,10 +56,20 @@ interface SheetProps {
   readonly foot?: ReactNode;
   /** The reader lies over the sheet: its buttons that send are held, and wait anew after it. */
   readonly covered?: boolean;
+  /** It opened by itself, not by a tap. */
+  readonly alone?: boolean;
 }
 
-export function Sheet({ title, onClose, children, foot, covered = false }: SheetProps) {
+export function Sheet({
+  title,
+  onClose,
+  children,
+  foot,
+  covered = false,
+  alone = false,
+}: SheetProps) {
   const panel = useRef<HTMLDivElement>(null);
+  const settling = useSettling(alone);
   const titleId = useId();
   useModalFocus(panel, {
     onEscape: onClose,
@@ -55,7 +95,7 @@ export function Sheet({ title, onClose, children, foot, covered = false }: Sheet
   const [drag, setDrag] = useState(0);
   return createPortal(
     <ArmContext value={covered ? COVERED_MS : COVER_ARM_MS}>
-      <div className={styles.layer}>
+      <div className={styles.layer} {...settling}>
         <div
           className={styles.outside}
           data-sheet-outside=""

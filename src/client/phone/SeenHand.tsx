@@ -13,6 +13,8 @@ import sheet from "./Sheet.module.css";
 interface SeenHandProps {
   readonly view: GameView;
   readonly look: Look;
+  /** The sheet opened by itself. */
+  readonly alone: boolean;
   readonly onRead: (group: Group) => (instance: string) => void;
   /** Opens your decision's sheet in the place of this one, when one waits. */
   readonly onChoice: (() => void) | null;
@@ -24,11 +26,12 @@ export function seenLabel(view: GameView, { seat, cards }: Look): string {
   return `${groupLabel(view, { kind: "seen", seat, cards })} · ${String(cards.length)}`;
 }
 
-export function SeenHand({ view, look, onRead, onChoice, onClose }: SeenHandProps) {
+export function SeenHand({ view, look, alone, onRead, onChoice, onClose }: SeenHandProps) {
   const group: Group = { kind: "seen", ...look };
   return (
     <Sheet
       title={seenLabel(view, look)}
+      alone={alone}
       onClose={onClose}
       foot={
         onChoice === null ? undefined : (

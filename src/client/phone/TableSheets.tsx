@@ -17,6 +17,8 @@ interface TableSheetsProps {
   readonly view: GameView;
   readonly model: DecisionModel;
   readonly open: SheetName | null;
+  /** The sheet opened by itself. */
+  readonly alone: boolean;
   /** The latest hand you looked at, and whether nothing has happened since. */
   readonly look: Look | null;
   readonly lookIsCurrent: boolean;
@@ -30,7 +32,7 @@ interface TableSheetsProps {
 const NONE: ReadonlySet<number> = new Set();
 
 export function TableSheets(props: TableSheetsProps) {
-  const { view, model, open, look, lookIsCurrent, covered, onOpen, onRead } = props;
+  const { view, model, open, alone, look, lookIsCurrent, covered, onOpen, onRead } = props;
   const { asked } = model;
   const [stations, setStations] = useState({ decision: "", seats: NONE });
   const picks = model.where === "supply" ? new Set(model.cards.keys()) : undefined;
@@ -66,6 +68,7 @@ export function TableSheets(props: TableSheetsProps) {
           }}
           hides={model.autoOpen}
           covered={covered}
+          alone={alone}
           onRead={onRead}
           look={
             look !== null && lookIsCurrent
@@ -79,6 +82,7 @@ export function TableSheets(props: TableSheetsProps) {
         <SeenHand
           view={view}
           look={look}
+          alone={alone}
           onRead={onRead}
           onChoice={lookIsCurrent && model.autoOpen ? go("decision") : null}
           onClose={close}
