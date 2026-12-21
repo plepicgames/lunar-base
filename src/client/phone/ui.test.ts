@@ -1,6 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { view } from "../testing/view-fixture.ts";
-import { FIT, groupCards, groupLabel, initialUi, seatOrder, uiReducer, whereIs } from "./ui.ts";
+import {
+  FIT,
+  REST_MS,
+  atRest,
+  groupCards,
+  groupLabel,
+  initialUi,
+  seatOrder,
+  uiReducer,
+  whereIs,
+} from "./ui.ts";
 
 describe("seatOrder", () => {
   test("you first, then the seats after you in turn order", () => {
@@ -154,5 +164,21 @@ describe("groupLabel and whereIs", () => {
     expect(whereIs(game, "m-depot")).toEqual({ kind: "base", seat: 0 });
     expect(whereIs(game, "station-1")).toEqual({ kind: "base", seat: 1 });
     expect(whereIs(game, "gone")).toBeNull();
+  });
+});
+
+describe("atRest", () => {
+  const ui = initialUi(0);
+
+  test("no finger, no overlay and an old last touch: the table may move by itself", () => {
+    expect(atRest(ui, 0, REST_MS)).toBe(true);
+  });
+
+  test("a finger down, a sheet, the reader or a fresh touch keep it still", () => {
+    expect(atRest(ui, 1, REST_MS)).toBe(false);
+    expect(atRest(ui, 0, REST_MS - 1)).toBe(false);
+    expect(atRest({ ...ui, sheet: "supply" }, 0, REST_MS)).toBe(false);
+    const reader = { group: { kind: "hand" as const }, instance: "c1" };
+    expect(atRest({ ...ui, reader }, 0, REST_MS)).toBe(false);
   });
 });

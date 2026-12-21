@@ -34,7 +34,7 @@ export function Table({ game, onDecide, onLeave, interrupted = false }: TablePro
   return (
     <>
       {phone ? (
-        <PhoneTable view={game.view} log={game.log} />
+        <PhoneTable view={game.view} log={game.log} onDecide={onDecide} interrupted={interrupted} />
       ) : (
         <Chosen
           view={game.view}

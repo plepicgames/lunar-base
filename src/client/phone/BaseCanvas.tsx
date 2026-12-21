@@ -2,7 +2,7 @@
 // never larger than cells of 104 px. A sideways drag at the fitted size turns
 // to the next player, two fingers zoom up to three times, one finger pans
 // while zoomed, and a tap on a card opens the reader. Nothing here sends: it
-// changes the interface state only.
+// changes the interface state only. A card that answers your decision glows.
 
 import { useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
@@ -39,7 +39,11 @@ interface BaseCanvasProps {
   readonly onRead: (instance: string) => void;
   /** Whether a player lies before and after this one: a swipe that way can turn. */
   readonly ends: { readonly before: boolean; readonly after: boolean };
+  /** The cards that answer your decision. */
+  readonly glow?: ReadonlySet<string>;
 }
+
+const NO_GLOW: ReadonlySet<string> = new Set();
 
 interface Size {
   readonly width: number;
@@ -57,7 +61,15 @@ function cardsOf(
   ];
 }
 
-export function BaseCanvas({ base, camera, onCamera, onTurn, onRead, ends }: BaseCanvasProps) {
+export function BaseCanvas({
+  base,
+  camera,
+  onCamera,
+  onTurn,
+  onRead,
+  ends,
+  glow = NO_GLOW,
+}: BaseCanvasProps) {
   const element = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<Size>({ width: 0, height: 0 });
   const [slide, setSlide] = useState(0);
@@ -228,7 +240,8 @@ export function BaseCanvas({ base, camera, onCamera, onTurn, onRead, ends }: Bas
                 type="button"
                 className={styles.placed}
                 data-instance={card.instance}
-                aria-label={cardName(card.cardId)}
+                data-pick={glow.has(card.instance) ? "" : undefined}
+                aria-label={`${cardName(card.cardId)}${glow.has(card.instance) ? ", answers your decision" : ""}`}
                 aria-haspopup="dialog"
                 style={{
                   left: box.x - left * cell,

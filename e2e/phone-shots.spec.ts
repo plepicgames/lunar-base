@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
+import { asking, everyKind, type Asking } from "./phone/decisions.ts";
 import { early, late, openTable, six, waitingOn, withPiles, type Moment } from "./phone/games.ts";
 
 // The pictures a reviewer judges each row of docs/working/mobile-take2/plan.md by. They are
@@ -24,8 +25,10 @@ interface Game {
 }
 
 let games: readonly Game[];
+let kinds: readonly Asking[];
 test.beforeAll(async () => {
   const lateGame = await late();
+  kinds = everyKind(lateGame);
   games = [
     { name: "early", moment: await early(), opponent: "Bea" },
     { name: "late", moment: lateGame, opponent: "Cy" },
@@ -154,6 +157,122 @@ for (const [width, height] of SIZES) {
       await close();
       await open(/^Discard/);
       await shoot(page, `discard-40-${size}`);
+    });
+  });
+}
+
+// Row P3: the prompt for each kind, the decision's sheet with 3 and 12 options, the reader with
+// one, two and three buttons, Supply during a Draft, a long name, and the bar after the end.
+const kindOf = (name: string) => {
+  const found = kinds.find((kind) => kind.kind === name);
+  if (found === undefined) throw new Error(name);
+  return found.moment;
+};
+
+/** Twelve options of a Flip of any number of Stations, as four seats give sixteen. */
+function twelveFlips(moment: Moment): Moment {
+  const options = Array.from({ length: 12 }, (_, mask) => {
+    const seats = [0, 1, 2, 3].filter((seat) => (mask & (1 << seat)) !== 0);
+    const names = seats.map((seat) => `Player ${String(seat + 1)}'s Station`).join(", ");
+    return {
+      id: String(mask),
+      label: seats.length === 0 ? "Flip no Stations" : `Flip ${names}`,
+      seats,
+    };
+  });
+  return asking(moment, "flip", options, "d901");
+}
+
+/** A main action whose Station offers three boxes. */
+function threeBoxes(moment: Moment): Moment {
+  const pending = moment.view.pending;
+  if (pending === null || !("options" in pending)) throw new Error("no main action");
+  return asking(moment, "main_action", [
+    ...pending.options,
+    { id: "c1:2", label: "Shackleton: Resell x2, Draw", card: "c1", box: 2 },
+  ]);
+}
+
+for (const [width, height] of SIZES) {
+  const size = `${String(width)}x${String(height)}`;
+  test.describe(`${size} deciding`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+    test(`the prompt for each kind, at ${size}`, async ({ page }) => {
+      const server = await openTable(page, waitingOn(games[1].moment, 1));
+      // A finger was down a moment ago, so no sheet opens by itself and the prompt shows.
+      await page.getByRole("tab", { name: /^Ann/ }).tap();
+      for (const { kind, moment } of kinds) {
+        server.update(moment);
+        await expect(page.getByRole("region", { name: "Your decision" })).toBeVisible();
+        await page.waitForTimeout(450);
+        await page.getByRole("tab", { name: /^Ann/ }).tap();
+        await shoot(page, `prompt-${kind}-${size}`);
+      }
+      server.update(waitingOn(games[1].moment, 2));
+      await shoot(page, `prompt-waiting-${size}`);
+    });
+
+    test(`the decision's sheet with 3 and 12 options, and the main action's, at ${size}`, async ({
+      page,
+    }) => {
+      const server = await openTable(page, kindOf("target"));
+      const sheet = page.getByRole("dialog");
+      await expect(sheet.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
+      await shoot(page, `sheet-3-${size}`);
+      await sheet.getByRole("button", { name: "Close" }).tap();
+      await page.waitForTimeout(700);
+      server.update(twelveFlips(games[1].moment));
+      await expect(sheet.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
+      await shoot(page, `sheet-12-${size}`);
+      await sheet.getByRole("button", { name: "Close" }).tap();
+      server.update(games[1].moment);
+      await page.getByRole("button", { name: "Choose…" }).tap();
+      await expect(sheet.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
+      await shoot(page, `sheet-main-action-${size}`);
+    });
+
+    test(`the reader with one, two and three buttons, at ${size}`, async ({ page }) => {
+      const server = await openTable(page, kindOf("draft"));
+      const reader = page.getByRole("dialog");
+      await page.getByRole("button", { name: "Open Supply" }).tap();
+      await shoot(page, `supply-draft-${size}`);
+      await reader.locator('[data-instance="c48"]').tap();
+      await expect(reader.last().locator("[data-commit]")).toHaveAttribute("data-armed", "");
+      await shoot(page, `read-1-button-${size}`);
+      await reader.last().getByRole("button", { name: "Close" }).last().tap();
+      await reader.getByRole("button", { name: "Close" }).tap();
+      server.update(games[1].moment);
+      const station = page.getByTestId("phone-stage").locator('[data-instance="c1"]');
+      await station.tap({ force: true });
+      await expect(reader.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
+      await shoot(page, `read-2-buttons-${size}`);
+      await reader.getByRole("button", { name: "Close" }).last().tap();
+      server.update(threeBoxes(games[1].moment));
+      await station.tap({ force: true });
+      await expect(reader.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
+      await shoot(page, `read-3-buttons-${size}`);
+    });
+
+    test(`a long name, and the bar after the end, at ${size}`, async ({ page }) => {
+      const { view, events } = games[1].moment;
+      const players = view.players.map((player) =>
+        player.seat === 2 ? { ...player, name: "Maximiliana Wolkenstein" } : player,
+      );
+      const server = await openTable(page, { view: { ...view, players }, events });
+      await page.getByRole("tab", { name: /^Maximiliana/ }).tap();
+      await shoot(page, `long-name-${size}`);
+      server.update({
+        view: {
+          ...view,
+          pending: null,
+          result: { reason: "victory", winners: [0], scores: [20, 6, 2, 3] },
+        },
+        events,
+      });
+      await page.getByRole("button", { name: "Explore the table" }).tap();
+      await expect(page.locator("[data-explore]")).toBeVisible();
+      await shoot(page, `game-over-${size}`);
     });
   });
 }

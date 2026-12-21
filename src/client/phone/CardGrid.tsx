@@ -1,6 +1,6 @@
 // The grid of cards with their names, and what the Supply and Discard sheets
 // hold (architecture, Phone table). A tap on a card opens the reader; nothing
-// here sends.
+// here sends. A card that answers your decision glows and carries "Pick".
 
 import type { GameView } from "../../protocol/messages.ts";
 import { DECK_BACK } from "../cards/Card.tsx";
@@ -13,24 +13,34 @@ interface CardGridProps {
   readonly cards: readonly GroupCard[];
   readonly label: string;
   readonly onRead: (instance: string) => void;
+  readonly picks?: ReadonlySet<string>;
 }
 
+const NO_PICKS: ReadonlySet<string> = new Set();
+
 /** Four columns on a phone held upright, more on its side, each card with its name under it. */
-export function CardGrid({ cards, label, onRead }: CardGridProps) {
+export function CardGrid({ cards, label, onRead, picks = NO_PICKS }: CardGridProps) {
   return (
     <ul className={styles.grid} aria-label={label}>
       {cards.map((card) => (
-        <li key={card.instance}>
+        <li key={card.instance} data-pick={picks.has(card.instance) ? "" : undefined}>
           <button
             type="button"
             className={styles.gridCard}
-            aria-label={cardName(card.cardId)}
+            aria-label={`${cardName(card.cardId)}${picks.has(card.instance) ? ", answers your decision" : ""}`}
             data-instance={card.instance}
             onClick={() => {
               onRead(card.instance);
             }}
           >
-            <PhoneCard cardId={card.cardId} />
+            <span className={styles.gridFace}>
+              <PhoneCard cardId={card.cardId} />
+              {picks.has(card.instance) && (
+                <span className={styles.pick} aria-hidden="true">
+                  Pick
+                </span>
+              )}
+            </span>
             <span className={styles.caption}>{cardName(card.cardId)}</span>
           </button>
         </li>
@@ -44,49 +54,70 @@ const plural = (count: number) => `${String(count)} ${count === 1 ? "card" : "ca
 interface SupplyBodyProps {
   readonly view: GameView;
   readonly onRead: (instance: string) => void;
+  /** The cards that answer your decision: you confirm on the card. */
+  readonly picks?: ReadonlySet<string>;
+}
+
+/** Every card of the Supply. */
+export function SupplyBody({ view, onRead, picks = NO_PICKS }: SupplyBodyProps) {
+  return (
+    <>
+      <p className={styles.hint}>
+        {picks.size > 0
+          ? "Tap a card to read it. You confirm on the card."
+          : "Tap a card to read it."}
+      </p>
+      {view.supply.length === 0 ? (
+        <p className={styles.hint}>The Supply is empty.</p>
+      ) : (
+        <CardGrid
+          cards={groupCards(view, { kind: "supply" })}
+          label="Supply"
+          onRead={onRead}
+          picks={picks}
+        />
+      )}
+    </>
+  );
+}
+
+interface PilesProps {
+  readonly view: GameView;
   /** Opens the Discard's sheet in the place of this one. */
   readonly onDiscard: () => void;
 }
 
-/** Every card of the Supply, the Deck's count and the Discard's top card. */
-export function SupplyBody({ view, onRead, onDiscard }: SupplyBodyProps) {
+/** The Deck's count and the Discard's top card: the Supply sheet's foot, which never scrolls. */
+export function Piles({ view, onDiscard }: PilesProps) {
   const top = view.discard.at(-1)?.cardId ?? DECK_BACK;
   return (
-    <>
-      <p className={styles.hint}>Tap a card to read it.</p>
-      {view.supply.length === 0 ? (
-        <p className={styles.hint}>The Supply is empty.</p>
-      ) : (
-        <CardGrid cards={groupCards(view, { kind: "supply" })} label="Supply" onRead={onRead} />
-      )}
-      <div className={styles.piles}>
-        <div className={styles.pile}>
-          <span className={styles.pileCard}>
-            <PhoneCard cardId={view.deckTop?.cardId ?? DECK_BACK} width={28} />
-          </span>
-          <span>
-            <b>Deck</b>
-            <br />
-            {plural(view.deck)}
-          </span>
-        </div>
-        <button
-          type="button"
-          className={styles.pile}
-          aria-label={`Discard, ${plural(view.discardCount)}`}
-          onClick={onDiscard}
-        >
-          <span className={styles.pileCard}>
-            {view.discardCount > 0 && <PhoneCard cardId={top} width={28} />}
-          </span>
-          <span>
-            <b>Discard</b>
-            <br />
-            {plural(view.discardCount)} ›
-          </span>
-        </button>
+    <div className={styles.piles}>
+      <div className={styles.pile}>
+        <span className={styles.pileCard}>
+          <PhoneCard cardId={view.deckTop?.cardId ?? DECK_BACK} width={28} />
+        </span>
+        <span>
+          <b>Deck</b>
+          <br />
+          {plural(view.deck)}
+        </span>
       </div>
-    </>
+      <button
+        type="button"
+        className={styles.pile}
+        aria-label={`Discard, ${plural(view.discardCount)}`}
+        onClick={onDiscard}
+      >
+        <span className={styles.pileCard}>
+          {view.discardCount > 0 && <PhoneCard cardId={top} width={28} />}
+        </span>
+        <span>
+          <b>Discard</b>
+          <br />
+          {plural(view.discardCount)} ›
+        </span>
+      </button>
+    </div>
   );
 }
 

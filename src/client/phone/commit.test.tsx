@@ -1,0 +1,235 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { GameView } from "../../protocol/messages.ts";
+import { view } from "../testing/view-fixture.ts";
+import { CommitButton } from "./CommitButton.tsx";
+import { ARM_MS, CommitContext, useCommitter } from "./commit.ts";
+import type { Choice } from "./decision-model.ts";
+
+// Rules 1 to 5 of the concept's "A tap never sends by accident".
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const pending = (id: string): NonNullable<GameView["pending"]> => ({
+  id,
+  seat: 0,
+  kind: "target",
+  options: [
+    { id: "1", label: "Bea" },
+    { id: "2", label: "Cy" },
+  ],
+});
+
+interface Props {
+  readonly game: GameView;
+  readonly choices: readonly Choice[];
+  readonly onDecide: (decision: string, option: string) => void;
+  readonly interrupted?: boolean;
+  readonly onSent?: () => void;
+}
+
+function Harness({ game, choices, onDecide, interrupted = false, onSent }: Props) {
+  const committer = useCommitter(game, onDecide, interrupted);
+  return (
+    <CommitContext value={committer}>
+      {choices.map((choice) => (
+        <CommitButton key={`${choice.decision}:${choice.option}`} choice={choice} onSent={onSent}>
+          {choice.label}
+        </CommitButton>
+      ))}
+    </CommitContext>
+  );
+}
+
+const bea = (decision = "d1"): Choice => ({ decision, option: "1", label: "Bea" });
+const cy = (decision = "d1"): Choice => ({ decision, option: "2", label: "Cy" });
+
+function mount(
+  choices: readonly Choice[] = [bea(), cy()],
+  game = view({ pending: pending("d1") }),
+) {
+  const onDecide = vi.fn();
+  const onSent = vi.fn();
+  const result = render(
+    <Harness game={game} choices={choices} onDecide={onDecide} onSent={onSent} />,
+  );
+  const again = (next: GameView, nextChoices = choices, interrupted = false) => {
+    result.rerender(
+      <Harness
+        game={next}
+        choices={nextChoices}
+        onDecide={onDecide}
+        onSent={onSent}
+        interrupted={interrupted}
+      />,
+    );
+  };
+  return { onDecide, onSent, again };
+}
+
+const arm = () => {
+  act(() => {
+    vi.advanceTimersByTime(ARM_MS);
+  });
+};
+
+/** A finger down and up on the button, `moved` pixels apart. */
+function tap(button: HTMLElement, moved = 0) {
+  fireEvent.pointerDown(button, { pointerId: 1, clientX: 10, clientY: 10, isPrimary: true });
+  if (moved > 0) fireEvent.pointerMove(button, { pointerId: 1, clientX: 10 + moved, clientY: 10 });
+  fireEvent.pointerUp(button, { pointerId: 1, clientX: 10 + moved, clientY: 10 });
+  fireEvent.click(button, { detail: 1, clientX: 10 + moved, clientY: 10 });
+}
+
+const button = (name: string) => screen.getByRole("button", { name });
+
+describe("CommitButton", () => {
+  test("an armed press sends its decision's option once, and says so", () => {
+    const { onDecide, onSent } = mount();
+    arm();
+    tap(button("Cy"));
+    expect(onDecide.mock.calls).toEqual([["d1", "2"]]);
+    expect(onSent).toHaveBeenCalledTimes(1);
+  });
+
+  test("a press within 400 ms of the button being drawn sends nothing (rule 3)", () => {
+    const { onDecide } = mount();
+    act(() => {
+      vi.advanceTimersByTime(ARM_MS - 50);
+    });
+    expect(button("Bea").dataset["armed"]).toBeUndefined();
+    tap(button("Bea"));
+    fireEvent.click(button("Bea"));
+    expect(onDecide).not.toHaveBeenCalled();
+    arm();
+    expect(button("Bea").dataset["armed"]).toBe("");
+  });
+
+  test("a finger that came down before the button was armed sends nothing on its lift (rule 4)", () => {
+    const { onDecide } = mount();
+    fireEvent.pointerDown(button("Bea"), { pointerId: 1, clientX: 10, clientY: 10 });
+    arm();
+    fireEvent.pointerUp(button("Bea"), { pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.click(button("Bea"), { detail: 1 });
+    expect(onDecide).not.toHaveBeenCalled();
+  });
+
+  test("a finger that moved 10 px or more sends nothing (rule 4)", () => {
+    const { onDecide } = mount();
+    arm();
+    tap(button("Bea"), 12);
+    expect(onDecide).not.toHaveBeenCalled();
+    tap(button("Bea"), 4);
+    expect(onDecide).toHaveBeenCalledTimes(1);
+  });
+
+  test("a click with no finger down on the button sends nothing", () => {
+    const { onDecide } = mount();
+    arm();
+    fireEvent.click(button("Bea"), { detail: 1 });
+    expect(onDecide).not.toHaveBeenCalled();
+  });
+
+  test("the keyboard presses an armed button", () => {
+    const { onDecide } = mount();
+    arm();
+    fireEvent.click(button("Bea"));
+    expect(onDecide.mock.calls).toEqual([["d1", "1"]]);
+  });
+
+  test("after one press every button is disabled: a second press sends nothing (rule 5)", () => {
+    const { onDecide } = mount();
+    arm();
+    tap(button("Bea"));
+    tap(button("Cy"));
+    tap(button("Bea"));
+    expect(onDecide).toHaveBeenCalledTimes(1);
+    expect((button("Cy") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test("an update of the same decision does not let it be sent again", () => {
+    const { onDecide, again } = mount();
+    arm();
+    tap(button("Bea"));
+    again(view({ pending: pending("d1"), discardCount: 3 }));
+    arm();
+    tap(button("Cy"));
+    expect(onDecide).toHaveBeenCalledTimes(1);
+  });
+
+  test("the next decision enables its own buttons", () => {
+    const { onDecide, again } = mount();
+    arm();
+    tap(button("Bea"));
+    again(view({ pending: pending("d2") }), [bea("d2")]);
+    arm();
+    tap(button("Bea"));
+    expect(onDecide.mock.calls).toEqual([
+      ["d1", "1"],
+      ["d2", "1"],
+    ]);
+  });
+
+  test("a button drawn for an older decision sends nothing (rule 2)", () => {
+    const { onDecide, again } = mount([bea("d1")]);
+    arm();
+    again(view({ pending: pending("d2") }), [bea("d1")]);
+    tap(button("Bea"));
+    expect(onDecide).not.toHaveBeenCalled();
+    expect((button("Bea") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test("an option the decision does not hold sends nothing", () => {
+    const { onDecide } = mount([{ decision: "d1", option: "9", label: "Nobody" }]);
+    arm();
+    tap(button("Nobody"));
+    expect(onDecide).not.toHaveBeenCalled();
+  });
+
+  test("while another player decides, no button sends", () => {
+    const { onDecide } = mount([bea("d1")], view({ pending: { seat: 1, kind: "target" } }));
+    arm();
+    tap(button("Bea"));
+    expect(onDecide).not.toHaveBeenCalled();
+  });
+
+  test("a lost connection enables the buttons again", () => {
+    const { onDecide, again } = mount();
+    arm();
+    tap(button("Bea"));
+    const game = view({ pending: pending("d1") });
+    again(game, [bea(), cy()], true);
+    again(game, [bea(), cy()], false);
+    tap(button("Bea"));
+    expect(onDecide).toHaveBeenCalledTimes(2);
+  });
+
+  test("a button that now sends another option waits again", () => {
+    const { onDecide, again } = mount([bea()]);
+    arm();
+    again(view({ pending: pending("d1") }), [cy()]);
+    tap(button("Cy"));
+    expect(onDecide).not.toHaveBeenCalled();
+    arm();
+    tap(button("Cy"));
+    expect(onDecide).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("only CommitButton sends (rule 1)", () => {
+  test("onDecide is named only in commit.ts and PhoneTable.tsx", () => {
+    const folder = join(process.cwd(), "src/client/phone");
+    const naming = readdirSync(folder)
+      .filter((name) => !/\.test\.tsx?$/.test(name))
+      .filter((name) => readFileSync(join(folder, name), "utf8").includes("onDecide"));
+    expect(naming.sort()).toEqual(["PhoneTable.tsx", "commit.ts"]);
+  });
+});

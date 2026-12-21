@@ -1,7 +1,8 @@
 // A card on the phone table (architecture, Phone table). The same picture as
 // `Card`, which the desktop keeps, but it takes the w591 image when the card is
 // drawn wider than the w240 one can stay sharp on a dense screen, and it can
-// fill the box it is put in.
+// fill the box it is put in. The w240 image, which the table has most likely
+// loaded already, lies under the w591 one, so the card shows while that loads.
 
 import type { CSSProperties } from "react";
 import { assetUrl } from "../base.ts";
@@ -26,6 +27,8 @@ export function PhoneCard({ cardId, width, turns = 0, large = false }: PhoneCard
   const style = {
     "--card-width": width === undefined ? undefined : `${String(width)}px`,
     transform: turns === 0 ? undefined : `rotate(${String(turns * 90)}deg)`,
+    backgroundImage: wide ? `url("${assetUrl(`cards/w240/${cardId}.webp`)}")` : undefined,
+    backgroundSize: wide ? "100% 100%" : undefined,
   } as CSSProperties;
   return (
     <span

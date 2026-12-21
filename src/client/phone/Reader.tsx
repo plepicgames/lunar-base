@@ -5,8 +5,9 @@
 // it, says where it went, and never puts another card in its place. While a
 // finger is on the cards, and until their scroll settles, the list stays as it
 // was when the finger came down; an update meanwhile is drawn after. Close is
-// at the top and at the bottom; the row at the bottom keeps room for the
-// button that sends, which comes with the decisions.
+// at the top and at the bottom left, always in the same place. When the card
+// answers your decision, the buttons that send it stand at the right of the
+// bottom Close, named by the engine's label; a card that left has none.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -15,6 +16,8 @@ import type { GameView } from "../../protocol/messages.ts";
 import { DECK_BACK } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { cardName, cardTexts } from "../cards.ts";
+import { CommitButton } from "./CommitButton.tsx";
+import type { Choice } from "./decision-model.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
 import { groupCards, groupLabel, whereIs, type Group, type GroupCard, type Reading } from "./ui.ts";
 import styles from "./Reader.module.css";
@@ -38,7 +41,13 @@ interface ReaderProps {
   /** Another card of the same group came into view. */
   readonly onRead: (instance: string) => void;
   readonly onClose: () => void;
+  /** The choices that send a card of the group, none when it answers nothing. */
+  readonly choices?: (instance: string) => readonly Choice[];
+  /** A choice was sent from the reader. */
+  readonly onSent?: () => void;
 }
+
+const NONE: readonly Choice[] = [];
 
 /** Where a card lies, as the end of a sentence. */
 function placeOf(view: GameView, group: Group): string {
@@ -62,7 +71,14 @@ function otherSide(view: GameView, group: Group, instance: string): string | nul
   return station.side === "named" ? "stn-terran-outpost" : station.named;
 }
 
-export function Reader({ view, reading, onRead, onClose }: ReaderProps) {
+export function Reader({
+  view,
+  reading,
+  onRead,
+  onClose,
+  choices = () => NONE,
+  onSent,
+}: ReaderProps) {
   const { group, instance } = reading;
   const root = useRef<HTMLDivElement>(null);
   const slides = useRef<HTMLUListElement>(null);
@@ -92,6 +108,8 @@ export function Reader({ view, reading, onRead, onClose }: ReaderProps) {
     return flipped === card.instance && back !== null ? back : card.cardId;
   };
   const face = faceOf(current);
+  // A card that left its group answers nothing here, whatever the view says of it.
+  const sends = gone ? NONE : choices(current.instance);
 
   let line: string;
   if (gone) {
@@ -251,11 +269,7 @@ export function Reader({ view, reading, onRead, onClose }: ReaderProps) {
         {line}
       </p>
       <footer className={styles.foot}>
-        <button type="button" className={styles.close} onClick={onClose}>
-          Close
-        </button>
-        {/* The button that sends goes here when the card answers a decision. */}
-        <div className={styles.slot}>
+        <div className={styles.side}>
           {other !== null && (
             <button
               type="button"
@@ -268,6 +282,21 @@ export function Reader({ view, reading, onRead, onClose }: ReaderProps) {
               Other side
             </button>
           )}
+          <button type="button" className={styles.close} onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <div className={styles.slot}>
+          {sends.map((choice) => (
+            <CommitButton
+              key={`${choice.decision}:${choice.option}`}
+              className={styles.send}
+              choice={choice}
+              onSent={onSent}
+            >
+              {choice.label}
+            </CommitButton>
+          ))}
         </div>
       </footer>
     </div>,

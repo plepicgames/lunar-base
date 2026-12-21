@@ -1,9 +1,11 @@
 // A bottom sheet (architecture, Phone table): it rises over at most 70% of
 // the height, so the tabs and part of the stage stay in view. It closes by its
 // Close button, a tap outside, Escape, or a drag down on its handle. It is a
-// modal dialog with the focus rules of `modal-focus.ts`.
+// modal dialog with the focus rules of `modal-focus.ts`. While it is open it
+// never gets lower: a sheet anchored at the bottom that shrank would move
+// every card in it down, under a finger.
 
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "../cards/modal-focus.ts";
@@ -16,14 +18,23 @@ interface SheetProps {
   readonly title: string;
   readonly onClose: () => void;
   readonly children: ReactNode;
+  /** A row pinned under the body, outside its scroll. */
+  readonly foot?: ReactNode;
 }
 
-export function Sheet({ title, onClose, children }: SheetProps) {
+export function Sheet({ title, onClose, children, foot }: SheetProps) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useModalFocus(panel, {
     onEscape: onClose,
     fallback: '[data-layout="phone"] [role="tab"][aria-selected="true"]',
+  });
+  const tallest = useRef(0);
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (element === null || element.offsetHeight <= tallest.current) return;
+    tallest.current = element.offsetHeight;
+    element.style.minHeight = `${String(tallest.current)}px`;
   });
   const from = useRef<number | null>(null);
   const [drag, setDrag] = useState(0);
@@ -71,6 +82,7 @@ export function Sheet({ title, onClose, children }: SheetProps) {
           </button>
         </header>
         <div className={styles.body}>{children}</div>
+        {foot !== undefined && <div className={styles.foot}>{foot}</div>}
       </div>
     </div>,
     document.body,

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { view } from "../testing/view-fixture.ts";
-import { DiscardBody, SupplyBody } from "./CardGrid.tsx";
+import { DiscardBody, Piles, SupplyBody } from "./CardGrid.tsx";
 import { Sheet } from "./Sheet.tsx";
 
 afterEach(cleanup);
@@ -50,6 +50,17 @@ describe("the sheet", () => {
     fireEvent.pointerUp(handle, { pointerId: 1, clientY: 420 });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  test("a foot stays outside the body that scrolls", () => {
+    render(
+      <Sheet title="Supply" onClose={vi.fn()} foot={<p>Deck 35</p>}>
+        <p>Cards</p>
+      </Sheet>,
+    );
+    const foot = screen.getByText("Deck 35");
+    expect(foot.closest('[role="dialog"]')).not.toBeNull();
+    expect(screen.getByText("Cards").parentElement?.contains(foot)).toBe(false);
+  });
 });
 
 const supply = [
@@ -70,7 +81,12 @@ describe("Supply", () => {
         { instance: "d2", cardId: "mod-rover-2" },
       ],
     });
-    render(<SupplyBody view={game} onRead={onRead} onDiscard={onDiscard} />);
+    render(
+      <>
+        <SupplyBody view={game} onRead={onRead} />
+        <Piles view={game} onDiscard={onDiscard} />
+      </>,
+    );
     const cards = within(screen.getByRole("list", { name: "Supply" })).getAllByRole("button");
     expect(cards.map((card) => card.textContent)).toEqual(["Oort Dome", "Investor"]);
     fireEvent.click(cards[1]);
@@ -78,6 +94,18 @@ describe("Supply", () => {
     expect(document.body.textContent).toContain("35 cards");
     fireEvent.click(screen.getByRole("button", { name: /^Discard, 2 cards/ }));
     expect(onDiscard).toHaveBeenCalled();
+  });
+
+  test("a card that answers your decision carries Pick, and a tap still only reads it", () => {
+    const onRead = vi.fn();
+    render(<SupplyBody view={view({ supply })} onRead={onRead} picks={new Set(["s2"])} />);
+    const cards = within(screen.getByRole("list", { name: "Supply" })).getAllByRole("button");
+    expect(cards[1].getAttribute("aria-label")).toBe("Investor, answers your decision");
+    expect(cards[1].textContent).toContain("Pick");
+    expect(cards[0].textContent).not.toContain("Pick");
+    fireEvent.click(cards[1]);
+    expect(onRead).toHaveBeenCalledWith("s2");
+    expect(document.body.textContent).toContain("You confirm on the card");
   });
 });
 

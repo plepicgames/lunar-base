@@ -186,15 +186,37 @@
   opacity: 1;
 }
 
+/* Close at the bottom left, always in the same place; the buttons that send
+   stand at its right in the engine's order, the last at the bottom. */
 .foot {
   display: flex;
+  align-items: flex-end;
   gap: 10px;
   padding: 6px 12px 12px;
 }
 
-.close,
-.other {
-  height: 52px;
+.side,
+.slot {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.side {
+  width: 96px;
+  flex: none;
+}
+
+.slot {
+  flex: 1;
+}
+
+.reader .close,
+.reader .other,
+.reader .send {
+  min-height: 52px;
   border: 1.5px solid rgb(247 244 236 / 55%);
   border-radius: 14px;
   background: transparent;
@@ -202,27 +224,33 @@
   font-weight: 700;
 }
 
-/* A fixed width, so the button that sends always lands in the same place beside it. */
 .close {
-  width: 96px;
-  flex: none;
   padding: 0;
 }
 
-/* The room of the button that sends a card's choice. */
-.slot {
-  display: flex;
-  min-width: 0;
-  min-height: 52px;
-  flex: 1;
-}
-
-.other {
-  flex: 1;
+.reader .other {
+  min-height: 46px;
+  padding: 0 4px;
+  font-size: 14px;
 }
 
 .other[aria-pressed="true"] {
   background: rgb(247 244 236 / 14%);
+}
+
+/* The button that sends: the action colour once armed, muted while it waits. */
+.reader .send {
+  padding: 6px 12px;
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--space-900);
+  line-height: 1.2;
+  transition: opacity 120ms;
+}
+
+.reader .send:not([data-armed]),
+.reader .send:disabled {
+  opacity: 0.45;
 }
 
 /* A phone on its side: the card at the left, as high as the screen, its text beside it,
@@ -245,14 +273,11 @@
   }
   .foot {
     grid-area: 3 / 2;
-    flex-direction: column;
+    flex-direction: column-reverse;
+    align-items: stretch;
     padding-left: 0;
   }
-  .slot {
-    flex: none;
-    min-height: 0;
-  }
-  .close {
+  .side {
     width: auto;
   }
   .slide {

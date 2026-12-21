@@ -19,7 +19,7 @@ export type Group =
   | { readonly kind: "discard" }
   | { readonly kind: "base"; readonly seat: number };
 
-export type SheetName = "supply" | "discard";
+export type SheetName = "supply" | "discard" | "decision";
 
 /** The reader holds its card by instance, never by its place in a list. */
 export interface Reading {
@@ -44,6 +44,17 @@ export type UiAction =
   | { readonly type: "sheet"; readonly sheet: SheetName | null }
   | { readonly type: "read"; readonly group: Group; readonly instance: string }
   | { readonly type: "close-reader" };
+
+/** The table may move by itself only this long after the last touch (concept, rule 6). */
+export const REST_MS = 600;
+
+/**
+ * Whether the table may change the Base in view or open a sheet by itself: no
+ * finger is down, no sheet or reader is open, and the last touch is old enough.
+ */
+export function atRest(ui: Ui, fingers: number, sinceTouch: number): boolean {
+  return fingers === 0 && ui.sheet === null && ui.reader === null && sinceTouch >= REST_MS;
+}
 
 /** A camera this close to the fitted scale is the fit. */
 const FITTED = 1.05;
