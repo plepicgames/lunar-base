@@ -405,6 +405,8 @@ test.describe("what lies over a button that sends", () => {
         ]) {
           await arrive(page, server, moment);
           if (name === "a look") {
+            // Its wait starts when it is drawn: a clock moved before that leaves it waiting.
+            await expect(dialog(page), name).toHaveCount(1);
             await clock.wait(page, 700);
             await named(page, "Go on to your choice").tap();
           }

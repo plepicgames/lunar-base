@@ -286,6 +286,8 @@ test.describe("a decision and the table's own sheets", () => {
     for (const moment of [choices.flip(four, "any"), choices.target(four)]) {
       await clock.wait(page, 700);
       server.update(moment);
+      // The sheet's wait starts when it is drawn.
+      await expect(page.getByRole("dialog")).toHaveCount(1);
       await clock.wait(page, 700);
       for (const by of [4, 8, 12]) {
         await tapOutside(page, dialog(page).locator("[data-commit]").last(), "below", by);
@@ -315,6 +317,7 @@ test.describe("a decision and the table's own sheets", () => {
   }) => {
     const server = await openHeld(page, waitingOn(four, 1));
     server.update(choices.chooseOne(four));
+    await expect(page.getByRole("dialog")).toHaveCount(1);
     await clock.wait(page, 700);
     const card = dialog(page).getByRole("button", { name: /^Read / });
     const name = ((await card.getAttribute("aria-label")) ?? "").slice("Read ".length);
