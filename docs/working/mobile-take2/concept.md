@@ -5,7 +5,9 @@ in one hand. They can see a whole Base, tell whose it is, change to another
 player's Base, read their hand, read any card in full, and answer every
 decision without sending one by accident.
 
-The [plan](./plan.md) turns this concept into rows. Nothing here is built yet.
+The [plan](./plan.md) turned this concept into rows, and they are built.
+[`architecture.md`](../../current/architecture.md#phone-table) describes the
+result.
 
 ## Why take 1 failed
 
@@ -116,7 +118,7 @@ down, and it never changes arrangement during a game.
 | Bar | Supply and Discard with their counts, Log, More |
 | Sheet | Rises from the bottom over at most 70% of the height, so the tabs and part of the stage stay in view. It closes by its Close button, a tap outside, or a drag on its handle. Supply, Discard, Log, More, a seen hand and every decision's choices are sheets |
 | Reader | One card at reading size on a dark screen: 346 wide at 390x844, 244 at 360x640. It opens on a card of a group (your hand, Supply, the Discard, a Base, a seen hand) and a swipe goes to the next card of that group. A turned card of a Base is shown upright. "Text" shows the name and the printed text as real text. Close is at the top and at the bottom. When the card answers the decision, the button that sends it is at the bottom, with the engine's label |
-| Short screens | Under 700 px of height the stage's header is one line and the hand shows 62 px of each card. The Base keeps its room |
+| Short screens | Under 700 px of height the stage's header is one line and the hand shows 62 px of each card. The Base keeps its room. Under 420 px, as in half a split screen, the hand shows 31 px |
 
 ### Mockups
 
@@ -167,7 +169,7 @@ a label, never by a tap on a card, a place or a player.
 | Main action | The cards of your Base that have a box glow. Tap one: the reader shows it with one button for each of its boxes. Or press "Choose..." for a sheet that lists every box by card |
 | Draft | The prompt's button opens Supply; the cards you may take glow. Tap one, read it, press "Draft ..." |
 | Play an Agent, Discard, Resell | The cards that answer glow in the hand, or in Supply. Tap one, press its button. "Go on" and the like are buttons in the prompt |
-| Build | The Modules you can build glow in the hand. Tap one, press "Build this Module". The stage shows your Base fitted around every place, as dashed outlines, and the hand gives its room to the Build bar. Tap a place: the Module lies there. The bar reads "Price 0 Credits, forms a yellow Orb, turn 1 of 2" with Back, Turn and "Confirm Build", the bar's only button that sends, and "Other options…", which opens the list with "Do not Build" first |
+| Build | The Modules you can build glow in the hand. Tap one, press "Build this Module". The stage shows your Base fitted around every place, as dashed outlines, and the hand gives its room to the Build bar. Tap a place: the Module lies there. The bar reads "Price 0 Credits, forms a yellow Orb, turn 1 of 2" with Back, Turn and "Confirm Build", the bar's only button that sends, and "Other options…", which opens the list with "Do not Build" first, at the foot on a phone on its side |
 | Choose one, defer, defence, order | A sheet shows the card in question 130 px wide, 64 to 72 on a short screen, its text as real text, and one button for each option. "Hide and look at the table" closes the sheet; the prompt opens it again |
 | Target a player, exchange Stations | A sheet lists the players the options name, each with its counters and the engine's label on its button. An exchange can also be answered on the stage: the Stations glow, and the reader's button sends |
 | Flip Stations | A sheet with one switch per Station and one "Confirm Stations" button, enabled when the chosen set is an option. The button says what it does: "Confirm: flip Bea’s and Cy’s Stations" |
@@ -308,4 +310,4 @@ Each has a default, so the build does not wait.
 | Should each player have a colour? | No |
 | Is landscape needed at the first release? | Yes, as the last row, plain |
 | Should a tablet in portrait get the phone table? | No: under 768 px only |
-| Does "arch size override allowed" cover the rows of this plan? | Yes, up to 1,200 lines and 14 files, named in each pull request. P1 is the exception at about 2,200 lines and 15 files: it carries the shell, the gesture code, the style sheet and the test games every later row uses. P2 is a second exception at about 2,050 lines and 23 files: half is tests and CSS, and it moves `HandDock` and the browser tests' touch helper to their own files. P5 is a third exception at about 2,600 lines and 32 files: more than half is tests and CSS. P6 is a fourth exception at about 2,850 lines and 52 files, in three commits: the time of the browser tests, rule 6, and the row itself. Two fifths of it are tests, and one mounted sheet touches every sheet. P7 is a fifth exception at about 2,700 lines and 43 files, in four commits: the lobby double tap, the screens outside the table, landscape, and the fixes of its review. Half of it is tests, which repeat every flow at two landscape sizes, and landscape changes most style sheets |
+| Does "arch size override allowed" cover the rows of this plan? | Yes, up to 1,200 lines and 14 files, named in each pull request. P1 is the exception at about 2,200 lines and 15 files: it carries the shell, the gesture code, the style sheet and the test games every later row uses. P2 is a second exception at about 2,050 lines and 23 files: half is tests and CSS, and it moves `HandDock` and the browser tests' touch helper to their own files. P5 is a third exception at about 2,600 lines and 32 files: more than half is tests and CSS. P6 is a fourth exception at about 2,850 lines and 52 files, in three commits: the time of the browser tests, rule 6, and the row itself. Two fifths of it are tests, and one mounted sheet touches every sheet. P7 is a fifth exception at about 2,700 lines and 43 files, in four commits: the lobby double tap, the screens outside the table, landscape, and the fixes of its review. Half of it is tests, which repeat every flow at two landscape sizes, and landscape changes most style sheets. P8 is a sixth exception at about 1,200 lines and 26 files, in four commits: more than three quarters of it is tests, the player that plays a whole game by touch among them, and the time of the browser tests touches every phone spec |

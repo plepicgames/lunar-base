@@ -63,13 +63,13 @@ behaviour.
 
 - [x] **P0. Concept, mockups and this plan.** `docs/working/mobile-take2/`.
   Verified by the mockups themselves and `bash scripts/validate`.
-- [ ] **P1. The phone table shows a game.**
-- [ ] **P2. Every card can be read.**
-- [ ] **P3. Every decision can be answered.**
-- [ ] **P4. Build on the stage.**
-- [ ] **P5. Choices, targets and Flips.**
-- [ ] **P6. Log, More and the end of the game.**
-- [ ] **P7. The other screens, landscape and safe areas.**
+- [x] **P1. The phone table shows a game.**
+- [x] **P2. Every card can be read.**
+- [x] **P3. Every decision can be answered.**
+- [x] **P4. Build on the stage.**
+- [x] **P5. Choices, targets and Flips.**
+- [x] **P6. Log, More and the end of the game.**
+- [x] **P7. The other screens, landscape and safe areas.**
 - [ ] **P8. A whole game by touch, and the final review.**
 
 ### P1. The phone table shows a game
@@ -240,8 +240,8 @@ Accepted when:
 
 | Files | Change |
 | --- | --- |
-| `e2e/phone-game.spec.ts` | A whole game against the real server and the built-in players, by taps alone, at 390x664 and 844x390, to the Result |
-| `docs/current/architecture.md`, `docs/current/overview.md` | The phone table described in full; "No phone layout" removed |
+| `e2e/phone-game.spec.ts`, `e2e/phone/play.ts` | A whole game against the real server and the built-in players, by taps alone, at 390x664 and 844x390, to the Result |
+| `docs/current/architecture.md`, `docs/current/overview.md` | The phone table described in full |
 | Fixes | What the two reviews and the first phone trial found |
 
 Accepted when:

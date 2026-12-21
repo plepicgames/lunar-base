@@ -2074,11 +2074,13 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
 
 A phone gets its own table, `src/client/phone/`, which shares the data layer
 and none of the picture table's layout
-([decision 0012](../decisions/0012-give-the-phone-its-own-table.md)). It is
-built row by row from the
-[take 2 plan](../working/mobile-take2/plan.md); so far it shows a game, lets
-every card be read, answers every decision beside what it is about, places a Module on the stage,
-and goes from the first turn to the result and back to the lobby.
+([decision 0012](../decisions/0012-give-the-phone-its-own-table.md)). A whole
+game is played on it by touch, held upright or on its side: every card can be
+read, every decision is answered beside what it is about, a Module is placed on
+the stage, and the result leads back to the lobby. The
+[concept](../working/mobile-take2/concept.md) holds the reasons and the
+measurements. It is tested in Chromium with touch input only: no test runs
+Safari or a real phone.
 
 | Point | Behaviour |
 | --- | --- |
