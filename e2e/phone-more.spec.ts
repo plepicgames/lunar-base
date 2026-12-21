@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
 import { late, openTable, over, six, waitingOn, type Moment } from "./phone/games.ts";
-import { PORTRAITS, clock, middles, tapOutside } from "./phone/touch.ts";
+import { PHONES, clock, middles, tapOutside } from "./phone/touch.ts";
 
 // The bar, Log, More, Leave game and the result on the phone table, pressed by touch. In all but
 // the last group the page's clock is held still, so the time between two taps is exact.
@@ -33,7 +33,7 @@ const more = async (page: Page) => {
   await clock.wait(page, 700);
 };
 
-for (const [width, height] of PORTRAITS) {
+for (const [width, height] of PHONES) {
   test.describe(`${String(width)}x${String(height)}`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
@@ -76,7 +76,8 @@ for (const [width, height] of PORTRAITS) {
         // The lines of the Log are alike: Close, the first in view and the last.
         const spots = where === "the Log" ? [...all.slice(0, 2), ...all.slice(-1)] : all;
         await closeAll();
-        for (const wait of [60, 450, 640]) {
+        // Each press of a report link opens a tab, which takes long: before and after 400 ms.
+        for (const wait of where === "the report links" ? [60, 640] : [60, 450, 640]) {
           for (const { x, y } of spots) {
             await opens();
             await page.touchscreen.tap(x, y);
@@ -138,8 +139,10 @@ for (const [width, height] of PORTRAITS) {
       const second = await button(page, "Leave game").boundingBox();
       const stay = await button(page, "Stay").boundingBox();
       if (first === null || second === null || stay === null) throw new Error("not drawn");
-      expect(first.y).toBeGreaterThan(second.y + second.height + 48);
-      expect(first.y).toBeGreaterThan(stay.y + stay.height + 48);
+      // Above the first press, or beside it on a phone on its side.
+      for (const { x, y, width: wide, height: high } of [second, stay]) {
+        expect(Math.max(first.x - x - wide, first.y - y - high)).toBeGreaterThan(48);
+      }
       await clock.wait(page, 690);
       await page.touchscreen.tap(second.x + second.width / 2, second.y + second.height / 2);
       expect(leaves()).toEqual([]);

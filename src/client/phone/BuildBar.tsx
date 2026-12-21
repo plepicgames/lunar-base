@@ -4,14 +4,17 @@
 // price, the Orbs it forms and which turn of how many is shown. Back steps
 // back, Turn shows the next placement of that place, and Confirm Build sends
 // the engine's option for exactly that placement; nothing else in the bar
-// sends. "Other options…" opens the list of every option, Do not Build first. It reads the selection of `useBuild`, which
-// the desktop shares; only Confirm Build is a `CommitButton`.
+// sends. "Other options…" opens the list of every option, Do not Build first. It
+// reads the selection of `useBuild`, which the desktop shares; only Confirm Build is a `CommitButton`.
 
+import { useContext } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import type { Build } from "../table/build/Build.tsx";
 import { cardIdOf } from "../table/card-options.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import { PhoneCard } from "./PhoneCard.tsx";
+import { ArmContext, COVER_ARM_MS } from "./commit.ts";
+import { usePress } from "./press.ts";
 import styles from "./phone.module.css";
 
 interface BuildBarProps {
@@ -47,6 +50,13 @@ function formed(orbs: readonly string[]): string {
 export function BuildBar({ view, build, overflow, away, onRead, onList }: BuildBarProps) {
   const { pending, selection, name } = build;
   const { module, option, turns, cells } = selection;
+  // The bar comes where the reader had "Build this Module": a second tap there must not undo it.
+  const back = usePress({
+    does: "back",
+    disabled: false,
+    wait: Math.max(useContext(ArmContext), COVER_ARM_MS),
+    onPress: build.back,
+  });
   if (module === null || name === null) return null;
   const turn = build.offer?.onPreview;
   let title: string;
@@ -84,7 +94,7 @@ export function BuildBar({ view, build, overflow, away, onRead, onList }: BuildB
         </p>
       </div>
       <div className={styles.buildSteps}>
-        <button type="button" className={styles.buildButton} onClick={build.back}>
+        <button type="button" className={styles.buildButton} {...back}>
           Back
         </button>
         <button

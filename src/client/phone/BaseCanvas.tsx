@@ -149,6 +149,13 @@ export function BaseCanvas({
 
   usePlacesCamera(offer, { left, top, columns, rows, fit, room, pad: PAD }, drawn, least, onCamera);
 
+  /** Whether any of a card at `box` of the Base lies on the stage as it is drawn now. */
+  const inView = (box: Size & { readonly x: number; readonly y: number }) => {
+    const x = room.width / 2 + drawn.x + pointers.slide - (columns * cell) / 2 + box.x;
+    const y = room.height / 2 + drawn.y - (rows * cell) / 2 + box.y;
+    return x < room.width && y < room.height && x + box.width > 0 && y + box.height > 0;
+  };
+
   return (
     <div
       ref={element}
@@ -170,6 +177,7 @@ export function BaseCanvas({
         >
           {cards.map((card) => {
             const box = layoutOf(card, cell);
+            const at = { x: box.x - left * cell, y: box.y - top * cell };
             return (
               <button
                 key={card.instance}
@@ -180,15 +188,20 @@ export function BaseCanvas({
                 aria-label={`${cardName(card.cardId)}${glow.has(card.instance) ? ", answers your decision" : ""}`}
                 aria-haspopup="dialog"
                 style={{
-                  left: box.x - left * cell,
-                  top: box.y - top * cell,
+                  left: at.x,
+                  top: at.y,
                   width: box.width,
                   height: box.height,
                 }}
                 onClick={byKey({ kind: "card", instance: card.instance })}
               >
                 <span className={styles.centred}>
-                  <PhoneCard cardId={card.cardId} width={cell} turns={card.q} />
+                  <PhoneCard
+                    cardId={card.cardId}
+                    width={cell}
+                    turns={card.q}
+                    away={!inView({ ...box, ...at })}
+                  />
                 </span>
               </button>
             );

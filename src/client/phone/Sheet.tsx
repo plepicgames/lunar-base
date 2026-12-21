@@ -123,11 +123,13 @@ interface SheetProps extends SheetParts {
   readonly covered?: boolean;
   /** It takes no touch at first: it opened by itself, or where a finger may tap twice. */
   readonly settles?: Settles;
+  /** It opened by itself: it rises into place, so that a new question is seen to be new. */
+  readonly rises?: boolean;
 }
 
 export function Sheet(props: SheetProps) {
   const { name, title, body, foot, fromEnd = false, onClose } = props;
-  const { covered = false, settles = null } = props;
+  const { covered = false, settles = null, rises = false } = props;
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const settling = useSheetSettling(settles, covered);
@@ -170,6 +172,7 @@ export function Sheet(props: SheetProps) {
           aria-labelledby={titleId}
           tabIndex={-1}
           className={styles.sheet}
+          data-rises={rises ? "" : undefined}
           data-more={ends.more ? "" : undefined}
           data-above={ends.above ? "" : undefined}
           style={drag > 0 ? { transform: `translateY(${String(drag)}px)` } : undefined}

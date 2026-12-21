@@ -16,6 +16,7 @@ import type { Look } from "./look.ts";
 import { moreParts } from "./MoreSheet.tsx";
 import { resultParts } from "./ResultSheet.tsx";
 import { seenLabel, seenParts } from "./SeenHand.tsx";
+import { useOnSide } from "./shell.ts";
 import { Sheet, type Settles, type SheetParts } from "./Sheet.tsx";
 import type { Group, SheetName } from "./ui.ts";
 
@@ -56,6 +57,7 @@ export function TableSheets(props: TableSheetsProps) {
   const { view, model, open, alone, look, lookIsCurrent, covered, leaving, onOpen, onRead } = props;
   const { log, history } = props;
   const { asked } = model;
+  const onSide = useOnSide();
   const [stations, setStations] = useState({ decision: "", seats: NONE });
   const close = () => {
     onOpen(null);
@@ -99,7 +101,8 @@ export function TableSheets(props: TableSheetsProps) {
           onChoose: (seats) => {
             setStations({ decision: asked?.id ?? "", seats });
           },
-          hides: model.autoOpen,
+          // On its side the sheet lies beside the Base: Close alone hides it, and no row is lost.
+          hides: model.autoOpen && !onSide,
           onRead,
           look:
             look !== null && lookIsCurrent
@@ -127,6 +130,7 @@ export function TableSheets(props: TableSheetsProps) {
       onClose={close}
       covered={covered}
       settles={settlesOf(open, alone)}
+      rises={alone}
     />
   );
 }

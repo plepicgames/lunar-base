@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
 import { everyKind } from "./phone/decisions.ts";
 import { late, openTable, waitingOn, type FakeServer, type Moment } from "./phone/games.ts";
-import { PORTRAITS, Touch, clock, middles, stageCentre } from "./phone/touch.ts";
+import { PHONES, Touch, clock, middles, stageCentre } from "./phone/touch.ts";
 
 // Rule 6 of the concept: updates do not move the player. A decision that follows your own choice
 // opens by itself, one that follows any other touch waits in the prompt, and a sheet that opened
@@ -77,7 +77,7 @@ const presses = (): readonly (readonly [string, Moment, (page: Page) => Promise<
   ],
 ];
 
-for (const [width, height] of PORTRAITS) {
+for (const [width, height] of PHONES) {
   test.describe(`${String(width)}x${String(height)}`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 

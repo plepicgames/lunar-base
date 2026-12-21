@@ -48,6 +48,23 @@
   box-shadow: 0 -8px 30px rgb(0 0 0 / 50%);
 }
 
+/* Well inside the 700 ms in which it takes no touch. */
+.sheet[data-rises] {
+  animation: rise 150ms ease-out;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[data-rises] {
+    animation: none;
+  }
+}
+
 .sheet:focus {
   outline: none;
 }
@@ -121,8 +138,9 @@
   top: 100%;
   right: 0;
   left: 0;
-  height: 26px;
-  background: linear-gradient(var(--space-800) 45%, transparent);
+  height: 24px;
+  /* The label stands on the sheet's own colour; only under it do the rows show through. */
+  background: linear-gradient(var(--space-800) 17px, transparent);
   content: "↑ more above";
   font-size: 12px;
   line-height: 14px;
@@ -283,4 +301,75 @@ button.pile {
 .layer .option:not([data-armed]),
 .layer .option:disabled {
   opacity: 0.45;
+}
+
+/* A phone on its side: the sheet is the right column, over the prompt, the hand and the bar, and
+   the Base stays in view beside it. Close stands at the left of the title: at the right it would
+   lie over the prompt's buttons that send, and take the first tap of two. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .outside {
+    background: rgb(4 6 20 / 35%);
+  }
+  .sheet {
+    width: calc(336px + max(6px, env(safe-area-inset-right)));
+    height: 100%;
+    max-height: none;
+    align-self: flex-end;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+    border-top: 0;
+    border-left: 1px solid rgb(247 244 236 / 18%);
+    border-radius: 18px 0 0 18px;
+    box-shadow: -8px 0 30px rgb(0 0 0 / 50%);
+  }
+  .handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 9px;
+  }
+  .head {
+    flex-direction: row-reverse;
+    padding: 6px 12px 4px 8px;
+  }
+  .head h2 {
+    font-size: 18px;
+  }
+  .body {
+    padding: 0 10px 10px 12px;
+  }
+  /* Rows lie under what the body shows, perhaps with none of them in view. */
+  .sheet[data-more] .body::after {
+    position: sticky;
+    bottom: -10px;
+    display: block;
+    height: 24px;
+    margin: -24px -10px 0 -12px;
+    background: linear-gradient(transparent, var(--space-800) 7px);
+    content: "Swipe up for more ↓";
+    font-size: 12px;
+    line-height: 24px;
+    pointer-events: none;
+    text-align: center;
+  }
+  .hint {
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .caption {
+    font-size: 12px;
+  }
+  .foot {
+    padding: 0 10px 8px 12px;
+  }
+  .pile {
+    min-height: 58px;
+  }
+  .pileCard {
+    width: 24px;
+  }
 }

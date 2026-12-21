@@ -177,9 +177,11 @@ a label, never by a tap on a card, a place or a player.
 ### Landscape
 
 The same parts in two columns: tabs and stage at the left, prompt, hand and
-bar at the right, 330 px wide. A sheet rises in the right column. The reader
-shows the card 170 px wide beside its text as real text. Landscape is
-supported and is not the main arrangement.
+bar at the right, 330 px wide. A sheet fills the right column, beside the Base
+it is about, so the decision's sheet has no "Hide" there: Close does it. Close
+stands at the left of the title, away from the buttons of the prompt under it.
+The hand shows whole cards. The reader shows the card 170 px wide beside its
+text as real text. Landscape is supported and is not the main arrangement.
 
 ## Architecture
 
@@ -264,7 +266,7 @@ impossible by construction:
 5. **One send per decision.** After a press every `CommitButton` is disabled
    until the next decision; an update of the same decision does not enable
    them. A lost connection enables them again once it is back.
-6. **Updates do not move the player.** A new view is drawn at once, because it is the truth. But the table changes the Base in view or opens a decision's sheet by itself only when no finger is down, no sheet or reader is open, and either the last touch is 600 ms old or the last touch was the press that sent your own choice. In that last case the decision that follows is the answer to your press, and you are waiting for it. Otherwise the prompt pulses and waits for a tap. A sheet that opens by itself takes no touch at all for 700 ms: not its buttons, its switches, its cards, Close, Hide, nor a tap outside it. A hand you looked at and the result of the game send nothing, so their sheets open as soon as no sheet or reader is open; they too take no touch for 700 ms. The choice that follows a hand you looked at waits in the prompt.
+6. **Updates do not move the player.** A new view is drawn at once, because it is the truth. But the table changes the Base in view or opens a decision's sheet by itself only when no finger is down, no sheet or reader is open, and either the last touch is 600 ms old or the last touch was the press that sent your own choice. In that last case the decision that follows is the answer to your press, and you are waiting for it. Otherwise the prompt pulses and waits for a tap. A sheet that opens by itself takes no touch at all for 700 ms: not its buttons, its switches, its cards, Close, Hide, nor a tap outside it. A hand you looked at and the result of the game send nothing, so their sheets open as soon as no sheet or reader is open; they too take no touch for 700 ms. The choice that follows a hand you looked at waits in the prompt. A screen that replaces another after a touch, as the lobby replaces the table, takes no touch for 700 ms either.
 7. **A gesture finishes.** A pan, pinch or swipe uses interface state only.
    When the Base changes under it, the fit is worked out again after the
    fingers lift.
@@ -306,4 +308,4 @@ Each has a default, so the build does not wait.
 | Should each player have a colour? | No |
 | Is landscape needed at the first release? | Yes, as the last row, plain |
 | Should a tablet in portrait get the phone table? | No: under 768 px only |
-| Does "arch size override allowed" cover the rows of this plan? | Yes, up to 1,200 lines and 14 files, named in each pull request. P1 is the exception at about 2,200 lines and 15 files: it carries the shell, the gesture code, the style sheet and the test games every later row uses. P2 is a second exception at about 2,050 lines and 23 files: half is tests and CSS, and it moves `HandDock` and the browser tests' touch helper to their own files. P5 is a third exception at about 2,600 lines and 32 files: more than half is tests and CSS. P6 is a fourth exception at about 2,850 lines and 52 files, in three commits: the time of the browser tests, rule 6, and the row itself. Two fifths of it are tests, and one mounted sheet touches every sheet |
+| Does "arch size override allowed" cover the rows of this plan? | Yes, up to 1,200 lines and 14 files, named in each pull request. P1 is the exception at about 2,200 lines and 15 files: it carries the shell, the gesture code, the style sheet and the test games every later row uses. P2 is a second exception at about 2,050 lines and 23 files: half is tests and CSS, and it moves `HandDock` and the browser tests' touch helper to their own files. P5 is a third exception at about 2,600 lines and 32 files: more than half is tests and CSS. P6 is a fourth exception at about 2,850 lines and 52 files, in three commits: the time of the browser tests, rule 6, and the row itself. Two fifths of it are tests, and one mounted sheet touches every sheet. P7 is a fifth exception at about 2,150 lines and 41 files, in three commits: the lobby double tap, the screens outside the table, and landscape. Half of it is tests, which repeat every flow at two landscape sizes, and landscape changes most style sheets |

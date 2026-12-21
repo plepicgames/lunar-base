@@ -10,6 +10,9 @@ export type ShellKind = "phone" | "desk";
 export const PHONE_QUERY =
   "(pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 500px)";
 
+/** A phone on its side, as the style sheets of `phone/` have it: a sheet lies beside the Base. */
+const SIDE_QUERY = "(orientation: landscape) and (max-height: 500px)";
+
 export function chooseShell(search: string, matches: (query: string) => boolean): ShellKind {
   const forced = new URLSearchParams(search).get("shell");
   if (forced === "phone" || forced === "desk") return forced;
@@ -23,16 +26,23 @@ function matches(query: string): boolean {
 
 const NOTHING = () => undefined;
 
-function subscribe(changed: () => void): () => void {
+const watch = (query: string) => (changed: () => void) => {
   if (typeof window.matchMedia !== "function") return NOTHING;
-  const list = window.matchMedia(PHONE_QUERY);
+  const list = window.matchMedia(query);
   list.addEventListener("change", changed);
   return () => {
     list.removeEventListener("change", changed);
   };
-}
+};
+
+const phoneChanges = watch(PHONE_QUERY);
+const sideChanges = watch(SIDE_QUERY);
 
 /** The table for this window. It changes when the window crosses the query, as a phone turns. */
 export function useShell(): ShellKind {
-  return useSyncExternalStore(subscribe, () => chooseShell(window.location.search, matches));
+  return useSyncExternalStore(phoneChanges, () => chooseShell(window.location.search, matches));
 }
+
+/** Whether the window is a phone on its side. */
+export const useOnSide = (): boolean =>
+  useSyncExternalStore(sideChanges, () => matches(SIDE_QUERY));

@@ -129,6 +129,53 @@ describe("the reader", () => {
     expect(dialog().textContent).toContain("This card has left your hand");
   });
 
+  describe("holds its list while a finger or the mouse is down", () => {
+    const start = view({ hand });
+    const fewer = { ...start, hand: hand.slice(1) };
+    const setup = () => {
+      vi.useFakeTimers();
+      const { again } = mount(start, { group: { kind: "hand" }, instance: "h2" });
+      const update = () => {
+        act(() => {
+          again(fewer);
+        });
+      };
+      const settle = () => {
+        act(() => {
+          vi.advanceTimersByTime(200);
+        });
+      };
+      return { cards: screen.getByRole("list"), update, settle };
+    };
+    const place = () => dialog().querySelector("[aria-live]")?.textContent;
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test("the first of two fingers to lift lets nothing go", () => {
+      const { cards, update, settle } = setup();
+      fireEvent.touchStart(cards, { touches: [{}, {}] });
+      update();
+      fireEvent.touchEnd(cards, { touches: [{}] });
+      settle();
+      expect(place()).toContain("2 of 3");
+      fireEvent.touchEnd(cards, { touches: [] });
+      settle();
+      expect(place()).toContain("1 of 2");
+    });
+
+    test("a mouse button let go outside the cards lets the list go", () => {
+      const { cards, update, settle } = setup();
+      fireEvent.pointerDown(cards, { pointerType: "mouse" });
+      update();
+      settle();
+      expect(place()).toContain("2 of 3");
+      fireEvent.pointerUp(document.body, { pointerType: "mouse" });
+      settle();
+      expect(place()).toContain("1 of 2");
+    });
+  });
+
   test("returns the focus to where it was when it closes", () => {
     const before = render(<button type="button">Origin</button>);
     const origin = within(before.container).getByRole("button");

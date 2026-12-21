@@ -20,10 +20,18 @@ interface PhoneCardProps {
   readonly turns?: Turns;
   /** The reader's size: always the w591 image. */
   readonly large?: boolean;
+  /** Out of view on a zoomed stage: the large image waits until the card comes into view. */
+  readonly away?: boolean;
 }
 
-export function PhoneCard({ cardId, width, turns = 0, large = false }: PhoneCardProps) {
-  const wide = large || (width !== undefined && width > SHARP_W240);
+export function PhoneCard({
+  cardId,
+  width,
+  turns = 0,
+  large = false,
+  away = false,
+}: PhoneCardProps) {
+  const wide = large || (!away && width !== undefined && width > SHARP_W240);
   const style = {
     "--card-width": width === undefined ? undefined : `${String(width)}px`,
     transform: turns === 0 ? undefined : `rotate(${String(turns * 90)}deg)`,

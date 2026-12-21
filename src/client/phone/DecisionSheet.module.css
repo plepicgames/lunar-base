@@ -351,33 +351,50 @@ button.quiet.quiet {
   }
 }
 
-/* A phone on its side: the card at the left, its buttons at the right. */
+/* A phone on its side: the sheet is a column as wide as a phone and as high as the screen. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .face {
-    width: 72px;
+  .foot {
+    gap: 10px;
   }
-  .choice {
-    display: grid;
-    align-items: start;
-    gap: 16px;
-    grid-template-columns: 1fr 1fr;
+  /* The sheet says it at the end of its body. */
+  [data-more] .foot::before {
+    content: none;
+  }
+  .stations .switch {
+    min-height: 56px;
+  }
+  .owner b {
+    font-size: 13.5px;
+  }
+  .flipHint.flipHint {
+    font-size: 11.5px;
+  }
+  .rows {
+    gap: 6px;
+  }
+  .player {
+    padding-block: 3px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 359px) {
+  .face {
+    width: 48px;
+  }
+  .text p {
+    margin-bottom: 4px;
+    font-size: 13px;
   }
   .choice > section {
-    margin: 0;
+    gap: 6px;
   }
-  .rows,
-  .stations {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .choice > section > button {
+    padding-block: 5px;
   }
-  .stations:has(li:nth-child(4)) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .cardRow {
+    padding-block: 4px;
   }
-  .foot {
-    flex-direction: row;
-  }
-  .confirm,
-  .ways {
-    flex: 1 1 0;
+  .card[data-read] .face {
+    height: 54px;
   }
 }

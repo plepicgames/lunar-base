@@ -25,13 +25,13 @@ export class Touch {
 
   /**
    * Fingers lift. Chromium takes a tap that comes at once after a fast drag for the end of a
-   * fling and sends no click; a person's next tap comes later.
+   * fling and sends no click; a person's next tap comes later. A next drag need not wait.
    */
-  async lift() {
+  async lift(then = 600) {
     // The fingers rest a moment first, so they lift with no speed to fling.
     await this.page.waitForTimeout(100);
     await this.send("touchEnd", []);
-    await this.page.waitForTimeout(600);
+    await this.page.waitForTimeout(then);
   }
 
   async send(type: "touchStart" | "touchMove" | "touchEnd", fingers: readonly Finger[]) {
@@ -68,11 +68,23 @@ export class Touch {
  * which takes no real time. A probe at 640 ms of a wait of 700 is then at 640 ms on any machine,
  * and hundreds of them take seconds. Call `hold` before the page loads and `still` after it.
  */
+const held = new WeakSet<Page>();
 export const clock = {
-  hold: (page: Page) => page.clock.install(),
+  hold: (page: Page) => {
+    held.add(page);
+    return page.clock.install();
+  },
   still: (page: Page) => page.clock.pauseAt(Date.now() + 60_000),
   wait: (page: Page, ms: number) => page.clock.runFor(ms),
+  /** `ms` pass on the page, whether its clock is held or runs. */
+  pass: (page: Page, ms: number) =>
+    held.has(page) ? page.clock.runFor(ms) : page.waitForTimeout(ms),
+  isHeld: (page: Page) => held.has(page),
 };
+
+/** A sheet that opened by itself has risen into its place, so that it can be measured. */
+export const risen = (sheet: Locator) =>
+  sheet.evaluate((one) => Promise.all(one.getAnimations().map(({ finished }) => finished)));
 
 /** A tap `by` pixels outside the middle of one side of `target`, where a finger just misses it. */
 export async function tapOutside(

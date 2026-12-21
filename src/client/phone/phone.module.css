@@ -15,7 +15,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto auto auto;
-  padding: 6px 6px 0;
+  padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 0
+    max(6px, env(safe-area-inset-left));
   background:
     linear-gradient(rgb(8 11 32 / 72%), rgb(8 11 32 / 72%)),
     url("/brand/footer-nebula.webp") center / cover,
@@ -282,6 +283,11 @@
   display: none;
   font-size: 12.5px;
   font-weight: 500;
+}
+
+/* Only on a phone on its side: a short screen held upright has no room for it. */
+.shortHand {
+  display: none;
 }
 
 /* While zoomed, Fit takes the place of the counters at the header's right; it
@@ -796,7 +802,9 @@ button.promptText {
   -webkit-line-clamp: 2;
 }
 
+/* As high as the cards it stands for, so the stage keeps its size when the hand is empty. */
 .empty {
+  min-height: 121px;
   padding: 20px 6px;
   font-size: 13px;
   opacity: 0.75;
@@ -843,7 +851,7 @@ button.promptText {
 /* What the server refused, over the seat tabs: at the foot it would lie on the bar or on a
    sheet's buttons. It takes no touch. */
 :global(.shell):has(.table) :global(.serverNotice) {
-  top: 0;
+  top: env(safe-area-inset-top);
   bottom: auto;
   width: max-content;
   border: 1px solid var(--credit);
@@ -861,6 +869,9 @@ button.promptText {
   .crop {
     height: 62px;
   }
+  .empty {
+    min-height: 91px;
+  }
   .stage:not([data-mine]) .stageFoot {
     height: 48px;
   }
@@ -869,37 +880,92 @@ button.promptText {
   }
 }
 
-/* A phone on its side: tabs and stage at the left, prompt, hand and bar in a column at the right. */
+/* A phone on its side: tabs and stage at the left, prompt, hand and bar in a column at the right.
+   The stage's header is one line, with the way back to your Base in it, so five rows of a Base
+   keep 48 px each at 390 px of height. */
 @media (orientation: landscape) and (max-height: 500px) {
   .table {
     grid-template-columns: minmax(0, 1fr) 330px;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: 48px 10px minmax(0, 1fr) auto;
     column-gap: 6px;
-    padding: 6px;
+    padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
   }
-  .tabs {
-    grid-area: 1 / 1;
+  .tab {
+    height: 44px;
+    padding-block: 2px;
+  }
+  .tab[aria-selected="true"] {
+    height: 48px;
   }
   .stage {
-    grid-area: 2 / 1 / 4 / 2;
+    grid-area: 2 / 1 / 5 / 2;
   }
   .prompt {
-    grid-area: 1 / 2;
+    grid-area: 1 / 2 / 3 / 3;
     margin-top: 0;
   }
   .hand {
-    grid-area: 2 / 2;
+    grid-area: 3 / 2;
   }
+  /* The whole card: the column has the room. */
+  .crop {
+    height: clamp(62px, calc(100dvh - 200px), 140px);
+    border-radius: 5px;
+  }
+  /* Low in the column, just over the bar, where a thumb is. */
   .buildBar {
-    grid-area: 1 / 2 / 3 / 3;
-    align-self: start;
+    grid-area: 1 / 2 / 4 / 3;
+    align-self: end;
     gap: 8px;
-    margin-top: 0;
+    margin: 0 0 6px;
   }
   .bar {
-    grid-area: 3 / 2;
+    height: 50px;
+    grid-area: 4 / 2;
     margin: 0;
+    padding-bottom: 0;
     border: 1px solid rgb(247 244 236 / 14%);
     border-radius: 12px;
+  }
+  .stageHead {
+    padding-bottom: 0;
+  }
+  .stage:not([data-mine]) .stageHead {
+    padding-right: 124px;
+  }
+  .stage:not([data-mine]) .headLine {
+    min-height: 40px;
+  }
+  .counters,
+  .headDetails {
+    display: none;
+  }
+  /* What does not fit the line goes out of sight whole: an icon is never cut. */
+  .shortDetails {
+    display: flex;
+    height: 20px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    column-gap: 10px;
+    line-height: 20px;
+  }
+  .shortHand {
+    display: inline;
+  }
+  /* The dots lie under the Base, in the room it leaves; the button in the header. */
+  .stage .stageFoot,
+  .stage:not([data-mine]) .stageFoot {
+    position: static;
+    height: 12px;
+    padding-bottom: 5px;
+  }
+  .yours {
+    top: 1px;
+    right: 4px;
+    bottom: auto;
+  }
+  .stage:not([data-mine]) .fit {
+    right: 122px;
   }
 }

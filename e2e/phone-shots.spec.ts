@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { cardName } from "../src/client/cards.ts";
+import type { LobbyGame } from "../src/protocol/messages.ts";
 import * as choices from "./phone/choices.ts";
 import { asking, everyKind, type Asking } from "./phone/decisions.ts";
 import {
@@ -15,19 +16,16 @@ import {
   waitingOn,
   widest,
   withPiles,
+  openLobby,
   type Moment,
 } from "./phone/games.ts";
+import { PHONES } from "./phone/touch.ts";
 
 // The pictures a reviewer judges each row of docs/working/mobile-take2/plan.md by. They are
 // evidence for one review, not a baseline: nothing compares them. They are written to
 // test-results/phone-shots/<game>-<screen>-<size>.png.
 
-const SIZES = [
-  [360, 640],
-  [390, 664],
-  [390, 844],
-  [844, 390],
-] as const;
+const SIZES = PHONES;
 
 const FOLDER = "test-results/phone-shots";
 
@@ -51,9 +49,17 @@ test.beforeAll(async () => {
   mkdirSync(FOLDER, { recursive: true });
 });
 
+/** Hides the decision's sheet; on its side a phone has no button for it, and Close does the same. */
+const hide = (page: Page) =>
+  page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^(Hide and look at the table|Close)$/ })
+    .last()
+    .tap();
+
 async function shoot(page: Page, name: string): Promise<void> {
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
-  await page.screenshot({ path: `${FOLDER}/${name}.png` });
+  await page.screenshot({ path: `${FOLDER}/${name}.png`, animations: "disabled" });
 }
 
 for (const [width, height] of SIZES) {
@@ -343,6 +349,7 @@ for (const [width, height] of SIZES) {
       await place(1, 1);
       await armed();
       await shoot(page, `build-4-one-turn-${size}`);
+      await expect(bar.getByRole("button", { name: "Back" })).toHaveAttribute("data-armed", "");
       await bar.getByRole("button", { name: "Back" }).tap();
       await bar.getByRole("button", { name: "Back" }).tap();
       await pick(/^Bacon Printer/);
@@ -409,7 +416,7 @@ for (const [width, height] of SIZES) {
         server.update(moment);
         await armed();
         await shoot(page, `choice-${name}-${size}`);
-        await sheet.getByRole("button", { name: "Hide and look at the table" }).tap();
+        await hide(page);
       }
       await page.waitForTimeout(700);
       server.update(choices.flip(sixSeats, 2));
@@ -419,13 +426,13 @@ for (const [width, height] of SIZES) {
       await sheet.getByRole("switch", { name: /^Flip Eve/ }).tap();
       await armed();
       await shoot(page, `choice-flip-two-2-${size}`);
-      await sheet.getByRole("button", { name: "Hide and look at the table" }).tap();
+      await hide(page);
       await page.waitForTimeout(700);
       server.update(choices.flip(four, 1));
       await sheet.getByRole("switch", { name: /^Flip Bea/ }).tap();
       await armed();
       await shoot(page, `choice-flip-one-${size}`);
-      await sheet.getByRole("button", { name: "Hide and look at the table" }).tap();
+      await hide(page);
       await shoot(page, `choice-hidden-${size}`);
     });
 
@@ -524,6 +531,69 @@ for (const [width, height] of SIZES) {
       await openTable(page, await over(true));
       await expect(top(page).locator("[data-armed]")).toHaveText("Back to lobby");
       await shoot(page, `result-two-${size}`);
+    });
+  });
+}
+
+// Row P7: the screens outside the table, and the table and what lies over it around a notch.
+const listed = (id: string, creator: string): LobbyGame => ({
+  id,
+  creator,
+  seats: 4,
+  humansWanted: 3,
+  humans: [creator, "Cy"],
+  bots: 1,
+  options: { influences: true, kickstarter: false, botBrain: "builtin" },
+});
+
+for (const [width, height] of SIZES) {
+  const size = `${String(width)}x${String(height)}`;
+  test.describe(`${size} outside the table`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+    test(`Name, Lobby and Waiting, at ${size}`, async ({ page }) => {
+      const server = await openLobby(page, []);
+      await shoot(page, `out-name-${size}`);
+      await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+      await page.getByRole("button", { name: "Enter the lobby" }).click();
+      await expect(page.getByRole("button", { name: "Create game" })).toBeAttached();
+      await shoot(page, `out-lobby-${size}`);
+      server.lobby([listed("o1", "Maximiliana Wolkenstein"), listed("o2", "Bea")]);
+      await expect(page.getByRole("button", { name: "Join" })).toHaveCount(2);
+      await shoot(page, `out-lobby-games-${size}`);
+      server.lobby([{ ...listed("o3", "Ann"), seats: 6, humansWanted: 5 }]);
+      await expect(page.getByRole("heading", { name: "Waiting for players" })).toBeVisible();
+      await shoot(page, `out-waiting-${size}`);
+    });
+  });
+}
+
+/** What a phone with a notch keeps for itself, upright and on its side. */
+for (const [width, height, insets] of [
+  [390, 844, { top: 47, bottom: 34, left: 0, right: 0 }],
+  [844, 390, { top: 0, bottom: 21, left: 47, right: 47 }],
+] as const) {
+  const size = `${String(width)}x${String(height)}`;
+  test.describe(`${size} around a notch`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+    test(`the lobby, the table, a sheet and the reader, at ${size}`, async ({ page }) => {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
+      const server = await openTable(page, games[1].moment);
+      const close = () => page.getByRole("dialog").getByRole("button", { name: "Close" }).last();
+      await shoot(page, `notch-table-${size}`);
+      await page.getByRole("tab", { name: /^Cy/ }).tap();
+      await shoot(page, `notch-opponent-${size}`);
+      await page.getByRole("button", { name: /^Supply/ }).tap();
+      await shoot(page, `notch-supply-${size}`);
+      await close().tap();
+      await page.getByRole("list", { name: "Your hand" }).getByRole("button").first().tap();
+      await shoot(page, `notch-reader-${size}`);
+      await close().tap();
+      server.lobby([]);
+      await expect(page.getByRole("button", { name: "Create game" })).toBeAttached();
+      await shoot(page, `notch-lobby-${size}`);
     });
   });
 }

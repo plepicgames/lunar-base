@@ -5,7 +5,7 @@ import { useBuild, type Build } from "../table/build/Build.tsx";
 import type { Asked } from "../table/Decisions.tsx";
 import { view } from "../testing/view-fixture.ts";
 import { BuildBar } from "./BuildBar.tsx";
-import { ARM_MS, CommitContext, useCommitter } from "./commit.ts";
+import { ARM_MS, COVER_ARM_MS, CommitContext, useCommitter } from "./commit.ts";
 
 // Row P4: the Build bar over `useBuild`. Only Confirm Build sends; picking a Module,
 // a place and a turn, and Back, only change the selection.
@@ -175,7 +175,11 @@ describe("BuildBar", () => {
     const onDecide = mount();
     pickModule();
     pickCell(0, 1);
-    arm();
+    // A second tap on "Build this Module", which was where Back is now, undoes nothing.
+    act(() => vi.advanceTimersByTime(COVER_ARM_MS - 1));
+    tap(button("Back"));
+    expect(status()).toContain("Depot here?");
+    act(() => vi.advanceTimersByTime(1));
     tap(button("Back"));
     expect(status()).toContain("Depot: tap a place");
     tap(button("Back"));

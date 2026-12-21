@@ -159,6 +159,7 @@ export function StageHeader({
         </span>
         <span className={styles.shortDetails}>
           <Orbs orbs={player.base.orbs} />
+          <span className={styles.shortHand}>Hand {player.handSize}</span>
           <Achievements player={player} />
         </span>
       </div>

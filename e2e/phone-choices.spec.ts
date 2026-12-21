@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
 import { late, openTable, six, waitingOn, type FakeServer, type Moment } from "./phone/games.ts";
-import { Touch, clock, tapOutside } from "./phone/touch.ts";
+import { PHONES, SIDES, Touch, clock, risen, tapOutside } from "./phone/touch.ts";
 
 // Row P5 of docs/working/mobile-take2/plan.md: what a decision is about lies beside the buttons
 // that send. A choice shows its card, a target the players, a Flip its Stations as switches; a
@@ -38,8 +38,16 @@ async function press(button: Locator) {
 
 /** An update that finds the table at rest, as it does when the player only watches. */
 async function arrive(page: Page, server: FakeServer, moment: Moment) {
-  await page.waitForTimeout(700);
+  await clock.pass(page, 700);
   server.update(moment);
+}
+
+/** The table with the page's clock held still. */
+async function held(page: Page, moment: Moment): Promise<FakeServer> {
+  await clock.hold(page);
+  const server = await openTable(page, moment);
+  await clock.still(page);
+  return server;
 }
 
 test.describe("what the decision is about", () => {
@@ -94,11 +102,7 @@ test.describe("what the decision is about", () => {
 });
 
 test.describe("the order of two cards", () => {
-  for (const [width, height] of [
-    [360, 640],
-    [390, 664],
-    [390, 844],
-  ] as const) {
+  for (const [width, height] of PHONES) {
     test.describe(`${String(width)}x${String(height)}`, () => {
       test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
@@ -110,11 +114,13 @@ test.describe("the order of two cards", () => {
           // The longest text of an Influence that acts at once.
           ["ks-inf-blood-moon", "inf-space-cowboy-capitalism"],
         ];
-        const server = await openTable(page, waitingOn(four, 1));
+        const server = await held(page, waitingOn(four, 1));
         for (const pair of pairs) {
           await arrive(page, server, choices.order(four, pair));
           const rows = dialog(page).getByRole("list", { name: "Cards" }).getByRole("listitem");
           await expect(rows).toHaveCount(2);
+          await risen(dialog(page));
+          await clock.wait(page, 700);
           for (const row of await rows.all()) await expect(row).toBeInViewport({ ratio: 1 });
           for (const button of await sends(page).all()) {
             await expect(button).toBeInViewport({ ratio: 1 });
@@ -128,7 +134,8 @@ test.describe("the order of two cards", () => {
           await last.tap();
           await expect(dialog(page)).toHaveCount(2);
           await expect(sends(page)).toHaveCount(0);
-          await named(page, "Text").tap();
+          // On its side the reader shows the text beside the card.
+          if (width < height) await named(page, "Text").tap();
           await expect(dialog(page).last().locator('[aria-current="true"]')).toContainText(
             "THEN that player",
           );
@@ -155,18 +162,40 @@ test.describe("nothing is under the fold", () => {
     });
   });
 
-  test.describe("844x390", () => {
-    test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  for (const [width, height] of SIDES) {
+    test.describe(`${String(width)}x${String(height)}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
-    test("an order shows both buttons and does not ask for a swipe", async ({ page }) => {
-      await openTable(page, choices.order(four));
-      await expect(sends(page)).toHaveCount(2);
-      for (const button of await sends(page).all()) {
-        await expect(button).toBeInViewport({ ratio: 1 });
-      }
-      await expect(dialog(page)).not.toHaveAttribute("data-more");
+      test("the choices of four players show every button, and a switch moves nothing", async ({
+        page,
+      }) => {
+        const server = await held(page, waitingOn(four, 1));
+        const flip = choices.flip(four, 1);
+        for (const moment of [
+          choices.chooseOne(four),
+          choices.defence(four),
+          choices.order(four),
+          flip,
+        ]) {
+          await arrive(page, server, moment);
+          await expect(dialog(page)).toHaveCount(1);
+          await risen(dialog(page));
+          await clock.wait(page, 700);
+          if (moment !== flip) await expect(sends(page).first()).toBeAttached();
+          for (const button of await sends(page).all()) {
+            await expect(button).toBeInViewport({ ratio: 1 });
+          }
+          if (moment !== flip) await named(page, "Close").tap();
+        }
+        const dee = flipSwitch(page, "Dee");
+        const before = await dee.boundingBox();
+        await expect(dee).toBeInViewport({ ratio: 1 });
+        await dee.tap();
+        await expect(dee).toHaveAttribute("aria-checked", "true");
+        expect(await dee.boundingBox()).toEqual(before);
+      });
     });
-  });
+  }
 });
 
 test.describe("on the Bases", () => {
@@ -277,48 +306,44 @@ const bodies = (): readonly (readonly [string, Moment])[] => [
 ];
 
 test.describe("a tap 4 px outside a button that sends", () => {
-  test.use(PHONE);
-
-  test("sends nothing in any body of the sheet", async ({ page }) => {
-    test.slow();
-    const server = await openTable(page, waitingOn(four, 1));
-    for (const [name, moment] of bodies()) {
-      await arrive(page, server, moment);
-      if (name === "a look") await named(page, "Go on to your choice").tap();
-      if (name === "the list") await page.getByRole("button", { name: "List…" }).tap();
-      await expect(sends(page).first(), name).toHaveAttribute("data-armed", "");
-      for (const button of await sends(page).all()) {
-        await button.scrollIntoViewIfNeeded();
-        for (const side of ["above", "below", "left", "right"] as const) {
-          await tapOutside(page, button, side);
-        }
-      }
-      expect(decides(server), name).toEqual([]);
-      await expect(dialog(page), name).toHaveCount(1);
-      await named(page, "Close").tap();
-    }
-    await page.waitForTimeout(450);
-    expect(decides(server)).toEqual([]);
-  });
-});
-
-test.describe("a double tap on what opens a sheet or changes it sends nothing", () => {
-  for (const [width, height] of [
-    [360, 640],
-    [390, 664],
-    [390, 844],
-  ] as const) {
+  for (const [width, height] of [[390, 844] as const, ...SIDES]) {
     test.describe(`${String(width)}x${String(height)}`, () => {
       test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
-      test.beforeEach(({ page }) => clock.hold(page));
+      test("sends nothing in any body of the sheet", async ({ page }) => {
+        test.slow();
+        const server = await held(page, waitingOn(four, 1));
+        for (const [name, moment] of bodies()) {
+          await arrive(page, server, moment);
+          if (name === "a look") {
+            await expect(dialog(page), name).toHaveCount(1);
+            await clock.wait(page, 700);
+            await named(page, "Go on to your choice").tap();
+          }
+          if (name === "the list") await page.getByRole("button", { name: "List…" }).tap();
+          await expect(sends(page).first(), name).toBeAttached();
+          await clock.wait(page, 700);
+          await expect(sends(page).first(), name).toHaveAttribute("data-armed", "");
+          for (const button of await sends(page).all()) {
+            await button.scrollIntoViewIfNeeded();
+            for (const side of ["above", "below", "left", "right"] as const) {
+              await tapOutside(page, button, side);
+            }
+          }
+          await clock.wait(page, 450);
+          expect(decides(server), name).toEqual([]);
+          await expect(dialog(page), name).toHaveCount(1);
+          await named(page, "Close").tap();
+        }
+      });
+    });
+  }
+});
 
-      /** The table with the page's clock held still. */
-      const opens = async (page: Page, moment: Moment) => {
-        const server = await openTable(page, moment);
-        await clock.still(page);
-        return server;
-      };
+test.describe("a double tap on what opens a sheet or changes it sends nothing", () => {
+  for (const [width, height] of PHONES) {
+    test.describe(`${String(width)}x${String(height)}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
       /** Every box at once: one question to the page, not one for each button. */
       const boxes = (buttons: Locator) =>
@@ -330,7 +355,9 @@ test.describe("a double tap on what opens a sheet or changes it sends nothing", 
         );
 
       const middle = async (target: Locator) => {
-        const box = await target.boundingBox();
+        // An update draws the prompt anew: the button of before may go while it is asked.
+        let box = await target.boundingBox();
+        for (let again = 0; box === null && again < 5; again += 1) box = await target.boundingBox();
         if (box === null) throw new Error("not drawn");
         return { ...box, midX: box.x + box.width / 2, midY: box.y + box.height / 2 };
       };
@@ -386,7 +413,7 @@ test.describe("a double tap on what opens a sheet or changes it sends nothing", 
 
       test("on Choose… and on Hide, for each body", async ({ page }) => {
         test.slow();
-        const server = await opens(page, waitingOn(four, 1));
+        const server = await held(page, waitingOn(four, 1));
         for (const [name, moment] of bodies()) {
           if (name === "the list" || name === "a look") continue;
           server.update(moment);
@@ -396,10 +423,11 @@ test.describe("a double tap on what opens a sheet or changes it sends nothing", 
             () => page.getByRole("button", { name: "Choose…" }),
             () => clear(page),
           );
+          // On its side a phone shows the Base beside the sheet, and only Close closes it.
           await twice(
             page,
             server,
-            () => named(page, "Hide and look at the table"),
+            () => named(page, width > height ? "Close" : "Hide and look at the table"),
             () => opened(page),
           );
         }
@@ -407,7 +435,7 @@ test.describe("a double tap on what opens a sheet or changes it sends nothing", 
 
       test("on a switch, and between the seen hand and the choice", async ({ page }) => {
         test.slow();
-        const server = await opens(page, waitingOn(four, 1));
+        const server = await held(page, waitingOn(four, 1));
         for (const size of [1, "any"] as const) {
           server.update(choices.flip(four, size));
           for (const name of ["Ann", "Dee"]) {
@@ -437,7 +465,7 @@ test.describe("a double tap on what opens a sheet or changes it sends nothing", 
 
       test("on a card of an order, and on what closes its reader", async ({ page }) => {
         test.slow();
-        const server = await opens(page, waitingOn(four, 1));
+        const server = await held(page, waitingOn(four, 1));
         server.update(choices.order(four));
         for (const at of [0, 1]) {
           const card = () => dialog(page).first().locator("[data-read]").nth(at);
@@ -462,7 +490,7 @@ test.describe("a double tap on what opens a sheet or changes it sends nothing", 
 
       test("on Go to a Base, List… and a Module to steal", async ({ page }) => {
         test.slow();
-        const server = await opens(page, choices.steal(four));
+        const server = await held(page, choices.steal(four));
         const on = (name: string) => async () => {
           await clear(page);
           await page.getByRole("tab", { name: new RegExp(`^${name}`) }).tap();

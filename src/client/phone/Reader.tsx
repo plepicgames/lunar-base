@@ -10,6 +10,7 @@
 // bottom Close, named by the engine's label; a card that left has none.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { PointerEvent, TouchEvent } from "react";
 import { createPortal } from "react-dom";
 import source from "../../../docs/design/cards.json" with { type: "json" };
 import type { GameView } from "../../protocol/messages.ts";
@@ -176,6 +177,16 @@ export function Reader({
     touching.current = false;
     settleLater();
   };
+  /** The first of two fingers to lift leaves the list to the other. */
+  const liftTouch = (event: TouchEvent) => {
+    if (event.touches.length === 0) lift();
+  };
+  /** A mouse button may be let go anywhere on the screen. */
+  const holdMouse = (event: PointerEvent) => {
+    if (event.pointerType !== "mouse") return;
+    hold();
+    window.addEventListener("pointerup", lift, { once: true });
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: added once; `release` reads only refs and the state setter
   useEffect(() => {
     const row = slides.current;
@@ -245,14 +256,9 @@ export function Reader({
           className={styles.slides}
           aria-label={groupLabel(view, group)}
           onTouchStart={hold}
-          onTouchEnd={lift}
-          onTouchCancel={lift}
-          onPointerDown={(event) => {
-            if (event.pointerType === "mouse") hold();
-          }}
-          onPointerUp={(event) => {
-            if (event.pointerType === "mouse") lift();
-          }}
+          onTouchEnd={liftTouch}
+          onTouchCancel={liftTouch}
+          onPointerDown={holdMouse}
           onScroll={(event) => {
             const row = event.currentTarget;
             if (held !== null && !touching.current) settleLater();

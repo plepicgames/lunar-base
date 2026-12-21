@@ -48,6 +48,10 @@
   font-size: 14px;
 }
 
+.short {
+  display: none;
+}
+
 .players {
   margin: 0;
   padding: 0;
@@ -237,16 +241,41 @@
   font-family: inherit;
 }
 
-/* A phone on its side: one row of buttons leaves the room to what lies above. */
+/* On one line, so that a short screen shows the players. */
+@media (max-height: 699px) {
+  .targets {
+    gap: 2px 14px;
+  }
+  .long {
+    display: none;
+  }
+  .short {
+    display: inline;
+  }
+}
+
+/* A phone on its side: one row of buttons leaves the room to what lies above, and the dialog that
+   asks once more lies over the stage, the column's width away from the button that opened it. */
 @media (orientation: landscape) and (max-height: 500px) {
   .foot {
     grid-auto-columns: 1fr;
     grid-auto-flow: column;
     grid-template-columns: none;
+    gap: 6px;
+    padding-top: 8px;
   }
-  .players {
-    display: grid;
-    column-gap: 20px;
-    grid-template-columns: 1fr 1fr;
+  .foot .way {
+    padding: 2px 4px;
+    font-size: 14px;
+  }
+  .player {
+    padding-block: 4px 5px;
+  }
+  .confirmLayer {
+    padding-left: calc(8px + env(safe-area-inset-left));
+  }
+  .confirm {
+    width: min(440px, 100% - 350px - env(safe-area-inset-right));
+    margin: 0;
   }
 }

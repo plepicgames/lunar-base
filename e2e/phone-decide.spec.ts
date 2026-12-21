@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { asking, everyKind, type Asking } from "./phone/decisions.ts";
 import { NAMES, late, openTable, waitingOn, type FakeServer, type Moment } from "./phone/games.ts";
-import { Touch, stageCentre, tapOutside } from "./phone/touch.ts";
+import { PHONES, SIDES, Touch, clock, stageCentre, tapOutside } from "./phone/touch.ts";
 
 // Row P3 of docs/working/mobile-take2/plan.md: every decision can be answered by taps, and only
 // a labelled button sends, once (concept, "A tap never sends by accident"). The first tests are
@@ -40,6 +40,8 @@ const hand = (page: Page) => page.getByRole("list", { name: "Your hand" });
 
 /** Taps a button that sends once it is armed, as a person does after reading it. */
 async function press(button: Locator) {
+  await expect(button).toBeVisible();
+  if (clock.isHeld(button.page())) await clock.wait(button.page(), 700);
   await expect(button).toHaveAttribute("data-armed", "");
   await button.tap();
 }
@@ -269,45 +271,64 @@ test.describe("the guard of a button that sends", () => {
   });
 });
 
+/** The table with the page's clock held still. */
+async function held(page: Page, moment: Moment): Promise<FakeServer> {
+  await clock.hold(page);
+  const server = await openTable(page, moment);
+  await clock.still(page);
+  return server;
+}
+
 test.describe("a tap that just misses a button that sends", () => {
-  test.use(PHONE);
+  for (const [width, height] of [[390, 844] as const, ...SIDES]) {
+    test.describe(`${String(width)}x${String(height)}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
-  test("the prompt's sends nothing", async ({ page }) => {
-    const server = await openTable(page, kind("build").moment);
-    const skip = prompt(page).getByRole("button", { name: "Do not Build" });
-    await expect(skip).toHaveAttribute("data-armed", "");
-    await tapOutside(page, skip, "left");
-    await tapOutside(page, skip, "above");
-    await tapOutside(page, skip, "below");
-    await tapOutside(page, skip, "right", 2);
-    await page.waitForTimeout(450);
-    expect(decides(server)).toEqual([]);
-  });
-
-  test("a sheet's sends nothing", async ({ page }) => {
-    const server = await openTable(page, kind("target").moment);
-    const options = dialog(page).locator("[data-commit]");
-    await expect(options.nth(1)).toHaveAttribute("data-armed", "");
-    await tapOutside(page, options.nth(1), "above");
-    await tapOutside(page, options.nth(1), "below");
-    await tapOutside(page, options.nth(1), "left");
-    await page.waitForTimeout(450);
-    expect(decides(server)).toEqual([]);
-  });
-
-  test("the reader's sends nothing", async ({ page }) => {
-    const server = await openTable(page, kind("discard").moment);
-    await hand(page)
-      .getByRole("button", { name: /^Oort Dome/ })
-      .tap();
-    const send = dialog(page).locator("[data-commit]");
-    await expect(send).toHaveAttribute("data-armed", "");
-    await tapOutside(page, send, "above");
-    await tapOutside(page, send, "below");
-    await tapOutside(page, send, "right");
-    await page.waitForTimeout(450);
-    expect(decides(server)).toEqual([]);
-  });
+      test("the prompt's and the reader's send nothing", async ({ page }) => {
+        const server = await held(page, kind("build").moment);
+        const sides = ["left", "above", "below"] as const;
+        for (const [name, label] of [
+          ["build", "Do not Build"],
+          ["agent", "Go on to the Main Action"],
+        ]) {
+          server.update(kind(name).moment);
+          const send = prompt(page).getByRole("button", { name: label });
+          await expect(send).toBeVisible();
+          await clock.wait(page, 700);
+          await expect(send).toHaveAttribute("data-armed", "");
+          for (const side of sides) await tapOutside(page, send, side);
+          await tapOutside(page, send, "right", 2);
+          await clock.wait(page, 450);
+          await expect(dialog(page), label).toHaveCount(0);
+          expect(decides(server), label).toEqual([]);
+        }
+        const reads: Record<string, () => Promise<void>> = {
+          discard: () =>
+            hand(page)
+              .getByRole("button", { name: /^Oort Dome/ })
+              .tap(),
+          main_action: () =>
+            page.getByTestId("phone-stage").locator('[data-instance="c1"]').tap({ force: true }),
+        };
+        for (const [name, opens] of Object.entries(reads)) {
+          server.update(kind(name).moment);
+          await expect(prompt(page)).toBeVisible();
+          await clock.wait(page, 700);
+          await opens();
+          const sends = dialog(page).locator("[data-commit]");
+          await expect(sends.first(), name).toBeAttached();
+          await clock.wait(page, 700);
+          await expect(sends.first(), name).toHaveAttribute("data-armed", "");
+          for (const send of await sends.all()) {
+            for (const side of [...sides, "right"] as const) await tapOutside(page, send, side);
+          }
+          await clock.wait(page, 450);
+          expect(decides(server), name).toEqual([]);
+          await dialog(page).getByRole("button", { name: "Close" }).last().tap();
+        }
+      });
+    });
+  }
 });
 
 /** Answers the decision of `asking` by taps alone, from the table as it opens. */
@@ -400,18 +421,19 @@ test.describe("each of the 14 kinds is answered by taps", () => {
   ]) {
     test(`${name}: one game.decide with the chosen option`, async ({ page }) => {
       const asking = kind(name);
-      const server = await openTable(page, asking.moment);
+      const server = await held(page, asking.moment);
+      await clock.wait(page, 700);
       await answer(page, asking);
-      await page.waitForTimeout(450);
       const pending = asking.moment.view.pending;
       const id = pending !== null && "id" in pending ? pending.id : "";
-      expect(decides(server)).toEqual([{ decision: id, option: asking.option }]);
       await expect(dialog(page)).toHaveCount(0);
+      await expect.poll(() => decides(server)).toEqual([{ decision: id, option: asking.option }]);
     });
 
     test(`${name}: a tap on a tab or a card sends nothing`, async ({ page }) => {
-      const server = await openTable(page, kind(name).moment);
+      const server = await held(page, kind(name).moment);
       const closeAll = async () => {
+        await clock.wait(page, 700);
         while ((await dialog(page).count()) > 0) {
           await dialog(page).last().getByRole("button", { name: "Close" }).last().tap();
         }
@@ -426,8 +448,41 @@ test.describe("each of the 14 kinds is answered by taps", () => {
         await card.tap();
         await closeAll();
       }
-      await page.waitForTimeout(450);
+      await clock.wait(page, 450);
       expect(decides(server)).toEqual([]);
+    });
+  }
+});
+
+test.describe("on its side", () => {
+  for (const [width, height] of SIDES) {
+    test.describe(`${String(width)}x${String(height)}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+      test("each of the 14 kinds is answered by taps", async ({ page }) => {
+        test.slow();
+        const server = await held(page, waitingOn(moment, 1));
+        for (const [at, asking] of kinds.entries()) {
+          const { pending } = asking.moment.view;
+          if (pending === null || !("options" in pending)) throw new Error("nothing asked");
+          const id = `k${String(at)}`;
+          await clock.wait(page, 700);
+          server.update({
+            ...asking.moment,
+            view: { ...asking.moment.view, pending: { ...pending, id } },
+          });
+          await expect(prompt(page)).not.toHaveAttribute("aria-label", "Decision");
+          await clock.wait(page, 700);
+          await answer(page, asking);
+          await expect
+            .poll(() => decides(server).at(-1), asking.kind)
+            .toEqual({ decision: id, option: asking.option });
+          await expect(dialog(page), asking.kind).toHaveCount(0);
+          server.update(waitingOn(moment, 1));
+          await expect(prompt(page)).toHaveAttribute("aria-label", "Decision");
+        }
+        expect(decides(server)).toHaveLength(kinds.length);
+      });
     });
   }
 });
@@ -457,11 +512,7 @@ const boxOf = async (target: Locator): Promise<Box> => {
 };
 
 test.describe("a second tap where the first opened a sheet or the reader", () => {
-  for (const [width, height] of [
-    [360, 640],
-    [390, 664],
-    [390, 844],
-  ] as const) {
+  for (const [width, height] of PHONES) {
     test.describe(`${String(width)}x${String(height)}`, () => {
       test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
@@ -474,9 +525,9 @@ test.describe("a second tap where the first opened a sheet or the reader", () =>
       ) => {
         const { x, y } = at;
         await page.touchscreen.tap(x, y);
-        await page.waitForTimeout(wait);
+        await clock.wait(page, wait);
         await page.touchscreen.tap(x, y);
-        await page.waitForTimeout(100);
+        await clock.wait(page, 100);
         expect(decides(server)).toEqual([]);
       };
 
@@ -486,8 +537,9 @@ test.describe("a second tap where the first opened a sheet or the reader", () =>
           id: String(at),
           label: `Choice ${String(at + 1)}`,
         }));
-        const server = await openTable(page, asking(moment, "choose_one", rows));
+        const server = await held(page, asking(moment, "choose_one", rows));
         const close = () => dialog(page).getByRole("button", { name: "Close" }).tap();
+        await clock.wait(page, 700);
         await close();
         const choose = page.getByRole("button", { name: "Choose…" });
         const box = await boxOf(choose);
@@ -498,6 +550,8 @@ test.describe("a second tap where the first opened a sheet or the reader", () =>
           const spot = shared(await boxOf(option), box);
           if (spot !== null) spots.push(spot);
         }
+        // On its side a phone has the sheet's title there, with nothing that sends.
+        if (width > height) spots.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
         expect(spots.length).toBeGreaterThan(0);
         await close();
         for (const wait of [450, 650]) {
@@ -506,12 +560,12 @@ test.describe("a second tap where the first opened a sheet or the reader", () =>
         }
         await choose.tap();
         await press(dialog(page).locator("[data-commit]").first());
-        await page.waitForTimeout(100);
+        await clock.wait(page, 100);
         expect(decides(server)).toHaveLength(1);
       });
 
       test("on a card of your hand under the reader's button sends nothing", async ({ page }) => {
-        const server = await openTable(page, kind("discard").moment);
+        const server = await held(page, kind("discard").moment);
         const cards = hand(page).getByRole("button");
         const close = () => dialog(page).getByRole("button", { name: "Close" }).last().tap();
         const boxes: Box[] = [];
@@ -519,7 +573,11 @@ test.describe("a second tap where the first opened a sheet or the reader", () =>
         await cards.first().tap();
         const send = await boxOf(dialog(page).locator("[data-commit]"));
         await close();
-        const [spot] = boxes.flatMap((box) => shared(box, send) ?? []);
+        const found = boxes.flatMap((box) => shared(box, send) ?? []);
+        // On its side a phone may have none of the hand there: any card will do.
+        if (width > height)
+          found.push({ x: boxes[0].x + boxes[0].width / 2, y: boxes[0].y + boxes[0].height / 2 });
+        const [spot] = found;
         expect(spot).toBeDefined();
         for (const wait of [450, 650]) {
           await twice(page, server, spot, wait);
@@ -527,7 +585,7 @@ test.describe("a second tap where the first opened a sheet or the reader", () =>
         }
         await cards.first().tap();
         await press(dialog(page).locator("[data-commit]"));
-        await page.waitForTimeout(100);
+        await clock.wait(page, 100);
         expect(decides(server)).toHaveLength(1);
       });
     });

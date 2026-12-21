@@ -6,11 +6,12 @@
 // who won, the result again, and the way back to the lobby. It pulses when a
 // decision arrives that the table did not open by itself.
 
+import { useContext } from "react";
 import type { ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { BUILD } from "../table/build/Build.tsx";
 import { CommitButton } from "./CommitButton.tsx";
-import { COVER_ARM_MS } from "./commit.ts";
+import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import { withNames, type DecisionModel, type Opens } from "./decision-model.ts";
 import { headline } from "../screens/Result.tsx";
 import { LeaveButton, type Leaving } from "./LeaveButton.tsx";
@@ -45,7 +46,9 @@ function LogButton(props: { readonly onPress: () => void; readonly children: Rea
   const press = usePress({
     does: "log",
     disabled: false,
-    wait: COVER_ARM_MS,
+    // Held under a sheet or the reader, as the buttons that send are: on a phone on its side their
+    // Close lies over it, and a second tap there must not open the Log.
+    wait: Math.max(useContext(ArmContext), COVER_ARM_MS),
     onPress: props.onPress,
   });
   return (

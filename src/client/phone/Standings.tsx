@@ -99,10 +99,15 @@ export function Targets({ view }: { readonly view: GameView }) {
       {COUNTERS.map(([counter, name]) => (
         <span key={counter}>
           <Badge name={BADGES[counter]} />
-          {view.targets[counter]} {name}
+          {view.targets[counter]} <span className={styles.long}>{name}</span>
         </span>
       ))}
-      {view.config.influences && <span>or 4 Influences in your hand at the end of your turn</span>}
+      {view.config.influences && (
+        <>
+          <span className={styles.long}>or 4 Influences in your hand at the end of your turn</span>
+          <span className={styles.short}>or 4 Influences</span>
+        </>
+      )}
     </p>
   );
 }

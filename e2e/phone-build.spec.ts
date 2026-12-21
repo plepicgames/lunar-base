@@ -9,7 +9,7 @@ import {
   type FakeServer,
   type Moment,
 } from "./phone/games.ts";
-import { Touch, stageCentre, tapOutside } from "./phone/touch.ts";
+import { PHONES, Touch, clock, stageCentre, tapOutside } from "./phone/touch.ts";
 
 // Row P4 of docs/working/mobile-take2/plan.md: Build on the stage. Pick a Module in the hand,
 // see its places outlined on your Base, tap one to see the Module there, turn it, confirm. In the
@@ -145,10 +145,10 @@ test.describe("Build on the stage", () => {
     await place(page, 1, 1).tap();
     await expect(preview(page)).toHaveCount(1);
     await viaSheet();
-    await bar(page).getByRole("button", { name: "Back" }).tap();
+    await press(bar(page).getByRole("button", { name: "Back" }));
     await expect(preview(page)).toHaveCount(0);
     await expect(bar(page)).toContainText("Oort Dome: tap a place");
-    await bar(page).getByRole("button", { name: "Back" }).tap();
+    await press(bar(page).getByRole("button", { name: "Back" }));
     await expect(bar(page)).toHaveCount(0);
     // The prompt's button is drawn new: it waits before it takes a press.
     expect(await skip.getAttribute("data-armed")).toBeNull();
@@ -162,17 +162,6 @@ test.describe("Build on the stage", () => {
     await press(dialog(page).getByRole("button", { name: "Do not Build" }));
     await page.waitForTimeout(450);
     expect(decides(server)).toEqual([{ decision: decisionId(moment), option: "skip" }]);
-  });
-
-  test("a tap that just misses Confirm Build sends nothing", async ({ page }) => {
-    const server = await openTable(page, moment);
-    await pick(page, "Oort Dome");
-    await place(page, 1, 1).tap();
-    const confirm = bar(page).getByRole("button", { name: "Confirm Build" });
-    await expect(confirm).toHaveAttribute("data-armed", "");
-    for (const side of ["left", "above", "below"] as const) await tapOutside(page, confirm, side);
-    await page.waitForTimeout(450);
-    expect(decides(server)).toEqual([]);
   });
 
   test("on another player's Base the bar says to return, and Confirm sends nothing", async ({
@@ -226,11 +215,7 @@ test.describe("Build on the stage", () => {
 });
 
 test.describe("the widest offer", () => {
-  for (const [width, height] of [
-    [390, 664],
-    [390, 844],
-    [360, 640],
-  ] as const) {
+  for (const [width, height] of PHONES) {
     test.describe(`${String(width)}x${String(height)}`, () => {
       test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
@@ -278,7 +263,8 @@ test.describe("the widest offer", () => {
             x: most(next.dx, box.width / 2 - 20),
             y: most(next.dy, box.height / 2 - 20),
           };
-          await touch.drag({ ...centre, id: 1 }, { x: centre.x + by.x, y: centre.y + by.y });
+          await touch.drag({ ...centre, id: 1 }, { x: centre.x + by.x, y: centre.y + by.y }, true);
+          await touch.lift(50);
         }
         expect(reached.size).toBe(all.length);
         await expect(page.getByRole("heading", { level: 2 })).toHaveText("Your Base");
@@ -289,17 +275,21 @@ test.describe("the widest offer", () => {
   }
 });
 
+/** The table with the page's clock held still. */
+async function held(page: Page, moment: Moment): Promise<FakeServer> {
+  await clock.hold(page);
+  const server = await openTable(page, moment);
+  await clock.still(page);
+  return server;
+}
+
 test.describe("the Build bar's buttons", () => {
-  for (const [width, height] of [
-    [360, 640],
-    [390, 664],
-    [390, 844],
-  ] as const) {
+  for (const [width, height] of PHONES) {
     test.describe(`${String(width)}x${String(height)}`, () => {
       test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
       test("a double tap on Build this Module sends nothing", async ({ page }) => {
-        const server = await openTable(page, moment);
+        const server = await held(page, moment);
         for (const wait of [450, 700]) {
           await hand(page)
             .getByRole("button", { name: /^Oort Dome/ })
@@ -308,20 +298,23 @@ test.describe("the Build bar's buttons", () => {
           const box = await build.boundingBox();
           if (box === null) throw new Error("no button");
           await page.touchscreen.tap(box.x + 4, box.y + 4);
-          await page.waitForTimeout(wait);
+          await clock.wait(page, wait);
           await page.touchscreen.tap(box.x + 4, box.y + 4);
-          await page.waitForTimeout(450);
+          await clock.wait(page, 450);
           expect(decides(server)).toEqual([]);
           const close = dialog(page).getByRole("button", { name: "Close" });
           if ((await close.count()) > 0) await close.tap();
-          await bar(page).getByRole("button", { name: "Back" }).tap();
+          // The Module is still being placed: the second tap did not step back.
+          await expect(bar(page)).toBeVisible();
+          await clock.wait(page, 700);
+          await press(bar(page).getByRole("button", { name: "Back" }));
         }
       });
 
       test("a second tap on Other options… sends nothing; one press after the wait sends", async ({
         page,
       }) => {
-        const server = await openTable(page, moment);
+        const server = await held(page, moment);
         await pick(page, "Oort Dome");
         const other = bar(page).getByRole("button", { name: "Other options…" });
         const box = await other.boundingBox();
@@ -329,20 +322,23 @@ test.describe("the Build bar's buttons", () => {
         const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
         for (const wait of [450, 650]) {
           await page.touchscreen.tap(x, y);
-          await page.waitForTimeout(wait);
+          await clock.wait(page, wait);
           await page.touchscreen.tap(x, y);
-          await page.waitForTimeout(100);
+          await clock.wait(page, 100);
           expect(decides(server)).toEqual([]);
           await dialog(page).getByRole("button", { name: "Close" }).tap();
         }
         await other.tap();
+        await clock.wait(page, 700);
         await press(dialog(page).getByRole("button", { name: "Do not Build" }));
-        await page.waitForTimeout(100);
+        await clock.wait(page, 100);
         expect(decides(server)).toEqual([{ decision: decisionId(moment), option: "skip" }]);
       });
 
-      test("nothing lies within 16 px of Confirm, and three Orbs fit", async ({ page }) => {
-        await openTable(page, threeOrbs(moment));
+      test("nothing lies within 16 px of Confirm, a tap that just misses it sends nothing, and three Orbs fit", async ({
+        page,
+      }) => {
+        const server = await held(page, threeOrbs(moment));
         await pick(page, "Oort Dome");
         await place(page, 1, 1).tap();
         const confirm = await bar(page)
@@ -361,6 +357,16 @@ test.describe("the Build bar's buttons", () => {
           );
           expect(Math.hypot(dx, dy), (await button.textContent()) ?? "").toBeGreaterThanOrEqual(16);
         }
+        await clock.wait(page, 700);
+        await expect(bar(page).getByRole("button", { name: "Confirm Build" })).toHaveAttribute(
+          "data-armed",
+          "",
+        );
+        for (const side of ["left", "above", "below", "right"] as const) {
+          await tapOutside(page, bar(page).getByRole("button", { name: "Confirm Build" }), side);
+        }
+        await clock.wait(page, 100);
+        expect(decides(server)).toEqual([]);
         const cut = await bar(page).evaluate((element) => {
           const edge = element.getBoundingClientRect();
           return [...element.querySelectorAll("*")].flatMap((one) => {
