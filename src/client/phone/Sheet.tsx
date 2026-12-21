@@ -9,14 +9,14 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { ArmContext, COVER_ARM_MS } from "./commit.ts";
+import { ArmContext, COVER_ARM_MS, COVERED_MS } from "./commit.ts";
 import styles from "./Sheet.module.css";
 
 /** A drag on the handle longer than this closes the sheet. */
 const CLOSE_PX = 80;
 
-/** Less than this out of view at the foot of the body is its padding. */
-const MORE_PX = 16;
+/** No more than this out of view at the foot of the body is its padding and its last row's. */
+const MORE_PX = 20;
 
 interface SheetProps {
   readonly title: string;
@@ -24,9 +24,11 @@ interface SheetProps {
   readonly children: ReactNode;
   /** A row pinned under the body, outside its scroll. */
   readonly foot?: ReactNode;
+  /** The reader lies over the sheet: its buttons that send are held, and wait anew after it. */
+  readonly covered?: boolean;
 }
 
-export function Sheet({ title, onClose, children, foot }: SheetProps) {
+export function Sheet({ title, onClose, children, foot, covered = false }: SheetProps) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useModalFocus(panel, {
@@ -52,7 +54,7 @@ export function Sheet({ title, onClose, children, foot }: SheetProps) {
   const from = useRef<number | null>(null);
   const [drag, setDrag] = useState(0);
   return createPortal(
-    <ArmContext value={COVER_ARM_MS}>
+    <ArmContext value={covered ? COVERED_MS : COVER_ARM_MS}>
       <div className={styles.layer}>
         <div
           className={styles.outside}

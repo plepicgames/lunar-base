@@ -216,27 +216,33 @@ describe("CommitButton", () => {
     expect(onDecide).not.toHaveBeenCalled();
   });
 
-  test("a click of another pointer than the one that pressed sends nothing", () => {
+  /** A click that says it comes from pointer 5, after pointer 4 pressed, `moved` pixels away. */
+  const clickOfAnother = (moved: number) => {
+    const at = { pointerId: 4, clientX: 10, clientY: 10 };
+    fireEvent.pointerDown(button("Bea"), at);
+    fireEvent.pointerUp(button("Bea"), at);
+    const event = new MouseEvent("click", {
+      bubbles: true,
+      detail: 1,
+      clientX: 10 + moved,
+      clientY: 10,
+    });
+    Object.defineProperty(event, "pointerId", { value: 5 });
+    fireEvent(button("Bea"), event);
+  };
+
+  test("a click that names another pointer at the same point sends: a browser may number it anew", () => {
     const { onDecide } = mount();
     arm();
-    const click = (pointerId: number) => {
-      const event = new MouseEvent("click", {
-        bubbles: true,
-        detail: 1,
-        clientX: 10,
-        clientY: 10,
-      });
-      Object.defineProperty(event, "pointerId", { value: pointerId });
-      fireEvent(button("Bea"), event);
-    };
-    fireEvent.pointerDown(button("Bea"), { pointerId: 4, clientX: 10, clientY: 10 });
-    fireEvent.pointerUp(button("Bea"), { pointerId: 4, clientX: 10, clientY: 10 });
-    click(5);
-    expect(onDecide).not.toHaveBeenCalled();
-    fireEvent.pointerDown(button("Bea"), { pointerId: 4, clientX: 10, clientY: 10 });
-    fireEvent.pointerUp(button("Bea"), { pointerId: 4, clientX: 10, clientY: 10 });
-    click(4);
+    clickOfAnother(0);
     expect(onDecide).toHaveBeenCalledTimes(1);
+  });
+
+  test("a click 10 px or more from where the finger came down sends nothing", () => {
+    const { onDecide } = mount();
+    arm();
+    clickOfAnother(10);
+    expect(onDecide).not.toHaveBeenCalled();
   });
 
   test("the keyboard presses an armed button", () => {

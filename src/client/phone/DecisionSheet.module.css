@@ -23,6 +23,43 @@
   flex: 1;
 }
 
+/* A card that a tap reads. */
+button.card {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+
+.name {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 16px;
+}
+
+.name b {
+  min-width: 0;
+  flex: 1;
+  font-weight: 700;
+}
+
+.name i {
+  font-size: 13px;
+  font-style: normal;
+  line-height: 21px;
+  opacity: 0.82;
+  text-decoration: underline;
+}
+
+.does {
+  display: block;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
 .text h3 {
   margin: 0 0 4px;
   font-size: 16px;
@@ -63,10 +100,11 @@ button.quiet.quiet {
   list-style: none;
 }
 
+/* 16 px between the card, which a tap reads, and the button that sends. */
 .cardRow {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
   padding: 10px;
   border-radius: 12px;
   background: rgb(247 244 236 / 7%);
@@ -265,8 +303,25 @@ button.quiet.quiet {
   .card[data-small] .face {
     width: 44px;
   }
-  .text p {
+  .text p,
+  .does {
     font-size: 14px;
+  }
+  /* Two cards of an order show whole with their buttons: the card's top, as in the
+     hand, and two lines of text. A tap reads it all. */
+  .cardRow {
+    padding: 6px;
+  }
+  .card[data-read] .face {
+    overflow: hidden;
+    height: 64px;
+    border-radius: 3px;
+  }
+  .card[data-read] .does {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
   .stations {
     gap: 6px;
@@ -280,6 +335,10 @@ button.quiet.quiet {
 @media (max-height: 659px) {
   .face {
     width: 64px;
+  }
+  /* On one line at 360 px, so that six switches show whole. */
+  .flipHint.flipHint {
+    font-size: 12.5px;
   }
 }
 

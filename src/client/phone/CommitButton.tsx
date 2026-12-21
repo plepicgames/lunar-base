@@ -7,8 +7,10 @@
 // when the finger came down inside this button's box after it was armed, moved
 // less than 10 px and lifted on it; a tap beside it, which the browser moves
 // to the nearest button, does not count. A press is forgotten when the button
-// waits again, when its finger lifts outside the box, and when no click of the
-// same pointer follows the lift. The keyboard presses an armed button.
+// waits again, when its finger lifts outside the box, and when no click follows
+// the lift. The click's own pointer id is not compared: a browser may give the
+// click another one than its touch had, and every button would be dead there.
+// The keyboard presses an armed button.
 
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -107,13 +109,10 @@ export function CommitButton({ choice, className, onSent, children }: CommitButt
       onClick={(event) => {
         const down = press.current;
         press.current = null;
-        // Older browsers' clicks carry no pointer id.
-        const { pointerId } = event.nativeEvent as Partial<PointerEvent>;
-        const same = pointerId === undefined || pointerId === down?.id;
         const keyboard = event.detail === 0 && down === null;
         const ok = keyboard
           ? Date.now() >= armedAt.current
-          : down !== null && same && down.ok && !far(down, event.clientX, event.clientY);
+          : down !== null && down.ok && !far(down, event.clientX, event.clientY);
         if (ok && committer?.send(decision, option) === true) onSent?.();
       }}
     >

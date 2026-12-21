@@ -168,10 +168,10 @@ a label, never by a tap on a card, a place or a player.
 | Draft | The prompt's button opens Supply; the cards you may take glow. Tap one, read it, press "Draft ..." |
 | Play an Agent, Discard, Resell | The cards that answer glow in the hand, or in Supply. Tap one, press its button. "Go on" and the like are buttons in the prompt |
 | Build | The Modules you can build glow in the hand. Tap one, press "Build this Module". The stage shows your Base fitted around every place, as dashed outlines, and the hand gives its room to the Build bar. Tap a place: the Module lies there. The bar reads "Price 0 Credits, forms a yellow Orb, turn 1 of 2" with Back, Turn and "Confirm Build", the bar's only button that sends, and "Other options…", which opens the list with "Do not Build" first |
-| Choose one, defer, defence, order | A sheet shows the card in question at scanning size, its text as real text, and one button for each option. "Hide and look at the table" closes the sheet; the prompt opens it again |
-| Target a player, exchange Stations | A sheet lists the players the options name, each with its counters and the engine's label on its button |
+| Choose one, defer, defence, order | A sheet shows the card in question 130 px wide, 64 to 72 on a short screen, its text as real text, and one button for each option. "Hide and look at the table" closes the sheet; the prompt opens it again |
+| Target a player, exchange Stations | A sheet lists the players the options name, each with its counters and the engine's label on its button. An exchange can also be answered on the stage: the Stations glow, and the reader's button sends |
 | Flip Stations | A sheet with one switch per Station and one "Confirm Stations" button, enabled when the chosen set is an option. The button says what it does: "Confirm: flip Bea’s and Cy’s Stations" |
-| Steal a Module | The stage shows the first Base that has a candidate; candidates glow. Tap one, read it, press its button |
+| Steal a Module | The stage shows the first Base that has a candidate; candidates glow. Tap one, read it, press its button. The tabs of the Bases that hold one have a cyan edge. From a Base with none the prompt's button goes to one. "List…" lists every Module |
 | Any other or new kind | A sheet with one button per option, named by the engine's label. No decision can be unplayable |
 
 ### Landscape
@@ -258,7 +258,8 @@ impossible by construction:
    inside the button's own box; a browser's nearest-button correction does not
    count.
 4. **Down and up on the same button.** The press counts when the pointer
-   went down on the button after it was armed, and moved less than 10 px.
+   went down on the button after it was armed, and moved less than 10 px,
+   and its click follows within 500 ms of the lift.
 5. **One send per decision.** After a press every `CommitButton` is disabled
    until the next decision; an update of the same decision does not enable
    them. A lost connection enables them again once it is back.
@@ -266,7 +267,9 @@ impossible by construction:
    it is the truth. But the table changes the Base in view or opens a
    decision's sheet by itself only when no finger is down, no sheet or reader
    is open, and the last touch is 600 ms old. Otherwise the prompt pulses and
-   waits for a tap.
+   waits for a tap. A hand you looked at sends nothing, so its sheet opens as
+   soon as no sheet or reader is open, and the choice that follows waits in
+   the prompt.
 7. **A gesture finishes.** A pan, pinch or swipe uses interface state only.
    When the Base changes under it, the fit is worked out again after the
    fingers lift.
@@ -308,4 +311,4 @@ Each has a default, so the build does not wait.
 | Should each player have a colour? | No |
 | Is landscape needed at the first release? | Yes, as the last row, plain |
 | Should a tablet in portrait get the phone table? | No: under 768 px only |
-| Does "arch size override allowed" cover the rows of this plan? | Yes, up to 1,200 lines and 14 files, named in each pull request. P1 is the exception at about 2,200 lines and 15 files: it carries the shell, the gesture code, the style sheet and the test games every later row uses. P2 is a second exception at about 2,050 lines and 23 files: half is tests and CSS, and it moves `HandDock` and the browser tests' touch helper to their own files |
+| Does "arch size override allowed" cover the rows of this plan? | Yes, up to 1,200 lines and 14 files, named in each pull request. P1 is the exception at about 2,200 lines and 15 files: it carries the shell, the gesture code, the style sheet and the test games every later row uses. P2 is a second exception at about 2,050 lines and 23 files: half is tests and CSS, and it moves `HandDock` and the browser tests' touch helper to their own files. P5 is a third exception at about 2,600 lines and 32 files: more than half is tests and CSS |

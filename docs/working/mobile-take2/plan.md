@@ -180,7 +180,12 @@ Accepted when:
 | Files | Change |
 | --- | --- |
 | `src/client/phone/DecisionSheet.tsx`, `DecisionSheet.module.css` (+ test) | The bodies: a choice with its card and text (choose one, defer, defence, order), players with counters (target, exchange), switches and Confirm (Flip), "Hide and look at the table" |
-| `src/client/phone/PhoneTable.tsx`, `BaseCanvas.tsx` | Steal a Module on the stage; Kafka's Stations; the sheet of a seen hand |
+| `src/client/phone/decision-body.ts` (+ test), `StationSwitches.tsx` | Which body a decision has, from the view; the switches and Confirm of a Flip |
+| `src/client/phone/PhoneTable.tsx`, `BaseCanvas.tsx`, `stage-pointers.ts` | Steal a Module on the stage; Kafka's Stations; the stage's pointers in a file of their own |
+| `src/client/phone/TableSheets.tsx`, `SeenHand.tsx`, `look.ts` | The one sheet over the table; the sheet of a seen hand, which opens once |
+| `src/client/phone/Prompt.tsx`, `Players.tsx`, `arrival.ts` | The prompt's way to a Base with a candidate and to the hidden sheet; the cyan edge of a candidate's tab; when a decision moves the table |
+| `src/client/phone/CommitButton.tsx`, `commit.ts` | A press is forgotten when no click follows it; the buttons under a sheet or the reader are held |
+| `src/client/table/Table.tsx` | Passes the event history to the phone table |
 
 Accepted when:
 

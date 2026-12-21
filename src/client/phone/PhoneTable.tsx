@@ -222,6 +222,7 @@ export function PhoneTable({
           open={ui.sheet}
           look={look}
           lookIsCurrent={current}
+          covered={ui.reader !== null}
           onOpen={openSheet}
           onRead={reader}
         />

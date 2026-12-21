@@ -5,7 +5,8 @@
 // button each, so no decision can be unplayable. Only a `CommitButton` sends:
 // a switch only chooses. "Hide and look at the table" closes the sheet, and
 // the prompt opens it again. The foot keeps Confirm and Hide in one place,
-// 16 px apart, whatever the body holds.
+// 16 px apart, whatever the body holds. A card of an order shows the start of
+// its text; a tap on it opens the reader, which sends nothing, over the sheet.
 
 import type { ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
@@ -17,6 +18,7 @@ import { PhoneCard } from "./PhoneCard.tsx";
 import { Badge } from "./Players.tsx";
 import { Sheet } from "./Sheet.tsx";
 import { ConfirmStations, StationFace, StationSwitches, you } from "./StationSwitches.tsx";
+import { whereIs, type Group } from "./ui.ts";
 import styles from "./DecisionSheet.module.css";
 import sheet from "./Sheet.module.css";
 
@@ -30,11 +32,15 @@ interface DecisionSheetProps {
   readonly hides: boolean;
   /** The hand just looked at, which the choice may turn on. */
   readonly look: { readonly label: string; readonly onOpen: () => void } | null;
+  /** The reader lies over the sheet. */
+  readonly covered: boolean;
+  /** Opens the reader on a card of `group`. */
+  readonly onRead: (group: Group) => (instance: string) => void;
   readonly onClose: () => void;
 }
 
 export function DecisionSheet(props: DecisionSheetProps) {
-  const { view, asked, chosen, onChoose, hides, look, onClose } = props;
+  const { view, asked, chosen, onChoose, hides, look, covered, onRead, onClose } = props;
   if (asked === null) {
     return (
       <Sheet title="Your decision" onClose={onClose}>
@@ -69,6 +75,7 @@ export function DecisionSheet(props: DecisionSheetProps) {
       title={bodyTitle(view, asked) ?? sheetTitle(asked.kind)}
       onClose={onClose}
       foot={foot === false ? undefined : foot}
+      covered={covered}
     >
       <Content
         view={view}
@@ -76,28 +83,29 @@ export function DecisionSheet(props: DecisionSheetProps) {
         body={body}
         chosen={chosen}
         onChoose={onChoose}
+        onRead={onRead}
         onSent={onClose}
       />
     </Sheet>
   );
 }
 
-interface ContentProps extends Pick<DecisionSheetProps, "view" | "chosen" | "onChoose"> {
+interface ContentProps extends Pick<DecisionSheetProps, "view" | "chosen" | "onChoose" | "onRead"> {
   readonly asked: Asked;
   readonly body: Body;
   readonly onSent: () => void;
 }
 
-function Content({ view, asked, body, chosen, onChoose, onSent }: ContentProps) {
+function Content({ view, asked, body, chosen, onChoose, onRead, onSent }: ContentProps) {
   switch (body.kind) {
     case "card":
       return <CardChoice {...body} onSent={onSent} />;
     case "cards":
       return (
         <ul className={styles.rows} aria-label="Cards">
-          {body.items.map(({ cardId, choice }) => (
+          {body.items.map(({ instance, cardId, choice }) => (
             <li key={choice.option} className={styles.cardRow}>
-              <CardAndText cardId={cardId} small />
+              <OrderCard view={view} instance={instance} cardId={cardId} onRead={onRead} />
               <Send choice={choice} onSent={onSent} />
             </li>
           ))}
@@ -131,25 +139,69 @@ function Send({ choice, onSent, quiet = false }: SendProps) {
   );
 }
 
-/** A card and its printed text as real text; small, only what it does, which its first block says. */
+interface OrderCardProps extends Pick<DecisionSheetProps, "view" | "onRead"> {
+  readonly instance: string;
+  readonly cardId: string;
+}
+
+/**
+ * A card of an order, small, with what it does, which the first block of its text says. A tap
+ * reads it whole. A card that no group holds has no reader, so its text is never cut.
+ */
+function OrderCard({ view, instance, cardId, onRead }: OrderCardProps) {
+  const group = whereIs(view, instance);
+  const content = (
+    <>
+      <span className={styles.face}>
+        <PhoneCard cardId={cardId} large />
+      </span>
+      <span className={styles.text}>
+        <span className={styles.name}>
+          <b>{cardName(cardId)}</b>
+          {group !== null && <i aria-hidden="true">Read</i>}
+        </span>
+        <span className={styles.does}>{cardTexts(cardId)[0]}</span>
+      </span>
+    </>
+  );
+  if (group === null) {
+    return (
+      <div className={styles.card} data-small="">
+        {content}
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={styles.card}
+      data-small=""
+      data-read=""
+      onClick={() => {
+        onRead(group)(instance);
+      }}
+    >
+      {content}
+    </button>
+  );
+}
+
+/** A card and its printed text as real text. */
 function CardAndText({
   cardId,
-  small = false,
   children,
 }: {
   readonly cardId: string;
-  readonly small?: boolean;
   readonly children?: ReactNode;
 }) {
-  const texts = cardTexts(cardId);
   return (
-    <div className={styles.card} data-small={small ? "" : undefined}>
+    <div className={styles.card}>
       <span className={styles.face}>
         <PhoneCard cardId={cardId} large />
       </span>
       <div className={styles.text}>
         <h3>{cardName(cardId)}</h3>
-        {(small ? texts.slice(0, 1) : texts).map((paragraph) => (
+        {cardTexts(cardId).map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}
         {children}

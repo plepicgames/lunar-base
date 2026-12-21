@@ -21,6 +21,8 @@ interface TableSheetsProps {
   readonly look: Look | null;
   readonly lookIsCurrent: boolean;
   readonly onOpen: (sheet: SheetName | null) => void;
+  /** The reader lies over the sheet. */
+  readonly covered: boolean;
   /** Opens the reader on a card of `group`. */
   readonly onRead: (group: Group) => (instance: string) => void;
 }
@@ -28,7 +30,7 @@ interface TableSheetsProps {
 const NONE: ReadonlySet<number> = new Set();
 
 export function TableSheets(props: TableSheetsProps) {
-  const { view, model, open, look, lookIsCurrent, onOpen, onRead } = props;
+  const { view, model, open, look, lookIsCurrent, covered, onOpen, onRead } = props;
   const { asked } = model;
   const [stations, setStations] = useState({ decision: "", seats: NONE });
   const picks = model.where === "supply" ? new Set(model.cards.keys()) : undefined;
@@ -63,6 +65,8 @@ export function TableSheets(props: TableSheetsProps) {
             setStations({ decision: asked?.id ?? "", seats });
           }}
           hides={model.autoOpen}
+          covered={covered}
+          onRead={onRead}
           look={
             look !== null && lookIsCurrent
               ? { label: seenLabel(view, look), onOpen: go("seen") }

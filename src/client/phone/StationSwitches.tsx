@@ -46,9 +46,9 @@ export function StationSwitches({
   const full = most > 1 && chosen.size >= most;
   return (
     <>
-      <p className={sheet.hint}>
+      <p className={`${sheet.hint} ${styles.flipHint}`}>
         {any
-          ? "Turn on every Station to Flip, or none."
+          ? "Turn on each Station you want to Flip. You may Flip none."
           : `Turn on ${COUNTS[most] ?? String(most)} ${most === 1 ? "Station" : "Stations"} to Flip.`}
       </p>
       <ul className={styles.stations} aria-label="Stations">

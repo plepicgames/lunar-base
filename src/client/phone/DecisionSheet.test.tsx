@@ -68,6 +68,9 @@ describe("a Flip", () => {
   test("the switches choose, Confirm says what it does and sends that set", () => {
     const { onDecide } = mount(game("flip", flips));
     arm();
+    expect(dialog().textContent).toContain(
+      "Turn on each Station you want to Flip. You may Flip none.",
+    );
     expect(within(dialog()).getByRole("button", { name: /^Confirm/ }).textContent).toBe(
       "Confirm: flip no Stations",
     );
@@ -129,6 +132,43 @@ describe("the prompt's own button that sends", () => {
     arm();
     fireEvent.click(goOn());
     expect(onDecide.mock.calls).toEqual([["d1", "go_on"]]);
+  });
+});
+
+describe("an order", () => {
+  const supply = [
+    { instance: "s1", cardId: "inf-runaway-bureaucracy" },
+    { instance: "s2", cardId: "inf-space-cowboy-capitalism" },
+  ];
+  const options = supply.map(({ instance }, at) => ({
+    id: String(at),
+    label: `Resolve ${String(at)} next`,
+    card: instance,
+  }));
+
+  test("a tap on a card reads it over the sheet, whose buttons wait anew after it", () => {
+    const { onDecide } = mount(game("order", options, { supply }));
+    arm();
+    press(/^Runaway Bureaucracy/);
+    const reader = screen.getAllByRole("dialog").at(-1) as HTMLElement;
+    expect(within(reader).getByRole("heading", { level: 2 }).textContent).toBe(
+      "Runaway Bureaucracy",
+    );
+    expect(reader.querySelector("[data-commit]")).toBeNull();
+    arm();
+    fireEvent.click(within(reader).getAllByRole("button", { name: "Close" })[0]);
+    press("Resolve 0 next");
+    expect(onDecide).not.toHaveBeenCalled();
+    arm();
+    press("Resolve 0 next");
+    expect(onDecide.mock.calls).toEqual([["d1", "0"]]);
+  });
+
+  test("a card in play, which no group holds, shows its text and is no button", () => {
+    const play = [{ instance: "p1", cardId: "agt-investor" }];
+    mount(game("order", [options[0], { ...options[1], card: "p1" }], { supply, play }));
+    expect(dialog().textContent).toContain("Investor");
+    expect(within(dialog()).queryByRole("button", { name: /^Investor/ })).toBeNull();
   });
 });
 

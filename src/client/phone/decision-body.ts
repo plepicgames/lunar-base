@@ -16,6 +16,12 @@ export interface PlayerChoice {
   readonly choice: Choice;
 }
 
+export interface CardChoice {
+  readonly instance: string;
+  readonly cardId: string;
+  readonly choice: Choice;
+}
+
 /** A set of Stations that one option Flips. */
 export interface StationSet {
   readonly seats: readonly number[];
@@ -35,7 +41,7 @@ export type Body =
     }
   | {
       readonly kind: "cards";
-      readonly items: readonly { readonly cardId: string; readonly choice: Choice }[];
+      readonly items: readonly CardChoice[];
     }
   | {
       readonly kind: "players";
@@ -98,8 +104,11 @@ export function bodyOf(view: GameView, asked: Asked): Body {
     case "order": {
       const items = all(
         options.map((option) => {
+          const { card } = option;
           const cardId = cardOf(view, option);
-          return cardId === null ? null : { cardId, choice: choiceOf(view, asked, option) };
+          return typeof card !== "string" || cardId === null
+            ? null
+            : { instance: card, cardId, choice: choiceOf(view, asked, option) };
         }),
       );
       return items === null ? LIST : { kind: "cards", items };

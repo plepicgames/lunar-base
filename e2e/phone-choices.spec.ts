@@ -93,6 +93,82 @@ test.describe("what the decision is about", () => {
   });
 });
 
+test.describe("the order of two cards", () => {
+  for (const [width, height] of [
+    [360, 640],
+    [390, 664],
+    [390, 844],
+  ] as const) {
+    test.describe(`${String(width)}x${String(height)}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+      test("shows both cards and both buttons whole, and a tap reads the full text", async ({
+        page,
+      }) => {
+        const pairs = [
+          ["inf-space-cowboy-capitalism", "inf-runaway-bureaucracy"],
+          // The longest text of an Influence that acts at once.
+          ["ks-inf-blood-moon", "inf-space-cowboy-capitalism"],
+        ];
+        const server = await openTable(page, waitingOn(four, 1));
+        for (const pair of pairs) {
+          await arrive(page, server, choices.order(four, pair));
+          const rows = dialog(page).getByRole("list", { name: "Cards" }).getByRole("listitem");
+          await expect(rows).toHaveCount(2);
+          for (const row of await rows.all()) await expect(row).toBeInViewport({ ratio: 1 });
+          for (const button of await sends(page).all()) {
+            await expect(button).toBeInViewport({ ratio: 1 });
+            // The card above it is tapped by habit: it keeps 16 px from the button.
+            const card = await button.locator("xpath=..").locator("[data-read]").boundingBox();
+            const box = await button.boundingBox();
+            if (card === null || box === null) throw new Error("not drawn");
+            expect(box.y - card.y - card.height).toBeGreaterThanOrEqual(16);
+          }
+          const last = rows.last().locator("[data-read]");
+          await last.tap();
+          await expect(dialog(page)).toHaveCount(2);
+          await expect(sends(page)).toHaveCount(0);
+          await named(page, "Text").tap();
+          await expect(dialog(page).last().locator('[aria-current="true"]')).toContainText(
+            "THEN that player",
+          );
+          await named(page, "Close").last().tap();
+          await expect(dialog(page)).toHaveCount(1);
+          await named(page, "Close").tap();
+        }
+        expect(decides(server)).toEqual([]);
+      });
+    });
+  }
+});
+
+test.describe("nothing is under the fold", () => {
+  test.describe("360x640", () => {
+    test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+
+    test("a Flip of any number shows six switches whole", async ({ page }) => {
+      await openTable(page, choices.flip(sixSeats, "any"));
+      const switches = dialog(page).getByRole("switch");
+      await expect(switches).toHaveCount(6);
+      for (const one of await switches.all()) await expect(one).toBeInViewport({ ratio: 1 });
+      await expect(dialog(page)).not.toHaveAttribute("data-more");
+    });
+  });
+
+  test.describe("844x390", () => {
+    test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+    test("an order shows both buttons and does not ask for a swipe", async ({ page }) => {
+      await openTable(page, choices.order(four));
+      await expect(sends(page)).toHaveCount(2);
+      for (const button of await sends(page).all()) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+      }
+      await expect(dialog(page)).not.toHaveAttribute("data-more");
+    });
+  });
+});
+
 test.describe("on the Bases", () => {
   test.use(PHONE);
 
@@ -342,6 +418,30 @@ test.describe("a double tap on what opens a sheet or changes it sends nothing", 
           () => named(page, "Bea’s hand · 3"),
           () => opened(page),
         );
+      });
+
+      test("on a card of an order, and on what closes its reader", async ({ page }) => {
+        test.slow();
+        const server = await openTable(page, waitingOn(four, 1));
+        server.update(choices.order(four));
+        for (const at of [0, 1]) {
+          const card = () => dialog(page).first().locator("[data-read]").nth(at);
+          await twice(page, server, card, () => opened(page));
+          for (const place of [0, 1]) {
+            await twice(
+              page,
+              server,
+              () => named(page, "Close").nth(place),
+              async () => {
+                await opened(page);
+                // The sheet's buttons take presses before the reader comes over them.
+                await expect(sends(page).first()).toHaveAttribute("data-armed", "");
+                await card().tap();
+                await expect(dialog(page)).toHaveCount(2);
+              },
+            );
+          }
+        }
       });
 
       test("on Go to a Base, List… and a Module to steal", async ({ page }) => {
