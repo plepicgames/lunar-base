@@ -19,10 +19,15 @@ if (!existsSync(chromium)) {
   process.exit(1);
 }
 
+/**
+ * The specs of the phone table against the stand-in server: hundreds of taps, each of which waits
+ * for the browser's next frames. Their browser draws without a limit of 60 frames a second, which
+ * takes a third off their time. No wait of the table counts frames.
+ */
+const QUICK = /[/\\]phone-(?!game|shots)[^/\\]*\.spec\.ts$/;
+
 export default defineConfig({
   testDir: "e2e",
-  // Pictures for a reviewer, not a check: `npm run shots`.
-  testIgnore: "phone-shots.spec.ts",
   fullyParallel: false,
   workers: 1,
   retries: 0,
@@ -34,6 +39,20 @@ export default defineConfig({
     serviceWorkers: "block",
     launchOptions: { executablePath: chromium },
   },
+  projects: [
+    // Not the pictures, which are for a reviewer: `npm run shots`.
+    { name: "real", testIgnore: [QUICK, "phone-shots.spec.ts"] },
+    {
+      name: "quick",
+      testMatch: QUICK,
+      use: {
+        launchOptions: {
+          executablePath: chromium,
+          args: ["--disable-frame-rate-limit", "--disable-gpu-vsync"],
+        },
+      },
+    },
+  ],
   webServer: {
     command: "npm start",
     url: address,

@@ -5,8 +5,7 @@ import base from "./playwright.config.ts";
 // behaviour specs do not, so the check leaves it out.
 export default defineConfig({
   ...base,
-  testIgnore: [],
-  testMatch: "phone-shots.spec.ts",
+  projects: [{ name: "shots", testMatch: "phone-shots.spec.ts" }],
   // One test draws a dozen screens and waits for each to settle.
   timeout: 60_000,
 });

@@ -49,11 +49,11 @@ test.describe("on a phone", () => {
     await openTable(page, moment);
     const touch = await Touch.on(page);
     const centre = await stageCentre(page);
-    await touch.drag({ ...centre, id: 1 }, { x: centre.x - 150, y: centre.y + 10 });
+    await touch.dragStage({ ...centre, id: 1 }, { x: centre.x - 150, y: centre.y + 10 });
     await expect(title(page)).toHaveText("Bea’s Base");
-    await touch.drag({ ...centre, id: 1 }, { x: centre.x - 150, y: centre.y });
+    await touch.dragStage({ ...centre, id: 1 }, { x: centre.x - 150, y: centre.y });
     await expect(title(page)).toHaveText("Cy’s Base");
-    await touch.drag({ ...centre, id: 1 }, { x: centre.x + 150, y: centre.y });
+    await touch.dragStage({ ...centre, id: 1 }, { x: centre.x + 150, y: centre.y });
     await expect(title(page)).toHaveText("Bea’s Base");
   });
 
@@ -61,8 +61,8 @@ test.describe("on a phone", () => {
     await openTable(page, moment);
     const touch = await Touch.on(page);
     const centre = await stageCentre(page);
-    await touch.drag({ ...centre, id: 1 }, { x: centre.x - 40, y: centre.y });
-    await touch.drag({ ...centre, id: 1 }, { x: centre.x + 10, y: centre.y - 150 });
+    await touch.dragStage({ ...centre, id: 1 }, { x: centre.x - 40, y: centre.y });
+    await touch.dragStage({ ...centre, id: 1 }, { x: centre.x + 10, y: centre.y - 150 });
     await expect(title(page)).toHaveText("Your Base");
   });
 
@@ -98,7 +98,7 @@ test.describe("on a phone", () => {
       "Cy is choosing a main action",
     );
     await touch.send("touchMove", [{ ...finger, x: centre.x - 150 }]);
-    await touch.lift();
+    await touch.letGo();
     await expect(title(page)).toHaveText("Bea’s Base");
   });
 
@@ -119,7 +119,7 @@ test.describe("on a phone", () => {
       await expect(page.getByRole("list", { name: "Your hand" }).getByRole("listitem")).toHaveCount(
         5,
       );
-      await touch.lift();
+      await touch.letGo();
       const inside = await page.getByTestId("phone-stage").evaluate((canvas) => {
         const room = canvas.getBoundingClientRect();
         const base = canvas.firstElementChild?.getBoundingClientRect();

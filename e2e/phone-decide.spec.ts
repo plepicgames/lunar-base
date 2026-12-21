@@ -1,7 +1,15 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { asking, everyKind, type Asking } from "./phone/decisions.ts";
-import { NAMES, late, openTable, waitingOn, type FakeServer, type Moment } from "./phone/games.ts";
+import {
+  NAMES,
+  late,
+  openHeld,
+  openTable,
+  waitingOn,
+  type FakeServer,
+  type Moment,
+} from "./phone/games.ts";
 import { PHONES, SIDES, Touch, clock, stageCentre, tapOutside } from "./phone/touch.ts";
 
 // Row P3 of docs/working/mobile-take2/plan.md: every decision can be answered by taps, and only
@@ -54,6 +62,8 @@ async function quickTap(touch: Touch, target: Locator) {
   const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 };
   await touch.send("touchStart", [finger]);
   await touch.send("touchEnd", []);
+  // The browser's click comes in a task of its own.
+  await target.page().waitForTimeout(60);
 }
 
 function kind(name: string): Asking {
@@ -81,7 +91,7 @@ test.describe("what take 1 got wrong", () => {
 
   test("a Supply card that slides under a finger is read, never sold", async ({ page }) => {
     const supply = moment.view.supply;
-    const server = await openTable(page, resell(supply, "d1"));
+    const server = await openHeld(page, resell(supply, "d1"));
     await page.getByRole("button", { name: "Open Supply" }).tap();
     const touch = await Touch.on(page);
     const second = dialog(page).locator(`[data-instance="${supply[1].instance}"]`);
@@ -91,7 +101,10 @@ test.describe("what take 1 got wrong", () => {
     await touch.send("touchStart", [finger]);
     server.update(resell(supply.slice(1), "d2"));
     await expect(dialog(page).locator(`[data-instance="${supply[0].instance}"]`)).toHaveCount(0);
-    await touch.lift();
+    await touch.letGo();
+    // The browser's click comes in a task of its own.
+    await page.waitForTimeout(60);
+    await clock.wait(page, 600);
     // The card the finger is on now is only read.
     if ((await dialog(page).count()) === 1) {
       await touch.send("touchStart", [finger]);
@@ -99,14 +112,14 @@ test.describe("what take 1 got wrong", () => {
     }
     const sell = dialog(page).getByRole("button", { name: `Resell ${supply[2].instance}` });
     await expect(sell).toBeVisible();
-    await page.waitForTimeout(500);
+    await clock.wait(page, 500);
     expect(decides(server)).toEqual([]);
   });
 
   test("a button that appears where a finger is on Close does not take the press", async ({
     page,
   }) => {
-    const server = await openTable(page, waitingOn(moment, 2));
+    const server = await openHeld(page, waitingOn(moment, 2));
     await hand(page).getByRole("button", { name: "Oort Dome" }).tap();
     const close = dialog(page).getByRole("button", { name: "Close" }).last();
     const before = await close.boundingBox();
@@ -125,19 +138,19 @@ test.describe("what take 1 got wrong", () => {
     expect(await close.boundingBox()).toEqual(before);
     await touch.send("touchEnd", []);
     await expect(dialog(page)).toHaveCount(0);
-    await page.waitForTimeout(500);
+    await clock.wait(page, 500);
     expect(decides(server)).toEqual([]);
   });
 
   test("the tap that opens the reader is not a press of its button", async ({ page }) => {
-    const server = await openTable(page, moment);
+    const server = await openHeld(page, moment);
     const touch = await Touch.on(page);
     await page.getByTestId("phone-stage").locator('[data-instance="c1"]').tap({ force: true });
     const draft = dialog(page).getByRole("button", { name: "Shackleton: Draft" });
     await expect(draft).toBeVisible();
     await expect(draft).not.toHaveAttribute("data-armed", "");
     await quickTap(touch, draft);
-    await page.waitForTimeout(500);
+    await clock.wait(page, 500);
     expect(decides(server)).toEqual([]);
     await press(draft);
     expect(decides(server)).toEqual([{ decision: "d70", option: "c1:0" }]);
@@ -147,7 +160,7 @@ test.describe("what take 1 got wrong", () => {
     page,
   }) => {
     const supply = moment.view.supply;
-    const server = await openTable(page, resell(supply, "d1"));
+    const server = await openHeld(page, resell(supply, "d1"));
     await page.getByRole("button", { name: "Open Supply" }).tap();
     await dialog(page).locator(`[data-instance="${supply[1].instance}"]`).tap();
     await expect(
@@ -179,27 +192,28 @@ test.describe("the guard of a button that sends", () => {
     page,
   }) => {
     const agent = kind("agent").moment;
-    const server = await openTable(page, waitingOn(moment, 1));
+    const server = await openHeld(page, waitingOn(moment, 1));
     const touch = await Touch.on(page);
     server.update(agent);
     const goOn = page.getByRole("button", { name: "Go on to the Main Action" });
     await expect(goOn).toBeVisible();
     await quickTap(touch, goOn);
-    await page.waitForTimeout(450);
+    await clock.wait(page, 450);
     expect(decides(server)).toEqual([]);
     const next = agent.view.pending === null ? null : { ...agent.view.pending, id: "d901" };
     server.update({ ...agent, view: { ...agent.view, pending: next } });
     await quickTap(touch, goOn);
     await press(goOn);
     await goOn.tap({ force: true });
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(60);
+    await clock.wait(page, 450);
     expect(decides(server)).toEqual([{ decision: "d901", option: "go_on" }]);
   });
 
   test("with a sheet open, a new decision opens nothing: the prompt changes and pulses", async ({
     page,
   }) => {
-    const server = await openTable(page, waitingOn(moment, 1));
+    const server = await openHeld(page, waitingOn(moment, 1));
     await page.getByRole("button", { name: /^Supply/ }).tap();
     server.update(kind("target").moment);
     await expect(prompt(page)).toContainText("Choose a player");
@@ -211,7 +225,7 @@ test.describe("the guard of a button that sends", () => {
   test("with a finger down, a new decision moves nothing, even after the finger lifts", async ({
     page,
   }) => {
-    const server = await openTable(page, waitingOn(moment, 1));
+    const server = await openHeld(page, waitingOn(moment, 1));
     await page.getByRole("tab", { name: /^Cy/ }).tap();
     const touch = await Touch.on(page);
     const centre = await stageCentre(page);
@@ -221,7 +235,8 @@ test.describe("the guard of a button that sends", () => {
     await expect(prompt(page)).toContainText("Choose a player");
     // Up and down, so the finger is no tap that opens the reader.
     await touch.send("touchMove", [{ ...finger, y: centre.y + 30 }]);
-    await touch.lift();
+    await touch.letGo();
+    await clock.wait(page, 600);
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 2 })).toHaveText("Cy’s Base");
     await expect(prompt(page)).toHaveAttribute("data-pulse", /.+/);
@@ -230,9 +245,10 @@ test.describe("the guard of a button that sends", () => {
   test("an Agent that comes first in a hand at its first card is in view to pick", async ({
     page,
   }) => {
-    const server = await openTable(page, moment);
+    const server = await openHeld(page, moment);
     server.update(kind("agent").moment);
     await expect(hand(page).getByRole("listitem")).toHaveCount(6);
+    // The browser's own scroll snapping takes real time.
     await page.waitForTimeout(300);
     const agent = hand(page).getByRole("button", { name: /answers your decision/ });
     await expect(agent).toBeInViewport({ ratio: 1 });
@@ -259,25 +275,17 @@ test.describe("the guard of a button that sends", () => {
   });
 
   test("at rest, your decision brings your Base or its sheet", async ({ page }) => {
-    const server = await openTable(page, waitingOn(moment, 1));
+    const server = await openHeld(page, waitingOn(moment, 1));
     await page.getByRole("tab", { name: /^Cy/ }).tap();
-    await page.waitForTimeout(700);
+    await clock.wait(page, 700);
     server.update(moment);
     await expect(page.getByRole("heading", { level: 2 })).toHaveText("Your Base");
     server.update(waitingOn(moment, 1));
-    await page.waitForTimeout(100);
+    await clock.wait(page, 100);
     server.update(kind("target").moment);
     await expect(dialog(page).getByRole("heading", { level: 2 })).toHaveText("Choose a player");
   });
 });
-
-/** The table with the page's clock held still. */
-async function held(page: Page, moment: Moment): Promise<FakeServer> {
-  await clock.hold(page);
-  const server = await openTable(page, moment);
-  await clock.still(page);
-  return server;
-}
 
 test.describe("a tap that just misses a button that sends", () => {
   for (const [width, height] of [[390, 844] as const, ...SIDES]) {
@@ -285,7 +293,7 @@ test.describe("a tap that just misses a button that sends", () => {
       test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
       test("the prompt's and the reader's send nothing", async ({ page }) => {
-        const server = await held(page, kind("build").moment);
+        const server = await openHeld(page, kind("build").moment);
         const sides = ["left", "above", "below"] as const;
         for (const [name, label] of [
           ["build", "Do not Build"],
@@ -396,52 +404,44 @@ async function answer(page: Page, asking: Asking) {
   }
 }
 
-test.describe("a tap that chooses nothing, in each of the 14 kinds", () => {
+test.describe("a tap that chooses nothing", () => {
   test.use(PHONE);
 
-  test("there are 14 kinds", () => {
+  test("on any tab or card, in each of the 14 kinds, sends nothing", async ({ page }) => {
+    test.slow();
     expect(new Set(kinds.map(({ kind: name }) => name)).size).toBe(14);
-  });
-
-  for (const name of [
-    "main_action",
-    "agent",
-    "draft",
-    "discard",
-    "resell",
-    "build",
-    "choose_one",
-    "defer",
-    "defence",
-    "order",
-    "target",
-    "flip",
-    "steal_module",
-    "exchange_station",
-  ]) {
-    test(`${name}: a tap on a tab or a card sends nothing`, async ({ page }) => {
-      const server = await held(page, kind(name).moment);
-      const closeAll = async () => {
-        await clock.wait(page, 700);
-        while ((await dialog(page).count()) > 0) {
-          await dialog(page).last().getByRole("button", { name: "Close" }).last().tap();
-        }
-      };
-      await closeAll();
+    const server = await openHeld(page, waitingOn(moment, 1));
+    const cards = hand(page).getByRole("button");
+    const clear = async () => {
+      while ((await dialog(page).count()) > 0) await page.keyboard.press("Escape");
+    };
+    for (const { kind: name, moment: asks } of kinds) {
+      const { pending } = asks.view;
+      if (pending === null || !("options" in pending)) throw new Error("nothing asked");
+      await clock.wait(page, 700);
+      server.update({ ...asks, view: { ...asks.view, pending: { ...pending, id: `t-${name}` } } });
+      await expect(prompt(page), name).not.toHaveAttribute("aria-label", "Decision");
+      await expect(cards, name).toHaveCount(asks.view.hand.length);
+      // Its sheet may have opened by itself, and takes no touch at first.
+      await clock.wait(page, 700);
+      await clear();
       for (const tab of await page.getByRole("tab").all()) await tab.tap({ force: true });
-      await page.getByRole("tab").first().tap();
-      await closeAll();
-      await page.getByTestId("phone-stage").locator('[data-instance="c1"]').tap({ force: true });
-      await closeAll();
-      for (const card of await hand(page).getByRole("button").all()) {
+      await page.getByRole("tab").first().tap({ force: true });
+      const station = page.getByTestId("phone-stage").locator('[data-instance="c1"]');
+      for (const card of [station, ...(await cards.all())]) {
         await card.scrollIntoViewIfNeeded();
         await card.tap({ force: true });
-        await closeAll();
+        await expect(dialog(page), name).toHaveCount(1);
+        // Past the wait of the buttons in the reader: one of them could send now.
+        await clock.wait(page, 700);
+        expect(decides(server), name).toEqual([]);
+        await clear();
       }
-      await clock.wait(page, 450);
-      expect(decides(server)).toEqual([]);
-    });
-  }
+      server.update(waitingOn(moment, 1));
+      await expect(prompt(page)).toHaveAttribute("aria-label", "Decision");
+    }
+    expect(decides(server)).toEqual([]);
+  });
 });
 
 test.describe("one game.decide with the chosen option", () => {
@@ -451,7 +451,7 @@ test.describe("one game.decide with the chosen option", () => {
 
       test("each of the 14 kinds is answered by taps", async ({ page }) => {
         test.slow();
-        const server = await held(page, waitingOn(moment, 1));
+        const server = await openHeld(page, waitingOn(moment, 1));
         for (const [at, asking] of kinds.entries()) {
           const { pending } = asking.moment.view;
           if (pending === null || !("options" in pending)) throw new Error("nothing asked");
@@ -527,7 +527,7 @@ test.describe("a second tap where the first opened a sheet or the reader", () =>
           id: String(at),
           label: `Choice ${String(at + 1)}`,
         }));
-        const server = await held(page, asking(moment, "choose_one", rows));
+        const server = await openHeld(page, asking(moment, "choose_one", rows));
         const close = () => dialog(page).getByRole("button", { name: "Close" }).tap();
         await clock.wait(page, 700);
         await close();
@@ -555,7 +555,7 @@ test.describe("a second tap where the first opened a sheet or the reader", () =>
       });
 
       test("on a card of your hand under the reader's button sends nothing", async ({ page }) => {
-        const server = await held(page, kind("discard").moment);
+        const server = await openHeld(page, kind("discard").moment);
         const cards = hand(page).getByRole("button");
         const close = () => dialog(page).getByRole("button", { name: "Close" }).last().tap();
         const boxes: Box[] = [];

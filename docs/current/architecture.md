@@ -2241,7 +2241,12 @@ cache. If that Chromium is missing the browser step fails with a message
 that names it; the tests never download a browser. Install it with
 `npx playwright install chromium`. Run one check at a time: the browser
 tests own port 4791. The CI job of the browser tests stops at 15 minutes; a
-probe of a wait belongs on the page's held clock, not on real time. `npm run
+probe of a wait belongs on the page's held clock (`openHeld` in
+`e2e/phone/games.ts`), not on real time. The specs of the phone table against
+the stand-in server run as the Playwright project `quick`, whose Chromium draws
+with no limit of 60 frames a second, so the taps between two checks cost less;
+no wait of the table counts frames. Every other spec runs as the project
+`real` with the browser's own frame rate. `npm run
 shots` runs `e2e/phone-shots.spec.ts` alone, which draws pictures for a
 reviewer. Longer random runs are `npm run soak`, outside both
 commands.

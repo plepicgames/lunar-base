@@ -16,6 +16,7 @@ import {
 import { layoutOf } from "../../src/client/table/layout.ts";
 import type { ErrorCode, GameView, LobbyGame } from "../../src/protocol/messages.ts";
 import { expect } from "../fixtures.ts";
+import { clock } from "./touch.ts";
 
 export const NAMES = ["Ann", "Bea", "Cy", "Dee", "Eve", "Flo"];
 
@@ -292,6 +293,14 @@ export async function openTable(page: Page, moment: Moment, query = ""): Promise
   await page.getByRole("button", { name: "Enter the lobby" }).click();
   await expect(page.locator("[data-layout]")).toBeAttached();
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
+  return server;
+}
+
+/** The table with the page's clock held still: a wait is exact and takes no real time. */
+export async function openHeld(page: Page, moment: Moment): Promise<FakeServer> {
+  await clock.hold(page);
+  const server = await openTable(page, moment);
+  await clock.still(page);
   return server;
 }
 

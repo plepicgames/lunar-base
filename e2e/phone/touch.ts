@@ -34,6 +34,17 @@ export class Touch {
     await this.page.waitForTimeout(then);
   }
 
+  /** Fingers lift, with no wait after it: for a check or another drag, not for a tap. */
+  async letGo() {
+    await this.send("touchEnd", []);
+  }
+
+  /** A drag on the stage before a check or another drag. The table reads it itself: no fling. */
+  async dragStage(from: Finger, to: { x: number; y: number }) {
+    await this.drag(from, to, true);
+    await this.letGo();
+  }
+
   async send(type: "touchStart" | "touchMove" | "touchEnd", fingers: readonly Finger[]) {
     await this.cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [...fingers] });
   }
@@ -59,7 +70,7 @@ export class Touch {
     for (let step = 1; step <= 8; step += 1) {
       await this.send("touchMove", at(from + ((to - from) * step) / 8));
     }
-    await this.lift();
+    await this.letGo();
   }
 }
 

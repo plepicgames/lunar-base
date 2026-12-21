@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
 import { everyKind } from "./phone/decisions.ts";
-import { late, openTable, waitingOn, type FakeServer, type Moment } from "./phone/games.ts";
+import { late, openHeld, waitingOn, type FakeServer, type Moment } from "./phone/games.ts";
 import { PHONES, Touch, clock, middles, stageCentre } from "./phone/touch.ts";
 
 // Rule 6 of the concept: updates do not move the player. A decision that follows your own choice
@@ -28,13 +28,6 @@ const decides = (server: FakeServer) => server.sent.filter(({ type }) => type ==
 const dialog = (page: Page) => page.getByRole("dialog");
 const title = (page: Page) => dialog(page).last().getByRole("heading", { level: 2 });
 const prompt = (page: Page) => page.getByRole("region", { name: "Your decision" });
-
-async function open(page: Page, moment: Moment): Promise<FakeServer> {
-  await clock.hold(page);
-  const server = await openTable(page, moment);
-  await clock.still(page);
-  return server;
-}
 
 let asked = 0;
 /** The moment with a decision id of its own: the table sends one id only once. */
@@ -82,7 +75,7 @@ for (const [width, height] of PHONES) {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
     test("a decision that follows your own choice opens by itself", async ({ page }) => {
-      const server = await open(page, waitingOn(four, 1));
+      const server = await openHeld(page, waitingOn(four, 1));
       for (const [at, [where, moment, press]] of presses().entries()) {
         await clock.wait(page, 700);
         server.update(fresh(moment));
@@ -101,7 +94,7 @@ for (const [width, height] of PHONES) {
     });
 
     test("one that follows any other touch waits in the prompt", async ({ page }) => {
-      const server = await open(page, waitingOn(four, 1));
+      const server = await openHeld(page, waitingOn(four, 1));
       const touch = await Touch.on(page);
       const [, [, sheet, press]] = presses();
       const centre = await stageCentre(page);
@@ -136,7 +129,7 @@ for (const [width, height] of PHONES) {
     test("a second tap on a prompt button that sends opens nothing when the turn passes", async ({
       page,
     }) => {
-      const server = await open(page, waitingOn(four, 1));
+      const server = await openHeld(page, waitingOn(four, 1));
       const sends = prompt(page).locator("[data-commit]");
       const log = page.getByRole("region", { name: "Decision", exact: true }).getByRole("button");
       let sent = 0;
@@ -173,7 +166,7 @@ for (const [width, height] of PHONES) {
     });
 
     test("a sheet that opened by itself takes no touch for 700 ms", async ({ page }) => {
-      const server = await open(page, waitingOn(four, 1));
+      const server = await openHeld(page, waitingOn(four, 1));
       const touch = await Touch.on(page);
       const bodies = [
         choices.chooseOne(four),
@@ -223,7 +216,7 @@ test.describe("what a choice leaves behind", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test("a refusal enables the buttons again, after their wait", async ({ page }) => {
-    const server = await open(page, prompted);
+    const server = await openHeld(page, prompted);
     const goOn = page.getByRole("button", { name: "Go on to the Main Action" });
     await clock.wait(page, 400);
     await goOn.tap();
@@ -240,7 +233,7 @@ test.describe("what a choice leaves behind", () => {
   });
 
   test("another game starts with nothing sent and no look opened", async ({ page }) => {
-    const server = await open(page, prompted);
+    const server = await openHeld(page, prompted);
     const goOn = page.getByRole("button", { name: "Go on to the Main Action" });
     await clock.wait(page, 400);
     await goOn.tap();

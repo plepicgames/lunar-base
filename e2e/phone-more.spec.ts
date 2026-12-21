@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
-import { late, openTable, over, six, waitingOn, type Moment } from "./phone/games.ts";
+import { late, openHeld, over, six, waitingOn, type Moment } from "./phone/games.ts";
 import { PHONES, clock, middles, tapOutside } from "./phone/touch.ts";
 
 // The bar, Log, More, Leave game and the result on the phone table, pressed by touch. In all but
@@ -20,15 +20,9 @@ const bar = (page: Page) => page.getByRole("navigation", { name: "Table" });
 const button = (page: Page, name: string | RegExp) =>
   dialog(page).getByRole("button", { name, exact: true });
 
-const table = async (page: Page, moment: Moment) => {
-  await clock.hold(page);
-  const server = await openTable(page, moment);
-  await clock.still(page);
-  return server;
-};
-
+/** Opens More. Nothing moves with the clock held, so the tap need not wait until all is still. */
 const more = async (page: Page) => {
-  await bar(page).getByRole("button", { name: "More" }).tap();
+  await bar(page).getByRole("button", { name: "More" }).tap({ force: true });
   await expect(title(page)).toHaveText("Game");
   await clock.wait(page, 700);
 };
@@ -47,7 +41,7 @@ for (const [width, height] of PHONES) {
         ],
         "the Log": (page) => [
           async () => {
-            await bar(page).getByRole("button", { name: "Log" }).tap();
+            await bar(page).getByRole("button", { name: "Log" }).tap({ force: true });
             await expect(title(page)).toHaveText("Log");
             await clock.wait(page, 700);
           },
@@ -59,7 +53,7 @@ for (const [width, height] of PHONES) {
       };
     for (const [where, screen] of Object.entries(screens)) {
       test(`a double tap on any control of ${where} sends and leaves nothing`, async ({ page }) => {
-        const server = await table(page, waitingOn(four, 1));
+        const server = await openHeld(page, waitingOn(four, 1));
         const quiet = server.sent.length;
         // A report link opens another site in a tab of its own, which takes long. The app has the
         // press before this listener does; only the tab stays away.
@@ -103,7 +97,7 @@ for (const [width, height] of PHONES) {
     test("a second tap where a sheet opened or closed never reaches Leave game or Help", async ({
       page,
     }) => {
-      const server = await table(page, waitingOn(four, 1));
+      const server = await openHeld(page, waitingOn(four, 1));
       const quiet = server.sent.length;
       const [button0] = await middles(bar(page).getByRole("button", { name: "More" }));
       for (const at of [60, 350, 640]) {
@@ -138,7 +132,7 @@ for (const [width, height] of PHONES) {
     });
 
     test("Leave game asks in another place, and sends game.leave once", async ({ page }) => {
-      const server = await table(page, waitingOn(four, 1));
+      const server = await openHeld(page, waitingOn(four, 1));
       const leaves = () => server.sent.filter(({ type }) => type === "game.leave");
       await more(page);
       const first = await button(page, "Leave game").boundingBox();
@@ -165,7 +159,7 @@ for (const [width, height] of PHONES) {
     });
 
     test("Help opens and closes by touch, and turns its pages", async ({ page }) => {
-      await table(page, waitingOn(four, 1));
+      await openHeld(page, waitingOn(four, 1));
       await more(page);
       await button(page, "Rules help").tap();
       await expect(title(page)).toHaveText("Rulebook help");
@@ -182,7 +176,7 @@ for (const [width, height] of PHONES) {
     test("the Log shows its newest line, and a card's name in it opens the reader", async ({
       page,
     }) => {
-      await table(page, waitingOn(four, 1));
+      await openHeld(page, waitingOn(four, 1));
       await clock.wait(page, 700);
       await page.getByRole("region", { name: "Decision" }).getByRole("button").first().tap();
       await expect(title(page)).toHaveText("Log");
@@ -200,7 +194,7 @@ for (const [width, height] of PHONES) {
     });
 
     test("an opponent's Influences never show before the result", async ({ page }) => {
-      const server = await table(page, waitingOn(four, 1));
+      const server = await openHeld(page, waitingOn(four, 1));
       const [yours, ...others] = four.view.players;
       const secret = /Influences? \d/;
       const words = async () => (await page.locator("body").innerText()).replaceAll("\n", " ");
@@ -224,7 +218,7 @@ for (const [width, height] of PHONES) {
     });
 
     test("the result is read, closed, opened again and left for the lobby", async ({ page }) => {
-      const server = await table(page, waitingOn(four, 1));
+      const server = await openHeld(page, waitingOn(four, 1));
       const leaves = () => server.sent.filter(({ type }) => type === "game.leave");
       server.update(ended);
       await expect(title(page)).toHaveText("Bea wins");
@@ -257,7 +251,7 @@ test.describe("a decision and the table's own sheets", () => {
   test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
 
   test("a tap 8 px under Confirm or the last option does not close the sheet", async ({ page }) => {
-    const server = await table(page, waitingOn(four, 1));
+    const server = await openHeld(page, waitingOn(four, 1));
     for (const moment of [choices.flip(four, "any"), choices.target(four)]) {
       await clock.wait(page, 700);
       server.update(moment);
@@ -274,7 +268,7 @@ test.describe("a decision and the table's own sheets", () => {
   });
 
   test("one that comes while More is open waits for its tap", async ({ page }) => {
-    const server = await table(page, waitingOn(four, 1));
+    const server = await openHeld(page, waitingOn(four, 1));
     await more(page);
     server.update(choices.target(four));
     await clock.wait(page, 700);
@@ -288,7 +282,7 @@ test.describe("a decision and the table's own sheets", () => {
   test("the card a choice is about is read at full size, without a button that sends", async ({
     page,
   }) => {
-    const server = await table(page, waitingOn(four, 1));
+    const server = await openHeld(page, waitingOn(four, 1));
     server.update(choices.chooseOne(four));
     await clock.wait(page, 700);
     const card = dialog(page).getByRole("button", { name: /^Read / });
@@ -299,7 +293,7 @@ test.describe("a decision and the table's own sheets", () => {
   });
 
   test("six players and the Influences fit in More without a sideways scroll", async ({ page }) => {
-    await table(page, await six());
+    await openHeld(page, await six());
     await more(page);
     await expect(
       dialog(page).getByRole("list", { name: "Players" }).getByRole("listitem"),

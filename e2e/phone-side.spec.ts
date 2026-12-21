@@ -4,6 +4,7 @@ import * as choices from "./phone/choices.ts";
 import { everyKind } from "./phone/decisions.ts";
 import {
   late,
+  openHeld,
   openLobby,
   openTable,
   over,
@@ -90,9 +91,7 @@ for (const [width, height] of SIDES) {
       page,
     }) => {
       test.slow();
-      await clock.hold(page);
-      const server = await openTable(page, waitingOn(four, 1));
-      await clock.still(page);
+      const server = await openHeld(page, waitingOn(four, 1));
       const clear = async () => {
         while ((await dialog(page).count()) > 0) await page.keyboard.press("Escape");
         await clock.wait(page, 700);
@@ -145,9 +144,7 @@ for (const [width, height] of SIDES) {
     });
 
     test("a short sheet has its buttons that send at the foot of the column", async ({ page }) => {
-      await clock.hold(page);
-      const server = await openTable(page, waitingOn(four, 1));
-      await clock.still(page);
+      const server = await openHeld(page, waitingOn(four, 1));
       for (const [name, moment, opener] of [
         ["choose one", choices.chooseOne(four), "Choose…"],
         ["players", choices.target(four), "Choose…"],
@@ -231,9 +228,7 @@ test.describe("a phone that is turned", () => {
         page,
       }) => {
         test.slow();
-        await clock.hold(page);
-        const server = await openTable(page, waitingOn(four, 1));
-        await clock.still(page);
+        const server = await openHeld(page, waitingOn(four, 1));
         const sheets = {
           "choose one": choices.chooseOne(four),
           "six players": choices.target(sixSeats),

@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
-import { late, openTable, six, waitingOn, type FakeServer, type Moment } from "./phone/games.ts";
+import { late, openHeld, six, waitingOn, type FakeServer, type Moment } from "./phone/games.ts";
 import { PHONES, SIDES, Touch, clock, risen, tapOutside } from "./phone/touch.ts";
 
 // Row P5 of docs/working/mobile-take2/plan.md: what a decision is about lies beside the buttons
@@ -31,7 +31,10 @@ const named = (page: Page, name: string | RegExp) =>
 const flipSwitch = (page: Page, name: string) =>
   dialog(page).getByRole("switch", { name: new RegExp(`^Flip ${name}`) });
 
+/** Taps a button once its wait is over. */
 async function press(button: Locator) {
+  await expect(button).toBeVisible();
+  await clock.wait(button.page(), 700);
   await expect(button).toHaveAttribute("data-armed", "");
   await button.tap();
 }
@@ -42,19 +45,11 @@ async function arrive(page: Page, server: FakeServer, moment: Moment) {
   server.update(moment);
 }
 
-/** The table with the page's clock held still. */
-async function held(page: Page, moment: Moment): Promise<FakeServer> {
-  await clock.hold(page);
-  const server = await openTable(page, moment);
-  await clock.still(page);
-  return server;
-}
-
 test.describe("what the decision is about", () => {
   test.use(PHONE);
 
   test("a choice shows its card and the card's text", async ({ page }) => {
-    const server = await openTable(page, choices.chooseOne(four));
+    const server = await openHeld(page, choices.chooseOne(four));
     await expect(dialog(page).getByRole("img", { name: "Solicitor" })).toBeVisible();
     await expect(dialog(page)).toContainText("On playing this card do one of the following");
     await press(named(page, "Steal Module: Inflatable Habitat"));
@@ -63,7 +58,7 @@ test.describe("what the decision is about", () => {
   });
 
   test("a defence names who played the Agent and puts Do not defend last", async ({ page }) => {
-    const server = await openTable(page, choices.defence(four));
+    const server = await openHeld(page, choices.defence(four));
     await expect(title(page)).toHaveText("Bea played Double Agent");
     await expect(dialog(page)).toContainText("Both neighbours of target player");
     await expect(sends(page).last()).toHaveText("Do not defend");
@@ -72,7 +67,7 @@ test.describe("what the decision is about", () => {
   });
 
   test("a Flip of two of six Stations sends the option with that set", async ({ page }) => {
-    const server = await openTable(page, choices.flip(sixSeats, 2));
+    const server = await openHeld(page, choices.flip(sixSeats, 2));
     await expect(dialog(page).getByRole("switch")).toHaveCount(6);
     await expect(sends(page)).toHaveCount(0);
     await flipSwitch(page, "Bea").tap();
@@ -88,7 +83,7 @@ test.describe("what the decision is about", () => {
   test("a hidden sheet comes back from the prompt, with the switches as they were", async ({
     page,
   }) => {
-    const server = await openTable(page, choices.flip(four, "any"));
+    const server = await openHeld(page, choices.flip(four, "any"));
     await flipSwitch(page, "Cy").tap();
     await named(page, "Hide and look at the table").tap();
     await expect(dialog(page)).toHaveCount(0);
@@ -114,7 +109,7 @@ test.describe("the order of two cards", () => {
           // The longest text of an Influence that acts at once.
           ["ks-inf-blood-moon", "inf-space-cowboy-capitalism"],
         ];
-        const server = await held(page, waitingOn(four, 1));
+        const server = await openHeld(page, waitingOn(four, 1));
         for (const pair of pairs) {
           await arrive(page, server, choices.order(four, pair));
           const rows = dialog(page).getByRole("list", { name: "Cards" }).getByRole("listitem");
@@ -154,7 +149,7 @@ test.describe("nothing is under the fold", () => {
     test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
 
     test("a Flip of any number shows six switches whole", async ({ page }) => {
-      await openTable(page, choices.flip(sixSeats, "any"));
+      await openHeld(page, choices.flip(sixSeats, "any"));
       const switches = dialog(page).getByRole("switch");
       await expect(switches).toHaveCount(6);
       for (const one of await switches.all()) await expect(one).toBeInViewport({ ratio: 1 });
@@ -169,7 +164,7 @@ test.describe("nothing is under the fold", () => {
       test("the choices of four players show every button, and a switch moves nothing", async ({
         page,
       }) => {
-        const server = await held(page, waitingOn(four, 1));
+        const server = await openHeld(page, waitingOn(four, 1));
         const flip = choices.flip(four, 1);
         for (const moment of [
           choices.chooseOne(four),
@@ -204,7 +199,7 @@ test.describe("on the Bases", () => {
   test("Steal a Module: its Base comes by itself, a tap only selects, the button sends", async ({
     page,
   }) => {
-    const server = await openTable(page, waitingOn(four, 1));
+    const server = await openHeld(page, waitingOn(four, 1));
     const stealing = choices.steal(four);
     await arrive(page, server, stealing);
     await expect(page.getByRole("heading", { level: 2 })).toHaveText("Cy’s Base");
@@ -235,7 +230,7 @@ test.describe("on the Bases", () => {
   test("from a Base with none to steal the prompt leads to one that has, and to the list", async ({
     page,
   }) => {
-    const server = await openTable(page, choices.steal(four));
+    const server = await openHeld(page, choices.steal(four));
     await page.getByRole("tab", { name: /^Ann/ }).tap();
     const prompt = page.getByRole("region", { name: "Your decision" });
     await expect(prompt).toContainText("Look on Cy’s or Dee’s Base");
@@ -250,7 +245,7 @@ test.describe("on the Bases", () => {
   test("a Station to exchange answers in the sheet, and on its Base once the sheet is hidden", async ({
     page,
   }) => {
-    const server = await openTable(page, choices.exchange(sixSeats));
+    const server = await openHeld(page, choices.exchange(sixSeats));
     await expect(sends(page)).toHaveCount(5);
     await named(page, "Hide and look at the table").tap();
     await page.getByRole("tab", { name: /^Eve/ }).tap();
@@ -264,11 +259,13 @@ test.describe("a hand you looked at", () => {
   test.use(PHONE);
 
   test("opens once, is read card by card, and stays at hand while you choose", async ({ page }) => {
-    const server = await openTable(page, waitingOn(four, 0));
+    const server = await openHeld(page, waitingOn(four, 0));
     const seen = choices.look(four);
     // Not at rest: the look answers the button just pressed.
     server.update(seen);
     await expect(title(page)).toHaveText("Bea’s hand · 3");
+    // It opened by itself: it takes no touch at first.
+    await clock.wait(page, 700);
     const cards = dialog(page).getByRole("list", { name: "Bea’s hand" }).getByRole("button");
     const names = await cards.allTextContents();
     await cards.first().tap();
@@ -285,7 +282,7 @@ test.describe("a hand you looked at", () => {
     await expect(dialog(page)).toHaveCount(0);
     // An update with nothing new does not open it again.
     await arrive(page, server, { view: { ...seen.view, deck: seen.view.deck - 1 }, events: [] });
-    await page.waitForTimeout(300);
+    await clock.wait(page, 300);
     await expect(dialog(page)).toHaveCount(0);
     await page.getByRole("button", { name: "Choose…" }).tap();
     await press(named(page, "That opponent Discards"));
@@ -312,7 +309,7 @@ test.describe("a tap 4 px outside a button that sends", () => {
 
       test("sends nothing in any body of the sheet", async ({ page }) => {
         test.slow();
-        const server = await held(page, waitingOn(four, 1));
+        const server = await openHeld(page, waitingOn(four, 1));
         for (const [name, moment] of bodies()) {
           await arrive(page, server, moment);
           if (name === "a look") {
@@ -414,7 +411,7 @@ test.describe("a double tap on what opens a sheet or changes it sends nothing", 
 
       test("on Choose… and on Hide, for each body", async ({ page }) => {
         test.slow();
-        const server = await held(page, waitingOn(four, 1));
+        const server = await openHeld(page, waitingOn(four, 1));
         for (const [name, moment] of bodies()) {
           if (name === "the list" || name === "a look") continue;
           server.update(moment);
@@ -436,7 +433,7 @@ test.describe("a double tap on what opens a sheet or changes it sends nothing", 
 
       test("on a switch, and between the seen hand and the choice", async ({ page }) => {
         test.slow();
-        const server = await held(page, waitingOn(four, 1));
+        const server = await openHeld(page, waitingOn(four, 1));
         for (const size of [1, "any"] as const) {
           server.update(choices.flip(four, size));
           for (const name of ["Ann", "Dee"]) {
@@ -466,7 +463,7 @@ test.describe("a double tap on what opens a sheet or changes it sends nothing", 
 
       test("on a card of an order, and on what closes its reader", async ({ page }) => {
         test.slow();
-        const server = await held(page, waitingOn(four, 1));
+        const server = await openHeld(page, waitingOn(four, 1));
         server.update(choices.order(four));
         for (const at of [0, 1]) {
           const card = () => dialog(page).first().locator("[data-read]").nth(at);
@@ -491,7 +488,7 @@ test.describe("a double tap on what opens a sheet or changes it sends nothing", 
 
       test("on Go to a Base, List… and a Module to steal", async ({ page }) => {
         test.slow();
-        const server = await held(page, choices.steal(four));
+        const server = await openHeld(page, choices.steal(four));
         const on = (name: string) => async () => {
           await clear(page);
           await page.getByRole("tab", { name: new RegExp(`^${name}`) }).tap({ force: true });
