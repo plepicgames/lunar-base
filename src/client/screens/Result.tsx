@@ -24,7 +24,8 @@ function names(view: GameView, seats: readonly number[]): string {
     : (list[0] ?? "");
 }
 
-function headline(view: GameView, result: NonNullable<GameView["result"]>): string {
+/** Who won, or why the game was stopped. */
+export function headline(view: GameView, result: NonNullable<GameView["result"]>): string {
   switch (result.reason) {
     case "victory":
       return result.winners.length > 1

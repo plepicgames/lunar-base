@@ -1,4 +1,4 @@
-import { useState, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
 import type { BotBrain, ErrorMessage, LobbyGame } from "../../protocol/messages.ts";
 import styles from "./Lobby.module.css";
 
@@ -25,6 +25,72 @@ function clamp(text: string, min: number, max: number, fallback: number): number
   const value = Number.parseInt(text, 10);
   if (Number.isNaN(value)) return fallback;
   return Math.min(max, Math.max(min, value));
+}
+
+interface CountProps {
+  readonly name: string;
+  readonly value: number;
+  readonly min: number;
+  readonly max: number;
+  readonly onChange: (value: number) => void;
+}
+
+/**
+ * A number held between two others. A phone has no arrows in the field, so there two buttons
+ * stand beside it; and each key is held to the nearest number, so a touch selects the field's
+ * content, and so does each change after it: a digit always replaces the number.
+ */
+function Count({ name, value, min, max, onChange }: CountProps) {
+  const noun = name.toLowerCase();
+  const touched = useRef(false);
+  const steps = [
+    { by: -1, sign: "−", label: `Fewer ${noun}`, ends: value <= min },
+    { by: 1, sign: "+", label: `More ${noun}`, ends: value >= max },
+  ];
+  return (
+    <div className={styles.count}>
+      <label className={styles.field}>
+        {name}
+        <input
+          type="number"
+          min={min}
+          max={max}
+          value={value}
+          onPointerDown={(event) => {
+            touched.current = event.pointerType === "touch";
+          }}
+          // The browser sets the caret when the finger lifts: the selection comes after it.
+          onClick={(event) => {
+            if (touched.current) event.currentTarget.select();
+          }}
+          onChange={(event) => {
+            const field = event.currentTarget;
+            onChange(clamp(field.value, min, max, value));
+            // The next digit replaces this one, once React has written the number held.
+            if (touched.current) {
+              queueMicrotask(() => {
+                field.select();
+              });
+            }
+          }}
+        />
+      </label>
+      {steps.map(({ by, sign, label, ends }) => (
+        <button
+          key={sign}
+          type="button"
+          className={styles.step}
+          aria-label={label}
+          disabled={ends}
+          onClick={() => {
+            onChange(value + by);
+          }}
+        >
+          <span aria-hidden="true">{sign}</span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProps) {
@@ -87,32 +153,17 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
       </div>
       <form className={styles.panel} onSubmit={submit}>
         <h2>Create a game</h2>
-        <label className={styles.field}>
-          Players
-          <input
-            type="number"
-            min={MIN_PLAYERS}
-            max={MAX_PLAYERS}
-            value={seats}
-            onChange={(event) => {
-              const next = clamp(event.target.value, MIN_PLAYERS, MAX_PLAYERS, seats);
-              setSeats(next);
-              setBots((current) => Math.min(current, next));
-            }}
-          />
-        </label>
-        <label className={styles.field}>
-          Non-human players
-          <input
-            type="number"
-            min={0}
-            max={seats}
-            value={bots}
-            onChange={(event) => {
-              setBots(clamp(event.target.value, 0, seats, bots));
-            }}
-          />
-        </label>
+        <Count
+          name="Players"
+          value={seats}
+          min={MIN_PLAYERS}
+          max={MAX_PLAYERS}
+          onChange={(next) => {
+            setSeats(next);
+            setBots((current) => Math.min(current, next));
+          }}
+        />
+        <Count name="Non-human players" value={bots} min={0} max={seats} onChange={setBots} />
         {jev ? (
           <label className={styles.field}>
             Non-human brain

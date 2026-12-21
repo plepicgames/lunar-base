@@ -1,0 +1,1091 @@
+/* The phone table (architecture, Phone table). Four fixed parts, top to
+   bottom: seat tabs, the stage, the prompt and the hand, over the bar. Nothing
+   scrolls up or down. Under 700 px of height the stage's header is one line
+   and the hand shows less of each card, so the Base keeps its room. */
+
+:global(html):has(.table) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.table {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 0
+    max(6px, env(safe-area-inset-left));
+  background:
+    linear-gradient(rgb(8 11 32 / 72%), rgb(8 11 32 / 72%)),
+    url("/brand/footer-nebula.webp") center / cover,
+    var(--space-900);
+  color: var(--paper);
+  font-size: 14px;
+  line-height: 1.25;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Each part names its row, so that the Build bar can lie over the prompt and the hand. */
+.tabs {
+  grid-area: 1 / 1;
+}
+
+.stage {
+  grid-area: 2 / 1;
+}
+
+.prompt {
+  grid-area: 3 / 1;
+}
+
+.hand {
+  grid-area: 4 / 1;
+}
+
+.bar {
+  grid-area: 5 / 1;
+}
+
+.table button {
+  color: inherit;
+  font: inherit;
+}
+
+/* No image menu on a long press, no callout, and quick taps never zoom the page. */
+.table,
+.card {
+  -webkit-touch-callout: none;
+}
+
+.table {
+  touch-action: manipulation;
+}
+
+/* A card as the desktop draws it (Card.module.css), or filling the width of its box. */
+.card[data-fill] {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--fill-radius, 6px);
+  aspect-ratio: 1 / 2;
+}
+
+.card img {
+  pointer-events: none;
+}
+
+.ellipsis {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  width: 15px;
+  height: 15px;
+  margin-right: 2px;
+  vertical-align: -3px;
+}
+
+.achievement {
+  width: 18px;
+  height: 18px;
+  margin-left: 2px;
+  border-radius: 3px;
+  vertical-align: -4px;
+}
+
+/* Seat tabs: you first. The tab of the Base in view is filled and joins the stage. */
+.tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 52px;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px;
+  border: 1px solid rgb(247 244 236 / 14%);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: rgb(39 36 118 / 55%);
+  text-align: left;
+  container-type: inline-size;
+}
+
+.tab[aria-selected="true"] {
+  height: 58px;
+  border-color: var(--paper);
+  background: var(--paper);
+  color: var(--space-900);
+}
+
+/* A Base with a Module that answers your decision, as Steal a Module asks. */
+.tab[data-pick] {
+  border-color: var(--action);
+  box-shadow: inset 0 0 0 2px var(--action);
+}
+
+/* The player who decides. */
+.tab[data-deciding]::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--credit);
+  box-shadow: 0 0 0 3px rgb(252 182 31 / 30%);
+}
+
+.tabName {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 4px;
+  padding-right: 10px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.tabName small {
+  flex: none;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.tabCounters {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 3px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The numbers carry their badge's colour. A tab too narrow for the badges, as
+   with five or six players or two-digit counters, keeps the coloured numbers. */
+.tabCounters [data-counter="credits"] {
+  color: var(--credit);
+}
+
+.tabCounters [data-counter="colonists"] {
+  color: color-mix(in srgb, var(--colonist) 70%, white);
+}
+
+.tabCounters [data-counter="achievements"] {
+  color: color-mix(in srgb, var(--achievement) 65%, white);
+}
+
+.tab[aria-selected="true"] [data-counter="credits"] {
+  color: color-mix(in srgb, var(--credit) 55%, black);
+}
+
+.tab[aria-selected="true"] [data-counter="colonists"] {
+  color: color-mix(in srgb, var(--colonist) 65%, black);
+}
+
+.tab[aria-selected="true"] [data-counter="achievements"] {
+  color: color-mix(in srgb, var(--achievement) 80%, black);
+}
+
+.tabCounters .badge {
+  width: 13px;
+  height: 13px;
+  margin-right: 1px;
+}
+
+/* Four tabs at 360 px have content boxes of 72 px: room for the badges and "you"
+   while every count has one digit. */
+@container (max-width: 65px) {
+  .tabName small,
+  .tabCounters .badge {
+    display: none;
+  }
+}
+
+@container (max-width: 95px) {
+  .tabs[data-wide] .tabCounters .badge {
+    display: none;
+  }
+}
+
+/* The stage: one Base. Yours is blue in a white frame; another's purple in orange. */
+.stage {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 2px solid var(--paper);
+  border-radius: 14px;
+  background: rgb(19 30 78 / 80%);
+}
+
+.stage:not([data-mine]) {
+  border-color: var(--influence);
+  background: rgb(58 26 86 / 85%);
+}
+
+.stageHead {
+  padding: 6px 10px 2px;
+}
+
+.headLine {
+  display: flex;
+  min-height: 26px;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A long name keeps about six letters; the counters and Orbs give way first. */
+.headLine h2 {
+  min-width: min(6em, 40%);
+  flex: 0 1 auto;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.stage:not([data-mine]) h2 {
+  color: var(--influence);
+}
+
+.counters,
+.shortDetails {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.shortDetails {
+  display: none;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* Only on a phone on its side: a short screen held upright has no room for it. */
+.shortHand {
+  display: none;
+}
+
+/* While zoomed, Fit takes the place of the counters at the header's right; it
+   reaches into the second line, so the hand size and achievements there give way too. */
+.stage[data-zoomed] .counters,
+.stage[data-zoomed] .shortDetails,
+.stage[data-zoomed] .headDetails .push {
+  visibility: hidden;
+}
+
+.headDetails {
+  display: flex;
+  min-height: 20px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  opacity: 0.88;
+  white-space: nowrap;
+}
+
+.push {
+  margin-left: auto;
+}
+
+.orbs {
+  display: inline-flex;
+  gap: 9px;
+}
+
+.orb {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 3px;
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+
+.orb[data-orb="red"] {
+  background: var(--achievement);
+}
+
+.orb[data-orb="blue"] {
+  background: var(--colonist);
+}
+
+.orb[data-orb="yellow"] {
+  background: var(--credit);
+}
+
+.orb[data-orb="wild"] {
+  background: color-mix(in srgb, var(--paper) 70%, var(--space-900));
+}
+
+.canvas {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  /* Not `hidden`: a focus on a place out of view would scroll the canvas. */
+  overflow: hidden;
+  overflow: clip;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.base {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.placed {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.placed:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--action);
+  outline-offset: -3px;
+}
+
+/* A place a Module may go to: a dashed outline as large as a cell, all of it for the finger. */
+.place {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.place::before {
+  position: absolute;
+  border: 2px dashed var(--action);
+  border-radius: 8px;
+  background: rgb(40 190 220 / 12%);
+  content: "";
+  inset: 2px;
+}
+
+.place:focus-visible::before {
+  border-style: solid;
+  background: rgb(40 190 220 / 30%);
+}
+
+/* The Module on the place chosen: over any place under it, and glowing. */
+.preview {
+  z-index: 1;
+}
+
+.preview .card {
+  box-shadow:
+    0 0 0 3px var(--influence),
+    0 0 18px 4px rgb(255 140 60 / 70%);
+}
+
+/* The card stands upright in its box and is turned by a transform, so its own
+   box can reach over a neighbour's: only the placed box takes the finger. */
+.centred {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  line-height: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+/* Under the Base: its place among the players, and the way back to yours.
+   The button has a row of its own so that it never lies on a card. */
+.stageFoot {
+  position: relative;
+  display: flex;
+  height: 18px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 4px;
+}
+
+.stage:not([data-mine]) .stageFoot {
+  height: 52px;
+}
+
+.dots {
+  display: flex;
+  gap: 6px;
+}
+
+.dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: rgb(247 244 236 / 35%);
+}
+
+.dots i[data-on] {
+  width: 18px;
+  background: var(--paper);
+}
+
+.yours,
+.fit {
+  position: absolute;
+  min-width: 56px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.yours {
+  right: 6px;
+  bottom: 6px;
+  border: 0;
+  background: var(--paper);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 50%);
+  color: var(--space-900) !important;
+}
+
+.fit {
+  top: 1px;
+  right: 6px;
+  border: 1px solid rgb(247 244 236 / 50%);
+  background: rgb(16 21 51 / 90%);
+}
+
+/* The prompt: what is asked, or who decides and what just happened. Its
+   height is fixed, so its buttons coming and going never resize the stage. */
+.prompt {
+  display: flex;
+  min-width: 0;
+  height: 58px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 0 6px 0 12px;
+  border-left: 5px solid transparent;
+  border-radius: 14px;
+  background: rgb(39 36 118 / 92%);
+}
+
+.prompt[data-yours] {
+  border-left-color: var(--action);
+  background: color-mix(in srgb, var(--space-800) 85%, var(--colonist));
+}
+
+/* A decision arrived that the table did not open by itself: the prompt asks for a look. */
+.prompt[data-pulse] {
+  animation: pulse 0.7s ease-out 3;
+}
+
+@keyframes pulse {
+  from {
+    box-shadow: 0 0 0 0 rgb(40 190 220 / 80%);
+  }
+  to {
+    box-shadow: 0 0 0 10px rgb(40 190 220 / 0%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prompt[data-pulse] {
+    animation: none;
+    outline: 2px solid var(--action);
+  }
+}
+
+.promptText {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+}
+
+/* While you wait, the text opens the Log: all of the strip is the button. */
+button.promptText {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.promptText span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.promptLine {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.promptLast {
+  font-size: 12.5px;
+  opacity: 0.85;
+}
+
+.promptButtons {
+  display: flex;
+  max-width: 52%;
+  flex: 0 1 auto;
+  gap: 6px;
+}
+
+.prompt .promptSend,
+.prompt .promptOpen {
+  min-width: 0;
+  height: 46px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: normal;
+}
+
+.prompt .promptOpen {
+  border: 0;
+  background: var(--action);
+  color: var(--space-900);
+}
+
+.prompt .promptOpen[data-quiet] {
+  border: 1.5px solid rgb(247 244 236 / 30%);
+  background: transparent;
+  color: inherit;
+}
+
+.prompt .promptSend {
+  border: 1.5px solid var(--paper);
+  background: transparent;
+  transition: opacity 120ms;
+}
+
+.promptSend:not([data-armed]),
+.promptSend:disabled {
+  opacity: 0.45;
+}
+
+/* Placing a Module: the Build bar takes the room of the prompt and the hand, which keep it,
+   so the stage never changes size under the places. */
+.table[data-placing] .prompt,
+.table[data-placing] .hand {
+  visibility: hidden;
+}
+
+.buildBar {
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  grid-area: 3 / 1 / 5 / 2;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 7px 8px 7px 10px;
+  border-left: 5px solid var(--influence);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--space-800) 85%, var(--colonist));
+}
+
+.buildHead {
+  display: flex;
+  min-height: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The top of the Module's card, as in the hand; a tap reads it. */
+.table .buildCard {
+  width: 44px;
+  height: 46px;
+  flex: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  line-height: 0;
+}
+
+.buildText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+
+.buildText strong {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A line that is too long breaks between its parts, never inside one. */
+.buildText span span {
+  display: inline-block;
+  white-space: pre;
+}
+
+.buildSteps {
+  display: flex;
+  gap: 8px;
+}
+
+.table .buildButton,
+.table .buildConfirm,
+.table .buildList {
+  height: 46px;
+  padding: 0 14px;
+  border: 1.5px solid rgb(247 244 236 / 55%);
+  border-radius: 14px;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 700;
+  transition: opacity 120ms;
+}
+
+.table .buildButton:disabled {
+  opacity: 0.4;
+}
+
+/* Clear of Turn, so that a finger that misses one does not hit the other. */
+.table .buildConfirm {
+  flex: 1;
+  margin-left: 8px;
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--space-900);
+}
+
+.table .buildConfirm:not([data-armed]),
+.table .buildConfirm:disabled {
+  opacity: 0.45;
+}
+
+/* At the left, so that nothing lies under Confirm. */
+.table .buildList {
+  height: 44px;
+  font-size: 14px;
+  border-color: rgb(247 244 236 / 30%);
+  font-weight: 600;
+}
+
+/* The hand: the top of each card and its name as text. It scrolls sideways and never overlaps. */
+.hand {
+  min-width: 0;
+  margin-top: 6px;
+}
+
+.handLabel {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0 6px 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  opacity: 0.8;
+  text-transform: uppercase;
+}
+
+.handCards {
+  position: relative;
+}
+
+.handRow {
+  display: flex;
+  justify-content: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 0 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.handCard {
+  width: 70px;
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.handButton {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* Centred while the row fits; from its first card when it scrolls. */
+.handCard:first-child {
+  margin-left: auto;
+}
+
+.handCard:last-child {
+  margin-right: auto;
+}
+
+.crop {
+  position: relative;
+  display: block;
+  height: 92px;
+  overflow: hidden;
+  border-radius: 5px 5px 0 0;
+}
+
+/* None of the cards that answer is in view: from the side where one lies, the way to it. */
+.table .handMore {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  width: 60px;
+  height: 100%;
+  min-height: 44px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(to right, transparent, rgb(8 11 32 / 88%) 45%);
+}
+
+.handMore[data-side="left"] {
+  left: 0;
+  background: linear-gradient(to left, transparent, rgb(8 11 32 / 88%) 45%);
+}
+
+.handMore[data-side="right"] {
+  right: 0;
+  justify-content: flex-end;
+}
+
+.handMore span {
+  padding: 5px 7px;
+  border-radius: 9px;
+  background: var(--action);
+  color: var(--space-900);
+  font-size: 12.5px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+/* A card that answers your decision glows in the action colour and carries "Pick". */
+.handCard[data-pick] .crop {
+  box-shadow: inset 0 0 0 3px var(--action);
+}
+
+.handCard[data-pick] .crop .card {
+  outline: 3px solid var(--action);
+  outline-offset: -3px;
+}
+
+.pick {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  padding: 1px 6px;
+  border-radius: 7px;
+  background: var(--action);
+  color: var(--space-900);
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.placed[data-pick] .card {
+  box-shadow:
+    0 0 0 3px var(--action),
+    0 0 16px rgb(40 190 220 / 70%);
+}
+
+.caption {
+  display: -webkit-box;
+  height: 26px;
+  margin-top: 3px;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* As high as the cards it stands for, so the stage keeps its size when the hand is empty. */
+.empty {
+  min-height: 121px;
+  padding: 20px 6px;
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+/* The bar: Supply and Discard with their counts, Log and More, a quarter of the width each. */
+.bar {
+  display: flex;
+  height: calc(50px + env(safe-area-inset-bottom));
+  align-items: center;
+  gap: 6px;
+  margin: 4px -6px 0;
+  padding: 0 6px env(safe-area-inset-bottom);
+  border-top: 1px solid rgb(247 244 236 / 14%);
+  background: rgb(10 13 36 / 92%);
+  font-size: 12px;
+}
+
+.barButton {
+  display: flex;
+  min-width: 0;
+  height: 46px;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 12px;
+  line-height: 1.1;
+}
+
+.barButton b {
+  font-size: 16px;
+}
+
+/* The page's footer lies under the table: the More sheet has its links. */
+:global(.shell):has(.table) :global(.footer) {
+  display: none;
+}
+
+/* What the server refused, over the seat tabs: at the foot it would lie on the bar or on a
+   sheet's buttons. A tap on it does nothing, so it never presses what it covers. */
+:global(.shell):has(.table) :global(.serverNotice) {
+  top: env(safe-area-inset-top);
+  bottom: auto;
+  width: max-content;
+  border: 1px solid var(--credit);
+}
+
+@media (max-height: 699px) and (orientation: portrait), (max-height: 699px) and (max-width: 559px) {
+  .counters,
+  .headDetails {
+    display: none;
+  }
+  .shortDetails {
+    display: flex;
+  }
+  .crop {
+    height: 62px;
+  }
+  .empty {
+    min-height: 91px;
+  }
+  .stage:not([data-mine]) .stageFoot {
+    height: 48px;
+  }
+  .yours {
+    bottom: 2px;
+  }
+}
+
+/* A phone on its side: tabs and stage at the left, prompt, hand and bar in a column at the right.
+   The stage's header is one line, with the way back to your Base in it, so five rows of a Base
+   keep 48 px each at 390 px of height. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 500px) {
+  .table {
+    grid-template-columns: minmax(0, 1fr) 330px;
+    grid-template-rows: 48px 10px minmax(0, 1fr) auto;
+    column-gap: 6px;
+    padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  }
+  .tab {
+    height: 44px;
+    padding-block: 2px;
+  }
+  .tab[aria-selected="true"] {
+    height: 48px;
+  }
+  .stage {
+    grid-area: 2 / 1 / 5 / 2;
+  }
+  .prompt {
+    grid-area: 1 / 2 / 3 / 3;
+    margin-top: 0;
+  }
+  .hand {
+    grid-area: 3 / 2;
+  }
+  /* The whole card: the column has the room. */
+  .crop {
+    height: clamp(62px, calc(100dvh - 200px), 140px);
+    border-radius: 5px;
+  }
+  /* Low in the column, just over the bar, where a thumb is. */
+  .buildBar {
+    grid-area: 1 / 2 / 4 / 3;
+    align-self: end;
+    gap: 8px;
+    margin: 0 0 6px;
+  }
+  .bar {
+    height: 50px;
+    grid-area: 4 / 2;
+    margin: 0;
+    padding-bottom: 0;
+    border: 1px solid rgb(247 244 236 / 14%);
+    border-radius: 12px;
+  }
+  .stage[data-mine] h2 {
+    flex-shrink: 0;
+  }
+  .stageHead {
+    padding-bottom: 0;
+  }
+  .stage:not([data-mine]) .stageHead {
+    padding-right: 124px;
+  }
+  .stage:not([data-mine]) .headLine {
+    min-height: 40px;
+  }
+  .counters,
+  .headDetails {
+    display: none;
+  }
+  /* What does not fit the line goes out of sight whole: an icon is never cut. */
+  .shortDetails {
+    display: flex;
+    height: 20px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    column-gap: 10px;
+    line-height: 20px;
+  }
+  .shortHand {
+    display: inline;
+  }
+  /* Over the stage, clear of the prompt and of a sheet's Close. */
+  :global(.shell):has(.table) :global(.serverNotice) {
+    left: calc((100vw - 342px + env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
+    max-width: calc(100vw - 360px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+  /* The dots lie under the Base, in the room it leaves; the button in the header. */
+  .stage .stageFoot,
+  .stage:not([data-mine]) .stageFoot {
+    position: static;
+    height: 12px;
+    padding-bottom: 5px;
+  }
+  /* No swipe turns to another Base while a Module is placed, and its cards may reach the end. */
+  .table[data-placing] .dots {
+    visibility: hidden;
+  }
+  .yours {
+    top: 1px;
+    right: 4px;
+    bottom: auto;
+  }
+  .stage:not([data-mine]) .fit {
+    right: 122px;
+  }
+}
+
+/* Wide enough for another player's Orbs and hand beside about six letters of the name. */
+@media (min-width: 740px) and (max-height: 500px) {
+  .stage:not([data-mine]) h2 {
+    min-width: 0;
+  }
+  .stage:not([data-mine]) .shortDetails {
+    min-width: 162px;
+    /* The achievements give way first, then the name. */
+    flex-shrink: 1000;
+  }
+}
+
+/* An upright table in half a screen, or over a keyboard: the hand gives its room to the Base. */
+@media (max-height: 419px) and (orientation: portrait), (max-height: 419px) and (max-width: 559px) {
+  .crop {
+    height: 31px;
+  }
+  .caption {
+    height: 13px;
+    margin-top: 2px;
+    -webkit-line-clamp: 1;
+  }
+  .empty {
+    min-height: 46px;
+    padding-block: 12px;
+  }
+  .handLabel {
+    display: none;
+  }
+  .prompt,
+  .hand {
+    margin-top: 4px;
+  }
+  .prompt {
+    height: 52px;
+  }
+  .stageHead {
+    padding-block: 2px 0;
+  }
+  .headLine {
+    min-height: 22px;
+  }
+  /* The way back to your Base stands in the header, as on a phone on its side. */
+  .stage:not([data-mine]) .stageHead {
+    padding-right: 124px;
+  }
+  .stage:not([data-mine]) .headLine {
+    min-height: 40px;
+  }
+  .stage .stageFoot,
+  .stage:not([data-mine]) .stageFoot {
+    position: static;
+    height: 11px;
+    padding-bottom: 2px;
+  }
+  .yours {
+    top: 1px;
+    right: 4px;
+    bottom: auto;
+  }
+  .stage:not([data-mine]) .fit {
+    right: 122px;
+  }
+  .shortDetails {
+    height: 20px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    line-height: 20px;
+  }
+}

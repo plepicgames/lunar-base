@@ -1,6 +1,9 @@
 import { useState } from "react";
 import type { GameState } from "../connection.ts";
+import type { ErrorMessage } from "../../protocol/messages.ts";
 import { ResultDialog } from "../screens/Result.tsx";
+import { PhoneTable } from "../phone/PhoneTable.tsx";
+import { useShell } from "../phone/shell.ts";
 import { PictureTable } from "./PictureTable.tsx";
 import { PlainTable } from "./PlainTable.tsx";
 import { Help } from "./Help.tsx";
@@ -13,20 +16,47 @@ interface TableProps {
   readonly onLeave: () => void;
   /** The connection is down. Leave game may be confirmed again after it. */
   readonly interrupted?: boolean;
+  /** The server's latest refusal. */
+  readonly refusal?: ErrorMessage | null;
 }
 
 /**
- * The picture table, or the plain table at `?plain=1`. Once the game has a
+ * The picture table, the phone table on a phone (`useShell`), or the plain
+ * table at `?plain=1`. Once the game has a
  * result the table stays drawn and the result opens over it as a dialog. When
  * the player closes the dialog they can look at the final table, open the
- * result again, or go back to the lobby.
+ * result again, or go back to the lobby. The phone table has the result, Leave
+ * game and Help in sheets of its own.
  */
-export function Table({ game, onDecide, onLeave, interrupted = false }: TableProps) {
+export function Table({
+  game,
+  onDecide,
+  onLeave,
+  interrupted = false,
+  refusal = null,
+}: TableProps) {
   const [showResult, setShowResult] = useState(true);
   const plain = new URLSearchParams(window.location.search).get("plain") === "1";
+  const phone = useShell() === "phone" && !plain;
   const Chosen = plain ? PlainTable : PictureTable;
   const history = game.history ?? game.events;
   const ended = game.view.result !== null;
+  if (phone) {
+    return (
+      <PhoneTable
+        // Another game starts with nothing sent, no sheet open and no event seen.
+        key={game.game}
+        game={game.game}
+        view={game.view}
+        log={game.log}
+        history={history}
+        onDecide={onDecide}
+        onLeave={onLeave}
+        interrupted={interrupted}
+        refusal={refusal}
+      />
+    );
+  }
   return (
     <>
       <Chosen

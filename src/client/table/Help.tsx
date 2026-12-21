@@ -15,7 +15,7 @@ const readings = [
   "Service limits: a game with no winner stops after 300 turns; a turn stops after 5,000 engine steps.",
 ] as const;
 
-function HelpDialog({ onClose }: { readonly onClose: () => void }) {
+export function HelpDialog({ onClose }: { readonly onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [index, setIndex] = useState(0);

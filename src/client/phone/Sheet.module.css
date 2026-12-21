@@ -1,0 +1,428 @@
+/* A bottom sheet over at most 70% of the height, and the grid of cards with
+   names it holds (architecture, Phone table). */
+
+.layer {
+  position: fixed;
+  z-index: 45;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: var(--paper);
+  font-size: 15px;
+  line-height: 1.3;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+.layer button {
+  color: inherit;
+  font: inherit;
+}
+
+.layer img {
+  pointer-events: none;
+}
+
+/* A sheet that opened by itself: the layer alone takes each touch, and does nothing with it. */
+.layer[data-settling] > * {
+  pointer-events: none;
+}
+
+.outside {
+  position: absolute;
+  inset: 0;
+  background: rgb(4 6 20 / 55%);
+}
+
+.sheet {
+  position: relative;
+  display: flex;
+  max-height: 70%;
+  flex-direction: column;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border-top: 1px solid rgb(247 244 236 / 18%);
+  border-radius: 20px 20px 0 0;
+  background: var(--space-800);
+  box-shadow: 0 -8px 30px rgb(0 0 0 / 50%);
+}
+
+/* Well inside the 700 ms in which it takes no touch. */
+.sheet[data-rises] {
+  animation: rise 150ms ease-out;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[data-rises] {
+    animation: none;
+  }
+}
+
+.sheet:focus {
+  outline: none;
+}
+
+/* The handle and the title: all of it but Close drags the sheet down. */
+.grip {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  touch-action: none;
+}
+
+.handle {
+  display: flex;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+}
+
+.handle::before {
+  content: "";
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(247 244 236 / 40%);
+}
+
+.head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 2px 16px;
+}
+
+/* A long title, as a player's name and an Agent's, takes a second line. */
+.head h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.close {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border: 1.5px solid rgb(247 244 236 / 45%);
+  border-radius: 50%;
+  background: transparent;
+  font-size: 20px;
+}
+
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 12px 14px;
+  overscroll-behavior: contain;
+}
+
+/* What a control scrolled into view keeps clear of the label over the body's top. */
+[data-above] .body {
+  scroll-padding-top: 24px;
+}
+
+/* Rows lie above what the body shows: they fade under the title, with a word that says so. It
+   takes the touch: a tap on it must not press what it covers. */
+.edge {
+  position: relative;
+  z-index: 1;
+  height: 0;
+  flex: none;
+}
+
+.above,
+.more {
+  margin: 0;
+  font-size: 12px;
+  text-align: center;
+  touch-action: none;
+  user-select: none;
+}
+
+/* With an answer to a press of its own the label is what Chromium takes a tap on it to be for. It
+   would hand the tap to the nearest button, as Close, otherwise. */
+.above:active,
+.more:active {
+  opacity: 0.8;
+}
+
+.above {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 24px;
+  /* The label stands on the sheet's own colour; only under it do the rows show through. */
+  background: linear-gradient(var(--space-800) 17px, transparent);
+  line-height: 14px;
+}
+
+/* Only on a phone on its side; upright the foot of a decision says it (DecisionSheet). */
+.more {
+  display: none;
+}
+
+.hint {
+  margin: 0 4px 8px;
+  font-size: 14px;
+  opacity: 0.82;
+}
+
+.grid {
+  display: grid;
+  /* Four columns on a phone held upright, about 80 px each; more on its side. */
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 10px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gridCard {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: center;
+}
+
+.caption {
+  display: -webkit-box;
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.piles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(247 244 236 / 16%);
+}
+
+.pile {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 15px;
+  text-align: left;
+}
+
+button.pile {
+  background: rgb(247 244 236 / 7%);
+}
+
+.pile b {
+  font-size: 16px;
+}
+
+.pileCard {
+  width: 28px;
+  flex: none;
+}
+
+.hidden {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 4px 10px;
+}
+
+.hidden p {
+  margin: 0;
+  font-size: 15px;
+}
+
+/* A row pinned under the body, as the Supply's Deck and Discard: it never scrolls away. */
+.foot {
+  flex: none;
+  padding: 0 12px 10px;
+}
+
+.foot .piles {
+  margin-top: 0;
+}
+
+/* A card that answers your decision glows in the action colour and carries "Pick". */
+.gridFace {
+  position: relative;
+  display: block;
+  border-radius: 6px;
+}
+
+[data-pick] .gridFace {
+  box-shadow:
+    0 0 0 3px var(--action),
+    0 0 14px rgb(40 190 220 / 55%);
+}
+
+.pick {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: var(--action);
+  color: var(--space-900);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+/* The options of a decision: one button each, as wide as the sheet. */
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.options h3 {
+  margin: 4px 4px 0;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  opacity: 0.85;
+  text-transform: uppercase;
+}
+
+.layer .option {
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--action);
+  color: var(--space-900);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  transition: opacity 120ms;
+}
+
+.layer .option:not([data-armed]),
+.layer .option:disabled {
+  opacity: 0.45;
+}
+
+/* A phone on its side: the sheet is the right column, over the prompt, the hand and the bar, and
+   the Base stays in view beside it. Close stands at the left of the title: at the right it would
+   lie over the prompt's buttons that send, and take the first tap of two. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 500px) {
+  .outside {
+    background: rgb(4 6 20 / 35%);
+  }
+  .sheet {
+    width: calc(336px + max(6px, env(safe-area-inset-right)));
+    height: 100%;
+    max-height: none;
+    align-self: flex-end;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+    border-top: 0;
+    border-left: 1px solid rgb(247 244 236 / 18%);
+    border-radius: 18px 0 0 18px;
+    box-shadow: -8px 0 30px rgb(0 0 0 / 50%);
+  }
+  .handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 9px;
+  }
+  .head {
+    flex-direction: row-reverse;
+    padding: 6px 12px 4px 8px;
+  }
+  .head h2 {
+    font-size: 18px;
+  }
+  .body {
+    padding: 0 10px 10px 12px;
+  }
+  /* Rows lie under what the body shows, perhaps with none of them in view. The label has a row of
+     its own under the body, so that it covers nothing. */
+  .more {
+    display: block;
+    height: 20px;
+    flex: none;
+    line-height: 20px;
+  }
+  .hint {
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .caption {
+    font-size: 12px;
+  }
+  .foot {
+    padding: 0 10px 8px 12px;
+  }
+  .pile {
+    min-height: 58px;
+  }
+  .pileCard {
+    width: 24px;
+  }
+}
+
+/* Low, as with the browser's bars showing: a row of the Supply stands with its names clear of the
+   Deck and the Discard under it, and of the label over its end. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 379px) {
+  .sheet:has(.piles) .hint {
+    margin-bottom: 4px;
+  }
+  .sheet:has(.piles) .gridFace {
+    width: min(
+      100%,
+      calc((100dvh - 208px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2)
+    );
+    margin-inline: auto;
+  }
+  .foot .piles {
+    padding-top: 6px;
+  }
+  .sheet:has(.piles) .foot {
+    padding-bottom: 6px;
+  }
+  .pile {
+    min-height: 46px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .pileCard {
+    width: 20px;
+  }
+}

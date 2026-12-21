@@ -4,7 +4,9 @@ This repository holds the online Lunar Base card game: one TypeScript code
 base on Node.js 24.15 or newer, with its card data and artwork. A pure rules
 engine decides everything. A small WebSocket server owns the games and sends
 each player only what that player may see. A React client draws the table
-from that view. Games live in the memory of one process.
+from that view: a picture table for a desktop window or a tablet, and a table
+of its own for a phone, held upright or on its side. Games live in the memory
+of one process.
 
 | Document | Holds |
 | --- | --- |
@@ -55,7 +57,7 @@ change the label at triage; see [`AGENTS.md`](../../AGENTS.md).
 | `src/protocol/` | Message schemas (`zod`), view and event types, protocol version |
 | `src/bots/` | The `DecisionMaker` interface, the built-in player, the Jev adapter |
 | `src/server/` | HTTP, WebSocket, sessions, lobby, game rooms, game log |
-| `src/client/` | The React application |
+| `src/client/` | The React application. `table/` is the picture table, `phone/` the [phone table](./architecture.md#phone-table) |
 | `tools/` | Image pipeline, replay, soak run, scenario recorder, Jev probe |
 | `assets/` | Derived images and their manifests |
 | `docs/design/cards.json` | The card catalogue. The engine and the client load it |
@@ -91,6 +93,7 @@ types, and relative imports that end in `.ts`.
 | `npm ci` | Installs the locked dependencies |
 | `bash scripts/validate` | The gate: format check, `shellcheck`, lint, types, card data and image manifests, unit and integration tests, client build. No browser, no network |
 | `npm run check` | The gate, then the Playwright browser tests |
+| `npm run shots` | Draws the phone table's pictures for a reviewer into `test-results/phone-shots/`. Not part of the check |
 | `npm start` | Installs if needed, builds the client, serves the game on port 4780 |
 
 A running server answers `GET <base>/healthz` with `200`, and with `503`
@@ -116,5 +119,6 @@ image build commands read their location from the environment; see
 | `README.md` | Ownership, visibility, commands, settings |
 | `AGENTS.md`, `CLAUDE.md`, `.habit-hooks/config.toml` | Rules and generated coaching configuration for agents |
 | `LICENSE`, `THIRD-PARTY-NOTICES.md` | Copyright and third-party licences |
-| `docs/decisions/` | Decisions 0001 to 0009 |
+| `docs/decisions/` | Decisions 0001 to 0012 |
 | `docs/working/publication/plan.md` | The plan to publish the game |
+| `docs/working/mobile-take2/` | The concept, mockups and plan of the phone table |

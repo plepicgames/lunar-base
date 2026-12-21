@@ -1716,10 +1716,28 @@ Beside the wordmark the footer holds the links "Report a problem" and
 | State | Screen |
 | --- | --- |
 | No `welcome` yet | Name |
-| `game` set (a `game.update` arrived), `view.result` null | Table: the picture table, or the plain table at `?plain=1`, and, for a seated player, Leave game |
+| `game` set (a `game.update` arrived), `view.result` null | Table: the picture table, the [phone table](#phone-table) on a phone, or the plain table at `?plain=1`, and, for a seated player, Leave game; the phone table has Leave game, Help and the result in its own sheets |
 | `game` set, `view.result` set | Table, with the Result dialog over it; once that is closed, Show result and Back to lobby in Leave game's place |
 | `lobby` holds a game whose `humans` has the player's name | Waiting: seats in seat order (creator, non-human, joined humans, free), and Leave (`game.leave`) |
 | Otherwise | Lobby |
+
+A screen that replaces another after a touch takes no touch for 700 ms
+(`src/client/settling.ts`, on the shell; `data-settling`), so a second tap on
+"Back to lobby" or on the confirming "Leave game" creates, joins and changes
+nothing, and one on "Create game" presses nothing on the table. A finger that
+comes down in that time, or was down already, and lifts after it does nothing
+either; the next touch is a press again. After the
+mouse or the keyboard nothing waits. A sheet of the phone table that opened by
+itself uses the same rule.
+
+On a phone (the query of `shell.ts`) the Name, Lobby and Waiting screens have
+controls at least 44 px high and no sideways scroll, and Create a game has
+buttons for one player fewer or more beside each number, because a phone's
+number field has no arrows; a wider window hides them. A touch on the field
+selects its number, so that a digit replaces it. On its side the Lobby's two panels stand beside
+each other and Waiting shows three seats a row. The page reaches under a notch
+(`viewport-fit=cover`) and keeps what it holds inside the safe area; its
+height is `100dvh`, with `100vh` for a browser without it.
 
 The Lobby's Create sends `seats`, `bots`, and the selected `influences` and
 `kickstarter` values. It defaults to the built-in player and omits
@@ -2046,11 +2064,125 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   Build), a place is a dashed outline, and a chosen Station has a double
   border.
 - Designed for a desktop window of 1280 x 720 or larger and usable down to
-  1024 wide. The picture table uses the whole width of a wider window. No
-  phone layout.
+  1024 wide. The picture table uses the whole width of a wider window. A
+  phone gets the [phone table](#phone-table) instead.
 - A plain table at `?plain=1` draws the same view as text, with one button
   per option and no images. It stays as a
   debugging aid; it needs no change when the engine gains a decision kind.
+
+### Phone table
+
+A phone gets its own table, `src/client/phone/`, which shares the data layer
+and none of the picture table's layout
+([decision 0012](../decisions/0012-give-the-phone-its-own-table.md)). A whole
+game is played on it by touch, held upright or on its side: every card can be
+read, every decision is answered beside what it is about, a Module is placed on
+the stage, and the result leads back to the lobby. The
+[concept](../working/mobile-take2/concept.md) holds the reasons and the
+measurements. It is tested in Chromium with touch input only: no test runs
+Safari or a real phone.
+
+| Point | Behaviour |
+| --- | --- |
+| Which table | `shell.ts`: the phone table for a coarse pointer in a window under 768 px wide, or at most 500 px high (a phone on its side). `?shell=phone` and `?shell=desk` override it; `?plain=1` still wins. A tablet, a narrow desktop window with a mouse and a window without `matchMedia` keep the picture table, whose files and tests do not change. `Table.tsx` chooses, and gives the phone table the game's id as its key: another game starts with nothing sent, no sheet open and no event seen |
+| Parts | Fixed, nothing scrolls up or down: seat tabs, the stage, the prompt, the hand, the bar. On a phone on its side the tabs and stage are the left column and the prompt, hand and bar a column of 330 px at the right. Every part, sheet and reader keeps out of a notch and the home bar |
+| On its side | At least 560 px wide, at most 500 px high and wider than high (`SIDE_QUERY` in `shell.ts`; a unit test holds every style sheet to the same width). An upright phone whose keyboard leaves the page wider than high is none. The stage's header is one line (name, Orbs, hand size, achievements), with "Your Base" at its right on another player's Base; there, from 740 px wide, the Orbs and the hand size keep their place before a long name and the achievements; the hand shows whole cards; the Build bar stands at the foot of the right column, just over the bar, and the dots go while it is there. A sheet fills the right column from top to bottom (`useOnSide` in `shell.ts`), with Close at the left of its title, where no button of the prompt that sends lies under it. A decision's buttons stand at the foot of the column, away from the prompt's button that opened it; "Do not Build" is pinned there under a Build's list. Under 380 px of height the Supply's cards are smaller, so that a row shows with its names. The Base stays in view beside it, so the decision's sheet has no "Hide and look at the table": Close does the same. "Leave game?" asks in the left column. In the reader Close is at the left of the name, and at the foot in one row with "Other side" |
+| Seat tabs | A tab list, you first, then the seats after you. Each tab shows the name and three numbers in their badge's colour: Credits, colonists, achievements. The badges and "you" show with up to four seats and one-digit counts, down to 360 px wide; otherwise the numbers stand alone. A dot marks the player who decides. While you Steal a Module, the tab of every Base that holds a candidate has a cyan edge. A tab only shows that player's Base |
+| Stage | One whole Base, fitted with cells of at most 104 px, drawn with `layoutOf` and `PhoneCard`. A card that answers your decision glows: one of your Base with a box of your main action, a Module to steal, or a Station to exchange. The header names it: "Your Base" in a white frame on blue, "Cy's Base" in an orange frame on purple, with the counters against their targets, the Orbs, the achievements and the hand size. Dots under it show its place among the players; another player's stage has "Your Base" in that row. A long name keeps about six letters before the counters and Orbs give way |
+| Gestures | `gestures.ts` reads pointers on the stage, which has `touch-action: none`. Under 10 px and 500 ms is a tap: on a card it opens the reader on that card, with the Base as its group. Each card is also a button that the keyboard opens. A sideways drag at the fitted size turns to the next or previous player after 60 px and stops at either end. Two fingers zoom up to three times about their middle; one finger pans while zoomed; "Fit" in the header returns, in the place of the counters, the hand size and the achievements, which give way while zoomed. The fit is held while fingers are down and worked out again when they lift, however they lift, so a new view never ends a gesture and a Base that grew meanwhile is fitted again. The first finger of a touch forgets any finger whose lift the browser lost, and a lost pointer capture counts as a cancel. A new size of the stage, as on rotation, returns it to the fit. On iOS Safari a swipe that starts within about 20 px of the left edge is the browser's Back, which a page cannot prevent; the tabs do the same without it. One pinch move draws the whole table again; measured at six times slower CPU with the largest Base, frames stay at 16.7 ms, so no transform is used during the gesture |
+| Prompt | `Prompt`, 58 px high whatever it holds, so the stage never changes size under it. Your decision: a cyan edge, one line per kind ("Your turn: main action") and how to answer ("Tap a glowing card on your Base"), with at most two buttons at its right: the options that name no card ("Go on to the Main Action", "Do not Build"), which send, and "Choose…" ("List…" for a Build and for Steal a Module), which opens the decision's sheet, or "Open Supply" for a Draft or a Resell. While you Steal a Module and the Base in view holds none, the line names the Bases that do and the button is "Go to Cy". Another player's: "Cy is choosing a main action" and the newest log sentence, with player names for "Player N"; a tap on it opens the Log, but for 700 ms after the prompt stops being yours it takes no press, so a second tap on a button that sent opens nothing. After the game: "The game is over", who won, "Show result" and "Back to lobby" |
+| Decisions | `decision-model.ts` reads the view: the prompt's lines, the cards that answer and where they lie (an Agent or a Discard in your hand, a Draft or a Resell in Supply, a main action's boxes on your Base, a Module to steal or a Station to exchange on another's), the choices of each card, and the options that name no card. A card answers only by the reader's button: a tap on a Module to steal opens the reader, whose button names the Module and its owner ("Steal Rover from Bea"), and its place on the Base only when that owner has two of one name. Every other kind, an exchange too, and any option whose card the table cannot show is answered in the decision's sheet. The engine's labels name every button except a Flip's Confirm, with player names for "Player N" |
+| Decision's sheet | `DecisionSheet`, whose body `decision-body.ts` chooses from the view. Choose one and now or later: the card in question 130 px wide (72 or 64 on a short screen) with its printed text as real text, and a button for each option; a tap on the card reads it alone at full size. A defence: the same with the Agent in play, "Bea played Double Agent" as the title, and "Do not defend" last, as an outline. An order: each card with its first block of text over its own button. A tap on the card opens the reader over the sheet, which sends nothing, and the sheet's buttons are held under it and wait anew when it closes. On a screen under 700 px high the text is cut to two lines, so that two cards and their buttons show whole at 360x640; a card that no group of the reader holds is no button, and its text is not cut. A target: a row for each player the options name, with the three counters and the hand size beside the button; an exchange shows the Station and its name there instead of the hand size. A Flip: a switch for each Station with the side it shows and the side it turns to ("its hidden side" while this view may not know it), and one Confirm that says what it does ("Confirm: flip Bea’s and Cy’s Stations", "Confirm: flip your Station and Bea’s", from three on their number) and sends the option with exactly that set. With one Station to choose a tap on another moves the choice; with two chosen of two the other switches are disabled; while no option fits, a disabled button says how many to choose. A switch sends nothing, and the switches keep their state while the sheet is hidden. A main action's boxes stand under the name of their card and a Build's places under the name of their Module. A new kind, or a body whose card, player or seats the view lacks, is the plain list of options. At the foot, 16 px from any button that sends, "Hide and look at the table" closes the sheet, for a finger that came down inside its own box, and the prompt's button opens it again; "Swipe up for more" stands in that gap when the body holds more |
+| A seen hand | `look.ts` finds the latest `hand_seen` event with cards. When one arrives, `SeenHand` opens by itself once, as soon as no sheet or reader is open, before the choice that comes with it, which waits in the prompt. "Bea’s hand · 3" lists the cards as they were, and a tap opens the reader on them as a group. While nothing has happened since, "Go on to your choice" at its foot leads to the decision's sheet, whose foot leads back. Events that were there when the table was first drawn open nothing |
+| Build | `BuildBar` and the outlines of `Places.tsx` on the stage, over `useBuild` and `build/selection.ts`, which the desktop shares. The Modules you can Build glow in the hand; "Build this Module" in the reader, a button that sends nothing, picks one and shows your Base. The stage is fitted around the Base and every place the Module may go to, each a dashed outline the size of a cell. A tap on a place lays the Module there, glowing; a tap on another place moves it, a tap on the Module turns it. When the fit would draw a place under 44 px, the stage zooms until it is 48 px, starts with the place nearest to the middle in view, one finger pans, and it brings the whole of the Module in view. While your Base shows places, a sideways drag does not change the player; the tabs do. The Build bar lies over the prompt and the hand, which keep their room, so the stage keeps its size. It shows the Module (a tap reads it), then "Oort Dome: tap a place" and the number of places, with "drag the Base to see them all" while one is out of view, or "Oort Dome here?" with the price, the Orbs formed and "turn 1 of 2". Its buttons: Back (from the turn to the places, from the places to the hand; it waits 700 ms after the bar comes, so a second tap on "Build this Module" does not undo it), Turn, "Confirm Build", which sends the engine's option for exactly that placement and is the bar's only `CommitButton`, so it waits 400 ms after each place and turn, and "List…", which opens the sheet of every option with "Do not Build" first (at the foot on a phone on its side). No other control lies within 16 px of Confirm. On another player's Base the bar says "Oort Dome: return to your Base" and Turn and Confirm are disabled. The prompt's buttons are drawn new when Back returns to it |
+| Sending | Only `CommitButton` sends, through the committer of `commit.ts`, which `PhoneTable` makes from `onDecide`; a unit test fails when another file in `phone/` names `onDecide`. A button carries one decision id and one option id, and a press is dropped unless your pending decision has that id and that option. For 400 ms after it is drawn, or after it starts sending another option, a button is muted and drops presses; in a sheet or the reader for 700 ms, whoever opened it and also when a new decision fills an open one. A sheet, the reader and a new decision all draw their buttons new, so a finger already on its way, or a second tap on the control that opened a sheet or the reader, lands on nothing. A press counts only when the finger came down inside the button's own box, on a part that nothing covers, not where the browser moves a near miss to the nearest button, after it was armed, moved less than 10 px and lifted on it; the keyboard presses an armed button. A press is forgotten when the button waits again, when its finger lifts or a held mouse goes outside the box, and when no click follows the lift within 500 ms; the click's own pointer id is not compared, because a browser may give it another one than the touch had. A decision is sent once: after a press every button is disabled until the next decision. While the connection is down every button, in a sheet or the reader too, is disabled and a press sends nothing and closes nothing; once it is back the decision may be sent again, after the buttons wait anew. So it may after the server refused the choice, unless it says `stale_decision`: that decision is gone. The table's own buttons, in the prompt and the Build bar, are held while a sheet or the reader lies over them and wait anew when it closes. A choice sent from a sheet or the reader closes it |
+| Rest | When your decision arrives and the table is at rest (no finger down, no sheet or reader open, and the last touch either 600 ms old or the press that sent your own choice, which `commit.ts` and `arrival.ts` know by the time stamp of its `pointerdown`), a decision of a sheet opens its sheet, Steal a Module shows the first Base that holds a candidate, and any other shows your Base. Otherwise nothing moves, the prompt pulses three times (an outline with reduced motion) and waits for a tap. `atRest` in `ui.ts` is the one place of this rule |
+| Hand | `HandDock`: your cards in a row that scrolls sideways and never overlaps: the top 92 px of each card at 70 px wide, its name as text under it. A row that fits is centred; one that scrolls starts at its first card. "Swipe for more" shows when the row holds more than it shows. While cards answer your decision and none of them is in view, a button at the edge of the row, "Pick →" or "← Pick", says on which side the nearest lies; a tap on it scrolls there and sends nothing. The row never scrolls to it by itself, because a card would move under a finger. Each card is a button that opens the reader. A card that answers your decision glows and carries "Pick". A watcher reads "You are watching" there. A row at its first card stays there when cards come, so a new first card is not left out of view by the browser's snapping |
+| Bar | `NavBar`: Supply and Discard with their counts, Log and More, four buttons of one width. Each opens its sheet, and none sends. For 400 ms after the reader closes the bar takes no tap, because the reader's lower Close lies over it on a phone on its side; the keyboard works |
+| Log | `LogSheet`: the newest 200 sentences with player names for "Player N", oldest first, under a heading for each turn. It opens at the newest line and follows it, until you scroll away or while a finger is down. A sentence that names a card is one button as wide as the sheet: it opens the reader on the name that was tapped, or on its first card, and a swipe turns through the others it names |
+| More | `MoreSheet`, titled "Game": what wins, with the badge of each number, which is the legend of the tabs that show numbers only; a row for each player with the three counters against their targets, the achievements and the hand size, and for you how many Influences you hold, which no row says of another player; under 700 px of height the legend is one line; the Influences in this game, each a button that reads the card; the turn and the version. At its foot, always in one place: "Rules help" (the desktop's Help dialog over the whole screen, with buttons for a finger), "Report a problem" and "Suggest a change" with the desktop's fields, and "Leave game". The page's footer is hidden under the phone table |
+| Leave | `LeaveButton` has the guard of `CommitButton` (`usePress` in `press.ts`) and waits 700 ms wherever it lies. "Leave game" at the foot of More opens a dialog at the top of the screen with "Stay", which has the focus, and "Leave game", which sends `game.leave` once; so leaving takes two presses in two places. A dropped connection holds both and lets you leave again after it. A watcher has no Leave game. After the end "Back to lobby" leaves with one press |
+| Result | `ResultSheet` opens by itself once, as soon as no sheet or reader is open and no seen hand waits, also when a finished game is loaded again. The title says who won; a row for each player, the winners first, shows the score and the counters, a met target with a border and "✓"; the winner's Influences show as cards when they won the game. "Explore the table" closes it and the prompt opens it again. "Back to lobby" is in both |
+| Cards | `PhoneCard` draws a card with the desktop's `Card.module.css`, from the w591 image when it is drawn wider than 120 px or in the reader and from the w240 one otherwise, which lies under the w591 one while it loads; it can also fill the width of its box. `Card.tsx` does not change. The table, the sheets and the reader have `-webkit-touch-callout: none`, card images take no pointer events and the table prevents `contextmenu`, so a long press opens no image menu. The table has `touch-action: manipulation`, so quick taps never zoom the page; the stage keeps `none` |
+| Reader | `Reader`: a modal dialog over the whole screen, in a portal. One card at reading size: as wide as the screen less 24 px or half the height left by its header and its foot, 346 px at 390x844 and 242 at 360x640, from the w591 image and always upright. The header names the card, its group and its type ("Your hand · Module"), with "Text" and a round Close. Under the card "4 of 5 · swipe for the next card"; at the foot Close at the left, always in the same place, with "Other side" over it for a Station. When the card answers your decision, the buttons that send it stand at the right of Close in the engine's order, named by its labels ("Draft Asteroid Grinder", "Shackleton: Build x2, Draw"); a card that left its group has none. It opens on a card of a group: your hand, Supply, the Discard from its top card down, or a Base, Station first; or the cards a line of the Log, the result, the Influences of the game or a decision's sheet names, from which nothing answers. The browser's own scroll snapping turns through the group, one card a page, and the arrow keys do the same; only the cards next to the one in view load their image. "Text" shows the name, the type and the printed text as real text in place of the card. A Station of a Base has "Other side", shown when the view may know it. Both Close buttons and Escape close it, and the focus returns to the card it opened from. On a phone on its side the card stands at the left, its text beside it, and the header and buttons in a column at the right |
+| Held card | The reader holds its card by instance. When an update takes the card out of its group, the reader keeps showing that card alone, says where it went ("This card is now in the Discard", or "This card has left your hand" when the view cannot see it), and never puts another card in its place. While a finger (or the mouse) is down on the cards, and until their scroll settles (`scrollend`, or 150 ms without a scroll event), the reader keeps the list as it was when the finger came down; an update meanwhile is drawn after, with the open card brought back into view or shown alone if it left |
+| Sheets | `Sheet`: a bottom sheet in a portal, at most 70% of the height, with a handle, a title and a round Close. It closes by Close, a tap outside, Escape or a drag of 80 px down on the header beside Close, and is a modal dialog with the focus rules of `modal-focus.ts`. The table keeps one mounted and changes what it holds, so the focus returns to what opened the first. "↑ more above" shows under the title when rows lie above, and on a phone on its side "Swipe up for more ↓" when rows lie below, in a row of its own under the body, which stays as long as the body scrolls. Both take the touch: a tap on one does nothing, also where a button lies under it, and a swipe on one scrolls the body. One that opened by itself rises for 150 ms, not with reduced motion. One that opened by itself, and the Log, More and the result however they opened, takes no touch for 700 ms: its layer catches every one (`data-settling`), and a finger that came down meanwhile and lifts later does nothing either; the focus and the keyboard work. Log, More and the result do so again when the reader over them closes. While open it never gets lower, so a card in it never slides down under a finger when its content shrinks; turning the phone starts anew, and it never keeps more than 70% of the window; a foot, such as the Supply's Deck and Discard, is pinned under the body that scrolls. `CardGrid` lays cards out at least 74 px wide, four columns on a phone held upright, each with its name as text, and a tap opens the reader. Supply shows its cards, the Deck's count and the Discard's top card with its count; during your Draft or Resell its title says "pick a card to Draft" and the cards you may take glow with "Pick"; the Discard's button opens the Discard's sheet in its place. The Discard's sheet lists the pile from its top card down; a face-down Discard shows a Deck back, its count and no list; an empty one says so |
+| Short screens | Under 700 px of height in portrait the stage's header is one line (name, Orbs, achievements), the row under another player's Base is 48 px, and the hand shows 62 px of each card. Under 420 px, as in half a split screen, the hand shows 31 px of each card and one line of its name without its label, the prompt is 52 px high, and "Your Base" stands in the header, so that the stage keeps about 50 to 90 px |
+| Refusals | What the server refused shows for four seconds as a line at the top, over the seat tabs, because the desktop's place for it is over the bar. On a phone on its side it stays over the left column. A tap on it does nothing, and it never lies over a button that sends |
+| State | `ui.ts`, a pure reducer local to the table: the seat shown, the camera, the open sheet, and the reader's group and card instance. It also names the cards of each group in the reader's order and finds the group a card lies in now. It never reaches the server |
+
+`e2e/phone-table.spec.ts` drives the table with touch input through the
+Chromium DevTools protocol (`e2e/phone/touch.ts`) against a stand-in server:
+tabs, swipes, a pinch, a pan, a new view during a drag, a Base that grows
+under a resting finger, and no `game.decide` from any tap, the reader and the
+sheets included. `e2e/phone-read.spec.ts` opens the reader from the hand, a
+Base, Supply and the Discard, swipes through a group, closes it each way with
+the focus returned, shows the text view and a Station's other side, keeps a
+card an update took away, shows a face-down Discard, and checks the long
+press and the fit on a new size.
+`e2e/phone-decide.spec.ts` answers each of the 14 kinds of
+`e2e/phone/decisions.ts` by taps alone and counts one `game.decide`, taps every
+tab and card of each without a send, and checks what take 1 got wrong: a Supply
+card that slides under a finger, a button that appears where a finger is on
+Close, the tap that opens the reader, an update of Supply under the reader, the
+400 ms wait, a second tap on what opened a sheet or the reader, a second press, and rule 6 with a sheet open and a finger down.
+One test presses too early in real time, with no clock held, in the prompt, a sheet and the reader.
+It also follows the hand's marker to a card out of view.
+`e2e/phone-choices.spec.ts` answers the bodies of the decision's sheet, a Flip of two of six
+Stations and a sheet hidden and opened again among them, steals a Module on its Base, reads a seen
+hand card by card, taps 4 px outside every button that sends in each body, and double-taps, at
+360x640, 390x664, 390x844, 844x390 and 750x340 (`PHONES`), every control that opens a sheet or changes one. Those double taps hold the
+page's own clock still (`clock` in `e2e/phone/touch.ts`), so the 60, 450 and 640 ms between two taps
+are exact and take no real time.
+The same file looks for anything drawn over a button that sends which lets a tap through, in every
+body at three places of its scroll at four sizes, the prompt, the reader, the Build bar and Leave game with a
+refusal shown, and taps across the sheet's labels: nothing is sent.
+`e2e/phone-rest.spec.ts` holds rule 6 of the concept at the five sizes: a decision that
+follows a choice sent from the prompt, a sheet or the reader opens by itself, one that follows any
+other touch pulses, a second tap on a prompt's button opens nothing when the turn passes, and a sheet that opened by itself takes no tap at 60, 350 or 690 ms. It also
+sends again after a refusal and in another game.
+`e2e/phone-more.spec.ts` double-taps every control of the bar, the Log and More, leaves a game with
+two presses, taps the bar where the reader closed, opens Help, reads a card from the Log, checks that no opponent's Influences show before
+the result, and reads, closes, reopens and leaves the result.
+`e2e/phone-side.spec.ts` covers a phone on its side at 844x390 and 750x340: what lies in which
+column, a double tap on each control that opens or closes a sheet or the reader over a prompt that
+sends, a phone turned both ways with each sheet open, with a Module placed and with the reader's button
+that sends, the Supply's names and an upright table in low windows, and that
+nothing to press lies under a notch or the home bar. `phone-decide` answers the 14
+kinds there too.
+`e2e/phone-lobby.spec.ts` goes by touch from the Name screen through the Lobby and Waiting into a
+game on the real server at the five sizes, and taps again where a game was left, 60 to 690 ms after
+each way out: nothing is created, joined or changed.
+`e2e/phone-game.spec.ts` plays a whole game against the real server and its built-in players by taps
+alone, from the Name screen to the result and back to the lobby, at 390x664 with one of them and at
+844x390 with two. `e2e/phone/play.ts` is the player: the built-in maker chooses from the view the
+server sent, and the driver finds that choice on the screen in the prompt, the reader, a sheet, a
+Flip's switches or the stage, so it plays whatever is dealt. The way in, the first eight decisions
+and the way out run in real time; for the rest the page's clock is held and moved on by hand, with
+the same waits. The test compares every `game.decide` on the socket with what was meant, once each
+and in order, and wants no refusal and no page error. It stops with a failure after 150 decisions.
+`e2e/phone-build.spec.ts` places a Module of a real offer: Module, place, Turn
+and Confirm send one option, places and the preview send nothing, Back steps
+back, the sheet with Do not Build opens at each step, a near miss, a double tap
+on "Build this Module" and Confirm on another Base send nothing, and with places over
+more than 11x11 cells every one is at least 44 px and comes into view by panning. The bar says to
+drag the Base only while a place is out of view.
+`e2e/phone-shots.spec.ts` draws your Base and an opponent's for the three
+fixed games of `e2e/phone/games.ts` (early, late, six players) at 360x640,
+390x664, 390x844, 844x390 and 750x340, the late game zoomed at 360x640 and
+390x844, the reader on a Module, an Influence, a Station and an Agent and its
+text view, Supply with 5 and 12 cards and the Discard with 40, the prompt of each kind,
+the decision's sheet with 3 and 12 options and for a main action, the reader
+with one, two and three buttons, a Build from the hand to Confirm with one turn
+and three, with the widest offer, with three Orbs and on another Base, Supply during a Draft, a long name and the bar
+after the end, each body of the decision's sheet with its longest label and six players, Steal a
+Module and a seen hand, the Name, Lobby and Waiting screens, and the table, a sheet, the reader and
+the lobby around a notch, into `test-results/phone-shots/`. The pictures
+are evidence for a reviewer, not a baseline, and the picture run asserts nothing that another
+spec does not, so `playwright test` and `npm run check` leave it out: `npm run shots` draws them
+(`playwright.shots.config.ts`). The games are played by the
+built-in players from fixed seeds; the late game is the game of the
+concept's mockups.
 
 ## Tests
 
@@ -2069,7 +2201,7 @@ weight is on the engine, where a test runs in milliseconds with no browser.
 | Server | Vitest | Lobby, start, decide, errors, disconnect, takeover and resume through the in-memory `Connection`; one test over a real socket on `127.0.0.1` |
 | Bots | Vitest | Built-in maker: total, deterministic, beats random. Every maker gets the seat's events: Spybot.py with the defence declined and accepted, Blood Moon, and no other seat gets the cards. Jev adapter: prompt snapshots; six-seat Flip any number and a large hand; every failure row of the table above, with a stub `fetch` and fake timers |
 | Client | Vitest, Testing Library, jsdom | Each decision kind renders its options and sends the right choice, from view fixtures |
-| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One short flow keeps the plain table. Budget: under 60 s |
+| Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One short flow keeps the plain table. The phone table has its own specs, most of them against a stand-in server, and one whole game by touch on the real one; see [Phone table](#phone-table). Goal for all of them: under 7 minutes |
 | Assets | `assets:verify` | Images and manifest agree with `cards.json` |
 
 `src/engine/scenarios/` pins eight complete built-in maker games: three base
@@ -2125,7 +2257,15 @@ failure. `npm run check` runs `scripts/check.sh`, which runs the gate with
 cache. If that Chromium is missing the browser step fails with a message
 that names it; the tests never download a browser. Install it with
 `npx playwright install chromium`. Run one check at a time: the browser
-tests own port 4791. Longer random runs are `npm run soak`, outside both
+tests own port 4791. The CI job of the browser tests stops at 15 minutes; a
+probe of a wait belongs on the page's held clock (`openHeld` in
+`e2e/phone/games.ts`), not on real time. The specs of the phone table against
+the stand-in server run as the Playwright project `quick`, whose Chromium draws
+with no limit of 60 frames a second, so the taps between two checks cost less;
+no wait of the table counts frames. Every other spec, the whole phone
+game among them, runs as the project `real` with the browser's own frame rate. `npm run
+shots` runs `e2e/phone-shots.spec.ts` alone, which draws pictures for a
+reviewer. Longer random runs are `npm run soak`, outside both
 commands.
 
 The suite runs at `/`. `e2e/base-path.spec.ts` starts a second server in its
@@ -2266,6 +2406,6 @@ write `deploys` at the same time.
 | Games that survive a server restart | The game log makes it possible later |
 | Spectators, chat, rematch button | Not asked for. The engine already takes `startingSeat` for a rematch (R3.2) |
 | Timers for human players | Friends at one table. Only disconnects have a limit |
-| Phone layout | A Base of tall cards needs room |
+| Choices on the phone table | The phone table shows a game; the rows after P1 of the [take 2 plan](../working/mobile-take2/plan.md) let it read every card and answer every decision |
 | Hidden timing | See [Hidden information](#hidden-information) |
 | The all-16-Influences variant | A game uses exactly 8 Influences (Q23) |

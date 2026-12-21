@@ -1,0 +1,83 @@
+// The Log sheet (architecture, Phone table, Log): the newest 200 sentences,
+// oldest first, under a heading for each turn. A sentence that names cards is
+// one button as wide as the sheet, and opens the reader on the card whose name
+// was tapped, or on its first; a swipe turns through the others it names.
+
+import type { GameView } from "../../protocol/messages.ts";
+import { cardsOf, splitNames, type LogEvent } from "../table/Log.tsx";
+import { withNames } from "./decision-model.ts";
+import type { SheetParts } from "./Sheet.tsx";
+import type { Group } from "./ui.ts";
+import styles from "./More.module.css";
+
+/** As many as the server keeps for a player who comes back. */
+const KEPT = 200;
+
+interface LogProps {
+  readonly view: GameView;
+  readonly lines: readonly string[];
+  /** The events themselves, in the same order. */
+  readonly events: readonly LogEvent[];
+  readonly onRead: (group: Group) => (instance: string) => void;
+}
+
+interface LineProps extends Pick<LogProps, "onRead"> {
+  readonly text: string;
+  readonly event: LogEvent | undefined;
+}
+
+function Line({ text, event, onRead }: LineProps) {
+  const cards = cardsOf(event);
+  if (cards.length === 0) return <p>{text}</p>;
+  const open = onRead({ kind: "named", from: "Log", cards });
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        const named = (event.target as Element).closest<HTMLElement>("[data-named]");
+        open(named?.dataset["named"] ?? cards[0].instance);
+      }}
+    >
+      {splitNames(text, cards).map((part, at) =>
+        typeof part === "string" ? (
+          part
+        ) : (
+          // A sentence may name one card twice.
+          <span key={at} data-named={part.card.instance}>
+            {part.name}
+          </span>
+        ),
+      )}
+    </button>
+  );
+}
+
+function LogBody({ view, lines, events, onRead }: LogProps) {
+  if (lines.length === 0) return <p className={styles.version}>Nothing has happened yet.</p>;
+  const first = Math.max(0, lines.length - KEPT);
+  return (
+    <ol className={styles.log} aria-label="Log">
+      {lines.slice(first).map((line, step) => {
+        const at = first + step;
+        const event = events[at];
+        return (
+          <li key={at}>
+            {event?.type === "turn_started" ? (
+              <h3>
+                Turn {event.turn} · {view.players[event.seat]?.name}
+                {event.seat === view.you && " (you)"}
+              </h3>
+            ) : (
+              <Line text={withNames(line, view.players)} event={event} onRead={onRead} />
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function logParts(props: LogProps): SheetParts {
+  return { title: "Log", body: <LogBody {...props} />, fromEnd: true };
+}
