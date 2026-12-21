@@ -70,7 +70,7 @@ behaviour.
 - [x] **P5. Choices, targets and Flips.**
 - [x] **P6. Log, More and the end of the game.**
 - [x] **P7. The other screens, landscape and safe areas.**
-- [ ] **P8. A whole game by touch, and the final review.**
+- [x] **P8. A whole game by touch, and the final review.**
 
 ### P1. The phone table shows a game
 
