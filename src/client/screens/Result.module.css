@@ -1,13 +1,19 @@
+/* The dialog is as high as what it holds, up to the window: then the body scrolls. */
 .result {
+  display: grid;
   width: 100%;
-  padding: var(--spacing-8);
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--spacing-4);
+  padding: 1.25rem 1.5rem;
   border: 1px solid color-mix(in srgb, var(--paper) 20%, transparent);
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--space-900) 94%, transparent);
+  background: var(--space-900);
 }
 
 .eyebrow {
-  margin: 0 0 var(--spacing-2);
+  margin: 0 0 var(--spacing-1);
   color: var(--action);
   font-size: 0.875rem;
   font-weight: 700;
@@ -16,47 +22,83 @@
 }
 
 .result h2 {
-  margin: 0 0 var(--spacing-8);
-  font-size: clamp(1.75rem, 4vw, 3rem);
+  margin: 0;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
+.body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* One grid for all rows, so that each counter stands under the one above it. */
 .players {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: var(--spacing-4);
-  margin-bottom: var(--spacing-8);
-}
-
-.player {
-  min-width: 0;
-  padding: var(--spacing-6);
-  border: 1px solid color-mix(in srgb, var(--paper) 20%, transparent);
-  border-radius: var(--radius-md);
-  background: var(--space-800);
-}
-
-.player h3 {
-  margin: 0 0 var(--spacing-4);
-  font-size: 1.5rem;
-}
-
-.conditions {
-  display: grid;
-  gap: var(--spacing-2);
+  grid-template-columns: minmax(0, 1fr) repeat(4, max-content);
+  gap: var(--spacing-1) 1.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.player {
+  display: grid;
+  min-height: 2.75rem;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: var(--spacing-1) var(--spacing-3);
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--space-800);
+}
+
+.player[data-won] {
+  border-left-color: var(--action);
+}
+
+.who {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.who b {
+  min-width: 0;
+  font-size: 1.125rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.winner {
+  flex: none;
+  padding: 0 var(--spacing-2);
+  border: 1px solid var(--action);
+  border-radius: var(--radius-sm);
+  color: var(--action);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.score {
+  font-weight: 700;
+}
+
 .condition {
   display: flex;
   align-items: center;
-  gap: var(--spacing-2);
-  min-height: 2.5rem;
-  padding: var(--spacing-1) var(--spacing-2);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--space-900) 65%, transparent);
+  gap: var(--spacing-1);
+  color: color-mix(in srgb, var(--paper) 75%, transparent);
   font-size: 0.95rem;
+  white-space: pre;
+}
+
+.condition[data-met] {
+  color: var(--paper);
+  font-weight: 700;
 }
 
 .condition img {
@@ -65,17 +107,9 @@
   object-fit: contain;
 }
 
-.met {
-  border-left: 3px solid var(--action);
-}
-
-.unmet {
-  color: color-mix(in srgb, var(--paper) 65%, transparent);
-}
-
-.score {
-  margin: var(--spacing-4) 0 0;
-  font-weight: 700;
+.body h3 {
+  margin: var(--spacing-4) 0 var(--spacing-2);
+  font-size: 1.125rem;
 }
 
 .revealed {
@@ -124,18 +158,33 @@
   display: grid;
   place-items: center;
   padding: var(--spacing-4);
-  overflow-y: auto;
+  grid-template-rows: minmax(0, 1fr);
   background: rgb(0 0 0 / 70%);
 }
 
 .dialog {
-  width: min(100%, 72rem);
+  display: grid;
+  width: min(100%, 60rem);
   max-height: 100%;
-  overflow-y: auto;
+  grid-template-rows: minmax(0, 1fr);
 }
 
-@media (max-width: 600px) {
-  .result {
-    padding: var(--spacing-6);
+/* It has the focus when it opens, but it is no control. */
+.dialog:focus {
+  outline: none;
+}
+
+/* An upright tablet: the name and the score above the three counters. */
+@media (max-width: 56rem) {
+  .players {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .who {
+    grid-column: span 2;
+  }
+
+  .score {
+    justify-self: end;
   }
 }

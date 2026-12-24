@@ -117,7 +117,7 @@ test("only your counters show Influence progress from your hand", () => {
   expect(opponent.querySelector('[aria-label*="Influence"]')).toBeNull();
 });
 
-test("a public reveal appears in the log and winner's result cards", () => {
+test("a public reveal appears in the log and under the winner's name in the result", () => {
   const cards = [
     ...held,
     { instance: "i3", cardId: "inf-terran-embargo" },
@@ -136,14 +136,34 @@ test("a public reveal appears in the log and winner's result cards", () => {
     }),
     [reveal],
   );
-  const winner = screen.getByRole("region", { name: "Bea" });
-  expect(within(winner).getByRole("img", { name: "Quarantine" })).toBeTruthy();
-  expect(within(winner).getByRole("img", { name: "Lunar Alliance" })).toBeTruthy();
+  const revealed = screen.getByRole("region", { name: "Bea's Influences" });
   expect(
-    within(winner).getAllByRole("img", {
-      name: /Quarantine|Lunar Alliance|Terran Embargo|Laika's Paradise/,
-    }),
-  ).toHaveLength(4);
+    within(revealed)
+      .getAllByRole("img")
+      .map((card) => card.getAttribute("alt")),
+  ).toEqual(["Quarantine", "Lunar Alliance", "Terran Embargo", "Laika's Paradise"]);
+});
+
+test("the result shows no cards of a player who did not win, and none that were not revealed", () => {
+  const ended = (winner: number) =>
+    view({
+      config: { seats: 2, influences: true, kickstarter: false },
+      hand: held,
+      result: { reason: "victory", winners: [winner], scores: [1, 1] },
+    });
+  const reveal = {
+    type: "influences_revealed",
+    seat: 1,
+    cards: held,
+    text: "Bea revealed.",
+  } as const;
+  const revealed = () => screen.queryByRole("region", { name: /'s Influences$/ });
+  mount(ended(0), [reveal]);
+  expect(screen.getByRole("dialog", { name: "Game result" })).toBeTruthy();
+  expect(revealed()).toBeNull();
+  cleanup();
+  mount(ended(0));
+  expect(revealed()).toBeNull();
 });
 
 test("the public reveal is written in the table log", () => {

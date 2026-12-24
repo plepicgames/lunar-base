@@ -40,6 +40,45 @@ interface Press {
   up: boolean;
 }
 
+/**
+ * For a dialog that opens by itself, maybe under the second press of a double click: a pointer
+ * presses nothing in it for its first moment, nor with a press that began then. The keyboard and
+ * assistive technology have no wait. It has `data-arming` meanwhile.
+ */
+export function useArming<Root extends HTMLElement>() {
+  const ref = useRef<Root>(null);
+  const ready = useRef(Infinity);
+  /** The pointers that went down too early. */
+  const early = useRef(new Set<number>());
+  useLayoutEffect(() => {
+    const root = ref.current;
+    ready.current = performance.now() + DESK_ARM_MS;
+    root?.setAttribute("data-arming", "");
+    const timer = window.setTimeout(() => {
+      root?.removeAttribute("data-arming");
+    }, DESK_ARM_MS + 1);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, []);
+  return {
+    ref,
+    onPointerDownCapture: ({ pointerId }: PointerEvent) => {
+      if (performance.now() < ready.current) early.current.add(pointerId);
+      else early.current.delete(pointerId);
+    },
+    onClickCapture: (event: MouseEvent) => {
+      if (event.detail === 0) return;
+      // Not every browser says which pointer clicked: then every press must be a good one.
+      const id = (event.nativeEvent as Partial<globalThis.PointerEvent>).pointerId;
+      const bad = id === undefined ? early.current.size > 0 : early.current.has(id);
+      if (!bad && performance.now() >= ready.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+  };
+}
+
 export function useDeskChoice(
   game: GameState,
   onDecide: OnDecide,
