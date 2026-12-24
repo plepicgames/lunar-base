@@ -68,11 +68,11 @@ const INSTRUCTIONS: Readonly<Record<string, readonly [ask: string, where?: strin
   order: ["Choose which effect resolves next."],
 };
 
-/** The bar's sentence for you. With no option on the table it points at the bar's own buttons. */
-function instruction(kind: string, onTable: boolean): string {
+/** The bar's words for you. With no option on the table they point at the bar's own buttons. */
+function instruction(kind: string, onTable: boolean): readonly [ask: string, where?: string] {
   const [ask, where] = ofKind(INSTRUCTIONS, kind) ?? ["Choose an option."];
-  if (where === undefined) return ask;
-  return `${ask} ${onTable ? where : "Choose here."}`;
+  if (where === undefined) return [ask];
+  return [ask, onTable ? where : "Choose here."];
 }
 
 interface DecisionProps extends Pick<PictureTableProps, "view" | "onDecide"> {
@@ -125,11 +125,14 @@ function Decision({ view, build, away, flip, onDecide, selectedStations }: Decis
       </ul>
     );
     const dialog = DIALOG_KINDS.has(pending.kind);
+    const [ask, where] =
+      flip === null
+        ? instruction(pending.kind, inBar.length < pending.options.length)
+        : flipAsks(flip);
     const lead = (
       <span data-decision-kind={pending.kind}>
-        {flip === null
-          ? instruction(pending.kind, inBar.length < pending.options.length)
-          : flipAsks(flip)}
+        <strong>{ask}</strong>
+        {where !== undefined && ` ${where}`}
       </span>
     );
     body =
@@ -175,6 +178,7 @@ function Decision({ view, build, away, flip, onDecide, selectedStations }: Decis
       aria-label={yours ? "Your decision" : "Decision"}
       className={styles.decision}
       data-kind={pending?.kind}
+      data-yours={yours ? "" : undefined}
     >
       {body}
     </section>

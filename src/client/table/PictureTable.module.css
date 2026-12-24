@@ -257,19 +257,76 @@
   list-style: none;
 }
 
+/* One height for waiting and for every ordinary decision, so the Base above stands still: two
+   lines of text beside one row of buttons, with room for buttons of 44 px. Only a long list of
+   options makes the bar higher. */
 .decision {
-  max-height: 20vh;
+  --bar: 3.5rem;
+
+  display: flex;
+  min-height: var(--bar);
+  max-height: 33vh;
   grid-area: decision;
+  flex-wrap: wrap;
+  place-content: safe center flex-start;
+  align-items: center;
+  gap: var(--spacing-1) var(--spacing-3);
   overflow-y: auto;
-  padding: var(--spacing-2) var(--spacing-3);
+  padding: var(--spacing-1) var(--spacing-3);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--space-700) 70%, transparent);
+  background: color-mix(in srgb, var(--space-700) 35%, transparent);
 }
 
-/* The sentence may hold a long name. */
+/* Yours: an edge, a stronger ground and a bold first sentence. The words begin where they do
+   while you wait. */
+.decision[data-yours] {
+  padding-left: calc(var(--spacing-3) - 4px);
+  border-left: 4px solid var(--action);
+  background: color-mix(in srgb, var(--action) 14%, var(--space-700));
+}
+
+/* The ring of a focused button fits between the button and the edge of the lowest bar. */
+.decision > ul :focus-visible {
+  outline-offset: 1px;
+}
+
+/* The sentence may hold a long name. Beside a button it may take two lines. */
 .decision > p {
   min-width: 0;
+  max-width: max-content;
+  flex: 1 1 14rem;
+  margin: 0;
   overflow-wrap: anywhere;
+}
+.decision[data-kind="main_action"] > p {
+  flex-basis: 8rem;
+}
+.decision > ul {
+  min-width: 0;
+  margin: 0;
+}
+
+/* The steps of a Build: the status, then the buttons at the end of the row. The row ends at 52rem,
+   so "Do not Build" stays beside Confirm and stands still in a wide window. */
+.decision[data-kind="build"] {
+  flex-wrap: nowrap;
+  padding-right: max(var(--spacing-3), 100% - 52rem);
+}
+.decision[data-kind="build"] > p {
+  max-width: none;
+  flex: 1 1 0;
+}
+.decision[data-kind="build"] > ul {
+  flex: none;
+}
+
+/* Other options of the engine may be many and long: they wrap under the status. */
+.decision[data-kind="build"]:has(> ul[data-others]) {
+  flex-wrap: wrap;
+}
+.decision[data-kind="build"] > p:has(+ ul[data-others]),
+.decision[data-kind="build"] > ul[data-others] {
+  flex: 1 0 100%;
 }
 
 .options > li {
@@ -326,17 +383,8 @@
     padding: var(--spacing-1) var(--spacing-3);
   }
 
-  /* D2 groups its boxes by card: the lead and the groups share a row. */
-  .decision[data-kind="main_action"] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--spacing-1) var(--spacing-3);
-  }
-
-  .decision[data-kind="main_action"] > p,
-  .decision[data-kind="main_action"] > ul {
-    margin: 0;
+  .decision {
+    --bar: 3rem;
   }
 }
 
@@ -451,26 +499,6 @@
   .you {
     grid-area: you;
   }
-
-  /* The lead and the buttons share a row when they fit. */
-  .decision:not([data-kind="build"]) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--spacing-1) var(--spacing-3);
-  }
-
-  .decision:not([data-kind="build"]) > p,
-  .decision:not([data-kind="build"]) > ul {
-    margin: 0;
-  }
-
-  /* Beside a button the sentence may take two lines, which are as high as the
-     button: the bar stays one row and the Base keeps its height. */
-  .decision:not([data-kind="build"]) > p {
-    max-width: max-content;
-    flex: 1 1 14rem;
-  }
 }
 
 /* In a short window your own counters are as dense as a short rail's: the log keeps its height. */
@@ -486,13 +514,6 @@
     --hand-width: 1.25rem;
     --orb-disc: 0.875rem;
     --orbs-size: 0.75rem;
-  }
-}
-
-/* In a short window the bar has less padding: the height goes to the Base. */
-@media (min-width: 64rem) and (max-height: 800px) {
-  .decision {
-    padding-block: var(--spacing-1);
   }
 }
 
@@ -652,15 +673,35 @@
   }
 }
 
-/* The Build bar in a narrow centre column: the longest status of a preview
-   takes two lines. Every step keeps that room, so the Base does not move while a Module
-   is placed. */
-@media (min-width: 64rem) and (max-width: 78rem) {
+/* Under 1360 px the status of a Build is in smaller text: the longest takes two lines beside the
+   buttons, or three on a tablet. */
+@media (max-width: 84.99rem) {
   .decision[data-kind="build"] > p {
-    min-height: 2lh;
+    font-size: 0.875rem;
+    line-height: 1rem;
   }
 }
-@media (min-width: 64rem) and (max-width: 72rem) {
+
+/* In a narrow centre column the status and the buttons of a Build do not fit side by side. They
+   take two rows, and every other decision and waiting have that height too. */
+@media (max-width: 48rem),
+  (min-width: 64rem) and (max-width: 72rem),
+  (min-width: 64rem) and (max-width: 78rem) and (max-height: 800px) {
+  .decision {
+    --bar: 4.5rem;
+  }
+  .decision[data-kind="build"] {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .decision[data-kind="build"] > p,
+  .decision[data-kind="build"] > ul {
+    flex: 1 0 100%;
+  }
+  .decision[data-kind="build"] > p {
+    min-height: 2lh;
+    align-content: center;
+  }
   .decision[data-kind="build"] button {
     padding-block: var(--spacing-1);
   }

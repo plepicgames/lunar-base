@@ -173,18 +173,18 @@ const barBoxes = (page: Page) =>
     return { height, buttons, cut, page: [scrollWidth - clientWidth, scrollHeight - clientHeight] };
   });
 
-// The highest the bar may be in each window, with the longest status a Build can have.
+// The ordinary bar of each window holds the longest status a Build can have.
 for (const [width, height, most] of [
-  [1024, 768, 96],
-  [1152, 768, 96],
-  [1180, 820, 104],
-  [1248, 768, 96],
-  [1249, 768, 76],
-  [1280, 720, 76],
-  [1366, 768, 76],
-  [1440, 900, 84],
-  [2560, 1440, 84],
-  [820, 1180, 84],
+  [1024, 768, 72],
+  [1152, 768, 72],
+  [1180, 820, 56],
+  [1248, 768, 72],
+  [1249, 768, 48],
+  [1280, 720, 48],
+  [1366, 768, 48],
+  [1440, 900, 56],
+  [2560, 1440, 56],
+  [820, 1180, 56],
 ] as const) {
   test(`the Build bar keeps one height at every step at ${String(width)}x${String(height)}`, async ({
     page,

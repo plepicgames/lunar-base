@@ -322,6 +322,8 @@ describe("Build: another player's Base on the table", () => {
     const before = status();
     look();
     expect(status()).toBe(away);
+    // It asks something of you, so it is in bold like every ask.
+    expect(within(bar()).getByText(away).tagName).toBe("STRONG");
     expect(inBar("Turn").disabled).toBe(true);
     expect(inBar(/^Confirm: /).disabled).toBe(true);
     fireEvent.click(inBar(/^Confirm: /));

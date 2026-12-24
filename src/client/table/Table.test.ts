@@ -345,6 +345,17 @@ describe("Decision bar", () => {
     expect(asks()).toBe(sentence);
     const bar = screen.getByRole("region", { name: "Your decision" });
     expect(bar.getAttribute("data-kind")).toBe(kind);
+    // Yours is marked, and what is asked is in bold.
+    expect(bar.hasAttribute("data-yours")).toBe(true);
+    const bold = within(bar).getAllByText(/./, { selector: "p strong" });
+    expect(sentence.startsWith(bold[0].textContent)).toBe(true);
+  });
+
+  test("the bar is not marked as yours while another player decides", () => {
+    mount(threeSeats({ players: [player(0), player(1), cy], pending: { seat: 2, kind: "draft" } }));
+    const bar = screen.getByRole("region", { name: "Decision" });
+    expect(bar.hasAttribute("data-yours")).toBe(false);
+    expect(bar.querySelector("strong")).toBeNull();
   });
 
   test.each([

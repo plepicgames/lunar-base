@@ -1,16 +1,15 @@
-.status {
-  margin: 0;
-}
-
 .buttons {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-2);
-  margin: var(--spacing-2) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.buttons > li {
+  min-width: 0;
+}
 .button,
 .confirm,
 .skip {
@@ -44,8 +43,8 @@
   border-color: color-mix(in srgb, var(--paper) 45%, transparent);
 }
 
-/* A price or a list of Orbs is not broken over two lines. */
-.status > strong,
+/* A price or a list of Orbs is not broken over two lines. A sentence that stands alone may be. */
+.status > strong:not(:only-child),
 .status > span {
   white-space: nowrap;
 }
