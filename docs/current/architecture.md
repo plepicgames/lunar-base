@@ -1804,10 +1804,11 @@ is one `ZoomCard` per card beside the Deck and Discard counts. The Base
 area draws the focused player's cards on a grid, with pan, zoom and fit
 controls. Your Base is in focus by default; selecting an opponent's preview
 shows theirs, and Your Base returns to yours. The decision bar is
-generic: the kind and one button per option that names no card, named "Your
-decision" when this seat is asked and "Decision" otherwise. Four kinds have
-an interaction of their own (`src/client/table/Decisions.tsx`;
-`src/client/table/build/`); any other kind keeps the generic bar:
+generic: a sentence and one button per option that names no card, named "Your
+decision" when this seat is asked and "Decision" otherwise. The kind stays in
+its `data-kind`. Four kinds have an interaction of their own
+(`src/client/table/Decisions.tsx`; `src/client/table/build/`); any other kind
+keeps the generic bar:
 
 | Decision | Interaction |
 | --- | --- |
@@ -1820,6 +1821,16 @@ The dialog moves focus to its first button and keeps it inside: Tab wraps,
 and focus that lands outside is pulled back. It has no close control, because
 the choice has to be made. When it goes, focus returns to the control that had
 it, if that is still on the table. Every button is named by the engine's label.
+
+The sentence says what is asked and where to click: "Draft a card. Click a
+glowing card in Supply.", "Choose a Main Action here." (`INSTRUCTIONS` in
+`PictureTable.tsx`, by kind). When no card or player on the table carries an
+option, it ends in "Choose here.", because the buttons are in the bar; a kind
+it does not know is "Choose an option." While another player decides it names
+the one who does, not the one whose turn it is: "Bea is reselling." Those words
+are `waitingLine` in `src/client/words/decisions.ts`, which the phone table
+shows too; that file also holds `ASKS`, the phone's own lines and hints. The
+plain table keeps the raw kind.
 
 The engine knows seats and not names, so its labels and sentences say
 "Player 2". Both tables show the name instead: `withNames`
@@ -1936,7 +1947,8 @@ hand and counters, the Base, Supply, the opponents, the log. The grid places
 the regions, so the order does not change what is seen: your counters follow
 your hand in the order and are drawn in the right column. Every option can be
 reached: an option that no card, Station or Module carries (its card is in no
-hand or Supply, its target has no seat) is a button in the decision bar.
+hand or Supply, its target or the Station to exchange has no seat) is a button
+in the decision bar.
 
 **Dialogs.** A modal dialog (a choice, a private look at a hand, a zoom view
 opened by the space bar, from the log or by the button for a Station's other

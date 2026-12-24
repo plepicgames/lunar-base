@@ -228,10 +228,12 @@ describe("Regions", () => {
 });
 
 describe("Decision bar", () => {
-  test("with your decision pending it has the kind and one button per option; a press decides", () => {
+  test("with your Build pending it says so and has one button per option; a press decides", () => {
     const { onDecide } = mount(threeSeats({ pending: buildPending }));
     const bar = screen.getByRole("region", { name: "Your decision" });
-    expect(bar.textContent).toContain("build");
+    // These options carry no placement, so no Module in the hand answers.
+    expect(within(bar).getByRole("status").textContent.trim()).toBe("Build.");
+    expect(bar.getAttribute("data-kind")).toBe("build");
     expect(within(bar).getAllByRole("button")).toHaveLength(3);
     fireEvent.click(
       within(bar).getByRole("button", { name: "Build Depot at 2,0 turned right, pay 1" }),
@@ -239,12 +241,121 @@ describe("Decision bar", () => {
     expect(onDecide).toHaveBeenCalledWith("d7", "c-1:2,0,1");
   });
 
-  test("another seat's decision names that player and the kind and has no button", () => {
-    mount(threeSeats({ pending: { seat: 1, kind: "build" } }));
+  /** The bar's sentence while you are asked, without its buttons. */
+  const asks = () => {
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    return bar.querySelector("p")?.textContent.trim();
+  };
+  const cy = player(2, { name: "Cy" });
+  const rover = { instance: "m-rover", cardId: "mod-rover-1", x: 1, y: 0, q: 0 as const };
+  /** Ann may be asked for any kind: a card in her hand and in Supply, a Module on Bea's Base. */
+  const anyKind = (kind: string, options: readonly Record<string, unknown>[]) =>
+    threeSeats({
+      players: [player(0), player(1, { base: { ...player(1).base, modules: [rover] } }), cy],
+      supply: [{ instance: "s-1", cardId: "mod-depot" }],
+      pending: {
+        id: "d1",
+        seat: 0,
+        kind,
+        options: options.map((option, at) => ({
+          id: String(at),
+          label: `Do ${String(at)}`,
+          ...option,
+        })),
+      },
+    });
+  const place = { card: "c-1", x: 0, y: 1, q: 0, price: 1, orbs: [] };
+
+  test.each([
+    ["main_action", { card: "station-0", box: 0 }, "Choose a Main Action here."],
+    ["agent", { card: "c-1" }, "Play an Agent. Click a glowing card in your hand."],
+    ["draft", { card: "s-1" }, "Draft a card. Click a glowing card in Supply."],
+    ["discard", { card: "c-1" }, "Discard a card. Click a glowing card in your hand."],
+    ["resell", { card: "s-1" }, "Resell a card. Click a glowing card in Supply."],
+    ["build", place, "Build. Pick a Module in your hand."],
+    ["target", { target: 1 }, "Choose a player. Use the highlighted player panels."],
+    ["flip", { seats: [1] }, "Choose which Stations to Flip."],
+    [
+      "steal_module",
+      { card: "m-rover", target: 1 },
+      "Steal a Module. Click a glowing Module on an opponent's Base.",
+    ],
+    ["exchange_station", { target: 1 }, "Exchange Stations. Choose another player's Station."],
+    ["choose_one", {}, "Choose one effect."],
+    ["defer", { card: "c-1" }, "Resolve the Module's text now or later."],
+    ["defence", { card: "c-1" }, "Decide whether to defend."],
+    ["order", { card: "s-1" }, "Choose which effect resolves next."],
+    ["something_new", { card: "c-1" }, "Choose an option."],
+  ])("your %s is asked in a sentence", (kind, option, sentence) => {
+    mount(anyKind(kind, [option, option]));
+    expect(asks()).toBe(sentence);
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    expect(bar.getAttribute("data-kind")).toBe(kind);
+  });
+
+  test.each([
+    ["agent", { card: "gone" }, "Play an Agent. Choose here."],
+    ["draft", { card: "gone" }, "Draft a card. Choose here."],
+    ["discard", { card: "gone" }, "Discard a card. Choose here."],
+    ["resell", { card: "gone" }, "Resell a card. Choose here."],
+    ["target", {}, "Choose a player. Choose here."],
+    ["steal_module", { card: "gone", target: 1 }, "Steal a Module. Choose here."],
+    ["exchange_station", {}, "Exchange Stations. Choose here."],
+    ["exchange_station", { target: 9 }, "Exchange Stations. Choose here."],
+  ])("your %s with nothing on the table to click points at the bar", (kind, option, sentence) => {
+    const { onDecide } = mount(anyKind(kind, [option, option]));
+    expect(asks()).toBe(sentence);
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Do 1" }));
+    expect(onDecide).toHaveBeenCalledWith("d1", "1");
+  });
+
+  test("an Agent to play and a button to go on: the sentence points at the card", () => {
+    mount(anyKind("agent", [{ card: "c-1" }, { label: "Go on to the Main Action" }]));
+    expect(asks()).toBe("Play an Agent. Click a glowing card in your hand.");
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    expect(within(bar).getAllByRole("button")).toHaveLength(1);
+  });
+
+  test("an exchange with one player who is gone keeps that option in the bar only", () => {
+    mount(anyKind("exchange_station", [{ target: 1 }, { target: 9 }]));
+    expect(asks()).toBe("Exchange Stations. Choose another player's Station.");
+    expect(screen.getAllByRole("button", { name: "Do 0" })).toHaveLength(1);
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    expect(
+      within(bar)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Do 1"]);
+  });
+
+  test.each([
+    ["main_action", "Bea is choosing a main action."],
+    ["agent", "Bea may play an Agent."],
+    ["draft", "Bea is drafting a card."],
+    ["discard", "Bea is discarding."],
+    ["resell", "Bea is reselling."],
+    ["build", "Bea is building."],
+    ["target", "Bea is choosing a target."],
+    ["flip", "Bea is flipping Stations."],
+    ["steal_module", "Bea is choosing a Module to steal."],
+    ["exchange_station", "Bea is exchanging Stations."],
+    ["choose_one", "Bea is choosing one."],
+    ["defer", "Bea is deciding when."],
+    ["defence", "Bea is deciding on a defence."],
+    ["order", "Bea is choosing an order."],
+    ["something_new", "Bea is deciding."],
+  ])("another player's %s names who decides, in no button", (kind, sentence) => {
+    // It is Ann's turn: the player who decides is not always the active one.
+    mount(threeSeats({ pending: { seat: 1, kind } }));
     const bar = screen.getByRole("region", { name: "Decision" });
+    expect(within(bar).getByRole("status").textContent).toBe(sentence);
     expect(within(bar).queryByRole("button")).toBeNull();
-    expect(bar.textContent).toContain("Bea");
-    expect(bar.textContent).toContain("build");
+  });
+
+  test("a watcher reads who decides", () => {
+    mount(threeSeats({ you: null, hand: [], pending: { seat: 0, kind: "discard" } }));
+    expect(screen.getByRole("region", { name: "Decision" }).textContent).toBe("Ann is discarding.");
   });
 
   test("nothing pending says so", () => {

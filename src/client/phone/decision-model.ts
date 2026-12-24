@@ -5,7 +5,7 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
-import { withNames } from "../words/decisions.ts";
+import { ASKS, waitingLine, withNames } from "../words/decisions.ts";
 
 type Pending = NonNullable<GameView["pending"]>;
 export type Asked = Extract<Pending, { options: unknown }>;
@@ -43,28 +43,6 @@ export interface DecisionModel {
   /** Whether the table may open the sheet by itself when it is at rest (concept, rule 6). */
   readonly autoOpen: boolean;
 }
-
-/** What each decision asks: the line for you, the words after another player's name, and how. */
-const ASKS: Readonly<Record<string, readonly [string, string, string]>> = {
-  main_action: [
-    "Your turn: main action",
-    "is choosing a main action",
-    "Tap a glowing card on your Base",
-  ],
-  draft: ["Draft a card", "is drafting a card", "Pick a glowing card in Supply"],
-  build: ["Build", "is building", "Tap a glowing Module"],
-  agent: ["Play an Agent", "may play an Agent", "Tap a glowing Agent"],
-  discard: ["Discard a card", "is discarding", "Tap a glowing card in your hand"],
-  resell: ["Resell a card", "is reselling", "Pick a glowing card in Supply"],
-  target: ["Choose a player", "is choosing a target", "Compare the players, then choose"],
-  defence: ["Defend?", "is deciding on a defence", "An Agent action reaches you"],
-  defer: ["Now or later", "is deciding when", "Resolve the Module's text now or later"],
-  order: ["Choose the order", "is choosing an order", "Which effect resolves next"],
-  choose_one: ["Choose one", "is choosing one", "Read the card, then choose"],
-  flip: ["Flip Stations", "is flipping Stations", "Choose the Stations to Flip"],
-  steal_module: ["Steal a Module", "is choosing a Module to steal", "Tap a glowing Module"],
-  exchange_station: ["Exchange Stations", "is exchanging Stations", "Choose whose Station"],
-};
 
 /** The kinds whose cards answer from your hand, Supply or a Base, sent from the reader. */
 const CARD_WHERE: Readonly<Record<string, Where>> = {
@@ -145,7 +123,7 @@ export function decisionModel(view: GameView): DecisionModel {
     else if (pending === null) line = "Waiting for the next decision";
     else {
       const who = view.players[pending.seat]?.name ?? `Seat ${String(pending.seat + 1)}`;
-      line = `${who} ${ASKS[pending.kind]?.[1] ?? "is deciding"}`;
+      line = waitingLine(pending.kind, who);
     }
     const none = { cards: empty, where: null, loose: [], opens: null, seats: [], autoOpen: false };
     return { asked: null, line, hint: null, ...none };

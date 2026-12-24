@@ -24,7 +24,7 @@ import {
 import { Hand, useCardWidths, type HandAction } from "./Hand.tsx";
 import { Log, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
-import { withNames } from "../words/decisions.ts";
+import { waitingLine, withNames } from "../words/decisions.ts";
 import styles from "./PictureTable.module.css";
 
 interface PictureTableProps {
@@ -41,6 +41,33 @@ type Asked = NonNullable<ReturnType<typeof yourDecision>>;
 type Option = Asked["options"][number];
 function optionSeats(option: Option): readonly number[] {
   return Array.isArray(option.seats) ? (option.seats as number[]) : [];
+}
+
+/**
+ * What the bar asks of you, by kind, and for a kind that a card or a player's panel answers, where
+ * to click. Build has its steps in `BuildBar`; a dialog lies over the bar for the kinds it answers.
+ */
+const INSTRUCTIONS: Readonly<Record<string, readonly [ask: string, where?: string]>> = {
+  main_action: ["Choose a Main Action here."],
+  agent: ["Play an Agent.", "Click a glowing card in your hand."],
+  draft: ["Draft a card.", "Click a glowing card in Supply."],
+  discard: ["Discard a card.", "Click a glowing card in your hand."],
+  resell: ["Resell a card.", "Click a glowing card in Supply."],
+  target: ["Choose a player.", "Use the highlighted player panels."],
+  flip: ["Choose which Stations to Flip."],
+  steal_module: ["Steal a Module.", "Click a glowing Module on an opponent's Base."],
+  exchange_station: ["Exchange Stations.", "Choose another player's Station."],
+  choose_one: ["Choose one effect."],
+  defer: ["Resolve the Module's text now or later."],
+  defence: ["Decide whether to defend."],
+  order: ["Choose which effect resolves next."],
+};
+
+/** The bar's sentence for you. With no option on the table it points at the bar's own buttons. */
+function instruction(kind: string, onTable: boolean): string {
+  const [ask, where] = INSTRUCTIONS[kind] ?? ["Choose an option."];
+  if (where === undefined) return ask;
+  return `${ask} ${onTable ? where : "Choose here."}`;
 }
 
 interface DecisionProps extends Pick<PictureTableProps, "view" | "onDecide"> {
@@ -90,9 +117,11 @@ function Decision({ view, build, onDecide, selectedStations }: DecisionProps) {
     );
     const dialog = DIALOG_KINDS.has(pending.kind);
     const lead = (
-      <>
-        You decide: <span data-decision-kind>{pending.kind}</span>
-      </>
+      <span data-decision-kind={pending.kind}>
+        {build === null
+          ? instruction(pending.kind, inBar.length < pending.options.length)
+          : "Build"}
+      </span>
     );
     body =
       build !== null ? (
@@ -144,11 +173,8 @@ function Decision({ view, build, onDecide, selectedStations }: DecisionProps) {
       );
   } else {
     const who = view.players.find((player) => player.seat === pending.seat)?.name;
-    body = (
-      <p role="status">
-        {who ?? `Seat ${String(pending.seat + 1)}`} decides: {pending.kind}
-      </p>
-    );
+    const line = waitingLine(pending.kind, who ?? `Seat ${String(pending.seat + 1)}`);
+    body = <p role="status">{line}.</p>;
   }
   return (
     <section

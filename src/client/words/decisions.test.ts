@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { player, view } from "../testing/view-fixture.ts";
-import { distinctNames, withNames } from "./decisions.ts";
+import { ASKS, distinctNames, waitingLine, withNames } from "./decisions.ts";
 
 const players = [player(0), player(1), player(2, { name: "Cy" })];
 
@@ -55,4 +55,13 @@ test("a name that already looks like a seat's is told apart too", () => {
 test("with no shared name it is the same view", () => {
   const game = view();
   expect(distinctNames(game)).toBe(game);
+});
+
+test("who decides, in words for every kind and without a full stop", () => {
+  expect(Object.keys(ASKS)).toHaveLength(14);
+  for (const kind of Object.keys(ASKS)) {
+    expect(waitingLine(kind, "Bea")).toMatch(/^Bea (is|may) [^.]+$/);
+  }
+  expect(waitingLine("resell", "Bea")).toBe("Bea is reselling");
+  expect(waitingLine("something_new", "Bea")).toBe("Bea is deciding");
 });

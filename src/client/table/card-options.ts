@@ -52,8 +52,8 @@ export function cardIdOf(view: GameView, instance: string): string | null {
 
 /**
  * The ids of your options that no control on the table carries: a card that is
- * neither in your hand nor in Supply, a target without a seat, a Module that is
- * in no Base. The decision bar lists them, so every option can be reached.
+ * neither in your hand nor in Supply, a target or a Station to exchange without
+ * a seat, a Module that is in no Base. The decision bar lists them, so every option can be reached.
  */
 export function strandedOptions(view: GameView): ReadonlySet<string> {
   const pending = yourDecision(view);
@@ -66,7 +66,7 @@ export function strandedOptions(view: GameView): ReadonlySet<string> {
     const { card } = option;
     if (CARD_KINDS.has(pending.kind)) {
       if (typeof card === "string" && !shown.has(card)) stranded.add(option.id);
-    } else if (pending.kind === "target") {
+    } else if (pending.kind === "target" || pending.kind === "exchange_station") {
       const seat = seatOf(option);
       if (seat === null || !view.players.some((player) => player.seat === seat)) {
         stranded.add(option.id);

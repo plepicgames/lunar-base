@@ -13,6 +13,36 @@ export function withNames(text: string, players: GameView["players"]): string {
   });
 }
 
+/**
+ * What each decision asks: the line for you, the words after another player's name, and the phone's
+ * hint how to answer. The desktop table is answered in other places, so its instructions are its own.
+ */
+export const ASKS: Readonly<Record<string, readonly [string, string, string]>> = {
+  main_action: [
+    "Your turn: main action",
+    "is choosing a main action",
+    "Tap a glowing card on your Base",
+  ],
+  draft: ["Draft a card", "is drafting a card", "Pick a glowing card in Supply"],
+  build: ["Build", "is building", "Tap a glowing Module"],
+  agent: ["Play an Agent", "may play an Agent", "Tap a glowing Agent"],
+  discard: ["Discard a card", "is discarding", "Tap a glowing card in your hand"],
+  resell: ["Resell a card", "is reselling", "Pick a glowing card in Supply"],
+  target: ["Choose a player", "is choosing a target", "Compare the players, then choose"],
+  defence: ["Defend?", "is deciding on a defence", "An Agent action reaches you"],
+  defer: ["Now or later", "is deciding when", "Resolve the Module's text now or later"],
+  order: ["Choose the order", "is choosing an order", "Which effect resolves next"],
+  choose_one: ["Choose one", "is choosing one", "Read the card, then choose"],
+  flip: ["Flip Stations", "is flipping Stations", "Choose the Stations to Flip"],
+  steal_module: ["Steal a Module", "is choosing a Module to steal", "Tap a glowing Module"],
+  exchange_station: ["Exchange Stations", "is exchanging Stations", "Choose whose Station"],
+};
+
+/** Who decides and what, without a full stop: "Bea is building". */
+export function waitingLine(kind: string, name: string): string {
+  return `${name} ${ASKS[kind]?.[1] ?? "is deciding"}`;
+}
+
 /** The seat that `distinctNames` puts behind a name. */
 const SEAT = / \(seat \d+\)$/;
 

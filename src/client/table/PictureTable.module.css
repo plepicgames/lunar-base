@@ -194,6 +194,12 @@
   background: color-mix(in srgb, var(--space-700) 70%, transparent);
 }
 
+/* The sentence may hold a long name. */
+.decision > p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .options > li {
   min-width: 0;
 }
