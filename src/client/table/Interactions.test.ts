@@ -219,7 +219,8 @@ describe("Target decisions", () => {
       }),
     );
     const strip = screen.getByRole("region", { name: "Opponents" });
-    expect(within(strip).getByRole("button", { name: "Ann Discards" })).toBeTruthy();
+    const yours = within(strip).getByRole("button", { name: "Ann Discards" });
+    expect(yours.textContent).toBe("Ann Discards (you)");
     expect(within(strip).getByRole("button", { name: "Cal Discards" })).toBeTruthy();
     expect(within(strip).queryByRole("button", { name: "Bea Discards" })).toBeNull();
     fireEvent.click(within(strip).getByRole("button", { name: "Cal Discards" }));
@@ -283,17 +284,39 @@ describe("Target decisions", () => {
             id: String(seat),
             label: label(seat, (at) => `Player ${String(at + 1)}`),
             target: seat,
+            seats: [(seat + 5) % 6, (seat + 1) % 6],
           })),
         },
       }),
     );
     const strip = screen.getByRole("region", { name: "Opponents" });
     const buttons = within(strip).getAllByRole("button", { name: /^Target / });
-    expect(buttons.map((button) => button.textContent)).toEqual(
+    // The engine's label is read out; what shows leaves out the player whose panel it is on.
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(
       names.map((_, seat) => label(seat, (at) => names[at])),
     );
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "You: Flip Wilhelmina Longname's + Bea's Stations",
+      "Flip Ann's + Cy's Stations",
+      "Flip Bea's + Dee's Stations",
+      "Flip Cy's + Eve's Stations",
+      "Flip Dee's + Wilhelmina Longname's Stations",
+      "Flip Eve's + Ann's Stations",
+    ]);
     fireEvent.click(buttons[5]);
     expect(onDecide).toHaveBeenCalledWith("six", "5");
+  });
+
+  test("with two players a target Flips one Station; a target without Stations shows its label", () => {
+    const options: Extract<Pending, { options: unknown }>["options"] = [
+      { id: "0", label: "Target Player 1: Flip Player 2's Station", target: 0, seats: [1] },
+      { id: "1", label: "Look at Player 2's hand", target: 1 },
+    ];
+    mount(view({ pending: { id: "two", seat: 0, kind: "target", options } }));
+    const button = (name: string) => screen.getByRole("button", { name }).textContent;
+    expect(button("Target Ann: Flip Bea's Station")).toBe("You: Flip Bea's Station");
+    expect(button("Look at Bea's hand")).toBe("Look at Bea's hand");
+    expect(screen.getByRole("button", { name: /^Target Ann/, description: "You:" })).toBeTruthy();
   });
 });
 

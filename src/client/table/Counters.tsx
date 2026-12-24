@@ -5,6 +5,7 @@
 // opponent Influences, and no card of an opponent hand (architecture, Hidden information).
 
 import type { GameView } from "../../protocol/messages.ts";
+import { useId } from "react";
 import { assetUrl } from "../base.ts";
 import { Card, DECK_BACK } from "../cards/Card.tsx";
 import { endsInSeat } from "../words/decisions.ts";
@@ -19,6 +20,8 @@ interface CountersProps {
   readonly label?: string;
   /** Present only for the owner when the Influence option is on. */
   readonly influenceCount?: number;
+  /** The game waits for this player, who need not be the one whose turn it is. */
+  readonly deciding?: boolean;
 }
 
 interface CounterProps {
@@ -122,16 +125,33 @@ function OrbTotals({ orbs }: { readonly orbs: Player["base"]["orbs"] }) {
   );
 }
 
-export function Counters({ player, targets, label, influenceCount }: CountersProps) {
+export function Counters({
+  player,
+  targets,
+  label,
+  influenceCount,
+  deciding = false,
+}: CountersProps) {
+  const says = useId();
   return (
     <section
       role="group"
       aria-label={label ?? player.name}
       className={styles.counters}
       data-seat={player.seat}
+      data-deciding={deciding ? "" : undefined}
+      aria-describedby={deciding ? says : undefined}
     >
+      {deciding && (
+        <span id={says} hidden>
+          Deciding
+        </span>
+      )}
       <header className={styles.heading} data-name-seat={endsInSeat(player.name) ? "" : undefined}>
-        <span className={styles.name}>{player.name}</span>
+        <span className={styles.who}>
+          <span className={styles.name}>{player.name}</span>
+          <span className={styles.pointer} data-pointer="" aria-hidden="true" />
+        </span>
         <span className={styles.kind}>{player.kind === "bot" ? "non-human" : "human"}</span>
         {player.connected ? (
           // The ordinary state takes no room: only a lost connection is drawn.

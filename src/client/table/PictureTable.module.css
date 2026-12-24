@@ -60,29 +60,56 @@
   background: var(--space-900);
   overflow: hidden;
 }
-/* A Flip: the Station's button lies beside the small Base, which then takes no line of its own. */
-.opponent[data-flip] {
+/* A panel that answers: its button lies beside the small Base, which then takes no line of its own. */
+.opponent[data-answers] {
   flex-flow: row wrap;
   align-content: flex-start;
 }
-.opponent[data-flip] > :first-child {
+.opponent[data-answers] > :first-child {
   flex: 1 0 100%;
 }
-.opponent[data-flip] > .preview {
+.opponent[data-answers] > .preview {
   width: auto;
   height: auto;
-  flex: 0 0 var(--flip-preview, 2.75rem);
+  flex: 0 0 var(--answer-preview, 2.75rem);
 }
+/* As high for your Base as for another's, whose chip and button fit in it: the cards stand still. */
 .baseHeading {
   display: flex;
+  height: 1.35rem;
+  flex: none;
   justify-content: space-between;
   align-items: center;
+  gap: var(--spacing-2);
+}
+.whose {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--spacing-1);
+  font-size: 0.875rem;
+}
+.whose > .heading {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .baseHeading button {
+  position: relative;
+  flex: none;
+  padding: 0 var(--spacing-2);
   border: 1px solid var(--action);
   border-radius: var(--radius-sm);
   background: var(--space-900);
   color: var(--paper);
+  font-size: 0.875rem;
+}
+/* The press reaches past the low button, up into the padding of the Base. */
+.baseHeading button::after {
+  position: absolute;
+  inset: calc(-1 * var(--spacing-1));
+  content: "";
 }
 
 .board {
@@ -201,6 +228,18 @@
   padding: var(--spacing-3);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--space-900) 60%, transparent);
+}
+
+/* Another player's Base while you sit at the table: a grey surface and a chip, never the colours
+   that mean "press here" or "chosen". */
+.base[data-other] {
+  background: color-mix(in srgb, var(--paper) 16%, var(--space-900));
+}
+.base[data-other] .whose {
+  padding: 0 var(--spacing-2);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--space-900);
 }
 
 .log {
@@ -334,23 +373,11 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* There a choice lies beside a narrower Base control, in smaller text, as in a Flip. */
-  .opponents:has(> :nth-child(5)) > .opponent:not([data-flip]):has(> .option) {
-    flex-flow: row wrap;
-    align-content: flex-start;
-  }
-  .opponents:has(> :nth-child(5)) > .opponent:not([data-flip]):has(> .option) > :first-child {
-    flex: 1 0 100%;
-  }
-  .opponents:has(> :nth-child(5)) > .opponent:not([data-flip]) > .option {
-    flex: 1 1 0;
-    padding: var(--spacing-1) var(--spacing-2);
-    font-size: 0.875rem;
-  }
-  .opponents:has(> :nth-child(5)) > .opponent:not([data-flip]) > .option ~ .preview {
-    width: auto;
-    height: auto;
-    flex: 0 0 2.75rem;
+  /* There the button of a target is small too: the height goes to the Base. */
+  .opponents:has(> :nth-child(5)) > .opponent[data-answers="player"] {
+    --station-inline: 0.4375rem;
+    --station-padding: 0.1875rem;
+    --station-size: 0.875rem;
   }
 
   /* The name at the right end of the first row stays clear of Help. */
@@ -581,11 +608,11 @@
   }
 }
 
-/* A Flip puts a Station's button in each panel, yours too. Small text, a small Base and little
+/* A Flip or a target puts a button in each panel, yours too. Small text, a small Base and little
    air keep them all in view without scrolling: two lines of text are as low as they can be. */
 @media (min-width: 64rem) and (max-height: 850px) {
-  .opponents:has(> :nth-child(4)[data-flip]) {
-    --flip-preview: 1.75rem;
+  .opponents:has(> :nth-child(4)[data-answers]) {
+    --answer-preview: 1.75rem;
     --station-inline: 0.25rem;
     --station-padding: 0.125rem;
     --station-side: 0.6875rem;
@@ -593,19 +620,30 @@
     gap: var(--spacing-1);
   }
 }
+/* With six the seat behind a shared name is in smaller text, so "non-human" keeps its line. */
+@media (min-width: 64rem) and (max-height: 850px) {
+  .opponents:has(> :nth-child(6)[data-answers]) {
+    --twin-kind: 0.6875rem;
+    --twin-name: 0.875rem;
+  }
+}
 /* Six in a window 720 px high: the outlines of two players share one line. */
 @media (min-width: 64rem) and (max-height: 760px) {
-  .opponents:has(> :nth-child(6)[data-flip]) {
+  .opponents:has(> :nth-child(6)[data-answers]) {
     --station-line: 1.05;
     gap: 0.125rem;
   }
-  .opponents:has(> :nth-child(6)[data-flip]) > .opponent {
+  /* A target has no wider border to come, which a Flip's Station takes from its padding. */
+  .opponents:has(> :nth-child(6)) > .opponent[data-answers="player"] {
+    --station-padding: 0rem;
+  }
+  .opponents:has(> :nth-child(6)[data-answers]) > .opponent {
     outline-offset: 0;
   }
 }
 @media (min-width: 64rem) and (min-height: 801px) and (max-height: 1100px) {
-  .opponents:has(> :nth-child(5)[data-flip]) {
-    --flip-preview: 1.75rem;
+  .opponents:has(> :nth-child(5)[data-answers]) {
+    --answer-preview: 1.75rem;
     --station-inline: 0.25rem;
     --station-padding: 0.3125rem;
     --station-side: 0.6875rem;

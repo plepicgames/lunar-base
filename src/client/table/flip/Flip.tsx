@@ -141,6 +141,46 @@ export function FlipButtons(props: FlipProps) {
   );
 }
 
+/**
+ * An option on the panel of the player it is about: a target, or a Station to exchange. A target
+ * that Flips Stations shows whose, "Flip Ann's + Cy's Stations", because the panel says who the
+ * target is; the accessible name is the engine's label. Your own panel has nothing but the button,
+ * which says that it is yours.
+ */
+export function PanelButton({
+  view,
+  option,
+  yours,
+  onPress,
+}: {
+  readonly view: GameView;
+  readonly option: Option;
+  readonly yours: boolean;
+  readonly onPress: () => void;
+}) {
+  const label = withNames(option.label, view.players);
+  const owners = (seatsOf(option, view.players) ?? []).map(
+    (seat) => view.players.find((player) => player.seat === seat)?.name ?? "",
+  );
+  const flips = `Flip ${owners.map((name) => `${name}'s`).join(" + ")}`;
+  const whose = useId();
+  return (
+    <button
+      type="button"
+      className={`${table.option} ${styles.station}`}
+      aria-label={label}
+      aria-describedby={yours ? whose : undefined}
+      onClick={onPress}
+    >
+      <span>
+        {yours && owners.length > 0 && <span id={whose}>You: </span>}
+        {owners.length === 0 ? label : `${flips} ${owners.length === 1 ? "Station" : "Stations"}`}
+        {yours && owners.length === 0 && <span id={whose}> (you)</span>}
+      </span>
+    </button>
+  );
+}
+
 /** One Station of a Flip on its player's panel: whose it is, and the side it turns to. */
 export function StationButton({
   view,

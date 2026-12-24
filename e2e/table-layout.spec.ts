@@ -244,6 +244,97 @@ for (const [seats, width, height] of [
   });
 }
 
+// The fullest rail a target can have: six Bases of the late game, each with the two Stations it Flips.
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 720],
+  [1366, 768],
+  [1440, 900],
+  [1180, 820],
+  [820, 1180],
+]) {
+  test(`six targets are all in view at ${String(width)}x${String(height)}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const { view: asked } = target(await six());
+    await showTable(page, 6, 6, "", asked);
+    const rail = page.getByRole("region", { name: "Opponents" });
+    const buttons = rail.getByRole("button", { name: /^Target / });
+    await expect(buttons).toHaveCount(6);
+    await expect(buttons.nth(1)).toHaveText("Flip Ann's + Cy's Stations");
+    for (const button of await buttons.all()) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      expect(await button.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+    }
+    expect(await rail.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+  });
+}
+
+const ORDINARY = ["Alice", "Martin", "Robert", "Sophie", "Daniel", "Thomas"];
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 720],
+]) {
+  for (const [who, names] of [
+    ["six ordinary names", ORDINARY],
+    ["two of one name", ORDINARY.with(2, "Martin")],
+    ["two non-human players of one name", ["Ann", "Bot 3", "Bot 3", "Dee", "Eve", "Flo"]],
+  ] as const) {
+    test(`six targets with ${who} are all in view at ${String(width)}x${String(height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const { view: asked } = target(await six());
+      const players = asked.players.map((one, seat) => ({ ...one, name: names[seat] }));
+      await showTable(page, 6, 6, "", { ...asked, players });
+      const rail = page.getByRole("region", { name: "Opponents" });
+      const buttons = rail.getByRole("button", { name: /^Target / });
+      await expect(buttons).toHaveCount(6);
+      for (const button of await buttons.all()) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+      }
+      expect(await rail.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+    });
+  }
+}
+
+test("six targets leave the Base its size at 820x1180", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  const { view: asked } = target(await six());
+  await showTable(page, 6, 6, "", asked);
+  const box = (name: string) => page.getByRole("region", { name, exact: true }).boundingBox();
+  await expect.poll(async () => (await box("Opponents"))?.height).toBeLessThanOrEqual(324);
+  expect((await box("Base"))?.height).toBeGreaterThanOrEqual(307);
+  const card = await page.getByTestId("base-card").first().boundingBox();
+  expect(Math.round(card?.width ?? 0)).toBeGreaterThanOrEqual(32);
+});
+
+for (const [width, height, name] of [
+  [1440, 900, "Wilhelmina Longnames"],
+  [1440, 900, "W".repeat(20)],
+  [820, 1180, "W".repeat(20)],
+] as const) {
+  test(`the pointer stays beside ${name} at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const players = ["Ann", name, "Cy"].map((one, seat) =>
+      player(seat, { name: one, kind: "bot" }),
+    );
+    await showTable(page, 3, 0, "", { players, pending: { seat: 1, kind: "build" } });
+    const found = await page.locator("[data-deciding] [data-pointer]").evaluate((pointer) => {
+      const before = pointer.previousElementSibling;
+      if (before === null) throw new Error("no name");
+      const [one, other] = [pointer.getBoundingClientRect(), before.getBoundingClientRect()];
+      return {
+        gap: Math.round(one.left - other.right),
+        beside: one.top >= other.top && one.bottom <= other.bottom,
+        drawn: getComputedStyle(pointer).backgroundColor,
+      };
+    });
+    expect(found).toEqual({ gap: 4, beside: true, drawn: "rgb(252, 182, 31)" });
+  });
+}
+
 for (const { width, height } of [
   { width: 1024, height: 768 },
   { width: 820, height: 1180 },
@@ -283,6 +374,7 @@ for (const { width, height } of [
             id: String(seat),
             label: label(seat, (at) => `Player ${String(at + 1)}`),
             target: seat,
+            seats: [(seat + 5) % 6, (seat + 1) % 6],
           })),
         },
       },
@@ -789,6 +881,50 @@ test("View Bea's Base shows it and Your Base returns", async ({ page }) => {
   await page.getByRole("button", { name: "Your Base", exact: true }).click();
   await expect(heading).toHaveText("Your Base");
 });
+
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 720],
+  [2560, 1440],
+  [820, 1180],
+]) {
+  test(`the chip of another Base and the mark of who decides move nothing at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const places = (selector: string) =>
+      page.locator(selector).evaluateAll((found) =>
+        found.map((element) => {
+          const { x, y, width: wide, height: high } = element.getBoundingClientRect();
+          return [x, y, wide, high];
+        }),
+      );
+    const names = "section[data-seat], section[data-seat] > header span";
+    // Names as long as a name can be: the room is short.
+    const players = NAMES.map((name, seat) =>
+      player(seat, { name: `${name} Moonwalker of Tycho`.slice(0, 20), kind: "bot" }),
+    );
+    const cy = "Cy Moonwalker of Tyc";
+    await showTable(page, 6, 0, "", { players, pending: { seat: 2, kind: "build" } });
+    const rail = page.getByRole("region", { name: "Opponents" });
+    await expect(rail.getByRole("group", { name: cy, description: "Deciding" })).toBeVisible();
+    // The same panels with nobody marked.
+    const marked = await places(names);
+    await page.locator("[data-deciding]").evaluate((panel) => {
+      panel.removeAttribute("data-deciding");
+    });
+    expect(await places(names)).toEqual(marked);
+
+    const area = '[data-testid="base-viewport"]';
+    const yours = await places(`section[aria-label="Base"] ${area}`);
+    await page.getByRole("button", { name: `View ${cy}'s Base` }).click();
+    const base = page.getByRole("region", { name: "Base", exact: true });
+    await expect(base.getByText("Viewing")).toBeVisible();
+    expect(await places(`section[aria-label="Base"] ${area}`)).toEqual(yours);
+    const heading = base.getByRole("heading");
+    expect(await heading.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+  });
+}
 
 test("with six players the last opponent's target button sends its option at 1280x720", async ({
   page,

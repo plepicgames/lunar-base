@@ -1805,10 +1805,19 @@ too, read out as "Orbs. Red 4, blue 5, yellow 2, wild 1". The counters draw the
 brand's red and blue lighter, so that text has a contrast of at least 4.5 to 1
 and lines, discs and the outlines of the badges 3 to 1. The owner's Influence
 count comes last when enabled. It draws no Influence count or hand card for an
-opponent. The Supply is one `ZoomCard` per card beside the Deck and Discard
+opponent. The player the game waits for (`pending.seat`, not the one whose turn
+it is) has a gold edge and a gold pointer at the name, your own panel too, and
+the description "Deciding"; the pointer's place is kept in every panel, on the
+line of the name. The Supply is one `ZoomCard` per card beside the Deck and Discard
 counts. The Base area draws the focused player's cards on a grid, with pan,
 zoom and fit controls. Your Base is in focus by default; selecting an
-opponent's preview shows theirs, and Your Base returns to yours. The decision
+opponent's preview shows theirs on a grey surface under a chip "Viewing Cy's
+Base", and Your Base returns to yours; the heading is as high for either, so
+the cards do not move. A watcher sees the Base of the player who decides, else
+of the one whose turn it is, until they choose another. When the Base shown
+changes, it starts fitted; its controls stay, with the focus on them. The browser tab reads
+"Your decision · Lunar Base" while you can answer on a desktop table, and gets
+its own title back when you cannot (`useTitle` in `Table.tsx`). The decision
 bar is generic: a sentence and one button per option that names no card, named
 "Your decision" when this seat is asked and "Decision" otherwise. The kind
 stays in its `data-kind`. Four kinds have an interaction of their own
@@ -1832,7 +1841,8 @@ glowing card in Supply.", "Choose a Main Action here." (`INSTRUCTIONS` in
 `PictureTable.tsx`, by kind). When no card or player on the table carries an
 option, it ends in "Choose here.", because the buttons are in the bar; a kind
 it does not know is "Choose an option." While another player decides it names
-the one who does, not the one whose turn it is: "Bea is reselling." Those words
+the one who does, not the one whose turn it is: "Bea is reselling." A watcher
+reads "Watching · Bea is reselling." Those words
 are `waitingLine` in `src/client/words/decisions.ts`, which the phone table
 shows too; that file also holds `ASKS`, the phone's own lines and hints. The
 plain table keeps the raw kind.
@@ -1844,6 +1854,10 @@ N - 1 in one pass, and leaves a seat that is not in the game as it is. On the
 picture table it covers the log, the decision bar, the cards that answer, the
 Stations and players in the rail, the Modules to steal and the choice dialogs,
 "Target Ann: Flip Bea's Station, Cy's Station"; the option ids do not change.
+A target that Flips Stations shows only "Flip Bea's + Cy's Stations" on its
+button (`PanelButton` in `flip/Flip.tsx`), because the button lies on Ann's
+panel; the whole label is its accessible name. Your own panel in the rail is the
+button alone, which says "You:" or "(you)".
 Two players may share a name, a person and a non-human player for example. The
 desktop tables and their result then show the seat behind it, "Bot 2 (seat 3)",
 everywhere: `distinctNames` changes the view once, in `Table.tsx`. The counters
@@ -1948,17 +1962,15 @@ and 1,160 px the rails of four, five and six also have less air, smaller badges
 and a lower Base control, as have three up to 800 px who each carry a choice. A
 watcher has no seat and so has every player in the rail: six in a window up to
 850 px high have lower lines still. Nothing is left out. In a window up to 850
-px high your own counters use the grid too. In a Flip the Station's button lies
-beside a narrower Base control, in smaller text when the rail is short, so all
-six Stations are in view without scrolling, from 1024x768 and 1280x720 up. The
-rail scrolls inside itself only when even that does not fit, as when five
-opponents each carry a target button in a window 720 px high, or names are
-long.
+px high your own counters use the grid too. The button of a Flip, of a target or
+of a Station to exchange lies beside a narrower Base control, in smaller text
+when the rail is short, so all six are in view without scrolling, from 1024x768
+and 1280x720 up. The rail scrolls inside itself only when even that does not
+fit, as when names are long.
 
 Under 1,024 px wide the table keeps the stacked arrangement: the opponents,
 their counters in the grid, in a row on top, five or six in two rows of three,
-their names clear of Help (when each carries a choice, it lies beside a
-narrower Base control, and the Base shrinks before the board cuts it); Supply
+their names clear of Help (the Base shrinks before the board cuts it); Supply
 and Base (one scrolling column) beside the Influences of the game and the log,
 the decision bar, then your hand with your counters, at most 14rem wide, at its
 right. The lobby, waiting, result and plain-table screens keep a width of

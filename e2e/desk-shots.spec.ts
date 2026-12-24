@@ -39,8 +39,8 @@ const WINDOWS = [
 /** Every decision kind is drawn at these widths only. */
 const KINDS_AT = new Set([1024, 1280, 1440]);
 
-/** Six players choose a target with names as long as a name can be at these widths only. */
-const LONG_NAMES_AT = new Set([1024, 820]);
+/** Six players choose a target, with short, long and shared names, at these widths only. */
+const LONG_NAMES_AT = new Set([1024, 1280, 820]);
 
 const AGENTS = ["agt-kim-the-mech-pilot", "agt-spybot-py", "agt-investor", "agt-double-agent"];
 /** Hand cards and Supply cards whose price the player must read before the press that pays it. */
@@ -197,7 +197,7 @@ for (const { width, height, touch = false } of WINDOWS) {
       await shoot("six");
       // A watcher has all six in the rail.
       const { view: seen, events } = await six();
-      server.update({ view: { ...seen, you: null, hand: [], pending: null }, events });
+      server.update({ view: { ...seen, you: null, hand: [] }, events });
       await shoot("six-watched");
       if (LONG_NAMES_AT.has(width)) {
         const asked = target(await six());
@@ -209,6 +209,13 @@ for (const { width, height, touch = false } of WINDOWS) {
         await shoot("six-target-long-names");
         server.update(asked);
         await shoot("six-target");
+        const ordinary = ["Alice", "Martin", "Robert", "Sophie", "Daniel", "Thomas"];
+        const named = asked.view.players.map((player, seat) => ({
+          ...player,
+          name: ordinary[seat],
+        }));
+        server.update({ ...asked, view: { ...asked.view, players: named } });
+        await shoot("six-target-ordinary-names");
         // Two of the six share a name.
         const twins = asked.view.players.map((player) =>
           player.seat === 1 || player.seat === 2 ? { ...player, name: "Bot 3" } : player,
