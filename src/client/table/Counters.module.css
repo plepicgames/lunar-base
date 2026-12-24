@@ -10,7 +10,7 @@
   min-width: 0;
   flex-direction: column;
   gap: var(--counters-gap, var(--spacing-2));
-  padding: var(--counters-gap, var(--spacing-2)) var(--counters-side, var(--spacing-3));
+  padding: var(--counters-gap, var(--spacing-2)) var(--spacing-2);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--space-900) 80%, transparent);
   line-height: var(--counters-line, normal);
@@ -73,7 +73,7 @@
   grid-template-columns: auto 1fr auto;
   align-items: center;
   justify-items: start;
-  gap: var(--counters-gap, var(--spacing-2)) var(--counters-column, var(--spacing-3));
+  gap: var(--counters-gap, var(--spacing-2)) var(--spacing-2);
 }
 
 /* In the grid your Influences stand at the end of the last row, beside the Achievements. */
@@ -106,6 +106,9 @@
   width: 100%;
   height: 100%;
   overflow: visible;
+
+  /* A small dial's ring reaches a little over its box, so that "14/20" stays clear of it. */
+  transform: scale(var(--dial-ring, 1));
 }
 
 .dialRing text {
@@ -122,7 +125,7 @@
 .dialReadout {
   position: absolute;
   color: var(--paper);
-  font-size: 0.75rem;
+  font-size: var(--dial-text, 0.75rem);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
@@ -192,11 +195,10 @@
   height: var(--badge-size, 1.5rem);
   object-fit: contain;
 
-  /* Its thin lines are in the brand's red and blue as well. */
-  filter: saturate(0.85) brightness(1.4);
-}
-.achievements > .badge {
-  filter: saturate(0.8) brightness(1.8);
+  /* Its lines are thinner than a pixel, in the brand's red and blue. Three shadows without blur in
+     the counter's lighter colour lie under them and make them whole. */
+  filter: brightness(1.4) drop-shadow(0 0 0 currentcolor) drop-shadow(0 0 0 currentcolor)
+    drop-shadow(0 0 0 currentcolor);
 }
 
 .value {

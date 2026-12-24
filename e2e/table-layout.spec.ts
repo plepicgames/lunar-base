@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { GameView } from "../src/protocol/messages.ts";
+import { flip, target } from "./phone/choices.ts";
+import { six, type Moment } from "./phone/games.ts";
 import { buildPending, player, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
 
@@ -846,9 +848,34 @@ async function measureRail(
         .filter((part) => {
           const box = part.getBoundingClientRect();
           const inside = box.left >= left && box.right <= right && box.bottom <= bottom;
-          return !inside || part.scrollWidth > part.clientWidth + 1;
+          // The dial's ring reaches a little over its box; its number is measured below.
+          const wide = part.ariaLabel?.startsWith("Credits ") !== true;
+          return !inside || (wide && part.scrollWidth > part.clientWidth + 1);
         })
         .map((part) => part.ariaLabel ?? part.textContent);
+      // Drawn, not only in the text: each Orb's letter and count, the hand's number, the icons.
+      const drawn = (selector: string) =>
+        [...section.querySelectorAll(selector)].filter((part) => {
+          const { width, height } = part.getBoundingClientRect();
+          return width > 4 && height > 4 && part.checkVisibility({ visibilityProperty: true });
+        });
+      const number = section.querySelector('[aria-label^="Hand "] > span:last-child');
+      if (number === null) throw new Error("no hand");
+      const digits = document.createRange();
+      digits.selectNodeContents(number);
+      const hand = section.querySelector('[aria-label^="Hand "]')?.getBoundingClientRect();
+      const text = digits.getBoundingClientRect();
+      const handShown =
+        hand !== undefined &&
+        text.width > 4 &&
+        text.left >= hand.left - 1 &&
+        text.right <= hand.right + 1 &&
+        number.checkVisibility({ visibilityProperty: true });
+      // The dial's number ends before the ticks of its ring, which begin at 31 of 40.
+      const ring = section.querySelector("[data-credit-tick]")?.closest("svg");
+      const credits = ring?.nextElementSibling?.getBoundingClientRect();
+      if (ring == null || credits === undefined) throw new Error("no dial");
+      const room = (ring.getBoundingClientRect().width * 62) / 80 - credits.width;
       const crowded = orbs.some(
         (orb, at) =>
           at > 0 && orbs[at - 1].getBoundingClientRect().right > orb.getBoundingClientRect().left,
@@ -856,7 +883,12 @@ async function measureRail(
       const shown = top >= clip.top && bottom <= clip.bottom;
       return {
         counters: counters.length,
-        orbs: orbs.map((orb) => orb.textContent).join(" "),
+        orbs: drawn("[data-orb] > *")
+          .map((part) => part.textContent)
+          .join(" "),
+        hand: handShown ? number.textContent : "not drawn",
+        icons: drawn('img[alt^="Achievement "]').length,
+        creditsClear: room >= 0,
         overlaps,
         cut,
         crowded,
@@ -869,22 +901,25 @@ async function measureRail(
 // Credits, Colonists, Hand, Orbs and Achievements, clear of each other and on screen.
 const WHOLE = {
   counters: 5,
-  orbs: "R11 B10 Y3 W0",
+  orbs: "R 11 B 10 Y 3 W 0",
+  hand: "10",
+  icons: 5,
+  creditsClear: true,
   overlaps: [],
   cut: [],
   crowded: false,
   shown: true,
 };
 // Welfare raises the achievements target to 6: five icons are an ordinary
-// count before a victory.
+// count before a victory. Longevity raises the colonists to 12, so 10 is one too.
 const FIVE_ICONS = {
-  targets: { credits: 20, colonists: 10, achievements: 6 },
+  targets: { credits: 20, colonists: 12, achievements: 6 },
   players: NAMES.map((name, seat) =>
     player(seat, {
       name,
       kind: "bot",
       credits: 14,
-      colonists: 9,
+      colonists: 10,
       achievements: ["atom", "dog", "rocket", "dna", "brain"],
       handSize: 10,
       base: { ...player(seat).base, orbs: { red: 11, blue: 10, yellow: 3, wild: 0 } },
@@ -1069,12 +1104,123 @@ test("the counters can be read: text at 4.5 to 1 and lines and discs at 3 to 1",
     return { texts, marks };
   });
   expect(found.texts.map(([text]) => text)).toEqual(
-    expect.arrayContaining(["Ann", "human", "non-human", "● away", "14", "9/10", "R", "11", "5/6"]),
+    expect.arrayContaining([
+      "Ann",
+      "human",
+      "non-human",
+      "● away",
+      "14",
+      "10/12",
+      "R",
+      "11",
+      "5/6",
+    ]),
   );
   expect(found.texts.filter(([, contrast]) => contrast < 4.5)).toEqual([]);
   expect(found.marks).toHaveLength(6 * 6);
   expect(found.marks.filter(([, contrast]) => contrast < 3)).toEqual([]);
 });
+
+for (const [width, height, seats] of [
+  // The smallest badges: a watcher of six in a low window.
+  [1280, 720, 6],
+  [1280, 720, 4],
+  [820, 1180, 6],
+  [1440, 900, 2],
+] as const) {
+  test(`the badges can be seen with ${String(seats)} panels at ${String(width)}x${String(height)}`, async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const players = FIVE_ICONS.players.slice(0, seats);
+    await showTable(page, seats, 0, "", {
+      ...FIVE_ICONS,
+      players,
+      ...{ you: null, hand: [], pending: null },
+    });
+    const reader = await context.newPage();
+    for (const name of ["Colonists", "Achievements"]) {
+      const badge = page.locator(`section[data-seat="1"] [aria-label^="${name}"] > img`);
+      const shot = `data:image/png;base64,${(await badge.screenshot()).toString("base64")}`;
+      const share = await reader.evaluate(async (source) => {
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const pen = canvas.getContext("2d");
+        if (pen === null) throw new Error("no canvas");
+        pen.drawImage(image, 0, 0);
+        const { data } = pen.getImageData(0, 0, image.width, image.height);
+        const light = Array.from({ length: data.length / 4 }, (_, at) => {
+          const [r, g, b] = [...data.slice(at * 4, at * 4 + 3)].map((part) => {
+            const one = part / 255;
+            return one <= 0.04045 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        });
+        // The first pixel is the panel: the shield does not reach the corner.
+        return light.filter((one) => (one + 0.05) / (light[0] + 0.05) >= 3).length / light.length;
+      }, shot);
+      // The outline of the shield alone is about a sixth of the box.
+      expect(share, `${name}: ${share.toFixed(3)}`).toBeGreaterThan(0.16);
+    }
+  });
+}
+
+/** The cards of the Base that are not wholly in what shows of the board. */
+const cutCards = (page: Page) =>
+  page.getByRole("region", { name: "Base", exact: true }).evaluate((base) => {
+    const board = base.parentElement?.getBoundingClientRect();
+    const area = base.querySelector('[data-testid="base-viewport"]')?.getBoundingClientRect();
+    if (board === undefined || area === undefined) throw new Error("no board");
+    const cards = [...base.querySelectorAll('[data-testid="base-card"]')];
+    const cut = cards.filter((card) => {
+      const { top, bottom, left, right } = card.getBoundingClientRect();
+      return (
+        top < Math.max(board.top, area.top) - 1 ||
+        bottom > Math.min(board.bottom, area.bottom) + 1 ||
+        left < Math.max(board.left, area.left) - 1 ||
+        right > Math.min(board.right, area.right) + 1
+      );
+    });
+    return { cards: cards.length > 5, cut: cut.length };
+  });
+
+for (const [names, rename] of [
+  ["short names", (name: string) => name],
+  ["long names", (name: string) => `${name} Moonwalker of Tycho`.slice(0, 20)],
+  ["one name", (_: string, seat: number) => (seat === 1 || seat === 2 ? "Bot 3" : NAMES[seat])],
+] as const) {
+  for (const [kind, ask] of [
+    ["target", target],
+    ["Flip", (game: Moment) => flip(game, 1)],
+  ] as const) {
+    // Nine is what a turn deals six players: Supply and the piles take two rows.
+    for (const cards of [5, 9]) {
+      test(`a ${kind} on six panels with ${names} cuts no card of the Base over ${String(cards)} in Supply at 820x1180`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 820, height: 1180 });
+        const { view: asked } = ask(await six());
+        const players = asked.players.map((one, seat) => ({
+          ...one,
+          name: rename(one.name, seat),
+        }));
+        const supply = Array.from({ length: cards }, (_, at) => ({
+          instance: `s${String(at)}`,
+          cardId: "mod-depot",
+        }));
+        await showTable(page, 6, 6, "", { ...asked, players, supply });
+        await expect.poll(() => cutCards(page)).toEqual({ cards: true, cut: 0 });
+        const card = await page.getByTestId("base-card").first().boundingBox();
+        expect(card?.width).toBeGreaterThanOrEqual(cards === 5 ? 24 : 13);
+      });
+    }
+  }
+}
 
 const CASES = [
   { width: 1280, seats: 3, events: 0 },
