@@ -816,6 +816,50 @@ test("View Bea's Base shows it and Your Base returns", async ({ page }) => {
   await expect(heading).toHaveText("Your Base");
 });
 
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 720],
+  [2560, 1440],
+  [820, 1180],
+]) {
+  test(`the chip of another Base and the mark of who decides move nothing at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const places = (selector: string) =>
+      page.locator(selector).evaluateAll((found) =>
+        found.map((element) => {
+          const { x, y, width: wide, height: high } = element.getBoundingClientRect();
+          return [x, y, wide, high];
+        }),
+      );
+    const names = "section[data-seat], section[data-seat] > header > span";
+    // Names as long as a name can be: the room is short.
+    const players = NAMES.map((name, seat) =>
+      player(seat, { name: `${name} Moonwalker of Tycho`.slice(0, 20), kind: "bot" }),
+    );
+    const cy = "Cy Moonwalker of Tyc";
+    await showTable(page, 6, 0, "", { players, pending: { seat: 2, kind: "build" } });
+    const rail = page.getByRole("region", { name: "Opponents" });
+    await expect(rail.getByRole("group", { name: cy, description: "Deciding" })).toBeVisible();
+    // The same panels with nobody marked.
+    const marked = await places(names);
+    await page.locator("[data-deciding]").evaluate((panel) => {
+      panel.removeAttribute("data-deciding");
+    });
+    expect(await places(names)).toEqual(marked);
+
+    const area = '[data-testid="base-viewport"]';
+    const yours = await places(`section[aria-label="Base"] ${area}`);
+    await page.getByRole("button", { name: `View ${cy}'s Base` }).click();
+    const base = page.getByRole("region", { name: "Base", exact: true });
+    await expect(base.getByText("Viewing")).toBeVisible();
+    expect(await places(`section[aria-label="Base"] ${area}`)).toEqual(yours);
+    const heading = base.getByRole("heading");
+    expect(await heading.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+  });
+}
+
 test("with six players the last opponent's target button sends its option at 1280x720", async ({
   page,
 }) => {

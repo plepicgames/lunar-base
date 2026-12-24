@@ -88,11 +88,11 @@ interface DecisionProps extends Pick<PictureTableProps, "view" | "onDecide"> {
 function Decision({ view, build, away, flip, onDecide, selectedStations }: DecisionProps) {
   const { pending } = view;
   const yours = yourDecision(view) !== null;
+  const watching = view.you === null;
   let body;
   if (pending === null) {
-    body = (
-      <p role="status">{view.result === null ? "Nothing is pending." : "The game is over."}</p>
-    );
+    const idle = watching ? "Watching." : "Nothing is pending.";
+    body = <p role="status">{view.result === null ? idle : "The game is over."}</p>;
   } else if ("options" in pending && pending.seat === view.you) {
     // Options that name a card are buttons on the card, not here.
     const stranded = strandedOptions(view);
@@ -163,7 +163,12 @@ function Decision({ view, build, away, flip, onDecide, selectedStations }: Decis
   } else {
     const who = view.players.find((player) => player.seat === pending.seat)?.name;
     const line = waitingLine(pending.kind, who ?? `Seat ${String(pending.seat + 1)}`);
-    body = <p role="status">{line}.</p>;
+    body = (
+      <p role="status">
+        {watching && "Watching · "}
+        {line}.
+      </p>
+    );
   }
   return (
     <section
@@ -342,7 +347,15 @@ export function PictureTable({
   const selectedStations = selection.decision === asked?.id ? selection.seats : new Set<number>();
   const focusedSeat = focus.decision === asked?.id ? focus.seat : null;
   const effectiveFocus = focusedSeat ?? firstCandidate;
-  const shown = view.players.find((player) => player.seat === effectiveFocus) ?? me;
+  const seated = (seat: number | undefined) => view.players.find((player) => player.seat === seat);
+  // A watcher has no Base of their own: theirs is the Base of the player who decides.
+  const shown =
+    seated(effectiveFocus) ??
+    me ??
+    seated(view.pending?.seat) ??
+    seated(view.turn.seat) ??
+    view.players.at(0);
+  const viewing = view.you !== null && shown?.seat !== view.you;
   const highlighted =
     asked?.kind === MAIN_ACTION
       ? boxCards(asked)
@@ -422,6 +435,7 @@ export function PictureTable({
               player={me}
               targets={view.targets}
               label={`${me.name} (you)`}
+              deciding={view.pending?.seat === me.seat}
               influenceCount={
                 view.config.influences
                   ? view.hand.filter(
@@ -434,21 +448,24 @@ export function PictureTable({
         )}
       </div>
       <div className={styles.board}>
-        <section aria-label="Base" className={styles.base}>
+        <section aria-label="Base" className={styles.base} data-other={viewing ? "" : undefined}>
           {shown === undefined ? null : (
             <>
               <div className={styles.baseHeading}>
-                <h3 className={styles.heading}>
-                  {shown.seat === view.you ? "Your Base" : `${shown.name}'s Base`}
-                </h3>
-                {shown.seat !== view.you && (
+                <div className={styles.whose}>
+                  {viewing && <span>Viewing</span>}
+                  <h3 className={styles.heading}>
+                    {shown.seat === view.you ? "Your Base" : `${shown.name}'s Base`}
+                  </h3>
+                </div>
+                {viewing && (
                   <button
                     type="button"
                     onClick={() => {
                       setFocus({ decision: asked?.id, seat: view.you });
                     }}
                   >
-                    Your Base
+                    <span aria-hidden="true">← </span>Your Base
                   </button>
                 )}
               </div>
@@ -559,7 +576,11 @@ export function PictureTable({
               data-targeted={answer !== null || candidateSeats.has(player.seat) ? "" : undefined}
               data-answers={answer === null ? undefined : ""}
             >
-              <Counters player={player} targets={view.targets} />
+              <Counters
+                player={player}
+                targets={view.targets}
+                deciding={view.pending?.seat === player.seat}
+              />
               {answer}
               <button
                 type="button"

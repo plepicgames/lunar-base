@@ -408,14 +408,145 @@ describe("Decision bar", () => {
     expect(within(bar).queryByRole("button")).toBeNull();
   });
 
-  test("a watcher reads who decides", () => {
-    mount(threeSeats({ you: null, hand: [], pending: { seat: 0, kind: "discard" } }));
-    expect(screen.getByRole("region", { name: "Decision" }).textContent).toBe("Ann is discarding.");
+  test("a watcher reads that they watch, and who decides", () => {
+    const { result } = mount(
+      threeSeats({ you: null, hand: [], pending: { seat: 0, kind: "discard" } }),
+    );
+    const bar = screen.getByRole("region", { name: "Decision" });
+    expect(bar.textContent).toBe("Watching · Ann is discarding.");
+    result.unmount();
+    mount(threeSeats({ you: null, hand: [] }));
+    expect(screen.getByRole("region", { name: "Decision" }).textContent).toBe("Watching.");
   });
 
   test("nothing pending says so", () => {
     mount(threeSeats());
     expect(screen.getByRole("region", { name: "Decision" }).textContent).toContain("Nothing");
+  });
+});
+
+describe("Whose turn", () => {
+  const TITLE = "Lunar Base";
+  const YOURS = "Your decision · Lunar Base";
+  const main: View["pending"] = {
+    id: "d2",
+    seat: 0,
+    kind: "main_action",
+    options: [{ id: "box", label: "Terran Outpost: Draft", card: "station-0", box: 0 }],
+  };
+  const target: View["pending"] = {
+    id: "d3",
+    seat: 0,
+    kind: "target",
+    options: [{ id: "1", label: "Player 2 Discards", target: 1 }],
+  };
+  const table = (gameView: View, interrupted = false) => {
+    const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log: [] };
+    return createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn(), interrupted });
+  };
+  /** The names of the groups described as deciding. */
+  const deciding = () =>
+    screen
+      .queryAllByRole("group", { description: "Deciding" })
+      .map((group) => group.getAttribute("aria-label"));
+
+  beforeEach(() => {
+    document.title = TITLE;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test("the marker and the title follow the decision, not the turn, and leave the focus alone", () => {
+    const { rerender } = render(table(threeSeats({ pending: main })));
+    expect([deciding(), document.title]).toEqual([["Ann (you)"], YOURS]);
+    const control = screen.getByRole("button", { name: "View Cy's Base" });
+    control.focus();
+
+    // It is still Ann's turn while Bea defends.
+    rerender(table(threeSeats({ pending: { seat: 1, kind: "defence" } })));
+    expect([deciding(), document.title]).toEqual([["Bea"], TITLE]);
+    expect(document.activeElement).toBe(control);
+
+    rerender(table(threeSeats({ pending: main })));
+    expect([deciding(), document.title]).toEqual([["Ann (you)"], YOURS]);
+    expect(document.activeElement).toBe(control);
+
+    const result = { reason: "victory" as const, winners: [1], scores: [2, 6, 2] };
+    rerender(table(threeSeats({ pending: null, result })));
+    expect([deciding(), document.title]).toEqual([[], TITLE]);
+  });
+
+  test("the title is given back while the connection is down and when the table goes", () => {
+    const { rerender, unmount } = render(table(threeSeats({ pending: main })));
+    rerender(table(threeSeats({ pending: main }), true));
+    expect(document.title).toBe(TITLE);
+    rerender(table(threeSeats({ pending: main })));
+    expect(document.title).toBe(YOURS);
+    unmount();
+    expect(document.title).toBe(TITLE);
+  });
+
+  test("the plain table has the title too, the phone table and a watcher have not", () => {
+    window.history.replaceState(null, "", "/?plain=1");
+    const plain = render(table(threeSeats({ pending: main })));
+    expect(document.title).toBe(YOURS);
+    plain.unmount();
+
+    window.history.replaceState(null, "", "/");
+    const watcher = render(table(threeSeats({ pending: main, you: null, hand: [] })));
+    expect(document.title).toBe(TITLE);
+    watcher.unmount();
+
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    window.history.replaceState(null, "", "/?shell=phone");
+    render(table(threeSeats({ pending: main })));
+    expect(screen.queryByRole("region", { name: "Opponents" })).toBeNull();
+    expect(document.title).toBe(TITLE);
+  });
+
+  test("the player who decides and the players to choose from are marked apart", () => {
+    mount(threeSeats({ pending: target }));
+    expect(deciding()).toEqual(["Ann (you)"]);
+    const targeted = document.querySelectorAll("[data-targeted]");
+    expect(targeted).toHaveLength(1);
+    expect(targeted[0].contains(opponent("Bea"))).toBe(true);
+    expect(targeted[0].querySelector("[data-deciding]")).toBeNull();
+  });
+
+  test("another player's Base says that you only view it, and has the way back", () => {
+    mount(threeSeats({ pending: main }));
+    const base = screen.getByRole("region", { name: "Base" });
+    expect(base.dataset.other).toBeUndefined();
+    expect(within(base).queryByText("Viewing")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View Cy's Base" }));
+    expect(base.dataset.other).toBe("");
+    expect(within(base).getByText("Viewing")).toBeTruthy();
+    expect(within(base).getByRole("heading", { name: "Cy's Base" })).toBeTruthy();
+    fireEvent.click(within(base).getByRole("button", { name: "Your Base" }));
+    expect(base.dataset.other).toBeUndefined();
+  });
+
+  test("a watcher sees the Base of the player who decides, until they choose one", () => {
+    const watched = (pending: View["pending"]) => threeSeats({ you: null, hand: [], pending });
+    const { rerender } = render(table(watched({ seat: 2, kind: "defence" })));
+    const base = screen.getByRole("region", { name: "Base" });
+    const shown = () => within(base).getByRole("heading").textContent;
+    expect(shown()).toBe("Cy's Base");
+    expect(within(base).queryByRole("button", { name: "Your Base" })).toBeNull();
+    expect(base.dataset.other).toBeUndefined();
+    // With nobody deciding it is the player whose turn it is.
+    rerender(table(watched(null)));
+    expect(shown()).toBe("Ann's Base");
+    fireEvent.click(screen.getByRole("button", { name: "View Bea's Base" }));
+    rerender(table(watched({ seat: 2, kind: "draft" })));
+    expect(shown()).toBe("Bea's Base");
   });
 });
 

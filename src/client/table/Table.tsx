@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { GameState } from "../connection.ts";
 import type { ErrorMessage } from "../../protocol/messages.ts";
 import { ResultDialog } from "../screens/Result.tsx";
 import { PhoneTable } from "../phone/PhoneTable.tsx";
 import { useShell } from "../phone/shell.ts";
 import { distinctNames } from "../words/decisions.ts";
+import { yourDecision } from "./card-options.ts";
 import { PictureTable } from "./PictureTable.tsx";
 import { PlainTable } from "./PlainTable.tsx";
 import { Help } from "./Help.tsx";
@@ -19,6 +20,20 @@ interface TableProps {
   readonly interrupted?: boolean;
   /** The server's latest refusal. */
   readonly refusal?: ErrorMessage | null;
+}
+
+/** What the browser tab says while the game waits for you, so that another tab may be in front. */
+const YOURS = "Your decision · Lunar Base";
+
+function useTitle(yours: boolean): void {
+  useEffect(() => {
+    if (!yours) return;
+    const before = document.title;
+    document.title = YOURS;
+    return () => {
+      document.title = before;
+    };
+  }, [yours]);
 }
 
 /**
@@ -44,6 +59,8 @@ export function Table({
   // The desktop tables and their result show two players of one name apart.
   const view = useMemo(() => distinctNames(game.view), [game.view]);
   const ended = game.view.result !== null;
+  // Not while the connection is down: nothing can be answered then.
+  useTitle(!phone && !interrupted && !ended && yourDecision(game.view) !== null);
   if (phone) {
     return (
       <PhoneTable

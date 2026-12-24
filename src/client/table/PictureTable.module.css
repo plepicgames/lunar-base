@@ -73,16 +73,43 @@
   height: auto;
   flex: 0 0 var(--answer-preview, 2.75rem);
 }
+/* As high for your Base as for another's, whose chip and button fit in it: the cards stand still. */
 .baseHeading {
   display: flex;
+  height: 1.35rem;
+  flex: none;
   justify-content: space-between;
   align-items: center;
+  gap: var(--spacing-2);
+}
+.whose {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--spacing-1);
+  font-size: 0.875rem;
+}
+.whose > .heading {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .baseHeading button {
+  position: relative;
+  flex: none;
+  padding: 0 var(--spacing-2);
   border: 1px solid var(--action);
   border-radius: var(--radius-sm);
   background: var(--space-900);
   color: var(--paper);
+  font-size: 0.875rem;
+}
+/* The press reaches past the low button, up into the padding of the Base. */
+.baseHeading button::after {
+  position: absolute;
+  inset: calc(-1 * var(--spacing-1));
+  content: "";
 }
 
 .board {
@@ -201,6 +228,18 @@
   padding: var(--spacing-3);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--space-900) 60%, transparent);
+}
+
+/* Another player's Base while you sit at the table: a grey surface and a chip, never the colours
+   that mean "press here" or "chosen". */
+.base[data-other] {
+  background: color-mix(in srgb, var(--paper) 16%, var(--space-900));
+}
+.base[data-other] .whose {
+  padding: 0 var(--spacing-2);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--space-900);
 }
 
 .log {

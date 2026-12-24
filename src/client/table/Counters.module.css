@@ -16,6 +16,31 @@
   line-height: var(--counters-line, normal);
 }
 
+/* The player the game waits for: an edge in the dial's gold, which takes no room, and a pointer
+   at the name. */
+.counters[data-deciding] {
+  box-shadow: inset 4px 0 0 var(--credit);
+}
+
+/* The pointer's place is kept in every panel, so no name moves when the decision does. */
+.heading::before {
+  width: 0.625rem;
+  height: 0.75rem;
+  flex: none;
+  order: 1;
+  align-self: center;
+  margin-inline: -0.25rem;
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+  content: "";
+}
+.counters[data-deciding] > .heading::before {
+  background: var(--credit);
+}
+.kind,
+.disconnected {
+  order: 2;
+}
+
 .heading {
   display: flex;
   flex-wrap: var(--counters-wrap, wrap);
