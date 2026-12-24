@@ -47,6 +47,12 @@
   background: var(--space-900);
   color: var(--paper);
 }
+/* Ten cards in two rows, the name and Close fit a window 720 px high. */
+@media (max-height: 800px) {
+  .dialog {
+    inset-block: 7%;
+  }
+}
 /* The dialogs draw their own box. This covers the table, so a press beside them answers nothing. */
 .backdrop {
   position: fixed;

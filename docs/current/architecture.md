@@ -1920,7 +1920,7 @@ player has not read. `Table` gives the tables its `decide` in place of
   around the table has `data-arming` meanwhile, which the tests wait for.
 - What counts is where the press began: one that went down in those 250 ms, on
   another decision or before the connection came back sends nothing when it is
-  released.
+  released, whatever key or other pointer came in between.
 - The keyboard and assistive technology have no wait, but an Enter that is held
   down and repeats sends nothing.
 - Only sending is guarded. Reading a card, panning, picking and turning a
@@ -2060,8 +2060,10 @@ it. When that control is gone, the focus goes to the first control of the
 decision bar or the hand. When a dialog makes way for another, the last one to
 close gives the focus back to the control that opened the first. Help that
 closes over a dialog which arrived under it gives the focus to that dialog.
-A press beside a hand you look at or beside a card answers nothing and leaves
-the dialog open. The Close of these two is 44 px high.
+A hand you look at, and a card that has a Close (one from the log, the name of
+an Influence or a Station's other side), lie on a backdrop: a press beside them
+answers nothing and leaves them open, and Close is 44 px high. A card opened by
+the space bar has no backdrop, and a press beside it reaches the table.
 `src/client/cards/modal-focus.ts` holds the rules.
 When dialogs overlap, only the last dialog in document order traps focus and
 handles Escape. The leave confirmation follows the table dialogs, and Help

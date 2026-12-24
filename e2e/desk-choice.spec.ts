@@ -87,6 +87,10 @@ test("a press beside a hand you look at answers nothing and leaves the hand open
 const first = (page: Page) =>
   page.getByRole("region", { name: "Supply" }).locator("[data-card]").first();
 
+/** The third one: a Resell offers it too. */
+const third = (page: Page) =>
+  page.getByRole("region", { name: "Supply" }).locator("[data-card]").nth(2);
+
 /** Shows `moment` and waits until the bar asks for it. No time passes on the page's clock. */
 async function show(page: Page, server: FakeServer, moment: Moment) {
   server.update(moment);
@@ -115,7 +119,7 @@ for (const { name, touch, viewport } of [
       await clock.wait(page, ms);
       await show(page, server, await ask("resell", "d902"));
       expect(await foot(first(page))).toEqual(at);
-      return { server, at, sent: `d901 ${id}`, next: `d902 ${id}` };
+      return { server, at, sent: `d901 ${id}` };
     }
 
     for (const [answered, after] of [
@@ -127,12 +131,13 @@ for (const { name, touch, viewport } of [
       test(`a second press ${String(after)} ms after the next decision, which took ${String(answered)} ms, sends nothing`, async ({
         page,
       }) => {
-        const { server, at, sent, next } = await drafted(page, answered);
+        const { server, at, sent } = await drafted(page, answered);
         await clock.wait(page, after);
         await press(page, at);
-        // Exactly when the wait is over the same press answers, once.
+        // Exactly when the wait is over a press answers, here on another card, and only one does.
         await clock.wait(page, 250 - after);
-        await press(page, at);
+        const next = `d902 ${(await third(page).getAttribute("data-card")) ?? ""}`;
+        await press(page, await foot(third(page)));
         await press(page, at);
         await show(page, server, await ask("draft", "d903"));
         await clock.wait(page, 250);
@@ -159,6 +164,62 @@ test("a press that begins too early sends nothing when it is released late", asy
   const last = `d902 ${(await second.getAttribute("data-card")) ?? ""}`;
   expect(await decided(server, last)).toHaveLength(2);
 });
+
+test("nor does it after another key was pressed while it was held", async ({ page }) => {
+  const server = await openHeld(page, await late());
+  await show(page, server, await ask("draft", "d901"));
+  const { x, y } = await foot(first(page));
+  await page.mouse.click(x, y);
+  const id = (await first(page).getAttribute("data-card")) ?? "";
+  await show(page, server, await ask("resell", "d902"));
+  await clock.wait(page, 100);
+  await page.mouse.down();
+  await page.keyboard.press("Shift");
+  await clock.wait(page, 200);
+  await page.mouse.up();
+  const at = await foot(third(page));
+  await page.mouse.click(at.x, at.y);
+  const last = `d902 ${(await third(page).getAttribute("data-card")) ?? ""}`;
+  expect(await decided(server, last)).toEqual([`d901 ${id}`, last]);
+});
+
+/** Bea's hand of ten cards, the most there is room to show at once. */
+const ten = ({ view, events }: Moment): Moment => ({
+  view,
+  events: [
+    ...events,
+    {
+      type: "hand_seen",
+      looker: 0,
+      opponent: 1,
+      cards: Array.from({ length: 10 }, (_, at) => ({
+        instance: `seen-${String(at)}`,
+        cardId: "mod-depot",
+      })),
+      text: "Player 1 looked at Player 2's hand.",
+    },
+  ],
+});
+
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 720],
+  [1366, 768],
+  [1440, 900],
+]) {
+  test(`ten cards of a hand you look at, its name and Close fit at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const server = await openHeld(page, await late());
+    server.update(ten(await late()));
+    const dialog = page.getByRole("dialog", { name: "Bea's hand" });
+    await expect(dialog.getByRole("img")).toHaveCount(10);
+    expect(await dialog.evaluate((box) => box.scrollHeight - box.clientHeight)).toBe(0);
+    for (const part of [dialog.getByRole("heading"), dialog.getByRole("button")])
+      await expect(part).toBeInViewport({ ratio: 1 });
+  });
+}
 
 test("a choice lost with the connection may be made again, once", async ({ page }) => {
   const server = await openHeld(page, await late());

@@ -143,6 +143,54 @@ describe("A press that began too early", () => {
     expect(calls()).toEqual([]);
   });
 
+  test("a key or another pointer in between does not make it good", () => {
+    const { calls, show } = mount(ask("d1"));
+    press();
+    show({ view: ask("d2") });
+    wait(100);
+    fireEvent.pointerDown(button("First"), { pointerId: 1 });
+    fireEvent.keyDown(button("First"), { key: "Shift" });
+    wait(200);
+    up();
+    expect(calls()).toEqual(["d1 a"]);
+
+    show({ view: theirs });
+    fireEvent.pointerDown(button("Help"), { pointerId: 1 });
+    show({ view: ask("d3") });
+    fireEvent.pointerDown(button("Second"), { pointerId: 2 });
+    fireEvent.pointerCancel(button("Second"), { pointerId: 2 });
+    up();
+    expect(calls()).toEqual(["d1 a"]);
+    // A click that names its pointer is judged by the press of that pointer alone.
+    const click = (pointerId: number, name: string) =>
+      fireEvent(button(name), new PointerEvent("click", { bubbles: true, detail: 1, pointerId }));
+    fireEvent.pointerDown(button("Second"), { pointerId: 2 });
+    click(1, "First");
+    expect(calls()).toEqual(["d1 a"]);
+    click(2, "Second");
+    expect(calls()).toEqual(["d1 a", "d3 b"]);
+  });
+
+  test("the keyboard answers while an early press is still held", () => {
+    const { calls, show } = mount(ask("d1"));
+    press();
+    show({ view: ask("d2") });
+    down();
+    key("Second");
+    expect(calls()).toEqual(["d1 a", "d2 b"]);
+  });
+
+  test("the time counts, not whether the browser came to run the timer", () => {
+    const { calls, show } = mount(ask("d1"));
+    press();
+    show({ view: ask("d2") });
+    // The clock moves and no timer fires, as on a busy page.
+    vi.spyOn(performance, "now").mockReturnValue(performance.now() + DESK_ARM_MS);
+    press();
+    vi.restoreAllMocks();
+    expect(calls()).toEqual(["d1 a", "d2 a"]);
+  });
+
   test("a press the browser took away is forgotten", () => {
     const { calls, show } = mount(ask("d1"));
     press();

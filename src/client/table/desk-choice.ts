@@ -4,7 +4,7 @@
 // it. Only sending is guarded: reading a card, turning a Module or choosing a Station is not.
 
 import { useEffect, useLayoutEffect, useRef } from "react";
-import type { KeyboardEvent, MouseEvent, RefObject } from "react";
+import type { KeyboardEvent, MouseEvent, PointerEvent, RefObject } from "react";
 import type { ErrorMessage } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
 import { yourDecision } from "./card-options.ts";
@@ -13,7 +13,8 @@ import { yourDecision } from "./card-options.ts";
 export const DESK_ARM_MS = 250;
 
 /** Sends one choice. False says that it was not sent. */
-export type OnDecide = (decision: string, option: string) => boolean | undefined;
+// biome-ignore lint/suspicious/noConfusingVoidType: a callback that returns nothing serves too
+export type OnDecide = (decision: string, option: string) => boolean | void;
 
 export interface DeskChoice {
   /** Sends `option` of `decision` unless the rules above forbid it. */
@@ -21,18 +22,22 @@ export interface DeskChoice {
   /** For the element around every control that sends. It has `data-arming` while pointers wait. */
   readonly guard: {
     readonly ref: RefObject<HTMLDivElement | null>;
-    readonly onPointerDownCapture: () => void;
-    readonly onPointerCancelCapture: () => void;
+    readonly onPointerDownCapture: (event: PointerEvent) => void;
+    readonly onPointerUpCapture: (event: PointerEvent) => void;
+    readonly onPointerCancelCapture: (event: PointerEvent) => void;
     readonly onKeyDownCapture: (event: KeyboardEvent) => void;
     readonly onClickCapture: (event: MouseEvent) => void;
   };
 }
 
+/** Where one mouse, pen or finger went down. Neither a key nor another pointer changes it. */
 interface Press {
   /** Your decision when the pointer went down. */
   readonly decision: string | null;
   /** It went down too early, or the connection dropped since: it answers nothing. */
-  readonly dead: boolean;
+  dead: boolean;
+  /** It went up again. Its click, if there is one, is still to come. */
+  up: boolean;
 }
 
 export function useDeskChoice(
@@ -48,9 +53,12 @@ export function useDeskChoice(
   const sent = useRef<string | null>(null);
   /** The decision you answered last, until the next one of yours appears. */
   const answered = useRef<string | null>(null);
-  /** Runs while a pointer has to wait. */
+  /** The time from which a pointer may answer, on the clock of `performance.now`. */
+  const ready = useRef(0);
+  /** Takes `data-arming` away. A busy page may run it late, so it decides nothing. */
   const timer = useRef<number | undefined>(undefined);
-  const press = useRef<Press | null>(null);
+  /** The presses by the id of their pointer. */
+  const presses = useRef(new Map<number, Press>());
   /** The last key pressed was Enter, held down so long that it repeats. */
   const held = useRef(false);
   /** The click that is being handled may not send. */
@@ -61,17 +69,18 @@ export function useDeskChoice(
     if (interrupted) {
       // The choice may be lost with the connection, so the decision may be answered again.
       sent.current = null;
-      if (press.current !== null) press.current = { ...press.current, dead: true };
+      for (const press of presses.current.values()) press.dead = true;
       return;
     }
     if (decision === null || answered.current === null || answered.current === decision) return;
     answered.current = null;
+    ready.current = performance.now() + DESK_ARM_MS;
     window.clearTimeout(timer.current);
     ref.current?.setAttribute("data-arming", "");
+    // A timer may run a part of a millisecond early: never before a pointer may answer.
     timer.current = window.setTimeout(() => {
-      timer.current = undefined;
       ref.current?.removeAttribute("data-arming");
-    }, DESK_ARM_MS);
+    }, DESK_ARM_MS + 1);
   }, [decision, interrupted]);
   useEffect(
     () => () => {
@@ -98,26 +107,36 @@ export function useDeskChoice(
     },
     guard: {
       ref,
-      onPointerDownCapture: () => {
+      onPointerDownCapture: ({ pointerId }) => {
         held.current = false;
-        press.current = { decision, dead: interrupted || timer.current !== undefined };
+        // What went up before gave no click, as after a drag.
+        for (const [id, { up }] of presses.current) if (up) presses.current.delete(id);
+        const dead = interrupted || performance.now() < ready.current;
+        presses.current.set(pointerId, { decision, dead, up: false });
       },
-      onPointerCancelCapture: () => {
-        press.current = null;
+      onPointerUpCapture: ({ pointerId }) => {
+        const press = presses.current.get(pointerId);
+        if (press !== undefined) press.up = true;
+      },
+      onPointerCancelCapture: ({ pointerId }) => {
+        presses.current.delete(pointerId);
       },
       onKeyDownCapture: (event) => {
-        press.current = null;
         held.current = event.key === "Enter" && event.repeat;
       },
-      onClickCapture: (event) => {
-        // A click without a press and without a count is the keyboard's or an assistive tool's.
-        const pointer = press.current !== null || event.detail !== 0;
-        const down = press.current ?? { decision, dead: false };
-        refused.current =
-          held.current ||
-          (pointer && (down.dead || down.decision !== decision || timer.current !== undefined));
-        press.current = null;
+      onClickCapture: ({ detail, nativeEvent }) => {
+        const all = presses.current;
+        // Not every browser says which pointer clicked: then every press must be a good one.
+        const id = (nativeEvent as Partial<globalThis.PointerEvent>).pointerId;
+        const own = id === undefined ? undefined : all.get(id);
+        const from = own === undefined ? [...all.values()] : [own];
+        const bad = from.some((press) => press.dead || press.decision !== decision);
+        // The keyboard and assistive tools click without a count and without a pointer.
+        const pointer = detail !== 0 || own !== undefined;
+        refused.current = pointer ? bad || performance.now() < ready.current : held.current;
         held.current = false;
+        if (own !== undefined && id !== undefined) all.delete(id);
+        else for (const [other, { up }] of all) if (pointer && up) all.delete(other);
       },
     },
   };
