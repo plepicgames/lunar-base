@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PointerEvent } from "react";
+import type { CSSProperties, PointerEvent } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { Card } from "../cards/Card.tsx";
+import { Tag } from "../cards/Tag.tsx";
 import { layoutOf, type Placement } from "./layout.ts";
 import { ZoomDialog } from "./Log.tsx";
 import styles from "./BaseView.module.css";
@@ -9,6 +10,8 @@ import styles from "./BaseView.module.css";
 type Base = GameView["players"][number]["base"];
 const CELL = 90;
 const PAD = 18;
+/** How much a tag may grow against a Base drawn small: the widest then still fits its card. */
+const TAG_GROWTH = 1.9;
 
 /** What a pending decision offers on this Base: cells to pick and a card not yet in it. */
 export interface Offer {
@@ -222,13 +225,16 @@ export function BaseView({
       >
         <div
           className={styles.stage}
-          style={{
-            width,
-            height,
-            left: `calc(50% + ${String(pan.x)}px)`,
-            top: `calc(50% + ${String(pan.y)}px)`,
-            transform: `translate(-50%, -50%) scale(${String(scale)})`,
-          }}
+          style={
+            {
+              width,
+              height,
+              left: `calc(50% + ${String(pan.x)}px)`,
+              top: `calc(50% + ${String(pan.y)}px)`,
+              transform: `translate(-50%, -50%) scale(${String(scale)})`,
+              "--tag-scale": Math.min(TAG_GROWTH, Math.max(1, 1 / scale)),
+            } as CSSProperties
+          }
         >
           {cards.map((card, index) => {
             const box = boxes[index];
@@ -259,6 +265,12 @@ export function BaseView({
                     className={styles.target}
                     aria-label={targets.get(card.instance)?.label}
                     onClick={targets.get(card.instance)?.onPress}
+                  />
+                )}
+                {highlighted?.has(card.instance) === true && (
+                  <Tag
+                    tag={{ verb: targets?.has(card.instance) === true ? "Steal" : "Action" }}
+                    room={box.width}
                   />
                 )}
                 {!small &&

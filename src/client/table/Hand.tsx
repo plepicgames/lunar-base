@@ -6,6 +6,7 @@
 
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { GameView } from "../../protocol/messages.ts";
+import type { CardTag } from "../cards/Tag.tsx";
 import { ZoomCard } from "../cards/Zoom.tsx";
 import styles from "./Hand.module.css";
 
@@ -56,10 +57,20 @@ export function fanStep(count: number, width: number, cardWidth: number): number
   return Math.max(0, Math.min(cardWidth + GAP, spread));
 }
 
+/** The ring of a glowing card, which lies on the neighbour it overlaps. */
+const RING = 3;
+
+/** The width of card `index` that its right neighbour leaves uncovered. */
+function roomOf(index: number, count: number, step: number, cardWidth: number): number {
+  return index === count - 1 || step >= cardWidth ? cardWidth : step - RING;
+}
+
 /** What pressing a card of the hand does while a decision points at it. */
 export interface HandAction {
   /** The accessible name of the card's button. */
   readonly label: string;
+  /** What the press does and pays, drawn on the card. */
+  readonly tag?: CardTag;
   readonly onPress: () => void;
   /** Set for a card that is picked and stays picked: true for the one chosen. */
   readonly pressed?: boolean;
@@ -107,6 +118,7 @@ export function Hand({ cards, actions, cardWidth = HAND_CARD_WIDTH }: HandProps)
               key={card.instance}
               className={styles.slot}
               data-instance={card.instance}
+              data-raises=""
               style={{ left: start + step * index, width: cardWidth }}
             >
               <ZoomCard
@@ -114,6 +126,8 @@ export function Hand({ cards, actions, cardWidth = HAND_CARD_WIDTH }: HandProps)
                 instance={card.instance}
                 width={cardWidth}
                 actionLabel={action?.label}
+                actionTag={action?.tag}
+                room={roomOf(index, cards.length, step, cardWidth)}
                 pressed={action?.pressed}
                 onPress={action?.onPress}
               />

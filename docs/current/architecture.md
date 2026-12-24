@@ -1858,6 +1858,31 @@ no card (`go_on`) stay in the bar, and so does every option of D2, whose
 `card` names a box and not a card to pick. Every other card is a zoom
 trigger named by the card. While another seat decides, no card glows.
 
+A glowing card has a tag (`src/client/cards/Tag.tsx`) that says what a press
+does and, where the engine names one, the price it pays:
+
+| Card | Tag |
+| --- | --- |
+| Agent to play | "Play · 2", free "Play · 0" |
+| Card to Draft | "Draft"; an Influence with a price "Draft · 3" |
+| Card to discard or to Resell | "Discard", "Resell"; a Resell earns a Credit, so it shows no number |
+| Module to Build | "Build · 1", picked "✓ Build · 1"; the verb alone if its placements differ in price |
+| Module to Steal | "Steal" |
+| Card of your Base with a box of your main action | "Action"; the card is no button, the boxes are in the bar |
+
+The price is the option's `price` when that is a number, and is never read
+from the label; without one the tag is the verb alone. The tag is drawn over
+the card, changes no size and is hidden from assistive technology, which has
+the button's name. `tagShape` picks its shape from the width of the card that
+no neighbour covers: one line, the price under the verb (a 44 px Supply
+card), or a strip down the card's left edge (a crowded hand). So the price can
+be read without a hover. On a Supply card the tag is at the foot, clear of the
+printed name. A raised card of the hand shows its tag as one line; the card
+with the keyboard focus lies over a hovered one, and a picked Module rises for
+the keyboard only, so it does not cover the tag beside it. The zoom view says
+the verb and the price under the card's name, because it can cover the card.
+On a Base drawn small the tag grows against the scale, at most 1.9 times.
+
 #### Build interaction
 
 `buildSelection(options, action, from)` in `build/selection.ts` is a pure
@@ -1874,7 +1899,7 @@ the hand, the Base and the bar their parts.
 
 | Step | What shows | Control and its name |
 | --- | --- | --- |
-| 1. Module | Each Module the options name glows in your hand; the picked one is `aria-pressed` and glows in the selection colour | Card button "Build Depot" |
+| 1. Module | Each Module the options name glows in your hand; the picked one is `aria-pressed` and glows in the selection colour. Its tag says the price | Card button "Build Depot" |
 | 2. Place | One dashed outline per cell that a placement of that Module covers on your Base, row by row. The Base is fitted around every placement of the Module, and comes back into focus if an opponent's was shown | Outline button "Place Depot at 1,0" |
 | 3. Turn | The Module lies on the place as the first of those placements says. The other places stay as outlines; one of them lies over the other cell of the preview, and a press on it picks that place | Preview button "Turn Depot"; a press or R takes the next placement that covers the place and comes round. It may move the Module to another top cell; the place stays |
 | 4. Confirm | The bar reads "Price: 1 Credit. Orbs formed: yellow, red. Turn 2 of 3" from the previewed option's `price` and `orbs`; "of 3" counts the placements that cover the place | "Confirm: " and the engine's label sends that option |
@@ -2091,8 +2116,8 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   its accessible name. The game can be played with the keyboard, and tests find controls
   by role and name. Colour is never the only sign: Orb colours are named
   in labels and in the Build bar's text; a card that answers the decision
-  carries a "Pick" tag ("✓ Picked" once chosen, "Placing" on the preview of a
-  Build), a place is a dashed outline, and a chosen Station has a double
+  carries a tag with the verb and the price ("Play · 2"; "✓ Build · 1" once
+  chosen, "Placing" on the preview of a Build), a place is a dashed outline, and a chosen Station has a double
   border.
 - Designed for a desktop window of 1280 x 720 or larger and usable down to
   1024 wide. The picture table uses the whole width of a wider window. A

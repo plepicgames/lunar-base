@@ -1,9 +1,21 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { everyKind } from "./phone/decisions.ts";
+import { asking, everyKind } from "./phone/decisions.ts";
 import { target } from "./phone/choices.ts";
-import { building, early, late, openTable, over, six, waitingOn } from "./phone/games.ts";
+import {
+  building,
+  early,
+  late,
+  openTable,
+  over,
+  six,
+  waitingOn,
+  type Moment,
+} from "./phone/games.ts";
+import type { GameView } from "../src/protocol/messages.ts";
+import { priceOf } from "../src/engine/index.ts";
+import { cardName } from "../src/client/cards.ts";
 
 // The desktop table's pictures and measures at the windows of
 // docs/working/desktop-from-phone/plan.md, for a reviewer: `npm run shots:desk`. They are evidence
@@ -28,6 +40,94 @@ const KINDS_AT = new Set([1024, 1280, 1440]);
 
 /** Six players choose a target with names as long as a name can be at these widths only. */
 const LONG_NAMES_AT = new Set([1024, 820]);
+
+const AGENTS = ["agt-kim-the-mech-pilot", "agt-spybot-py", "agt-investor", "agt-double-agent"];
+/** Hand cards and Supply cards whose price the player must read before the press that pays it. */
+function priced(moment: Moment): readonly (readonly [name: string, moment: Moment])[] {
+  const { view, events } = moment;
+  // Rich enough for every price below.
+  const players = view.players.map((player) =>
+    player.seat === 0 ? { ...player, credits: 14 } : player,
+  );
+  const cards = (ids: readonly string[], prefix: string) =>
+    ids.map((cardId, at) => ({ instance: `${prefix}${String(at)}`, cardId }));
+  const options = (
+    of: GameView["hand"],
+    label: (name: string, at: number) => string,
+    price?: (at: number) => number,
+  ) =>
+    of.map(({ instance, cardId }, at) => ({
+      id: instance,
+      card: instance,
+      label: label(cardName(cardId), at),
+      ...(price === undefined ? {} : { price: price(at) }),
+    }));
+  const play = (hand: GameView["hand"], price: (at: number) => number) =>
+    asking({ view: { ...view, players, hand }, events }, "agent", [
+      ...options(
+        hand.filter(({ cardId }) => cardId.startsWith("agt-")),
+        (name, at) => `Play ${name}, pay ${String(price(at))}`,
+        price,
+      ),
+      { id: "go_on", label: "Go on to the Main Action" },
+    ]);
+  const paid = play([...cards(AGENTS.slice(0, 2), "a"), ...view.hand], (at) => 2 - 2 * at);
+  const ten = Array.from({ length: 10 }, (_, at) => AGENTS[at % AGENTS.length]);
+  const crowd = [...view.hand, ...view.supply].slice(0, 10).map((card, at) => ({
+    ...card,
+    instance: `t${String(at)}`,
+  }));
+  const discard = asking(
+    { view: { ...view, players, hand: crowd }, events },
+    "discard",
+    options(crowd, (name) => `Discard ${name}`),
+  );
+  return [
+    ["paid-agent", paid],
+    ["ten-agents", play(cards(ten, "a"), (at) => (at === 9 ? 12 : at % 4))],
+    ["ten-discard", discard],
+  ];
+}
+
+/**
+ * A Draft while Welfare is in Supply: every Influence costs the same, what Welfare's three blue
+ * Orbs come to on your Base (R12.6), and the other cards are free.
+ */
+function pricedDraft({ view, events }: Moment): Moment {
+  const price = priceOf(["blue", "blue", "blue"], view.players[0].base.orbs);
+  if (price === 0) throw new Error("this Base pays for Welfare");
+  const influences = ["ks-inf-welfare", "ks-inf-moonstone-cops"].map((cardId) => ({
+    instance: `i-${cardId}`,
+    cardId,
+  }));
+  const supply = [...influences, ...view.supply];
+  const names = influences.map(({ cardId }) => cardName(cardId));
+  return asking(
+    {
+      view: {
+        ...view,
+        supply,
+        players: view.players.map((player) =>
+          player.seat === 0 ? { ...player, credits: 5 } : player,
+        ),
+        config: { ...view.config, kickstarter: true },
+        targets: { ...view.targets, achievements: 6 },
+        influencesInGame: [...names, ...view.influencesInGame.slice(names.length)],
+      },
+      events,
+    },
+    "draft",
+    supply.map(({ instance, cardId }) => {
+      const priced = instance.startsWith("i-");
+      return {
+        id: instance,
+        card: instance,
+        label: `Draft ${cardName(cardId)}${priced ? `, pay ${String(price)}` : ""}`,
+        ...(priced ? { price } : {}),
+      };
+    }),
+  );
+}
 
 /** What a picture cannot be compared by: sizes in CSS pixels, and what does not fit. */
 const measure = (page: Page) =>
@@ -106,6 +206,20 @@ for (const { width, height, touch = false } of WINDOWS) {
         .first()
         .click();
       await shoot("build-3-preview");
+      // The last click left the mouse on the table, where a card under it opens its zoom view.
+      await page.mouse.move(1, 1);
+      for (const [name, moment] of priced(lateGame)) {
+        server.update(moment);
+        await shoot(name);
+      }
+      server.update(pricedDraft(await early()));
+      await shoot("priced-draft");
+      // What the pointer hides: the raised card, then its zoom view, which says the price too.
+      server.update(priced(lateGame)[1][1]);
+      await page.waitForTimeout(600);
+      await page.locator('[data-card="a4"]').hover({ position: { x: 10, y: 60 } });
+      await shoot("ten-agents-hover");
+      await page.mouse.move(1, 1);
       if (KINDS_AT.has(width)) {
         for (const { kind, moment } of everyKind(lateGame)) {
           server.update(moment);

@@ -2,15 +2,24 @@
 // The engine names the card of each option; the client only looks it up.
 
 import type { GameView } from "../../protocol/messages.ts";
+import type { CardTag } from "../cards/Tag.tsx";
 import { withNames } from "../words/decisions.ts";
 
 /** D1 play an Agent, D4 Draft, D5 Discard and D8 Resell pick a card. */
-const CARD_KINDS: ReadonlySet<string> = new Set(["agent", "draft", "discard", "resell"]);
+const CARD_KINDS: ReadonlyMap<string, CardTag["verb"]> = new Map([
+  ["agent", "Play"],
+  ["draft", "Draft"],
+  ["discard", "Discard"],
+  ["resell", "Resell"],
+]);
+/** The kinds whose `price` the seat pays. A Resell earns a Credit (R7.9): no number there. */
+const PAID_KINDS: ReadonlySet<string> = new Set(["agent", "draft"]);
 
 export interface CardOption {
   readonly decision: string;
   readonly option: string;
   readonly label: string;
+  readonly tag: CardTag;
 }
 
 type Pending = NonNullable<GameView["pending"]>;
@@ -28,6 +37,13 @@ export function optionCard(kind: string, option: Asked["options"][number]): stri
   return CARD_KINDS.has(kind) && typeof card === "string" ? card : null;
 }
 
+/** The tag of the card an option points at: the verb of its kind and the engine's price. */
+function optionTag(kind: string, { price }: Asked["options"][number]): CardTag | null {
+  const verb = CARD_KINDS.get(kind);
+  if (verb === undefined) return null;
+  return PAID_KINDS.has(kind) && typeof price === "number" ? { verb, price } : { verb };
+}
+
 /** Card instance to the option that picks it. Empty unless you are the one deciding. */
 export function cardOptions(view: GameView): ReadonlyMap<string, CardOption> {
   const result = new Map<string, CardOption>();
@@ -35,9 +51,10 @@ export function cardOptions(view: GameView): ReadonlyMap<string, CardOption> {
   if (pending === null) return result;
   for (const option of pending.options) {
     const card = optionCard(pending.kind, option);
-    if (card !== null) {
+    const tag = optionTag(pending.kind, option);
+    if (card !== null && tag !== null) {
       const label = withNames(option.label, view.players);
-      result.set(card, { decision: pending.id, option: option.id, label });
+      result.set(card, { decision: pending.id, option: option.id, label, tag });
     }
   }
   return result;

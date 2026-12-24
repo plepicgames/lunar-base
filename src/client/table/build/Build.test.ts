@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../App.tsx";
 import type { GameState } from "../../connection.ts";
-import { buildView, capitalView } from "../../testing/build-fixture.ts";
+import { buildOption, buildView, capitalView } from "../../testing/build-fixture.ts";
 import { FakeWebSocket } from "../../testing/fake-socket.ts";
 import { player } from "../../testing/view-fixture.ts";
 import { Table } from "../Table.tsx";
@@ -84,6 +84,24 @@ describe("Build: Module, place, turn, Confirm", () => {
     expect(places()).toHaveLength(0);
     expect(base().queryByRole("button", { name: /^Turn / })).toBeNull();
     expect(within(bar()).queryByRole("button", { name: /^Confirm/ })).toBeNull();
+  });
+
+  test("a Module says its price, and the picked one is checked", () => {
+    mount();
+    const tags = () =>
+      hand()
+        .getAllByRole("button")
+        .map((button) => button.querySelector("[data-tag]")?.textContent);
+    expect(tags()).toEqual(["Build · 1", "Build · 2", undefined]);
+    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    expect(tags()).toEqual(["✓ Build · 1", "Build · 2", undefined]);
+  });
+
+  test("a Module whose placements differ in price says none", () => {
+    const options = [buildOption("c-1", 1, 0, 0, 1, []), buildOption("c-1", 2, 0, 0, 3, [])];
+    mount(buildView({ pending: { id: "d6", seat: 0, kind: "build", options } }));
+    const depot = hand().getByRole("button", { name: "Build Depot" });
+    expect(depot.querySelector("[data-tag]")?.textContent).toBe("Build");
   });
 
   test("a picked Module is marked and outlines every cell a placement of it covers", () => {

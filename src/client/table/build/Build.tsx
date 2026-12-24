@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { GameView } from "../../../protocol/messages.ts";
 import { cardLabel } from "../../cards/Card.tsx";
+import type { CardTag } from "../../cards/Tag.tsx";
 import type { Offer } from "../BaseView.tsx";
 import { cardIdOf } from "../card-options.ts";
 import type { Asked } from "../Decisions.tsx";
@@ -45,6 +46,12 @@ function focusOn([attribute, value]: Focus): void {
   );
   const control = found?.matches("button") === true ? found : found?.querySelector("button");
   control?.focus();
+}
+
+/** "Build" and the Module's price, which the engine gives every placement of it alike. */
+function buildTag(options: Asked["options"], module: string): CardTag {
+  const [price, ...others] = new Set(placementsOf(options, module).map((option) => option.price));
+  return price === undefined || others.length > 0 ? { verb: "Build" } : { verb: "Build", price };
 }
 
 /**
@@ -119,6 +126,7 @@ export function useBuild(view: GameView, pending: Asked | null, onPick: () => vo
       instance,
       {
         label: `Build ${nameOf(instance)}`,
+        tag: buildTag(pending.options, instance),
         pressed: instance === chosen,
         onPress: () => {
           onPick();

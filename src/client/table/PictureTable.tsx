@@ -354,10 +354,11 @@ export function PictureTable({
   const handActions =
     build?.modules ??
     new Map(
-      [...options].map(([card, { label }]): [string, HandAction] => [
+      [...options].map(([card, { label, tag }]): [string, HandAction] => [
         card,
         {
           label,
+          tag,
           onPress: () => {
             decide(card);
           },
@@ -442,12 +443,13 @@ export function PictureTable({
         </section>
         <section aria-label="Supply" className={styles.supply}>
           {view.supply.map((card) => (
-            <div key={card.instance} className={styles.supplyCard}>
+            <div key={card.instance} className={styles.supplyCard} data-tags="low">
               <ZoomCard
                 cardId={card.cardId}
                 instance={card.instance}
                 width={widths.supply}
                 actionLabel={options.get(card.instance)?.label}
+                actionTag={options.get(card.instance)?.tag}
                 onPress={
                   options.has(card.instance)
                     ? () => {
