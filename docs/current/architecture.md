@@ -1828,6 +1828,10 @@ N - 1 in one pass, and leaves a seat that is not in the game as it is. On the
 picture table it covers the log, the decision bar, the cards that answer, the
 Stations and players in the rail, the Modules to steal and the choice dialogs,
 "Target Ann: Flip Bea's Station, Cy's Station"; the option ids do not change.
+Two players may share a name, a person and a non-human player for example. The
+desktop tables and their result then show the seat behind it, "Bot 2 (seat 3)",
+everywhere: `distinctNames` changes the view once, in `Table.tsx`. The
+counters never cut a name that ends in its seat.
 A long name wraps in a button and in the log and is never cut there. Under
 64rem wide a rail with players to choose from is at most half the window high
 and scrolls, so the decision and the hand stay on the page.

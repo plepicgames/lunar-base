@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { GameState } from "../connection.ts";
 import type { ErrorMessage } from "../../protocol/messages.ts";
 import { ResultDialog } from "../screens/Result.tsx";
 import { PhoneTable } from "../phone/PhoneTable.tsx";
 import { useShell } from "../phone/shell.ts";
+import { distinctNames } from "../words/decisions.ts";
 import { PictureTable } from "./PictureTable.tsx";
 import { PlainTable } from "./PlainTable.tsx";
 import { Help } from "./Help.tsx";
@@ -40,6 +41,8 @@ export function Table({
   const phone = useShell() === "phone" && !plain;
   const Chosen = plain ? PlainTable : PictureTable;
   const history = game.history ?? game.events;
+  // The desktop tables and their result show two players of one name apart.
+  const view = useMemo(() => distinctNames(game.view), [game.view]);
   const ended = game.view.result !== null;
   if (phone) {
     return (
@@ -60,7 +63,7 @@ export function Table({
   return (
     <>
       <Chosen
-        view={game.view}
+        view={view}
         log={game.log}
         history={history}
         events={game.events}
@@ -69,7 +72,7 @@ export function Table({
       {ended ? (
         showResult ? (
           <ResultDialog
-            view={game.view}
+            view={view}
             history={history}
             onBack={onLeave}
             onClose={() => {

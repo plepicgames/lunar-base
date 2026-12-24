@@ -366,3 +366,48 @@ describe("Player names on every other control", () => {
     expect(onDecide).toHaveBeenCalledWith("d", "x");
   });
 });
+
+describe("Two players with one name", () => {
+  const players = [player(0), player(1, { name: "Bot 3" }), player(2, { name: "Bot 3" })];
+
+  test("counters, targets and the log tell them apart, and the option ids stay", () => {
+    const gameView = view({
+      players,
+      pending: {
+        id: "steal",
+        seat: 0,
+        kind: "target",
+        options: [1, 2].map((seat) => ({
+          id: String(seat),
+          label: `Steal from Player ${String(seat + 1)}`,
+          target: seat,
+        })),
+      },
+    });
+    const onDecide = vi.fn();
+    const log = ["Player 2 drew a card.", "Player 3 drew a card."];
+    const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log };
+    render(createElement(Table, { game, onDecide, onLeave: vi.fn() }));
+    fireEvent.click(screen.getByRole("button", { name: "Steal from Bot 3 (seat 3)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Steal from Bot 3 (seat 2)" }));
+    expect(onDecide.mock.calls).toEqual([
+      ["steal", "2"],
+      ["steal", "1"],
+    ]);
+    expect(screen.getByRole("group", { name: "Bot 3 (seat 2)" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Ann (you)" })).toBeTruthy();
+    const lines = within(screen.getByRole("region", { name: "Log" })).getAllByRole("listitem");
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "Bot 3 (seat 2) drew a card.",
+      "Bot 3 (seat 3) drew a card.",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "View Bot 3 (seat 3)'s Base" }));
+    expect(screen.getByRole("heading", { name: "Bot 3 (seat 3)'s Base" })).toBeTruthy();
+  });
+
+  test("the result names the winner by seat", () => {
+    mount(view({ players, result: { reason: "victory", winners: [2], scores: [1, 2, 6] } }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(/Bot 3 \(seat 3\) wins/)).toBeTruthy();
+  });
+});

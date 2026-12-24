@@ -26,6 +26,15 @@
   white-space: var(--counters-wrap, normal);
 }
 
+/* A name that ends in its seat is one of two alike: it takes the lines it needs. */
+.heading[data-name-seat] {
+  flex-wrap: wrap;
+}
+.heading[data-name-seat] > .name {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .kind,
 .connected,
 .disconnected {

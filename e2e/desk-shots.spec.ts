@@ -90,6 +90,12 @@ for (const { width, height, touch = false } of WINDOWS) {
         await shoot("six-target-long-names");
         server.update(asked);
         await shoot("six-target");
+        // Two of the six share a name.
+        const twins = asked.view.players.map((player) =>
+          player.seat === 1 || player.seat === 2 ? { ...player, name: "Bot 3" } : player,
+        );
+        server.update({ ...asked, view: { ...asked.view, players: twins } });
+        await shoot("six-target-one-name");
       }
       server.update(await building());
       await shoot("build-1-pick");

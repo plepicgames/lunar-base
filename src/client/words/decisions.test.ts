@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { player } from "../testing/view-fixture.ts";
-import { withNames } from "./decisions.ts";
+import { player, view } from "../testing/view-fixture.ts";
+import { distinctNames, withNames } from "./decisions.ts";
 
 const players = [player(0), player(1), player(2, { name: "Cy" })];
 
@@ -32,4 +32,27 @@ test("a name is never read again as a seat or as a pattern", () => {
   expect(withNames("Player 1 looked at Player 2's hand.", odd)).toBe(
     "Player 2 looked at $& $1's hand.",
   );
+});
+
+const shown = (...names: string[]) =>
+  distinctNames(view({ players: names.map((name, seat) => player(seat, { name })) })).players.map(
+    ({ name }) => name,
+  );
+
+test("players who share a name are told apart by their seat, and nobody else changes", () => {
+  expect(shown("Bot 2", "Bot 2", "Cy")).toEqual(["Bot 2 (seat 1)", "Bot 2 (seat 2)", "Cy"]);
+  expect(shown("Ann", "bot 3", "Bot 3")).toEqual(["Ann", "bot 3 (seat 2)", "Bot 3 (seat 3)"]);
+});
+
+test("a name that already looks like a seat's is told apart too", () => {
+  expect(shown("Bot 2 (seat 3)", "Bot 2", "Bot 2")).toEqual([
+    "Bot 2 (seat 3) (seat 1)",
+    "Bot 2 (seat 2)",
+    "Bot 2 (seat 3)",
+  ]);
+});
+
+test("with no shared name it is the same view", () => {
+  const game = view();
+  expect(distinctNames(game)).toBe(game);
 });

@@ -160,6 +160,17 @@ for (const { width, height } of [
       "",
       {
         players: names.map((name, seat) => player(seat, { name })),
+        config: { seats: 6, influences: true, kickstarter: false },
+        influencesInGame: [
+          "Quarantine",
+          "Lunar Alliance",
+          "Entropic Cascade",
+          "Terran Embargo",
+          "Terran Crackdown",
+          "Laika's Paradise",
+          "Space Cowboy Capitalism",
+          "Runaway Bureaucracy",
+        ],
         pending: {
           id: "six",
           seat: 0,
@@ -188,8 +199,11 @@ for (const { width, height } of [
       expect(await region.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
     }
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-    ).toBe(0);
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement;
+        return [scrollWidth - clientWidth, scrollHeight - clientHeight];
+      }),
+    ).toEqual([0, 0]);
     // However long the names, the decision and the hand stay on the page.
     for (const name of ["Your decision", "Your hand"]) {
       await expect(page.getByRole("region", { name })).toBeInViewport({ ratio: 0.99 });
@@ -199,6 +213,22 @@ for (const { width, height } of [
     });
   });
 }
+
+test("six players in a low window: two of one name can be told apart in the rail", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const twin = "W".repeat(20);
+  const names = ["Ann", twin, twin, "Bot 4", "Bot 4", "Flo"];
+  await showTable(page, 6, 0, "", { players: names.map((name, seat) => player(seat, { name })) });
+  const opponents = page.getByRole("region", { name: "Opponents" });
+  for (const name of [`${twin} (seat 2)`, `${twin} (seat 3)`, "Bot 4 (seat 4)", "Bot 4 (seat 5)"]) {
+    const shown = opponents.getByRole("group", { name }).getByText(name, { exact: true });
+    await expect(shown).toBeVisible();
+    expect(await shown.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+  }
+  expect(await opponents.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+});
 
 /** Each region's box, the page's scroll size, the board's scroll range and each opponent's box. */
 async function measure(page: Page) {

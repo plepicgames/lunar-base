@@ -6,6 +6,7 @@
 import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
 import { Card, DECK_BACK } from "../cards/Card.tsx";
+import { endsInSeat } from "../words/decisions.ts";
 import styles from "./Counters.module.css";
 
 type Player = GameView["players"][number];
@@ -101,7 +102,7 @@ export function Counters({ player, targets, label, influenceCount }: CountersPro
       className={styles.counters}
       data-seat={player.seat}
     >
-      <header className={styles.heading}>
+      <header className={styles.heading} data-name-seat={endsInSeat(player.name) ? "" : undefined}>
         <span className={styles.name}>{player.name}</span>
         <span className={styles.kind}>{player.kind === "bot" ? "non-human" : "human"}</span>
         <span className={player.connected ? styles.connected : styles.disconnected}>
