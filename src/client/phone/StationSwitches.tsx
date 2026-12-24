@@ -6,10 +6,10 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
+import { flipping, stationBack } from "../words/stations.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import { mostStations, setOf, toggled, type Body, type StationSet } from "./decision-body.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
-import { stationBack } from "./ui.ts";
 import styles from "./DecisionSheet.module.css";
 import sheet from "./Sheet.module.css";
 
@@ -89,21 +89,6 @@ export function StationSwitches({
   );
 }
 
-/**
- * What Confirm does: "flip Bea’s and Cy’s Stations", "flip your Station and Bea’s", or how many
- * from three on.
- */
-function flipping(view: GameView, { seats }: StationSet): string {
-  if (seats.length === 0) return "flip no Stations";
-  if (seats.length > 2) return `flip ${String(seats.length)} Stations`;
-  const others = seats.flatMap((seat) => {
-    const name = view.players.find((player) => player.seat === seat)?.name ?? "a player";
-    return seat === view.you ? [] : [`${name}’s`];
-  });
-  if (others.length < seats.length) return `flip ${["your Station", ...others].join(" and ")}`;
-  return `flip ${others.join(" and ")} ${seats.length === 1 ? "Station" : "Stations"}`;
-}
-
 export function ConfirmStations({
   view,
   sets,
@@ -130,7 +115,7 @@ export function ConfirmStations({
       choice={set.choice}
       onSent={onSent}
     >
-      Confirm: {flipping(view, set)}
+      Confirm: {flipping(view, set.seats)}
     </CommitButton>
   );
 }

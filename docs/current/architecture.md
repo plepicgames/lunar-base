@@ -1940,9 +1940,11 @@ the dial, the colonists and the hand share a row and the achievements lie
 under them over the full width; icons that do not fit one line wrap, so none
 is covered. A watcher has no seat and so has every player in the rail: six in
 a window up to 850 px high are drawn with less air and smaller badges still.
-Nothing is left out. The rail scrolls inside itself only when even that does
-not fit, as when five opponents each carry a decision button in a window
-720 px high.
+Nothing is left out. In a Flip the Station's button lies beside a narrower
+Base control, in smaller text when the rail is short, so all six Stations are
+in view without scrolling, from 1024x768 and 1280x720 up. The rail scrolls
+inside itself only when even that does not fit, as when five opponents each
+carry a target button in a window 720 px high, or names are long.
 
 Under 1,024 px wide the table keeps the stacked arrangement: the opponents in
 a row on top, Supply and Base (one scrolling column) beside the Influences of
@@ -2053,9 +2055,20 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
 - Target decisions (D9) mark only the players named by options, including
   your own seat when offered, first in the rail. Their rail buttons use the
   option labels, with the whole consequence and player names.
-  Flip (D10) offers a Station button for each seat named by an option. One
-  Station sends its option immediately; two or any number can be toggled and
-  confirmed, with the selected seat set matched to an engine option. Steal
+  Flip (D10, `src/client/table/flip/Flip.tsx`) offers a Station button for
+  each seat named by an option. It says whose Station it is, with "(you)" on
+  yours, and under that what it turns to: "Selene Labs → Terran Outpost", or
+  "Terran Outpost → hidden side" for a side that your view does not name
+  (R2.4). Where every option Flips one Station the button sends it, "Flip
+  Bea's Station", and the bar has no button. Otherwise it is a toggle, and the
+  bar's button is enabled only while an option Flips exactly the Stations
+  chosen. It then says what it Flips: "Flip Bea’s and Cy’s Stations", "Flip no
+  Stations", or "Flip 3 Stations", whose accessible name adds the engine's
+  label. Until then it says "Choose two Stations", or "Choose Stations". With
+  as many chosen as an option can Flip, the other Stations are disabled. An
+  option without a list of seats of this game is a button of its own in the
+  bar. The words are in `src/client/words/stations.ts`, which the phone table
+  shares. Steal
   Module (D11) marks candidate Bases, focuses the first one, and puts each
   candidate Module's named option button on its card.
 - Cards are small on the table (the hand about 110 px wide, Supply 44 px, 66

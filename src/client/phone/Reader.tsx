@@ -17,19 +17,12 @@ import type { GameView } from "../../protocol/messages.ts";
 import { DECK_BACK } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { cardName, cardTexts } from "../cards.ts";
+import { stationBack } from "../words/stations.ts";
 import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import type { Choice } from "./decision-model.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
-import {
-  groupCards,
-  groupLabel,
-  stationBack,
-  whereIs,
-  type Group,
-  type GroupCard,
-  type Reading,
-} from "./ui.ts";
+import { groupCards, groupLabel, whereIs, type Group, type GroupCard, type Reading } from "./ui.ts";
 import styles from "./Reader.module.css";
 
 const TYPES: ReadonlyMap<string, string> = new Map(

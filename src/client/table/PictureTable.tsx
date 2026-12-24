@@ -21,6 +21,7 @@ import {
   MainActionBoxes,
   boxCards,
 } from "./Decisions.tsx";
+import { FlipButtons, StationButton, flipAsks, flipOf, type Flip } from "./flip/Flip.tsx";
 import { Hand, useCardWidths, type HandAction } from "./Hand.tsx";
 import { Log, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
@@ -39,13 +40,11 @@ interface PictureTableProps {
 
 type Asked = NonNullable<ReturnType<typeof yourDecision>>;
 type Option = Asked["options"][number];
-function optionSeats(option: Option): readonly number[] {
-  return Array.isArray(option.seats) ? (option.seats as number[]) : [];
-}
 
 /**
  * What the bar asks of you, by kind, and for a kind that a card or a player's panel answers, where
- * to click. Build has its steps in `BuildBar`; a dialog lies over the bar for the kinds it answers.
+ * to click. Build has its steps in `BuildBar` and a Flip its sentences in `flipAsks`; a dialog lies
+ * over the bar for the kinds it answers.
  */
 const INSTRUCTIONS: Readonly<Record<string, readonly [ask: string, where?: string]>> = {
   main_action: ["Choose a Main Action here."],
@@ -54,7 +53,6 @@ const INSTRUCTIONS: Readonly<Record<string, readonly [ask: string, where?: strin
   discard: ["Discard a card.", "Click a glowing card in your hand."],
   resell: ["Resell a card.", "Click a glowing card in Supply."],
   target: ["Choose a player.", "Use the highlighted player panels."],
-  flip: ["Choose which Stations to Flip."],
   steal_module: ["Steal a Module.", "Click a glowing Module on an opponent's Base."],
   exchange_station: ["Exchange Stations.", "Use the highlighted player panels."],
   choose_one: ["Choose one effect."],
@@ -75,10 +73,12 @@ interface DecisionProps extends Pick<PictureTableProps, "view" | "onDecide"> {
   readonly build: Build | null;
   /** Another player's Base is on the table. */
   readonly away: boolean;
+  /** Your Flip, when that is what is pending, and the seats whose Stations you chose. */
+  readonly flip: Flip | null;
   readonly selectedStations: ReadonlySet<number>;
 }
 
-function Decision({ view, build, away, onDecide, selectedStations }: DecisionProps) {
+function Decision({ view, build, away, flip, onDecide, selectedStations }: DecisionProps) {
   const { pending } = view;
   const yours = yourDecision(view) !== null;
   let body;
@@ -120,7 +120,9 @@ function Decision({ view, build, away, onDecide, selectedStations }: DecisionPro
     const dialog = DIALOG_KINDS.has(pending.kind);
     const lead = (
       <span data-decision-kind={pending.kind}>
-        {instruction(pending.kind, inBar.length < pending.options.length)}
+        {flip === null
+          ? instruction(pending.kind, inBar.length < pending.options.length)
+          : flipAsks(flip)}
       </span>
     );
     body =
@@ -144,28 +146,8 @@ function Decision({ view, build, away, onDecide, selectedStations }: DecisionPro
             inBar.length === 0 ? null : (
               optionButtons
             )
-          ) : pending.kind === "flip" ? (
-            <button
-              type="button"
-              className={styles.option}
-              disabled={
-                !pending.options.some(
-                  (option) =>
-                    optionSeats(option).length === selectedStations.size &&
-                    optionSeats(option).every((seat) => selectedStations.has(seat)),
-                )
-              }
-              onClick={() => {
-                const option = pending.options.find(
-                  (candidate) =>
-                    optionSeats(candidate).length === selectedStations.size &&
-                    optionSeats(candidate).every((seat) => selectedStations.has(seat)),
-                );
-                if (option) onDecide(pending.id, option.id);
-              }}
-            >
-              Confirm Stations
-            </button>
+          ) : flip !== null ? (
+            <FlipButtons view={view} flip={flip} chosen={selectedStations} onDecide={onDecide} />
           ) : (
             optionButtons
           )}
@@ -294,12 +276,7 @@ export function PictureTable({
             .map((option) => [option.target as number, option]),
         )
       : new Map<number, Option>();
-  const flipOptions = asked?.kind === "flip" ? asked.options : [];
-  const stationSeats = new Set(flipOptions.flatMap(optionSeats));
-  const singleStation =
-    flipOptions.length > 0 && flipOptions.every((option) => optionSeats(option).length === 1);
-  const twoStations =
-    flipOptions.length > 0 && flipOptions.every((option) => optionSeats(option).length === 2);
+  const flip = flipOf(view, asked);
   const moduleOptions = asked?.kind === "steal_module" ? asked.options : [];
   const candidateSeats = new Set(
     moduleOptions
@@ -319,30 +296,20 @@ export function PictureTable({
             .map((option) => option.card)
             .filter((card): card is string => typeof card === "string"),
         );
-  const stationPress = (seat: number) => {
-    if (singleStation) {
-      const option = flipOptions.find(
-        (candidate) => optionSeats(candidate).length === 1 && optionSeats(candidate)[0] === seat,
-      );
-      if (option && asked) onDecide(asked.id, option.id);
-      return;
-    }
-    setSelection(() => {
-      const next = new Set(selectedStations);
-      if (next.has(seat)) next.delete(seat);
-      else if (!twoStations || next.size < 2) next.add(seat);
-      return { decision: asked?.id, seats: next };
-    });
-  };
   const labelOf = (option: Option | undefined) => withNames(option?.label ?? "", view.players);
-  const stationLabel = (seat: number) =>
-    singleStation
-      ? labelOf(
-          flipOptions.find(
-            (option) => optionSeats(option).length === 1 && optionSeats(option)[0] === seat,
-          ),
-        )
-      : withNames(`Player ${String(seat + 1)}'s Station`, view.players);
+  const stationButton = (player: GameView["players"][number]) =>
+    flip?.offered.has(player.seat) === true && (
+      <StationButton
+        view={view}
+        flip={flip}
+        chosen={selectedStations}
+        player={player}
+        onDecide={onDecide}
+        onChoose={(seats) => {
+          setSelection({ decision: asked?.id, seats });
+        }}
+      />
+    );
   const decide = (card: string) => {
     const option = options.get(card);
     if (option !== undefined) onDecide(option.decision, option.option);
@@ -373,6 +340,7 @@ export function PictureTable({
         view={view}
         build={build}
         away={away}
+        flip={flip}
         onDecide={onDecide}
         selectedStations={selectedStations}
       />
@@ -506,10 +474,14 @@ export function PictureTable({
       <section aria-label="Opponents" className={styles.opponents}>
         {me &&
           (targetOptions.has(me.seat) ||
-            stationSeats.has(me.seat) ||
+            flip?.offered.has(me.seat) ||
             exchangeOptions.has(me.seat)) && (
-            <div className={styles.opponent} data-targeted="">
-              <span>{me.name} (you)</span>
+            <div
+              className={styles.opponent}
+              data-targeted=""
+              data-flip={flip === null ? undefined : ""}
+            >
+              {flip === null && <span>{me.name} (you)</span>}
               {targetOptions.has(me.seat) && (
                 <button
                   type="button"
@@ -522,18 +494,7 @@ export function PictureTable({
                   {labelOf(targetOptions.get(me.seat))}
                 </button>
               )}
-              {stationSeats.has(me.seat) && (
-                <button
-                  type="button"
-                  className={styles.option}
-                  aria-pressed={selectedStations.has(me.seat)}
-                  onClick={() => {
-                    stationPress(me.seat);
-                  }}
-                >
-                  {stationLabel(me.seat)}
-                </button>
-              )}
+              {stationButton(me)}
               {exchangeOptions.has(me.seat) && (
                 <button
                   type="button"
@@ -555,11 +516,12 @@ export function PictureTable({
             data-targeted={
               targetOptions.has(player.seat) ||
               candidateSeats.has(player.seat) ||
-              stationSeats.has(player.seat) ||
+              flip?.offered.has(player.seat) ||
               exchangeOptions.has(player.seat)
                 ? ""
                 : undefined
             }
+            data-flip={flip?.offered.has(player.seat) ? "" : undefined}
           >
             <Counters player={player} targets={view.targets} />
             {targetOptions.has(player.seat) && (
@@ -574,18 +536,7 @@ export function PictureTable({
                 {labelOf(targetOptions.get(player.seat))}
               </button>
             )}
-            {stationSeats.has(player.seat) && (
-              <button
-                type="button"
-                className={styles.option}
-                aria-pressed={selectedStations.has(player.seat)}
-                onClick={() => {
-                  stationPress(player.seat);
-                }}
-              >
-                {stationLabel(player.seat)}
-              </button>
-            )}
+            {stationButton(player)}
             {exchangeOptions.has(player.seat) && (
               <button
                 type="button"

@@ -60,6 +60,19 @@
   background: var(--space-900);
   overflow: hidden;
 }
+/* A Flip: the Station's button lies beside the small Base, which then takes no line of its own. */
+.opponent[data-flip] {
+  flex-flow: row wrap;
+  align-content: flex-start;
+}
+.opponent[data-flip] > :first-child {
+  flex: 1 0 100%;
+}
+.opponent[data-flip] > .preview {
+  width: auto;
+  height: auto;
+  flex: 0 0 var(--flip-preview, 2.75rem);
+}
 .baseHeading {
   display: flex;
   justify-content: space-between;
@@ -277,6 +290,14 @@
     padding: 0.375rem;
     overflow-y: auto;
   }
+
+  /* Six Stations to Flip fit that half: the counters are as dense as in a short rail. */
+  .opponents:has(> [data-flip]) {
+    --counters-gap: var(--spacing-1);
+    --counters-row: grid;
+    --dial-size: 2.5rem;
+    --hand-width: 1.25rem;
+  }
 }
 
 /* From 1024 px wide the Base has the centre of the table: the opponents are a
@@ -405,6 +426,39 @@
     --counters-gap: 0.125rem;
     --dial-size: 2rem;
     --hand-width: 1rem;
+    gap: var(--spacing-1);
+  }
+}
+
+/* A Flip puts a Station's button in each panel, yours too. Small text, a small Base and little
+   air keep them all in view without scrolling: two lines of text are as low as they can be. */
+@media (min-width: 64rem) and (max-height: 850px) {
+  .opponents:has(> :nth-child(4)[data-flip]) {
+    --flip-preview: 1.75rem;
+    --station-inline: 0.25rem;
+    --station-padding: 0.125rem;
+    --station-side: 0.6875rem;
+    --station-size: 0.875rem;
+    gap: var(--spacing-1);
+  }
+}
+/* Six in a window 720 px high: the outlines of two players share one line. */
+@media (min-width: 64rem) and (max-height: 760px) {
+  .opponents:has(> :nth-child(6)[data-flip]) {
+    --station-line: 1.05;
+    gap: 0.125rem;
+  }
+  .opponents:has(> :nth-child(6)[data-flip]) > .opponent {
+    outline-offset: 0;
+  }
+}
+@media (min-width: 64rem) and (min-height: 801px) and (max-height: 1100px) {
+  .opponents:has(> :nth-child(5)[data-flip]) {
+    --flip-preview: 1.75rem;
+    --station-inline: 0.25rem;
+    --station-padding: 0.3125rem;
+    --station-side: 0.6875rem;
+    --station-size: 0.875rem;
     gap: var(--spacing-1);
   }
 }

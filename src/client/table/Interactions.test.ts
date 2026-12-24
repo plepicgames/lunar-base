@@ -226,61 +226,6 @@ describe("Target decisions", () => {
     expect(onDecide).toHaveBeenCalledWith("target", "2");
   });
 
-  test("D10 toggles two of three Stations and maps both that set and empty to options", () => {
-    const options = Array.from({ length: 8 }, (_, mask) => ({
-      id: String(mask),
-      label:
-        mask === 0
-          ? "Flip no Stations"
-          : `Flip ${[0, 1, 2]
-              .filter((seat) => mask & (1 << seat))
-              .map((seat) => `Player ${String(seat + 1)}'s Station`)
-              .join(", ")}`,
-      seats: [0, 1, 2].filter((seat) => mask & (1 << seat)),
-    }));
-    const onDecide = mount(
-      view({
-        players: [player(0), player(1), player(2, { name: "Cal" })],
-        pending: { id: "flip", seat: 0, kind: "flip", options },
-      }),
-    );
-    const bar = screen.getByRole("region", { name: "Your decision" });
-    fireEvent.click(within(bar).getByRole("button", { name: "Confirm Stations" }));
-    expect(onDecide).toHaveBeenLastCalledWith("flip", "0");
-    fireEvent.click(screen.getByRole("button", { name: "Ann's Station" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cal's Station" }));
-    expect(screen.getByRole("button", { name: "Cal's Station" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
-    expect(screen.getByRole("button", { name: "Bea's Station" }).getAttribute("aria-pressed")).toBe(
-      "false",
-    );
-    expect(
-      screen.getByRole("region", { name: "Opponents" }).querySelectorAll("[data-targeted]"),
-    ).toHaveLength(3);
-    fireEvent.click(within(bar).getByRole("button", { name: "Confirm Stations" }));
-    expect(onDecide).toHaveBeenLastCalledWith("flip", "5");
-  });
-
-  test("D10 one Station uses the engine label, with the player's name, as the button name", () => {
-    const onDecide = mount(
-      view({
-        players: [player(0), player(1)],
-        pending: {
-          id: "flip-one",
-          seat: 0,
-          kind: "flip",
-          options: [
-            { id: "1", label: "Flip Player 1's Station", seats: [0] },
-            { id: "2", label: "Flip Player 2's Station", seats: [1] },
-          ],
-        },
-      }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Flip Bea's Station" }));
-    expect(onDecide).toHaveBeenCalledWith("flip-one", "2");
-  });
-
   test("D11 focuses the first candidate Base and its Module sends its named option", () => {
     const onDecide = mount(
       view({
@@ -349,6 +294,183 @@ describe("Target decisions", () => {
     );
     fireEvent.click(buttons[5]);
     expect(onDecide).toHaveBeenCalledWith("six", "5");
+  });
+});
+
+describe("Flip decisions", () => {
+  const named = (cardId: string) => {
+    const { base } = player(1);
+    return { base: { ...base, station: { ...base.station, cardId, side: "named" as const } } };
+  };
+  /** Ann, Bea with a named Station up, Cal, Dee. */
+  const players = [
+    player(0),
+    player(1, { ...named("stn-selene-labs") }),
+    player(2, { name: "Cal" }),
+    player(3, { name: "Dee" }),
+  ];
+  const all = [0, 1, 2, 3];
+  /** The engine's options: every set of Stations that `keep` lets through, by bitmask. */
+  const sets = (keep: (size: number) => boolean) =>
+    Array.from({ length: 2 ** all.length }, (_, mask) => {
+      const seats = all.filter((seat) => (mask & (1 << seat)) !== 0);
+      const names = seats.map((seat) => `Player ${String(seat + 1)}'s Station`);
+      const label = seats.length === 0 ? "Flip no Stations" : `Flip ${names.join(", ")}`;
+      return { id: String(mask), label, seats };
+    }).filter(({ seats }) => keep(seats.length));
+  const flip = (
+    options: Extract<Pending, { options: unknown }>["options"],
+    over: Partial<GameView> = {},
+    id = "flip",
+  ) => view({ players, pending: { id, seat: 0, kind: "flip", options }, ...over });
+
+  const bar = () => within(screen.getByRole("region", { name: "Your decision" }));
+  const barButtons = () => bar().queryAllByRole<HTMLButtonElement>("button");
+  const asks = () =>
+    screen.getByRole("region", { name: "Your decision" }).querySelector("p")?.textContent;
+  const station = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+  const press = (name: string) => {
+    fireEvent.click(station(name));
+  };
+
+  test("one Station: the panel sends at once and the bar has no button", () => {
+    const onDecide = mount(flip(sets((size) => size === 1)));
+    expect(asks()).toBe("Choose a Station to Flip. Use the highlighted player panels.");
+    expect(barButtons()).toHaveLength(0);
+    const bea = station("Flip Bea's Station");
+    expect(bea.hasAttribute("aria-pressed")).toBe(false);
+    fireEvent.click(bea);
+    expect(onDecide.mock.calls).toEqual([["flip", "2"]]);
+  });
+
+  test("each panel says whose Station it is and what it turns to", () => {
+    mount(flip(sets((size) => size === 1)));
+    const labs = station("Flip Bea's Station");
+    expect(labs.textContent).toBe("Flip Bea's StationSelene Labs → Terran Outpost");
+    const described = labs.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(described)?.textContent).toBe("Selene Labs → Terran Outpost");
+    const side = "Terran Outpost → hidden side";
+    expect(station("Flip Cal's Station").textContent).toBe(`Flip Cal's Station${side}`);
+  });
+
+  test("your own hidden side is named to you, and an opponent's once it was seen", () => {
+    const back = (seat: number, cardId: string | null, name: string) => {
+      const { base } = player(seat);
+      return player(seat, {
+        name,
+        base: { ...base, station: { ...base.station, named: cardId } },
+      });
+    };
+    mount(
+      flip(
+        sets((size) => size === 1).filter(({ seats }) => seats[0] < 3),
+        {
+          players: [
+            back(0, "stn-shackleton", "Ann"),
+            back(1, "stn-imbrium", "Bea"),
+            back(2, null, "Cal"),
+          ],
+        },
+      ),
+    );
+    expect(station("Flip Ann's Station").textContent).toContain("Terran Outpost → Shackleton");
+    expect(station("Flip Bea's Station").textContent).toContain("Terran Outpost → Imbrium");
+    expect(station("Flip Cal's Station").textContent).toContain("Terran Outpost → hidden side");
+  });
+
+  test("exactly two: the bar waits for a pair, names it and sends it", () => {
+    const onDecide = mount(flip(sets((size) => size === 2)));
+    expect(asks()).toBe("Choose two Stations to Flip.");
+    expect(barButtons().map(({ textContent }) => textContent)).toEqual(["Choose two Stations"]);
+    expect(barButtons()[0].disabled).toBe(true);
+    press("Bea's Station");
+    expect(barButtons()[0].disabled).toBe(true);
+    press("Cal's Station");
+    // Both places are taken: only the two chosen can be pressed, to give one back.
+    expect(
+      ["Ann", "Bea", "Cal", "Dee"].map((name) => station(`${name}'s Station`).disabled),
+    ).toEqual([true, false, false, true]);
+    expect(barButtons()[0].disabled).toBe(false);
+    expect(barButtons()[0].textContent).toBe("Flip Bea’s and Cal’s Stations");
+    press("Bea's Station");
+    expect(barButtons()[0].disabled).toBe(true);
+    press("Ann's Station");
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.click(bar().getByRole("button", { name: "Flip your Station and Cal’s" }));
+    expect(onDecide.mock.calls).toEqual([["flip", "5"]]);
+  });
+
+  test("any number: none is a choice, and from three on the count shows and the owners are read", () => {
+    const onDecide = mount(flip(sets(() => true)));
+    expect(asks()).toBe("Choose Stations to Flip. You may choose none.");
+    fireEvent.click(bar().getByRole("button", { name: "Flip no Stations" }));
+    expect(onDecide).toHaveBeenLastCalledWith("flip", "0");
+    press("Ann's Station");
+    expect(barButtons()[0].textContent).toBe("Flip your Station");
+    press("Cal's Station");
+    press("Dee's Station");
+    expect(
+      ["Ann", "Bea", "Cal", "Dee"].map((name) =>
+        station(`${name}'s Station`).getAttribute("aria-pressed"),
+      ),
+    ).toEqual(["true", "false", "true", "true"]);
+    expect(barButtons()[0].textContent).toBe("Flip 3 Stations");
+    fireEvent.click(
+      bar().getByRole("button", {
+        name: "Flip 3 Stations: Flip Ann's Station, Cal's Station, Dee's Station",
+      }),
+    );
+    expect(onDecide).toHaveBeenLastCalledWith("flip", "13");
+  });
+
+  test("one or two but not none: nothing chosen is no answer", () => {
+    const onDecide = mount(flip(sets((size) => size === 1 || size === 2)));
+    expect(asks()).toBe("Choose Stations to Flip.");
+    expect(barButtons()[0].disabled).toBe(true);
+    expect(barButtons()[0].textContent).toBe("Choose Stations");
+    press("Cal's Station");
+    fireEvent.click(bar().getByRole("button", { name: "Flip Cal’s Station" }));
+    expect(onDecide.mock.calls).toEqual([["flip", "4"]]);
+  });
+
+  test.each([
+    ["no seats", {}],
+    ["seats that are not a list", { seats: "1" }],
+    ["seats that are not numbers", { seats: [1, "2"] }],
+    ["a seat that is not in the game", { seats: [9] }],
+  ])("an option with %s is a button of its own, never the empty choice", (_name, seats) => {
+    const odd = { id: "odd", label: "Flip what Player 2 says", ...seats };
+    const pair = sets((size) => size === 2);
+    const onDecide = mount(flip([odd, ...pair]));
+    expect(barButtons().map(({ textContent, disabled }) => [textContent, disabled])).toEqual([
+      ["Choose two Stations", true],
+      ["Flip what Bea says", false],
+    ]);
+    fireEvent.click(bar().getByRole("button", { name: "Flip what Bea says" }));
+    expect(onDecide.mock.calls).toEqual([["flip", "odd"]]);
+  });
+
+  test("with no option that names Stations every option is a button in the bar", () => {
+    mount(flip([{ id: "a", label: "Flip it" }]));
+    expect(asks()).toBe("Choose which Stations to Flip.");
+    expect(barButtons().map(({ textContent }) => textContent)).toEqual(["Flip it"]);
+  });
+
+  test("the next decision starts with no Station chosen", () => {
+    const state = (id: string): GameState => {
+      const next = flip(
+        sets(() => true),
+        {},
+        id,
+      );
+      return { game: "g1", seq: 1, view: next, events: [], log: [] };
+    };
+    const props = { onDecide: vi.fn(), onLeave: vi.fn() };
+    const { rerender } = render(createElement(Table, { game: state("f1"), ...props }));
+    press("Bea's Station");
+    rerender(createElement(Table, { game: state("f2"), ...props }));
+    expect(station("Bea's Station").getAttribute("aria-pressed")).toBe("false");
+    expect(barButtons()[0].textContent).toBe("Flip no Stations");
   });
 });
 
