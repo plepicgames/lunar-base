@@ -354,10 +354,11 @@ export function PictureTable({
   const handActions =
     build?.modules ??
     new Map(
-      [...options].map(([card, { label }]): [string, HandAction] => [
+      [...options].map(([card, { label, tag }]): [string, HandAction] => [
         card,
         {
           label,
+          tag,
           onPress: () => {
             decide(card);
           },
@@ -448,6 +449,7 @@ export function PictureTable({
                 instance={card.instance}
                 width={widths.supply}
                 actionLabel={options.get(card.instance)?.label}
+                actionTag={options.get(card.instance)?.tag}
                 onPress={
                   options.has(card.instance)
                     ? () => {

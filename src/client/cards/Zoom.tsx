@@ -9,6 +9,8 @@ import { assetUrl } from "../base.ts";
 import { cardTexts } from "../cards.ts";
 import { Card, DECK_BACK, cardLabel } from "./Card.tsx";
 import type { CardProps } from "./Card.tsx";
+import { Tag } from "./Tag.tsx";
+import type { CardTag } from "./Tag.tsx";
 import { useModalFocus } from "./modal-focus.ts";
 import styles from "./Zoom.module.css";
 
@@ -76,6 +78,10 @@ export interface ZoomCardProps extends CardProps {
   readonly onPress?: () => void;
   /** Set when pressing the card answers a decision: the card glows and this names the button. */
   readonly actionLabel?: string;
+  /** What that press does and pays, drawn on the card. */
+  readonly actionTag?: CardTag;
+  /** The width of the card that no neighbour covers at rest; all of it when left out. */
+  readonly room?: number;
   /** Names a press that does not answer a game decision. */
   readonly pressLabel?: string;
   /** Set when pressing the card picks it and it stays picked: true for the picked card. */
@@ -88,6 +94,8 @@ export interface ZoomCardProps extends CardProps {
 export function ZoomCard({
   onPress,
   actionLabel,
+  actionTag,
+  room,
   pressLabel,
   pressed,
   instance,
@@ -169,6 +177,9 @@ export function ZoomCard({
         }}
       >
         <Card {...card} />
+        {actionLabel === undefined || actionTag === undefined ? null : (
+          <Tag tag={actionTag} checked={pressed} room={room ?? card.width} />
+        )}
       </button>
       {open === null ? null : (
         <ZoomView

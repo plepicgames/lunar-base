@@ -451,6 +451,118 @@ test("a Supply card zooms and carries its option at 1440x900", async ({ page }) 
   await expect.poll(() => decisions).toEqual([{ decision: "d4", option: "s0" }]);
 });
 
+/** For each tag of a region: its text, and how far its words reach over what shows of the card. */
+async function measureTags(page: Page, region: string) {
+  return await page.evaluate((name) => {
+    const cards = [
+      ...document.querySelectorAll(`section[aria-label="${name}"] [data-decision-option]`),
+    ];
+    // The ring of a glowing neighbour is 3 px wide.
+    const ring = 3;
+    return cards.map((card, at) => {
+      const tag = card.querySelector("[data-tag]");
+      if (tag === null) throw new Error("no tag");
+      const own = card.getBoundingClientRect();
+      const next = cards.at(at + 1)?.getBoundingClientRect().left ?? Infinity;
+      const words = [...tag.children]
+        .filter((part) => getComputedStyle(part).display !== "none" && part.textContent !== " · ")
+        .map((part) => part.getBoundingClientRect());
+      const shows = Math.min(own.right, next > own.left ? next - ring : Infinity);
+      return {
+        text: tag.textContent,
+        shape: tag.getAttribute("data-tag"),
+        covered: Math.max(0, ...words.map(({ right }) => Math.ceil(right - shows - 0.5))),
+        outside: words.some(({ left, top, bottom }) => {
+          return left < own.left || top < own.top || bottom > own.bottom;
+        }),
+        type: Number.parseFloat(getComputedStyle(tag).fontSize),
+      };
+    });
+  }, region);
+}
+
+for (const { width, height, crowded } of [
+  { width: 1024, height: 768, crowded: "line" },
+  { width: 1280, height: 720, crowded: "line" },
+  { width: 1180, height: 820, crowded: "line" },
+  { width: 820, height: 1180, crowded: "stack" },
+]) {
+  test.describe(`tags at ${String(width)}x${String(height)}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true });
+
+    test("every price of ten overlapping cards can be read before a press", async ({ page }) => {
+      const hand = Array.from({ length: 10 }, (_, at) => ({
+        instance: `h${String(at)}`,
+        cardId: "agt-investor",
+      }));
+      const options = hand.map(({ instance }, at) => ({
+        id: instance,
+        card: instance,
+        label: `Play Investor ${String(at)}, pay ${String(at + 3)}`,
+        price: at + 3,
+      }));
+      const pending = { id: "d1", seat: 0, kind: "agent", options };
+      const decisions: { decision: string; option: string }[] = [];
+      await showTable(page, 4, 0, "", { hand, pending }, decisions);
+      const tags = await measureTags(page, "Your hand");
+      expect(tags.map(({ text }) => text)).toEqual(hand.map((_, at) => `Play · ${String(at + 3)}`));
+      expect(tags.map(({ covered }) => covered)).toEqual(hand.map(() => 0));
+      expect(tags.some(({ outside, type }) => outside || type < 12)).toBe(false);
+      expect(tags[0].shape).toBe(crowded);
+      expect(tags[8].shape).toBe(crowded);
+
+      // The raised card shows its tag on one line, and the press sends that card.
+      const first = page.getByRole("button", { name: "Play Investor 0, pay 3" });
+      await first.focus();
+      const tag = await first.locator("[data-tag]").boundingBox();
+      expect(tag?.height).toBe(20);
+      await first.tap({ position: { x: 10, y: 30 } });
+      await expect.poll(() => decisions).toEqual([{ decision: "d1", option: "h0" }]);
+    });
+
+    test("the verb of ten cards to discard is whole", async ({ page }) => {
+      const hand = Array.from({ length: 10 }, (_, at) => ({
+        instance: `h${String(at)}`,
+        cardId: "mod-depot",
+      }));
+      const options = hand.map(({ instance }) => ({
+        id: instance,
+        card: instance,
+        label: `Discard ${instance}`,
+      }));
+      await showTable(page, 4, 0, "", {
+        hand,
+        pending: { id: "d5", seat: 0, kind: "discard", options },
+      });
+      const tags = await measureTags(page, "Your hand");
+      for (const { text, covered, outside } of tags) {
+        expect([text, covered, outside]).toEqual(["Discard", 0, false]);
+      }
+      // The narrowest hand has no room for the word across: it runs down the card's edge.
+      expect(tags[0].shape).toBe(width === 820 ? "strip" : "line");
+      await page.getByRole("button", { name: "Discard h0" }).focus();
+      const raised = page.locator('[data-card="h0"] [data-tag]');
+      await expect.poll(async () => (await raised.boundingBox())?.height).toBe(20);
+    });
+
+    for (const [kind, price, text] of [
+      ["draft", { price: 3 }, "Draft · 3"],
+      ["draft", {}, "Draft"],
+      ["resell", {}, "Resell"],
+    ] as const) {
+      test(`"${text}" fits a Supply card`, async ({ page }) => {
+        const options = ["s0", "s1"].map((card) => ({ id: card, card, label: card, ...price }));
+        await showTable(page, 4, 0, "", { pending: { id: "d", seat: 0, kind, options } });
+        const tags = await measureTags(page, "Supply");
+        expect(tags).toHaveLength(2);
+        for (const tag of tags) {
+          expect([tag.text, tag.covered, tag.outside, tag.type]).toEqual([text, 0, false, 12]);
+        }
+      });
+    }
+  });
+}
+
 test("the picture table is as wide as the window at 1920x1080", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await showTable(page, 4, 0);

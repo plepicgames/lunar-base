@@ -81,6 +81,13 @@ describe("D2 Main Action box", () => {
       "Fusion Reactor",
     ]);
     expect(cards).toHaveLength(3);
+    // The tag says where the bar's buttons come from; the card itself is no button.
+    expect(cards.map((card) => card.querySelector("[data-tag]")?.textContent)).toEqual([
+      "Action",
+      "Action",
+      undefined,
+    ]);
+    expect(marked.map((card) => within(card).queryAllByRole("button"))).toEqual([[], []]);
   });
 
   test("nothing is highlighted while another seat decides", () => {
@@ -307,6 +314,9 @@ describe("Target decisions", () => {
     expect(screen.getByRole("heading", { name: "Your Base" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "View Bea's Base" }));
     const base = screen.getByRole("region", { name: "Base" });
+    expect([...base.querySelectorAll("[data-tag]")].map((tag) => tag.textContent)).toEqual([
+      "Steal",
+    ]);
     fireEvent.click(within(base).getByRole("button", { name: "Steal Depot at 1,0 from Bea" }));
     expect(onDecide).toHaveBeenCalledWith("steal", "candidate");
   });
