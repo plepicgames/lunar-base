@@ -244,6 +244,31 @@ for (const [seats, width, height] of [
   });
 }
 
+// The fullest rail a target can have: six Bases of the late game, each with the two Stations it Flips.
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 720],
+  [1366, 768],
+  [1440, 900],
+  [1180, 820],
+  [820, 1180],
+]) {
+  test(`six targets are all in view at ${String(width)}x${String(height)}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const { view: asked } = target(await six());
+    await showTable(page, 6, 6, "", asked);
+    const rail = page.getByRole("region", { name: "Opponents" });
+    const buttons = rail.getByRole("button", { name: /^Target / });
+    await expect(buttons).toHaveCount(6);
+    await expect(buttons.nth(1)).toHaveText("Flip Ann's + Cy's Stations");
+    for (const button of await buttons.all()) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      expect(await button.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+    }
+    expect(await rail.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+  });
+}
+
 for (const { width, height } of [
   { width: 1024, height: 768 },
   { width: 820, height: 1180 },
@@ -283,6 +308,7 @@ for (const { width, height } of [
             id: String(seat),
             label: label(seat, (at) => `Player ${String(at + 1)}`),
             target: seat,
+            seats: [(seat + 5) % 6, (seat + 1) % 6],
           })),
         },
       },

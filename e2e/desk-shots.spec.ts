@@ -197,7 +197,7 @@ for (const { width, height, touch = false } of WINDOWS) {
       await shoot("six");
       // A watcher has all six in the rail.
       const { view: seen, events } = await six();
-      server.update({ view: { ...seen, you: null, hand: [], pending: null }, events });
+      server.update({ view: { ...seen, you: null, hand: [] }, events });
       await shoot("six-watched");
       if (LONG_NAMES_AT.has(width)) {
         const asked = target(await six());

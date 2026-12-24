@@ -21,7 +21,14 @@ import {
   MainActionBoxes,
   boxCards,
 } from "./Decisions.tsx";
-import { FlipButtons, StationButton, flipAsks, flipOf, type Flip } from "./flip/Flip.tsx";
+import {
+  FlipButtons,
+  PanelButton,
+  StationButton,
+  flipAsks,
+  flipOf,
+  type Flip,
+} from "./flip/Flip.tsx";
 import { Hand, useCardWidths, type HandAction } from "./Hand.tsx";
 import { Log, ZoomDialog, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
@@ -317,22 +324,13 @@ export function PictureTable({
   const opponents = view.players.filter((player) => player.seat !== view.you);
   const options = cardOptions(view);
   const asked = yourDecision(view);
-  const targetOptions =
-    asked?.kind === "target"
-      ? new Map(
-          asked.options
-            .filter((option) => typeof option.target === "number")
-            .map((option) => [option.target as number, option]),
-        )
-      : new Map<number, Option>();
-  const exchangeOptions =
-    asked?.kind === "exchange_station"
-      ? new Map(
-          asked.options
-            .filter((option) => typeof option.target === "number")
-            .map((option) => [option.target as number, option]),
-        )
-      : new Map<number, Option>();
+  // A target or a Station to exchange is a button on its player's panel.
+  const panelOptions = new Map<number, Option>();
+  if (asked?.kind === "target" || asked?.kind === "exchange_station") {
+    for (const option of asked.options) {
+      if (typeof option.target === "number") panelOptions.set(option.target, option);
+    }
+  }
   const flip = flipOf(view, asked);
   const moduleOptions = asked?.kind === "steal_module" ? asked.options : [];
   const candidateSeats = new Set(
@@ -355,7 +353,7 @@ export function PictureTable({
         );
   const labelOf = (option: Option | undefined) => withNames(option?.label ?? "", view.players);
   const stationButton = (player: GameView["players"][number]) =>
-    flip?.offered.has(player.seat) === true && (
+    flip?.offered.has(player.seat) !== true ? null : (
       <StationButton
         view={view}
         flip={flip}
@@ -367,6 +365,21 @@ export function PictureTable({
         }}
       />
     );
+  /** What the panel of this player answers, or null. */
+  const answerOn = (player: GameView["players"][number]) => {
+    const option = panelOptions.get(player.seat);
+    if (asked === null || option === undefined) return stationButton(player);
+    return (
+      <PanelButton
+        view={view}
+        option={option}
+        onPress={() => {
+          onDecide(asked.id, option.id);
+        }}
+      />
+    );
+  };
+  const mineAnswers = me === undefined ? null : answerOn(me);
   const decide = (card: string) => {
     const option = options.get(card);
     if (option !== undefined) onDecide(option.decision, option.option);
@@ -531,95 +544,36 @@ export function PictureTable({
         />
       )}
       <section aria-label="Opponents" className={styles.opponents}>
-        {me &&
-          (targetOptions.has(me.seat) ||
-            flip?.offered.has(me.seat) ||
-            exchangeOptions.has(me.seat)) && (
-            <div
-              className={styles.opponent}
-              data-targeted=""
-              data-flip={flip === null ? undefined : ""}
-            >
-              {flip === null && <span>{me.name} (you)</span>}
-              {targetOptions.has(me.seat) && (
-                <button
-                  type="button"
-                  className={styles.option}
-                  onClick={() => {
-                    const option = targetOptions.get(me.seat);
-                    if (asked && option) onDecide(asked.id, option.id);
-                  }}
-                >
-                  {labelOf(targetOptions.get(me.seat))}
-                </button>
-              )}
-              {stationButton(me)}
-              {exchangeOptions.has(me.seat) && (
-                <button
-                  type="button"
-                  className={styles.option}
-                  onClick={() => {
-                    const option = exchangeOptions.get(me.seat);
-                    if (asked && option) onDecide(asked.id, option.id);
-                  }}
-                >
-                  {labelOf(exchangeOptions.get(me.seat))}
-                </button>
-              )}
-            </div>
-          )}
-        {opponents.map((player) => (
-          <div
-            key={player.seat}
-            className={styles.opponent}
-            data-targeted={
-              targetOptions.has(player.seat) ||
-              candidateSeats.has(player.seat) ||
-              flip?.offered.has(player.seat) ||
-              exchangeOptions.has(player.seat)
-                ? ""
-                : undefined
-            }
-            data-flip={flip?.offered.has(player.seat) ? "" : undefined}
-          >
-            <Counters player={player} targets={view.targets} />
-            {targetOptions.has(player.seat) && (
-              <button
-                type="button"
-                className={styles.option}
-                onClick={() => {
-                  const option = targetOptions.get(player.seat);
-                  if (asked && option) onDecide(asked.id, option.id);
-                }}
-              >
-                {labelOf(targetOptions.get(player.seat))}
-              </button>
-            )}
-            {stationButton(player)}
-            {exchangeOptions.has(player.seat) && (
-              <button
-                type="button"
-                className={styles.option}
-                onClick={() => {
-                  const option = exchangeOptions.get(player.seat);
-                  if (asked && option) onDecide(asked.id, option.id);
-                }}
-              >
-                {labelOf(exchangeOptions.get(player.seat))}
-              </button>
-            )}
-            <button
-              type="button"
-              className={styles.preview}
-              aria-label={`View ${player.name}'s Base`}
-              onClick={() => {
-                setFocus({ decision: asked?.id, seat: player.seat });
-              }}
-            >
-              <BaseView base={player.base} small />
-            </button>
+        {me !== undefined && mineAnswers !== null && (
+          <div className={styles.opponent} data-targeted="" data-answers="">
+            {flip === null && <span>{me.name} (you)</span>}
+            {mineAnswers}
           </div>
-        ))}
+        )}
+        {opponents.map((player) => {
+          const answer = answerOn(player);
+          return (
+            <div
+              key={player.seat}
+              className={styles.opponent}
+              data-targeted={answer !== null || candidateSeats.has(player.seat) ? "" : undefined}
+              data-answers={answer === null ? undefined : ""}
+            >
+              <Counters player={player} targets={view.targets} />
+              {answer}
+              <button
+                type="button"
+                className={styles.preview}
+                aria-label={`View ${player.name}'s Base`}
+                onClick={() => {
+                  setFocus({ decision: asked?.id, seat: player.seat });
+                }}
+              >
+                <BaseView base={player.base} small />
+              </button>
+            </div>
+          );
+        })}
       </section>
       <Log lines={log} events={history} players={view.players} />
     </section>
