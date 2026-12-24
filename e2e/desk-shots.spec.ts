@@ -160,6 +160,7 @@ const measure = (page: Page) =>
       decision: box('section[aria-label="Your decision"], section[aria-label="Decision"]'),
       hand: box('section[aria-label="Your hand"]'),
       opponents: box('section[aria-label="Opponents"]'),
+      influences: box('section[aria-label="Influences in this game"]'),
       log: box('section[aria-label="Log"]'),
     };
   });
@@ -279,6 +280,15 @@ for (const { width, height, touch = false } of WINDOWS) {
       }
       server.update(pricedDraft(await early()));
       await shoot("priced-draft");
+      const influences = page.getByRole("region", { name: "Influences in this game" });
+      await influences.getByRole("button", { name: "Welfare" }).click();
+      await shoot("read-influence");
+      await page.keyboard.press("Escape");
+      // The focus outline of a name that has another above it.
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await shoot("influence-focused");
+      await page.mouse.move(1, 1);
       // What the pointer hides: the raised card, then its zoom view, which says the price too.
       server.update(priced(lateGame)[1][1]);
       await page.waitForTimeout(600);

@@ -12,6 +12,17 @@ export function cardName(cardId: string): string {
   return NAMES.get(cardId) ?? cardId;
 }
 
+const INFLUENCES: ReadonlyMap<string, string> = new Map(
+  source.cards
+    .filter(({ type }) => type === "influence")
+    .map((card): [string, string] => [card.name, card.id]),
+);
+
+/** The card of an Influence by its printed name: the view only names the Influences in the game. */
+export function influenceId(name: string): string | undefined {
+  return INFLUENCES.get(name);
+}
+
 interface PrintedText {
   readonly id: string;
   readonly rules_text: string | null;

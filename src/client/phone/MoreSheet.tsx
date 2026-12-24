@@ -5,8 +5,8 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import source from "../../../docs/design/cards.json" with { type: "json" };
 import type { GameView } from "../../protocol/messages.ts";
+import { influenceId } from "../cards.ts";
 import { BUILD, reportUrl } from "../report.ts";
 import { HelpDialog } from "../table/Help.tsx";
 import { LeaveButton, LeaveDialog, type Leaving } from "./LeaveButton.tsx";
@@ -15,13 +15,6 @@ import type { SheetParts } from "./Sheet.tsx";
 import { Standings, Targets } from "./Standings.tsx";
 import type { Group, GroupCard } from "./ui.ts";
 import styles from "./More.module.css";
-
-/** The view names the Influences in the game; the reader needs their cards. */
-const INFLUENCES: ReadonlyMap<string, string> = new Map(
-  source.cards
-    .filter(({ type }) => type === "influence")
-    .map((card): [string, string] => [card.name, card.id]),
-);
 
 interface MoreProps {
   readonly view: GameView;
@@ -33,7 +26,7 @@ interface MoreProps {
 
 function MoreBody({ view, onRead }: Pick<MoreProps, "view" | "onRead">) {
   const cards: readonly GroupCard[] = view.influencesInGame.flatMap((name) => {
-    const cardId = INFLUENCES.get(name);
+    const cardId = influenceId(name);
     return cardId === undefined ? [] : [{ instance: name, cardId }];
   });
   const group: Group = { kind: "named", from: "Influences in this game", cards };

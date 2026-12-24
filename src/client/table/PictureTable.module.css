@@ -166,6 +166,26 @@
   list-style: none;
   font-size: 0.8rem;
 }
+/* A link as in the log, on the line its plain name had. */
+.influences button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action);
+  text-align: start;
+  text-decoration: underline;
+}
+/* Clear of the underline of the name above. */
+.influences button:focus-visible {
+  outline-offset: 1px;
+}
+/* The press reaches halfway into the gaps around the name, which cost no height. */
+.influences button::after {
+  position: absolute;
+  inset: calc(var(--spacing-1) / -2) calc(var(--spacing-3) / -2);
+  content: "";
+}
 
 .heading {
   margin: 0 0 var(--spacing-1);

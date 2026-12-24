@@ -949,6 +949,41 @@ test("a watcher of six players sees every player's counters without scrolling", 
   }
 });
 
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 720],
+  [1440, 900],
+  [2560, 1440],
+  [1180, 820],
+  [820, 1180],
+] as const) {
+  test(`the names of the Influences are links that take no height from the log at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const influencesInGame = [
+      ...["Laika's Paradise", "Space Cowboy Capitalism", "Runaway Bureaucracy", "Transparency"],
+      ...["Blood Moon", "Welfare", "Free Market", "Moonstone Cops"],
+    ];
+    await showTable(page, 6, 6, "", { ...FIVE_ICONS, influencesInGame });
+    const names = page.getByRole("region", { name: "Influences in this game" }).getByRole("button");
+    await expect(names).toHaveCount(8);
+    // Each can be pressed where it is drawn: a click fails when something covers it.
+    for (const name of await names.all()) await name.click({ trial: true });
+    const heights = await page.evaluate(() => {
+      const log = document.querySelector('section[aria-label="Log"]');
+      const list = document.querySelector('section[aria-label="Influences in this game"] ul');
+      if (log === null || list === null) throw new Error("no list or log");
+      const measured = () => [list, log].map((one) => one.getBoundingClientRect().height);
+      const links = measured();
+      for (const item of list.children) item.textContent = String(item.textContent);
+      return { links, plain: measured() };
+    });
+    expect(heights.links).toEqual(heights.plain);
+    expect(heights.links[1]).toBeGreaterThan(100);
+  });
+}
+
 /** How far a region scrolls. */
 const rangeOf = (page: Page, name: string) =>
   page

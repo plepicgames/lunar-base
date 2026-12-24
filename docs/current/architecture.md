@@ -1990,21 +1990,24 @@ bar's buttons lie inside the window and no two regions overlap
 (`e2e/keyboard.spec.ts`). The zoom view shows the full card.
 
 **Tab order.** The document order is the tab order: the decision bar, your
-hand and counters, the Base, Supply, the opponents, the log. The grid places
-the regions, so the order does not change what is seen: your counters follow
+hand and counters, the Base, Supply, the names of the Influences in the game,
+the opponents, the log. The grid places the regions, so the order does not change what is seen: your counters follow
 your hand in the order and are drawn in the right column. Every option can be
 reached: an option that no card, Station or Module carries (its card is in no
 hand or Supply, its target or the Station to exchange has no seat) is a button
 in the decision bar.
 
 **Dialogs.** A modal dialog (a choice, a private look at a hand, a zoom view
-opened by the space bar, from the log or by the button for a Station's other
-side, the leave confirmation, the result) takes the
-focus when it opens, keeps
+opened by the space bar, from the log, from the name of an Influence in the
+game or by the button for a Station's other side, the leave confirmation, the
+result) takes the focus when it opens, keeps
 Tab and Shift+Tab inside it, pulls back focus that lands outside, closes on
 Escape wherever the focus is, and gives the focus back to the control that had
 it. When that control is gone, the focus goes to the first control of the
-decision bar or the hand. `src/client/cards/modal-focus.ts` holds the rules.
+decision bar or the hand. When a dialog makes way for another, the last one to
+close gives the focus back to the control that opened the first. Help that
+closes over a dialog which arrived under it gives the focus to that dialog.
+`src/client/cards/modal-focus.ts` holds the rules.
 When dialogs overlap, only the last dialog in document order traps focus and
 handles Escape. The leave confirmation follows the table dialogs, and Help
 follows both and stays active above them.
@@ -2051,6 +2054,10 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   `options` of the pending decision; it holds no rules. A thing is
   clickable exactly when an option points at it.
 - The table lists `influencesInGame` after the game starts, above the log.
+  Each name is a button that opens its card with the printed text, also during
+  a decision and at the final table. Reading answers nothing: the table under
+  the card takes no press. A choice dialog or the result that arrives closes
+  the card. A name the catalogue does not know is plain text.
   The open-game Lobby and Waiting screens have no selected list yet: it is
   picked at setup.
   The Kickstarter checkbox is enabled and defaults off.

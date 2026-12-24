@@ -42,6 +42,10 @@ export function useModalFocus(
   useEffect(() => {
     const root = ref.current;
     if (!enabled || root === null) return;
+    // A dialog that made way for this one has by now given the focus back to its own control.
+    const at = document.activeElement;
+    const origin =
+      before?.isConnected !== true && at instanceof HTMLElement && !root.contains(at) ? at : before;
     if (isTopModal(root) && !root.contains(document.activeElement))
       (focusables(root)[0] ?? root).focus();
 
@@ -81,7 +85,7 @@ export function useModalFocus(
     return () => {
       document.removeEventListener("focusin", keepIn);
       document.removeEventListener("keydown", onKey);
-      if (before?.isConnected === true && before !== document.body) before.focus();
+      if (origin?.isConnected === true && origin !== document.body) origin.focus();
       else if (fallback !== undefined) document.querySelector<HTMLElement>(fallback)?.focus();
     };
   }, [enabled]);
