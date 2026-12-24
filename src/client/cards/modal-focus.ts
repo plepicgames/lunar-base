@@ -17,12 +17,20 @@ interface Options {
   readonly enabled?: boolean;
 }
 
+const MODAL = '[role="dialog"][aria-modal="true"]';
+
+/**
+ * The control that the last modal to close would have given the focus to, while another was still
+ * open. That other one may have been opened from the closed one: then it gives the focus back here.
+ */
+let owed: HTMLElement | null = null;
+
 function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
 }
 
 function isTopModal(root: HTMLElement): boolean {
-  const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]');
+  const dialogs = document.querySelectorAll<HTMLElement>(MODAL);
   return dialogs[dialogs.length - 1] === root;
 }
 
@@ -85,8 +93,13 @@ export function useModalFocus(
     return () => {
       document.removeEventListener("focusin", keepIn);
       document.removeEventListener("keydown", onKey);
-      if (origin?.isConnected === true && origin !== document.body) origin.focus();
-      else if (fallback !== undefined) document.querySelector<HTMLElement>(fallback)?.focus();
+      const back = origin?.isConnected === true && origin !== document.body ? origin : null;
+      const other = fallback === undefined ? null : document.querySelector<HTMLElement>(fallback);
+      if (back !== null || other !== null) (back ?? other)?.focus();
+      else if (origin?.isConnected === false && owed?.isConnected === true) owed.focus();
+      // A control in a dialog goes with that dialog: what is owed already lies further back.
+      const kept = owed?.isConnected === true && back?.closest(MODAL) != null ? owed : back;
+      owed = document.querySelector(MODAL) === null ? null : (kept ?? owed);
     };
   }, [enabled]);
 }

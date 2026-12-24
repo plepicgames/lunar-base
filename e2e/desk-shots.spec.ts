@@ -287,6 +287,10 @@ for (const { width, height, touch = false } of WINDOWS) {
       }
       server.update(pricedDraft(await early()));
       await shoot("priced-draft");
+      await page.getByRole("button", { name: "View Discard pile" }).click();
+      await page.mouse.move(1, 1);
+      await shoot("discard-pile");
+      await page.getByRole("button", { name: "Close" }).click();
       const influences = page.getByRole("region", { name: "Influences in this game" });
       await influences.getByRole("button", { name: "Welfare" }).click();
       await shoot("read-influence");
@@ -308,6 +312,12 @@ for (const { width, height, touch = false } of WINDOWS) {
           await shoot(`kind-${kind}`);
         }
       }
+      const cards = [...lateGame.view.supply, ...lateGame.view.hand].slice(0, 10);
+      const text = "Player 1 looked at Player 2's hand.";
+      const look = { type: "hand_seen" as const, looker: 0, opponent: 1, cards, text };
+      server.update({ ...lateGame, events: [look] });
+      await shoot("hand-look");
+      await page.getByRole("button", { name: "Close" }).click();
       server.update(await over());
       await expect(page.getByRole("dialog")).toBeVisible();
       await shoot("result");

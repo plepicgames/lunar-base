@@ -4,7 +4,7 @@ import type { GameView } from "../../protocol/messages.ts";
 import { Card } from "../cards/Card.tsx";
 import { Tag } from "../cards/Tag.tsx";
 import { layoutOf, type Placement } from "./layout.ts";
-import { ZoomDialog } from "./Log.tsx";
+import { ZoomDialog, useReading } from "./Log.tsx";
 import styles from "./BaseView.module.css";
 
 type Base = GameView["players"][number]["base"];
@@ -34,6 +34,8 @@ interface BaseViewProps {
   readonly targets?: ReadonlyMap<string, { label: string; onPress: () => void }>;
   /** Names the button that shows the side of the Station that is down, when the view carries it. */
   readonly lookLabel?: string;
+  /** What must be seen now, your decision or the result: it closes the card. See `useReading`. */
+  readonly over?: string | null;
 }
 
 /** A press on a control of the stage is a press, not the start of a drag of the Base. */
@@ -48,13 +50,14 @@ export function BaseView({
   offer,
   targets,
   lookLabel,
+  over = null,
 }: BaseViewProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState({ width: small ? 130 : 600, height: small ? 80 : 360 });
   const [zoom, setZoom] = useState<number | null>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [looking, setLooking] = useState(false);
+  const [looking, setLooking] = useReading(over);
   // Another Base, or a changed one, starts fitted. The controls stay, and the focus on them.
   const shape = JSON.stringify(base);
   const [drawn, setDrawn] = useState(shape);
@@ -62,7 +65,7 @@ export function BaseView({
     setDrawn(shape);
     setZoom(null);
     setPan({ x: 0, y: 0 });
-    setLooking(false);
+    setLooking(null);
   }
   // The named side lies under the Outpost; the view carries it only for those who may know it.
   const { station } = base;
@@ -297,7 +300,7 @@ export function BaseView({
                       aria-label={lookLabel}
                       onPointerDown={keepFromDrag}
                       onClick={() => {
-                        setLooking(true);
+                        setLooking(other);
                       }}
                     >
                       Other side
@@ -353,11 +356,11 @@ export function BaseView({
         </div>
       </div>
       {/* Beside the viewport: the scaled stage would hold a fixed dialog in its own box. */}
-      {looking && other !== null && (
+      {looking !== null && (
         <ZoomDialog
-          cardId={other}
+          cardId={looking}
           onClose={() => {
-            setLooking(false);
+            setLooking(null);
           }}
         />
       )}

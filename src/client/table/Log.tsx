@@ -14,6 +14,8 @@ interface LogProps {
   /** The seat-projected events, in the same order as lines. */
   readonly events: readonly ViewEvent[];
   readonly players?: GameView["players"];
+  /** What lies over the table and must be seen: see `useReading`. */
+  readonly over?: string | null;
 }
 
 export type LogEvent = GameState["events"][number];
@@ -101,23 +103,37 @@ function Sentence({
 const RETURN_TO =
   'section[aria-label="Your decision"] button, section[aria-label="Your hand"] button';
 
+/**
+ * The card that is open to read, or null, and its setter. When `over` changes, a choice dialog or
+ * the result has come over the table: it takes the place of the card, which stays closed after it.
+ */
+export function useReading(over: string | null) {
+  const [reading, setReading] = useState<string | null>(null);
+  const [seen, setSeen] = useState(over);
+  if (seen !== over) {
+    setSeen(over);
+    if (over !== null) setReading(null);
+  }
+  return [reading, setReading] as const;
+}
+
+/** For what lies under a dialog: a press beside a button leaves the focus, so Escape is heard. */
+export function keepFocus(event: MouseEvent): void {
+  if (!(event.target instanceof Element) || event.target.closest("button") === null)
+    event.preventDefault();
+}
+
 /** Covers the table under a dialog, so that a press beside it answers nothing. */
 function Backdrop({ children }: { readonly children: ReactNode }) {
   return (
-    <div
-      className={styles.backdrop}
-      onMouseDown={(event: MouseEvent) => {
-        // A press beside the controls leaves the focus in the dialog, where Escape is heard.
-        if (!(event.target instanceof HTMLButtonElement)) event.preventDefault();
-      }}
-    >
+    <div className={styles.backdrop} onMouseDown={keepFocus}>
       {children}
     </div>
   );
 }
 
 /** The Close of a dialog that only shows cards. */
-function CloseButton({ onClose }: { readonly onClose: () => void }) {
+export function CloseButton({ onClose }: { readonly onClose: () => void }) {
   return (
     <button type="button" className={styles.close} onClick={onClose}>
       Close
@@ -180,7 +196,7 @@ export function ZoomDialog({
 }
 
 /** The visible, seat-projected event history. */
-export function Log({ lines, events, players = [] }: LogProps) {
+export function Log({ lines, events, players = [], over = null }: LogProps) {
   const region = useRef<HTMLElement>(null);
   const pinned = useRef(true);
   const seenCount = useRef(events.length);
@@ -190,7 +206,7 @@ export function Log({ lines, events, players = [] }: LogProps) {
       })
     | null
   >(null);
-  const [zoom, setZoom] = useState<string | null>(null);
+  const [zoom, setZoom] = useReading(over);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: each new line scrolls a pinned log to the bottom
   useEffect(() => {

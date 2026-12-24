@@ -140,6 +140,52 @@ describe("the other side of a Station", () => {
     expect(onDecide).not.toHaveBeenCalled();
   });
 
+  test("a new decision of yours without a dialog closes it too, and one that is there does not", () => {
+    const calm = view({
+      players: [withStation(0, { named: "stn-shackleton" }), withStation(1, {})],
+      supply: [{ instance: "s-1", cardId: "mod-depot" }],
+    });
+    const options = [{ id: "s-1", card: "s-1", label: "Draft Depot" }];
+    const asked = { ...calm, pending: { id: "d4", seat: 0, kind: "draft", options } };
+    const table = (next: typeof calm) =>
+      createElement(PictureTable, { view: next, log: [], onDecide: vi.fn() });
+    const { rerender } = render(table(calm));
+    const look = () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Look at the other side of your Station" }),
+      );
+    };
+    look();
+    // Another player's decision leaves it open.
+    rerender(table({ ...calm, pending: { seat: 1, kind: "draft" } }));
+    expect(screen.getByRole("dialog", { name: "Shackleton" })).toBeTruthy();
+    rerender(table(asked));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    look();
+    rerender(table({ ...asked, deck: 3 }));
+    expect(screen.getByRole("dialog", { name: "Shackleton" })).toBeTruthy();
+  });
+
+  test("a choice that must be made closes it for good and takes the focus", () => {
+    const calm = view({
+      players: [withStation(0, { named: "stn-shackleton" }), withStation(1, {})],
+    });
+    const options = [{ id: "decline", label: "Decline" }];
+    const asked = { ...calm, pending: { id: "d9", seat: 0, kind: "defence", options } };
+    const table = (next: typeof calm) =>
+      createElement(PictureTable, { view: next, log: [], onDecide: vi.fn() });
+    const { rerender } = render(table(calm));
+    const button = screen.getByRole("button", { name: "Look at the other side of your Station" });
+    button.focus();
+    fireEvent.click(button);
+    rerender(table(asked));
+    expect(screen.queryByRole("dialog", { name: "Shackleton" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Decline" }));
+    rerender(table(calm));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
   test("Escape closes the dialog and gives the focus back to the button", () => {
     mountStations({ named: "stn-shackleton" });
     const button = screen.getByRole("button", { name: "Look at the other side of your Station" });

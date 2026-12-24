@@ -615,6 +615,29 @@ describe("Plain table switch", () => {
     expect(screen.getByText(/Turn 3/)).toBeTruthy();
     expect(screen.getByText("Deck 40")).toBeTruthy();
   });
+
+  test("the result closes a card opened from the plain table's log", () => {
+    window.history.replaceState(null, "", "/?plain=1");
+    const built = {
+      type: "module_built",
+      seat: 1,
+      card: { instance: "c1", cardId: "mod-depot" },
+      text: "Player 2 built Depot.",
+    } as unknown as GameState["events"][number];
+    const table = (gameView: GameState["view"]) =>
+      createElement(Table, {
+        game: { game: "g1", seq: 1, view: gameView, events: [built], log: [built.text] },
+        onDecide: vi.fn(),
+        onLeave: vi.fn(),
+      });
+    const { rerender } = render(table(threeSeats()));
+    fireEvent.click(screen.getByRole("button", { name: "Depot" }));
+    expect(screen.getByRole("dialog", { name: "Depot" })).toBeTruthy();
+    const result = { winners: [0], reason: "victory" as const, scores: [1, 0, 0] };
+    rerender(table(threeSeats({ pending: null, result })));
+    expect(screen.queryByRole("dialog", { name: "Depot" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Game result" })).toBeTruthy();
+  });
 });
 
 describe("Rulebook help", () => {

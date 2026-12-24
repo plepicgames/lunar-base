@@ -86,6 +86,13 @@ function cardElement(instance: string): HTMLElement {
   return found;
 }
 
+/** What the button of a card draws: that moves, and the button does not. */
+function pictureOf(instance: string): HTMLElement {
+  const picture = cardElement(instance).firstElementChild;
+  if (!(picture instanceof HTMLElement)) throw new Error(`no picture of ${instance}`);
+  return picture;
+}
+
 /** The elements a motion is running on: every motion sets `will-change`. */
 function styled(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>("[style]")].filter(
@@ -100,10 +107,11 @@ describe("Card motion", () => {
       view({ players: [player(0), player(1)], hand: [card], supply: supply.slice(1), deck: 40 }),
       [drafted],
     );
-    const element = cardElement("s-1");
-    expect(within(screen.getByRole("region", { name: "Your hand" })).getByRole("button")).toBe(
-      element,
-    );
+    const button = within(screen.getByRole("region", { name: "Your hand" })).getByRole("button");
+    expect(button).toBe(cardElement("s-1"));
+    expect(button.getAttribute("style")).toBeNull();
+    const element = pictureOf("s-1");
+    expect(element.style.pointerEvents).toBe("none");
     expect(element.style.transform).toBe(
       `translate(${String(SUPPLY.left - HAND.left)}px, ${String(SUPPLY.top - HAND.top)}px)`,
     );
@@ -112,6 +120,10 @@ describe("Card motion", () => {
       vi.advanceTimersByTime(16);
     });
     expect(element.style.transform).toBe("");
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(element.style.pointerEvents).toBe("");
   });
 
   test("a drawn card comes from the Deck pile", () => {
@@ -120,7 +132,7 @@ describe("Card motion", () => {
       view({ players: [player(0), player(1)], hand: [card], supply: supply.slice(1), deck: 39 }),
       [{ type: "card_drawn", seat: 0, card, text: "Ann draws." } as unknown as Events[number]],
     );
-    expect(cardElement("s-1").style.transform).toBe(
+    expect(pictureOf("s-1").style.transform).toBe(
       `translate(${String(DECK.left - HAND.left)}px, ${String(DECK.top - HAND.top)}px)`,
     );
   });
@@ -279,7 +291,7 @@ describe("Card motion", () => {
       }),
       [drafted],
     );
-    expect(cardElement("s-1").style.transition).toContain("transform");
+    expect(pictureOf("s-1").style.transition).toContain("transform");
     fireEvent.click(screen.getByRole("button", { name: "Target Bea" }));
     expect(onDecide).toHaveBeenCalledExactlyOnceWith("d9", "1");
   });
@@ -300,7 +312,7 @@ describe("Card motion", () => {
       3,
     );
     // The first move ended: only the second card is moving.
-    expect(styled().map((element) => element.dataset["card"])).toEqual(["s-2"]);
+    expect(styled()).toEqual([pictureOf("s-2")]);
     act(() => {
       vi.advanceTimersByTime(1000);
     });

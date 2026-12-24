@@ -686,6 +686,8 @@ async function measureTags(page: Page, region: string) {
         outside: words.some(({ left, top, bottom }) => {
           return left < own.left || top < own.top || bottom > own.bottom;
         }),
+        // The price stands beside the verb, not under it.
+        beside: words.every(({ top }) => Math.abs(top - words[0].top) < 1),
         low: words.every(({ top }) => top > (own.top + own.bottom) / 2),
         type: Number.parseFloat(getComputedStyle(tag).fontSize),
       };
@@ -847,7 +849,9 @@ for (const { width, height, crowded } of [
         const tags = await measureTags(page, "Supply");
         expect(tags).toHaveLength(2);
         for (const tag of tags) {
-          expect([tag.text, tag.covered, tag.outside, tag.type]).toEqual([text, 0, false, 12]);
+          expect([tag.text, tag.covered, tag.outside, tag.beside]).toEqual([text, 0, false, true]);
+          // One line of a priced tag needs smaller type on the narrow cards.
+          expect(tag.type).toBeGreaterThanOrEqual("price" in price ? 11 : 12);
           expect(tag.drawn).toEqual(text.split(" · "));
           // The printed name is in the upper half.
           expect(tag.low).toBe(true);

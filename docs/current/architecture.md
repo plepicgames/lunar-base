@@ -1884,20 +1884,23 @@ does and, where the engine names one, the price it pays:
 | Card | Tag |
 | --- | --- |
 | Agent to play | "Play · 2", free "Play · 0" |
-| Card to Draft | "Draft"; an Influence with a price "Draft · 3" |
+| Card to Draft | "Draft"; once one of the cards has a price, every card says what it costs: "Draft · 3", "Draft · 0" |
 | Card to discard or to Resell | "Discard", "Resell"; a Resell earns a Credit, so it shows no number |
 | Module to Build | "Build · 1", picked "✓ Build · 1"; the verb alone if its placements differ in price |
 | Module to Steal | "Steal" |
 | Card of your Base with a box of your main action | "Action"; the card is no button, the boxes are in the bar |
 
 The price is the option's `price` when that is a number, and is never read
-from the label; without one the tag is the verb alone. The tag is drawn over
+from the label; without one the tag is the verb alone. The one zero the client
+adds is on a Module or an Agent in a Draft where another card has a price: they
+are free by rule, and only an Influence can cost there (R12.6). The tag is drawn over
 the card, changes no size and is hidden from assistive technology, which has
 the button's name. `tagShape` picks its shape from the width of the card that
-no neighbour covers: one line, the price under the verb (a 44 px Supply
-card), or a strip down the card's left edge (a crowded hand). So the price can
-be read without a hover. On a Supply card the tag is at the foot, clear of the
-printed name. A raised card of the hand shows its tag as one line; the card
+no neighbour covers: one line, the price under the verb (a narrow card), or a
+strip down the card's left edge (a crowded hand). So the price can be read
+without a hover. On a Supply card the tag is at the foot, clear of the
+printed name; on one 44 px wide a price makes it one line of 11 px type, as wide
+as the card. A raised card of the hand shows its tag as one line; the card
 with the keyboard focus lies over a hovered one, and a picked Module rises for
 the keyboard only, so it does not cover the tag beside it. The zoom view says
 the verb and the price under the card's name, because it can cover the card.
@@ -2059,11 +2062,15 @@ Escape wherever the focus is, and gives the focus back to the control that had
 it. When that control is gone, the focus goes to the first control of the
 decision bar or the hand. When a dialog makes way for another, the last one to
 close gives the focus back to the control that opened the first. Help that
-closes over a dialog which arrived under it gives the focus to that dialog.
-A hand you look at, and a card that has a Close (one from the log, the name of
-an Influence or a Station's other side), lie on a backdrop: a press beside them
-answers nothing and leaves them open, and Close is 44 px high. A card opened by
-the space bar has no backdrop, and a press beside it reaches the table.
+closes over a dialog which arrived under it gives the focus to that dialog, and
+when that one closes too, the focus goes to the control it had before both.
+A hand you look at, the Discard pile, and a card that has a Close (one from the
+log, the name of an Influence or a Station's other side), lie on a backdrop: a
+press beside them answers nothing and leaves them open, with the focus inside,
+and Close is 44 px high. A choice dialog or the result that arrives closes such
+a card, which stays closed after it; a Station's other side closes for every new
+decision of yours. A card opened by the space bar has no
+backdrop, and a press beside it reaches the table.
 `src/client/cards/modal-focus.ts` holds the rules.
 When dialogs overlap, only the last dialog in document order traps focus and
 handles Escape. The leave confirmation follows the table dialogs, and Help
@@ -2189,7 +2196,10 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   | `station_flipped` | The Station turns over in place |
 
   The first render and a restored history do not move. A card that lands
-  in the hand moves itself by an inline `transform`. A card that lands in a
+  in the hand is a button at its final place from the start; only the picture
+  in it moves, by an inline `transform` with `pointer-events: none`. So a press
+  on the place answers at once, and a press on what the picture flies over
+  reaches that (`e2e/desk-choice.spec.ts`). A card that lands in a
   scaled or clipped region (a Base), or that has no box of its own at its end
   (a Discard, an opponent's hand), moves as a `pointer-events: none` ghost
   image fixed to the page: it starts on the card's old box, or on its seat's
@@ -2201,11 +2211,13 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   measures.
 - The table log keeps seat-projected events in arrival order and announces new
   lines politely. It separates turns, follows the newest line until the reader
-  scrolls up, and opens a named card in the zoom view. A line is cut at its
+  scrolls up, and opens a named card in the zoom view. A choice dialog or the
+  result that arrives closes that card. A line is cut at its
   card names before the player names go in, so a player named "Depot" is never
   a link to that card. A private `hand_seen`
   event that arrives while the table is open opens one dialog of the seen cards;
   a look already in restored history stays in the log without reopening it.
+  It stays open over a choice that arrives with it, because it is shown once.
   Closing the dialog leaves its sentence in the log. A public `hand_seen`
   event has no card list or dialog.
 - Every option is a real button with the engine's label, with player names, as

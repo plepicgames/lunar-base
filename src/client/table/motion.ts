@@ -1,11 +1,13 @@
 // Card motion (architecture, Behaviour): an update's events say which cards
 // moved. A card travels from where it was drawn to where it now is in about
 // 250 ms: measure the old box, render, animate the difference (FLIP). The
-// motion is inline `transform` on the card's button; a card that lands inside
+// motion is inline `transform` on what the card's button draws, never on the
+// button; a card that lands inside
 // a scaled or clipped region (a Base) or that has no box of its own (an
 // opponent's hand, a pile) is flown as a fixed-position ghost that re-reads its
 // destination each frame, so layout that settles during the move cannot leave
-// it behind. Nothing sets `pointer-events`, so nothing waits for a motion. A
+// it behind. Nothing waits for a motion: the button is at its final place from
+// the start, and a flying picture lets every press through to what it covers. A
 // newer update ends the running motion first, so every card is at its final
 // place and carries no style.
 
@@ -142,7 +144,18 @@ function movesOf(event: Event): Move[] {
 }
 
 /** The inline style a motion sets; removed together when it ends. */
-const PROPERTIES = ["transform", "transition", "will-change", "visibility"];
+const PROPERTIES = ["transform", "transition", "will-change", "visibility", "pointer-events"];
+
+/** Removes the motion's styles, and a transition that began late and would run on without them. */
+function stop(elements: readonly HTMLElement[]) {
+  for (const element of elements) element.style.setProperty("transition", "none");
+  // Flush it: without a transition of its own a running one ends.
+  elements.at(0)?.getBoundingClientRect();
+  for (const element of elements) {
+    for (const property of PROPERTIES) element.style.removeProperty(property);
+    if (element.getAttribute("style") === "") element.removeAttribute("style");
+  }
+}
 
 function start(element: HTMLElement, from: string, schedule: (run: () => void) => void) {
   element.style.setProperty("transform", from);
@@ -299,8 +312,12 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, events: reado
       const dy = from.top - to.top;
       if (dx === 0 && dy === 0) continue;
       if (target !== null && move.fly !== true) {
-        start(target, `translate(${String(dx)}px, ${String(dy)}px)`, schedule);
-        touched.push(target);
+        for (const drawn of target.children) {
+          if (!(drawn instanceof HTMLElement)) continue;
+          drawn.style.setProperty("pointer-events", "none");
+          start(drawn, `translate(${String(dx)}px, ${String(dy)}px)`, schedule);
+          touched.push(drawn);
+        }
         continue;
       }
       const ghost = ghostOf(move.cardId, from);
@@ -330,10 +347,7 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, events: reado
     const end = () => {
       window.clearTimeout(timer);
       for (const frame of frames) window.cancelAnimationFrame(frame);
-      for (const moved of touched) {
-        for (const property of PROPERTIES) moved.style.removeProperty(property);
-        if (moved.getAttribute("style") === "") moved.removeAttribute("style");
-      }
+      stop(touched);
       for (const ghost of ghosts) ghost.remove();
       if (running.current === end) {
         running.current = null;

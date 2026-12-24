@@ -30,7 +30,7 @@ import {
   type Flip,
 } from "./flip/Flip.tsx";
 import { Hand, useCardWidths, type HandAction } from "./Hand.tsx";
-import { Log, ZoomDialog, type LogEvent } from "./Log.tsx";
+import { CloseButton, Log, ZoomDialog, keepFocus, useReading, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
 import { ofKind, waitingLine, withNames } from "../words/decisions.ts";
 import styles from "./PictureTable.module.css";
@@ -198,7 +198,7 @@ function DiscardDialog({
   const title = useId();
   useModalFocus(ref);
   return (
-    <div className={styles.discardBackdrop}>
+    <div className={styles.discardBackdrop} onMouseDown={keepFocus}>
       <div
         ref={ref}
         role="dialog"
@@ -211,9 +211,7 @@ function DiscardDialog({
         }}
       >
         <h2 id={title}>Discard pile</h2>
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
+        <CloseButton onClose={onClose} />
         <div className={styles.discardCards}>
           {cards.map((card) => (
             <ZoomCard key={card.instance} cardId={card.cardId} width={90} />
@@ -260,16 +258,10 @@ function InfluencesInGame({
   over,
 }: {
   readonly names: readonly string[];
-  /** What lies over the table and must be seen: a choice dialog's decision, the result, or null. */
+  /** What lies over the table and must be seen: see `useReading`. */
   readonly over: string | null;
 }) {
-  const [reading, setReading] = useState<string | null>(null);
-  const [seen, setSeen] = useState(over);
-  if (seen !== over) {
-    setSeen(over);
-    // It takes the place of the card, which stays closed after it.
-    if (over !== null) setReading(null);
-  }
+  const [reading, setReading] = useReading(over);
   return (
     <>
       <section aria-label="Influences in this game" className={styles.influences}>
@@ -423,6 +415,13 @@ export function PictureTable({
         },
       ]),
     );
+  /** What lies over the table and must be seen: a choice dialog's decision, the result, or null. */
+  const over =
+    view.result !== null
+      ? "result"
+      : asked !== null && DIALOG_KINDS.has(asked.kind)
+        ? asked.id
+        : null;
   return (
     <section ref={root} aria-label="Table" className={styles.table} data-layout="picture">
       <Decision
@@ -476,6 +475,8 @@ export function PictureTable({
                 )}
               </div>
               <BaseView
+                // Every new decision of yours, also one that the table under the card answers.
+                over={over ?? asked?.id ?? null}
                 base={shown.base}
                 highlighted={
                   shown.seat === view.you || candidateSeats.has(shown.seat)
@@ -554,16 +555,7 @@ export function PictureTable({
         </section>
       </div>
       {view.influencesInGame.length > 0 && (
-        <InfluencesInGame
-          names={view.influencesInGame}
-          over={
-            view.result !== null
-              ? "result"
-              : asked !== null && DIALOG_KINDS.has(asked.kind)
-                ? asked.id
-                : null
-          }
-        />
+        <InfluencesInGame names={view.influencesInGame} over={over} />
       )}
       <section aria-label="Opponents" className={styles.opponents}>
         {me !== undefined && mineAnswers !== null && (
@@ -600,7 +592,7 @@ export function PictureTable({
           );
         })}
       </section>
-      <Log lines={log} events={history} players={view.players} />
+      <Log lines={log} events={history} players={view.players} over={over} />
     </section>
   );
 }
