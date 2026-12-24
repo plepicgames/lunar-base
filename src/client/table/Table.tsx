@@ -63,6 +63,8 @@ export function Table({
   return (
     <>
       <Chosen
+        // Another game starts with nothing chosen: its decisions may have the same ids.
+        key={game.game}
         view={view}
         log={game.log}
         history={history}

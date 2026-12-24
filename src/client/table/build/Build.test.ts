@@ -410,6 +410,13 @@ describe("Build: Skip and Escape", () => {
     expect(onDecide).toHaveBeenLastCalledWith("d6", "skip");
   });
 
+  test("Do not Build with a Module picked and no place yet sends one skip", () => {
+    const onDecide = mount();
+    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(inBar("Do not Build"));
+    expect(onDecide).toHaveBeenCalledExactlyOnceWith("d6", "skip");
+  });
+
   test("Escape steps back from the turn to the places and from the places to the Modules", () => {
     const onDecide = mount();
     pick("Depot", "1,0");
@@ -468,6 +475,22 @@ describe("Build: Skip and Escape", () => {
     rerender(createElement(Table, props("d9")));
     expect(places()).toHaveLength(0);
     expect(base().queryByRole("button", { name: "Turn Depot" })).toBeNull();
+  });
+
+  test("another game whose decision has the same id starts with nothing chosen", () => {
+    const props = (id: string, price: number) => {
+      const options = [buildOptions[0], buildOption("c-1", 1, 0, 0, price, [])];
+      const view = buildView({ pending: { id: "d6", seat: 0, kind: "build", options } });
+      const game: GameState = { game: id, seq: 1, view, events: [], log: [] };
+      return { game, onDecide: vi.fn(), onLeave: vi.fn() };
+    };
+    const { rerender } = render(createElement(Table, props("g1", 1)));
+    pick("Depot", "1,0");
+    expect(status()).toContain("Price 1 Credit ");
+    rerender(createElement(Table, props("g2", 5)));
+    expect(status()).toBe("Build. Pick a Module in your hand.");
+    expect(controls()).toEqual(["Do not Build"]);
+    expect(places()).toHaveLength(0);
   });
 });
 

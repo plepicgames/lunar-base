@@ -207,6 +207,16 @@ for (const { width, height, touch = false } of WINDOWS) {
         .first()
         .click();
       await shoot("build-3-preview");
+      // The first place that more than one placement covers, after a press on Turn.
+      const turn = page.getByRole("button", { name: "Turn", exact: true });
+      const places = page.getByRole("button", { name: /^Place / });
+      for (let at = 0; await turn.isDisabled(); at += 1) {
+        await page.getByRole("button", { name: "Back", exact: true }).click();
+        await places.nth(at).click();
+      }
+      await turn.click();
+      await expect(page.getByRole("status").filter({ hasText: "Turn 2 of" })).toBeVisible();
+      await shoot("build-3-turned");
       await page.getByRole("button", { name: "View Cy's Base" }).click();
       await shoot("build-4-away");
       // The longest status: 12 Credits, three colours and the longest name of a Module.

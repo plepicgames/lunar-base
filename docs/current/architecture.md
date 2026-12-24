@@ -1895,7 +1895,9 @@ then those whose bottom cell it is, each in the engine's order. Its `option`
 is the engine's own option for that choice. An action no option stands behind
 changes nothing.
 `useBuild` (`build/Build.tsx`) holds one selection per decision id and gives
-the hand, the Base and the bar their parts.
+the hand, the Base and the bar their parts. Decision ids are
+numbered per game, so `Table` keys the table by the game: another game starts
+with nothing chosen.
 
 | Step | What shows | Control and its name |
 | --- | --- | --- |
