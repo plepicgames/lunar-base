@@ -104,6 +104,11 @@
   overflow: hidden;
 }
 
+/* It has the focus when it opens; its border shows where that is. */
+.wide:focus {
+  outline: none;
+}
+
 .wide .title {
   font-size: 1.25rem;
   overflow-wrap: anywhere;

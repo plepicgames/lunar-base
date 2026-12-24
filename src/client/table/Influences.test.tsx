@@ -12,7 +12,12 @@ const held = [
   { instance: "i2", cardId: "inf-lunar-alliance" },
 ];
 
-function mount(gameView: ReturnType<typeof view>, events: GameState["events"] = []) {
+/** `events` are what this seat was told so far; `latest` those of the last update only. */
+function mount(
+  gameView: ReturnType<typeof view>,
+  events: GameState["events"] = [],
+  latest: GameState["events"] = events,
+) {
   const onDecide = vi.fn();
   render(
     <Table
@@ -20,7 +25,7 @@ function mount(gameView: ReturnType<typeof view>, events: GameState["events"] = 
         game: "g1",
         seq: 1,
         view: gameView,
-        events,
+        events: latest,
         history: events,
         log: events.map((e) => e.text),
       }}
@@ -132,11 +137,15 @@ test.each([0, 1])("D13 shows each card with its effect, and choice %i sends its 
   expect(dialog.textContent).toContain("Which effect resolves next?");
   expect(rows()).toHaveLength(2);
   expect(within(dialog).getAllByRole("button")).toHaveLength(2);
-  const effects = [/that player Steals two Credits/, /that player Discards two cards/];
+  const effects = [
+    "When any player Drafts an Influence (incl. this one): THEN that player Steals two Credits immediately",
+    "When any player Drafts an Influence (incl. this one): THEN that player Discards two cards immediately",
+  ];
   for (const [index, { name }] of PAIR.entries()) {
     const row = within(rows()[index]);
     expect(row.getByRole("img", { name })).toBeTruthy();
-    expect(row.getByText(effects[index])).toBeTruthy();
+    expect(row.getByRole("heading").textContent).toBe(name);
+    expect(row.getByText(effects[index], { exact: true })).toBeTruthy();
     expect(row.getByRole("button", { name: `Resolve ${name} next` })).toBeTruthy();
   }
   // You resolve both, so nobody is named.
@@ -166,6 +175,8 @@ test("D13 finds a card that was just drafted, and a lost one keeps its button", 
   const onDecide = mount(
     ordering([{ instance: "gone", name: "Quarantine" }, PAIR[1]], { supply: [] }),
     [drafted],
+    // The draft was an update ago: only the history still names the card.
+    [],
   );
   expect(within(rows()[0]).queryByRole("img")).toBeNull();
   expect(within(rows()[1]).getByRole("img", { name: "Runaway Bureaucracy" })).toBeTruthy();
@@ -173,7 +184,7 @@ test("D13 finds a card that was just drafted, and a lost one keeps its button", 
   expect(onDecide).toHaveBeenCalledExactlyOnceWith("d13", "0");
 });
 
-test("D13 asked again shows what is left, from its top and with the focus on its first button", () => {
+test("D13 asked again shows what is left, from its top and with the focus on no button", () => {
   const LAST = { instance: "o3", cardId: "ks-inf-credit-reform" };
   const supply = [COWBOY, BUREAUCRACY, LAST];
   const third = { instance: "o3", name: "Credit Reform", actor: 0 };
@@ -191,8 +202,41 @@ test("D13 asked again shows what is left, from its top and with the focus on its
     "Resolve Runaway Bureaucracy next",
     "Resolve Credit Reform next",
   ]);
-  expect(document.activeElement).toBe(buttons()[0]);
+  expect(document.activeElement).toBe(screen.getByRole("dialog"));
   expect(body.scrollTop).toBe(0);
+});
+
+test("an order and a defence take the focus themselves, Choose one gives it to its first button", () => {
+  const calm = view({ supply: [COWBOY, BUREAUCRACY], influencesInGame: ["Welfare"] });
+  const one = view({
+    ...calm,
+    pending: {
+      id: "d11",
+      seat: 0,
+      kind: "choose_one",
+      options: [
+        { id: "0", label: "Draw" },
+        { id: "1", label: "Build" },
+      ],
+    },
+  });
+  const table = (gameView: ReturnType<typeof view>) => (
+    <PictureTable view={gameView} log={[]} onDecide={vi.fn()} />
+  );
+  const { rerender } = render(table(calm));
+  const from = screen.getByRole("button", { name: "Welfare" });
+  from.focus();
+  for (const asked of [defending(1), one, ordering(PAIR), one]) {
+    rerender(table({ ...asked, influencesInGame: ["Welfare"] }));
+    const dialog = screen.getByRole("dialog");
+    const entered = asked === one ? within(dialog).getAllByRole("button")[0] : dialog;
+    expect(document.activeElement).toBe(entered);
+    // Focus that strays outside comes back to the same place.
+    from.focus();
+    expect(document.activeElement).toBe(entered);
+  }
+  rerender(table(calm));
+  expect(document.activeElement).toBe(from);
 });
 
 test("only your counters show Influence progress from your hand", () => {

@@ -89,6 +89,32 @@ for (const { width, height, touch = false } of WINDOWS) {
   });
 }
 
+for (const [name, asked, first] of [
+  ["an order", order, "d913-inf-space-cowboy-capitalism,inf-runaway-bureaucracy 0"],
+  ["a defence", defence, "d912 i0"],
+] as const) {
+  test(`a stray Enter or Space answers nothing when ${name} opens; Tab goes to its first choice`, async ({
+    page,
+  }) => {
+    const game = await late();
+    const server = await openTable(page, game);
+    server.update(asked(game));
+    await expect(dialogOf(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
+    await expect(dialogOf(page)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(dialogOf(page).getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Enter");
+    // Messages arrive in order: an earlier choice would stand before this one.
+    const sent = () =>
+      (server.sent as readonly { type: string; decision?: string; option?: string }[])
+        .filter(({ type }) => type === "game.decide")
+        .map(({ decision = "", option = "" }) => `${decision} ${option}`);
+    await expect.poll(sent).toEqual([first]);
+  });
+}
+
 test("in a low window the body scrolls under the heading, and Tab stays on the buttons", async ({
   page,
 }) => {

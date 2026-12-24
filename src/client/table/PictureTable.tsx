@@ -142,7 +142,13 @@ function Decision({ view, history, build, away, flip, onDecide, selectedStations
         <>
           <p>{lead}</p>
           {dialog ? (
-            <ChoiceDialog view={view} pending={pending} onDecide={onDecide} history={history} />
+            <ChoiceDialog
+              key={pending.kind}
+              view={view}
+              pending={pending}
+              onDecide={onDecide}
+              history={history}
+            />
           ) : pending.kind === MAIN_ACTION ? (
             <MainActionBoxes view={view} pending={pending} onDecide={onDecide} />
           ) : pending.kind === "target" ||

@@ -226,7 +226,7 @@ test("a choice that must be made closes the reading for good and takes the focus
   const options = [{ id: "decline", label: "Decline" }];
   rerender(table({ ...calm, pending: { id: "d9", seat: 0, kind: "defence", options } }));
   expect(screen.getByRole("dialog").textContent).toContain("Defend against Agent");
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Decline" }));
+  expect(document.activeElement).toBe(screen.getByRole("dialog", { name: "Defend against Agent" }));
 
   rerender(table(calm));
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -266,13 +266,15 @@ test("a choice that must be made closes a card opened from the log, but not a ha
   const asked = { ...calm, pending: { id: "d9", seat: 0, kind: "defence", options } };
   rerender(table(asked, [drew]));
   expect(screen.queryByRole("dialog", { name: "Depot" })).toBeNull();
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Decline" }));
+  expect(document.activeElement).toBe(screen.getByRole("dialog", { name: "Defend against Agent" }));
   rerender(table(calm, [drew]));
   expect(document.activeElement).toBe(link);
 
   // The look comes with the choice and is shown once, so it stays until you close it.
   rerender(table(asked, [drew, seen]));
-  expect(screen.getByRole("dialog", { name: "Bea's hand" })).toBeTruthy();
+  const look = screen.getByRole("dialog", { name: "Bea's hand" });
+  fireEvent.click(within(look).getByRole("button", { name: "Close" }));
+  expect(document.activeElement).toBe(screen.getByRole("dialog", { name: "Defend against Agent" }));
 });
 
 /** The whole table with its result and Help, and how to give it the next view. */
@@ -348,12 +350,12 @@ test("Help closed over a choice that took the reading's place gives the focus to
 
   fireEvent.keyDown(help, { key: "Escape" });
   expect(screen.queryByRole("dialog", { name: "Rulebook help" })).toBeNull();
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Decline" }));
+  expect(document.activeElement).toBe(screen.getByRole("dialog", { name: "Defend against Agent" }));
 
   // Help opened and closed again gives the focus to the choice, which still has none to return.
   fireEvent.keyDown(document, { key: "?" });
   fireEvent.keyDown(document, { key: "Escape" });
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Decline" }));
+  expect(document.activeElement).toBe(screen.getByRole("dialog", { name: "Defend against Agent" }));
 
   // The choice came from under Help, which is gone: the focus goes back to where all began.
   update(calm);

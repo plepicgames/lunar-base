@@ -218,19 +218,26 @@ function OneCard(props: Props) {
   );
 }
 
-/** D3, D7, D12 and D13: a dialog over the table. Focus stays inside. */
+/** The kinds with cards to compare first: the dialog takes the focus, so a stray key sends nothing. */
+const READ_FIRST: ReadonlySet<string> = new Set(["defence", "order"]);
+
+/**
+ * D3, D7, D12 and D13: a dialog over the table. Focus stays inside. Give it the decision's kind as
+ * its key: where the focus goes in is fixed when it opens.
+ */
 export function ChoiceDialog({ history, ...props }: ChoiceProps) {
   const { pending } = props;
   const ref = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const wide = pending.kind === "order" || pending.kind === "defence";
-  useModalFocus(ref);
+  const wide = READ_FIRST.has(pending.kind);
+  useModalFocus(ref, { initialFocus: wide ? "root" : "first" });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new decision is read from its top and moves the focus to its first button
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new decision is read from its top and moves the focus to where it goes in
   useEffect(() => {
     if (body.current !== null) body.current.scrollTop = 0;
-    ref.current?.querySelector("button")?.focus();
+    if (wide) ref.current?.focus({ preventScroll: true });
+    else ref.current?.querySelector("button")?.focus();
   }, [pending.id]);
 
   return (
@@ -240,6 +247,8 @@ export function ChoiceDialog({ history, ...props }: ChoiceProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={wide ? -1 : undefined}
+        data-focus-self={wide ? "" : undefined}
         className={wide ? `${styles.dialog} ${styles.wide}` : styles.dialog}
       >
         <h2 id={titleId} className={styles.title}>

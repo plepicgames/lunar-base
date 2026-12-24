@@ -1848,9 +1848,11 @@ The dialogs of D12 and D13 are at most 42rem wide. The heading stands still and
 the rest scrolls under it when the window is too low. Their cards are pictures
 to look at and no focus stops; they are smaller in windows up to 800 px high.
 
-A choice dialog moves focus to its first button and keeps it inside: Tab wraps,
-and focus that lands outside is pulled back. It has no close control, because
-the choice has to be made. When it goes, focus returns to the control that had
+D12 and D13 take the focus themselves when they open, so a stray Enter or Space
+answers nothing; Tab goes to the first choice. The dialog of D3 and D7 moves
+focus to its first button. All keep it inside: Tab wraps,
+and focus that lands outside is pulled back. They have no close control, because
+the choice has to be made. When one goes, focus returns to the control that had
 it, if that is still on the table. Every button is named by the engine's label.
 
 The sentence says what is asked and where to click: "Draft a card. Click a
@@ -2078,8 +2080,8 @@ game or by the button for a Station's other side, the leave confirmation, the
 result) takes the focus when it opens, keeps
 Tab and Shift+Tab inside it, pulls back focus that lands outside, closes on
 Escape wherever the focus is, and gives the focus back to the control that had
-it. When that control is gone, the focus goes to the first control of the
-decision bar or the hand. When a dialog makes way for another, the last one to
+it. When that control is gone, the focus goes to an open Defence or Order dialog
+itself, else to the first control of the decision bar or the hand. When a dialog makes way for another, the last one to
 close gives the focus back to the control that opened the first. Help that
 closes over a dialog which arrived under it gives the focus to that dialog, and
 when that one closes too, the focus goes to the control it had before both.

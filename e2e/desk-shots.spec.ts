@@ -318,9 +318,16 @@ for (const { width, height, touch = false } of WINDOWS) {
       if (KINDS_AT.has(width)) {
         for (const { kind, moment } of everyKind(lateGame)) {
           if (kind === "order") continue;
+          if (kind === "defence") {
+            // This one lacks its Agent: the dialog says what is left.
+            const { pending } = moment.view;
+            const own = pending === null ? null : { ...pending, id: "d919" };
+            server.update({ ...moment, view: { ...moment.view, pending: own } });
+            await shoot("defence-no-agent");
+            continue;
+          }
           server.update(moment);
-          // This one lacks its Agent: the dialog says what is left.
-          await shoot(kind === "defence" ? "defence-no-agent" : `kind-${kind}`);
+          await shoot(`kind-${kind}`);
         }
       }
       const cards = [...lateGame.view.supply, ...lateGame.view.hand].slice(0, 10);
