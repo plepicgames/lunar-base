@@ -43,7 +43,7 @@ for (const kickstarter of [false, true]) {
         const dialog = document.querySelector('[role="dialog"]');
         const defence = kind === "defence";
         let button: HTMLButtonElement | undefined;
-        if (defence) button = named(dialog ?? bar, "Decline");
+        if (defence) button = named(dialog ?? bar, "Do not defend");
         else if (kind === "build") button = named(bar, "Do not Build");
         else if (kind === "main_action")
           button = named(bar, "Terran Outpost: Resell x2, Draw") ?? enabled(bar);

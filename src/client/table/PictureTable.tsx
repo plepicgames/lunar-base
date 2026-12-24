@@ -75,7 +75,7 @@ function instruction(kind: string, onTable: boolean): readonly [ask: string, whe
   return [ask, onTable ? where : "Choose here."];
 }
 
-interface DecisionProps extends Pick<PictureTableProps, "view" | "onDecide"> {
+interface DecisionProps extends Pick<PictureTableProps, "view" | "history" | "onDecide"> {
   /** Your Build decision, when that is what is pending. */
   readonly build: Build | null;
   /** Another player's Base is on the table. */
@@ -85,7 +85,7 @@ interface DecisionProps extends Pick<PictureTableProps, "view" | "onDecide"> {
   readonly selectedStations: ReadonlySet<number>;
 }
 
-function Decision({ view, build, away, flip, onDecide, selectedStations }: DecisionProps) {
+function Decision({ view, history, build, away, flip, onDecide, selectedStations }: DecisionProps) {
   const { pending } = view;
   const yours = yourDecision(view) !== null;
   const watching = view.you === null;
@@ -142,12 +142,7 @@ function Decision({ view, build, away, flip, onDecide, selectedStations }: Decis
         <>
           <p>{lead}</p>
           {dialog ? (
-            <ChoiceDialog
-              view={view}
-              pending={pending}
-              onDecide={onDecide}
-              agentCardId={view.play.at(-1)?.cardId}
-            />
+            <ChoiceDialog view={view} pending={pending} onDecide={onDecide} history={history} />
           ) : pending.kind === MAIN_ACTION ? (
             <MainActionBoxes view={view} pending={pending} onDecide={onDecide} />
           ) : pending.kind === "target" ||
@@ -426,6 +421,7 @@ export function PictureTable({
     <section ref={root} aria-label="Table" className={styles.table} data-layout="picture">
       <Decision
         view={view}
+        history={history}
         build={build}
         away={away}
         flip={flip}

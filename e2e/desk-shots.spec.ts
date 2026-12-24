@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { asking, everyKind } from "./phone/decisions.ts";
-import { flip, target } from "./phone/choices.ts";
+import { defence, flip, order, target } from "./phone/choices.ts";
 import {
   building,
   early,
@@ -45,6 +45,8 @@ const KINDS_AT = new Set([1024, 1280, 1440]);
 const LONG_NAMES_AT = new Set([1024, 1280, 820]);
 
 const AGENTS = ["agt-kim-the-mech-pilot", "agt-spybot-py", "agt-investor", "agt-double-agent"];
+/** Two more Influences to defend with. */
+const FOUR = ["inf-runaway-bureaucracy", "inf-terran-embargo"];
 /** Hand cards and Supply cards whose price the player must read before the press that pays it. */
 function priced(moment: Moment): readonly (readonly [name: string, moment: Moment])[] {
   const { view, events } = moment;
@@ -304,10 +306,21 @@ for (const { width, height, touch = false } of WINDOWS) {
       await page.locator('[data-card="a4"]').hover({ position: { x: 10, y: 60 } });
       await shoot("ten-agents-hover");
       await page.mouse.move(1, 1);
+      const dialogs: readonly (readonly [string, Moment])[] = [
+        ["kind-order", order(lateGame)],
+        ["kind-defence", defence(lateGame)],
+        ["defence-four", longNames(defence(lateGame, FOUR))],
+      ];
+      for (const [name, moment] of dialogs) {
+        server.update(moment);
+        await shoot(name);
+      }
       if (KINDS_AT.has(width)) {
         for (const { kind, moment } of everyKind(lateGame)) {
+          if (kind === "order") continue;
           server.update(moment);
-          await shoot(`kind-${kind}`);
+          // This one lacks its Agent: the dialog says what is left.
+          await shoot(kind === "defence" ? "defence-no-agent" : `kind-${kind}`);
         }
       }
       const cards = [...lateGame.view.supply, ...lateGame.view.hand].slice(0, 10);
