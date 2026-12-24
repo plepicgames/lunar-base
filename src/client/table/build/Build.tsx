@@ -193,7 +193,7 @@ export function BuildBar({ build, away, onDecide }: BuildBarProps) {
   const send = (id: string) => () => {
     onDecide(pending.id, id);
   };
-  const lead = <span data-decision-kind={pending.kind}>{name ?? "Build"}</span>;
+  const lead = <strong data-decision-kind={pending.kind}>{name ?? "Build"}</strong>;
   let status;
   if (name === null) {
     // With no Module to pick, the buttons below are all there is.

@@ -1563,10 +1563,11 @@ for (const width of [1024, 1280]) {
 }
 
 // The sentence wraps beside the one button of the bar: two lines are as high as the button, so the
-// bar stays one row and the Base keeps its height.
+// bar keeps its ordinary height and the Base stands still (decision-bar.spec.ts).
 for (const { width, height, bar } of [
-  { width: 1024, height: 720, bar: 48 },
-  { width: 1024, height: 768, bar: 48 },
+  // The two rows of a Build need 72 px here, and every decision has that height.
+  { width: 1024, height: 720, bar: 72 },
+  { width: 1024, height: 768, bar: 72 },
   { width: 1180, height: 820, bar: 56 },
   { width: 1280, height: 720, bar: 48 },
 ]) {
