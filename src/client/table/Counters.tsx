@@ -148,7 +148,10 @@ export function Counters({
         </span>
       )}
       <header className={styles.heading} data-name-seat={endsInSeat(player.name) ? "" : undefined}>
-        <span className={styles.name}>{player.name}</span>
+        <span className={styles.who}>
+          <span className={styles.name}>{player.name}</span>
+          <span className={styles.pointer} data-pointer="" aria-hidden="true" />
+        </span>
         <span className={styles.kind}>{player.kind === "bot" ? "non-human" : "human"}</span>
         {player.connected ? (
           // The ordinary state takes no room: only a lost connection is drawn.

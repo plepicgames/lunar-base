@@ -511,6 +511,28 @@ describe("Whose turn", () => {
     expect(document.title).toBe(TITLE);
   });
 
+  test("a window that turns to the phone table and back gives its own title back in between", () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    document.title = "Friday game";
+    const { rerender } = render(table(threeSeats({ pending: main })));
+    expect(document.title).toBe(YOURS);
+    window.history.replaceState(null, "", "/?shell=phone");
+    rerender(table(threeSeats({ pending: main })));
+    expect(screen.queryByRole("region", { name: "Opponents" })).toBeNull();
+    expect(document.title).toBe("Friday game");
+    window.history.replaceState(null, "", "/");
+    rerender(table(threeSeats({ pending: main })));
+    expect(document.title).toBe(YOURS);
+    rerender(table(threeSeats()));
+    expect(document.title).toBe("Friday game");
+  });
+
   test("the player who decides and the players to choose from are marked apart", () => {
     mount(threeSeats({ pending: target }));
     expect(deciding()).toEqual(["Ann (you)"]);
@@ -531,6 +553,26 @@ describe("Whose turn", () => {
     expect(within(base).getByRole("heading", { name: "Cy's Base" })).toBeTruthy();
     fireEvent.click(within(base).getByRole("button", { name: "Your Base" }));
     expect(base.dataset.other).toBeUndefined();
+  });
+
+  test("a watcher's Base that changes by itself keeps the focus and starts fitted", () => {
+    const watched = (seat: number) =>
+      threeSeats({ you: null, hand: [], pending: { seat, kind: "draft" } });
+    const { rerender } = render(table(watched(1)));
+    const base = screen.getByRole("region", { name: "Base" });
+    const zoom = within(base).getByRole("button", { name: "Zoom in" });
+    zoom.focus();
+    fireEvent.click(zoom);
+    const area = within(base).getByTestId("base-viewport");
+    fireEvent.keyDown(area, { key: "ArrowRight" });
+    expect(area.dataset.fitted).toBe("false");
+    // The same Base again: the player's own zoom stays.
+    rerender(table(watched(1)));
+    expect(area.dataset.fitted).toBe("false");
+    rerender(table(watched(2)));
+    expect(within(base).getByRole("heading").textContent).toBe("Cy's Base");
+    expect(document.activeElement).toBe(zoom);
+    expect(within(base).getByTestId("base-viewport").dataset.fitted).toBe("true");
   });
 
   test("a watcher sees the Base of the player who decides, until they choose one", () => {

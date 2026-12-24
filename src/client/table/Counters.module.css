@@ -22,23 +22,24 @@
   box-shadow: inset 4px 0 0 var(--credit);
 }
 
-/* The pointer's place is kept in every panel, so no name moves when the decision does. */
-.heading::before {
+/* The name and the pointer stay on one line, whatever wraps after them. The pointer's place is
+   kept in every panel, so no name moves when the decision does. */
+.who {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--spacing-1);
+  margin-right: calc(-1 * var(--spacing-1));
+}
+.pointer {
   width: 0.625rem;
   height: 0.75rem;
   flex: none;
-  order: 1;
   align-self: center;
-  margin-inline: -0.25rem;
   clip-path: polygon(100% 0, 100% 100%, 0 50%);
-  content: "";
 }
-.counters[data-deciding] > .heading::before {
+.counters[data-deciding] .pointer {
   background: var(--credit);
-}
-.kind,
-.disconnected {
-  order: 2;
 }
 
 .heading {
@@ -62,9 +63,13 @@
 .heading[data-name-seat] {
   flex-wrap: wrap;
 }
-.heading[data-name-seat] > .name {
+.heading[data-name-seat] .name {
+  font-size: var(--twin-name, inherit);
   overflow-wrap: anywhere;
   white-space: normal;
+}
+.heading[data-name-seat] > .kind {
+  font-size: var(--twin-kind, 0.8125rem);
 }
 
 .kind,

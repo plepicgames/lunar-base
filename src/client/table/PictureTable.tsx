@@ -386,12 +386,14 @@ export function PictureTable({
       <PanelButton
         view={view}
         option={option}
+        yours={player.seat === view.you}
         onPress={() => {
           onDecide(asked.id, option.id);
         }}
       />
     );
   };
+  const answers = flip === null ? "player" : "station";
   const mineAnswers = me === undefined ? null : answerOn(me);
   const decide = (card: string) => {
     const option = options.get(card);
@@ -470,7 +472,6 @@ export function PictureTable({
                 )}
               </div>
               <BaseView
-                key={JSON.stringify(shown.base)}
                 base={shown.base}
                 highlighted={
                   shown.seat === view.you || candidateSeats.has(shown.seat)
@@ -562,8 +563,7 @@ export function PictureTable({
       )}
       <section aria-label="Opponents" className={styles.opponents}>
         {me !== undefined && mineAnswers !== null && (
-          <div className={styles.opponent} data-targeted="" data-answers="">
-            {flip === null && <span>{me.name} (you)</span>}
+          <div className={styles.opponent} data-targeted="" data-answers={answers}>
             {mineAnswers}
           </div>
         )}
@@ -574,7 +574,7 @@ export function PictureTable({
               key={player.seat}
               className={styles.opponent}
               data-targeted={answer !== null || candidateSeats.has(player.seat) ? "" : undefined}
-              data-answers={answer === null ? undefined : ""}
+              data-answers={answer === null ? undefined : answers}
             >
               <Counters
                 player={player}

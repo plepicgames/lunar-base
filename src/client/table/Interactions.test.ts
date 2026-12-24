@@ -219,7 +219,8 @@ describe("Target decisions", () => {
       }),
     );
     const strip = screen.getByRole("region", { name: "Opponents" });
-    expect(within(strip).getByRole("button", { name: "Ann Discards" })).toBeTruthy();
+    const yours = within(strip).getByRole("button", { name: "Ann Discards" });
+    expect(yours.textContent).toBe("Ann Discards (you)");
     expect(within(strip).getByRole("button", { name: "Cal Discards" })).toBeTruthy();
     expect(within(strip).queryByRole("button", { name: "Bea Discards" })).toBeNull();
     fireEvent.click(within(strip).getByRole("button", { name: "Cal Discards" }));
@@ -295,7 +296,7 @@ describe("Target decisions", () => {
       names.map((_, seat) => label(seat, (at) => names[at])),
     );
     expect(buttons.map((button) => button.textContent)).toEqual([
-      "Flip Wilhelmina Longname's + Bea's Stations",
+      "You: Flip Wilhelmina Longname's + Bea's Stations",
       "Flip Ann's + Cy's Stations",
       "Flip Bea's + Dee's Stations",
       "Flip Cy's + Eve's Stations",
@@ -313,8 +314,9 @@ describe("Target decisions", () => {
     ];
     mount(view({ pending: { id: "two", seat: 0, kind: "target", options } }));
     const button = (name: string) => screen.getByRole("button", { name }).textContent;
-    expect(button("Target Ann: Flip Bea's Station")).toBe("Flip Bea's Station");
+    expect(button("Target Ann: Flip Bea's Station")).toBe("You: Flip Bea's Station");
     expect(button("Look at Bea's hand")).toBe("Look at Bea's hand");
+    expect(screen.getByRole("button", { name: /^Target Ann/, description: "You:" })).toBeTruthy();
   });
 });
 

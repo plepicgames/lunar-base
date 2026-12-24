@@ -373,6 +373,13 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  /* There the button of a target is small too: the height goes to the Base. */
+  .opponents:has(> :nth-child(5)) > .opponent[data-answers="player"] {
+    --station-inline: 0.4375rem;
+    --station-padding: 0.1875rem;
+    --station-size: 0.875rem;
+  }
+
   /* The name at the right end of the first row stays clear of Help. */
   .opponents:has(> :nth-child(5)) > :nth-child(3),
   .opponents > :last-child:nth-child(-n + 4) {
@@ -613,11 +620,22 @@
     gap: var(--spacing-1);
   }
 }
+/* With six the seat behind a shared name is in smaller text, so "non-human" keeps its line. */
+@media (min-width: 64rem) and (max-height: 850px) {
+  .opponents:has(> :nth-child(6)[data-answers]) {
+    --twin-kind: 0.6875rem;
+    --twin-name: 0.875rem;
+  }
+}
 /* Six in a window 720 px high: the outlines of two players share one line. */
 @media (min-width: 64rem) and (max-height: 760px) {
   .opponents:has(> :nth-child(6)[data-answers]) {
     --station-line: 1.05;
     gap: 0.125rem;
+  }
+  /* A target has no wider border to come, which a Flip's Station takes from its padding. */
+  .opponents:has(> :nth-child(6)) > .opponent[data-answers="player"] {
+    --station-padding: 0rem;
   }
   .opponents:has(> :nth-child(6)[data-answers]) > .opponent {
     outline-offset: 0;

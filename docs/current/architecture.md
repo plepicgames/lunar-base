@@ -1807,13 +1807,15 @@ and lines, discs and the outlines of the badges 3 to 1. The owner's Influence
 count comes last when enabled. It draws no Influence count or hand card for an
 opponent. The player the game waits for (`pending.seat`, not the one whose turn
 it is) has a gold edge and a gold pointer at the name, your own panel too, and
-the description "Deciding"; the pointer's place is kept in every panel. The Supply is one `ZoomCard` per card beside the Deck and Discard
+the description "Deciding"; the pointer's place is kept in every panel, on the
+line of the name. The Supply is one `ZoomCard` per card beside the Deck and Discard
 counts. The Base area draws the focused player's cards on a grid, with pan,
 zoom and fit controls. Your Base is in focus by default; selecting an
 opponent's preview shows theirs on a grey surface under a chip "Viewing Cy's
 Base", and Your Base returns to yours; the heading is as high for either, so
 the cards do not move. A watcher sees the Base of the player who decides, else
-of the one whose turn it is, until they choose another. The browser tab reads
+of the one whose turn it is, until they choose another. When the Base shown
+changes, it starts fitted; its controls stay, with the focus on them. The browser tab reads
 "Your decision · Lunar Base" while you can answer on a desktop table, and gets
 its own title back when you cannot (`useTitle` in `Table.tsx`). The decision
 bar is generic: a sentence and one button per option that names no card, named
@@ -1854,7 +1856,8 @@ Stations and players in the rail, the Modules to steal and the choice dialogs,
 "Target Ann: Flip Bea's Station, Cy's Station"; the option ids do not change.
 A target that Flips Stations shows only "Flip Bea's + Cy's Stations" on its
 button (`PanelButton` in `flip/Flip.tsx`), because the button lies on Ann's
-panel; the whole label is its accessible name.
+panel; the whole label is its accessible name. Your own panel in the rail is the
+button alone, which says "You:" or "(you)".
 Two players may share a name, a person and a non-human player for example. The
 desktop tables and their result then show the seat behind it, "Bot 2 (seat 3)",
 everywhere: `distinctNames` changes the view once, in `Table.tsx`. The counters

@@ -55,6 +55,15 @@ export function BaseView({
   const [zoom, setZoom] = useState<number | null>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [looking, setLooking] = useState(false);
+  // Another Base, or a changed one, starts fitted. The controls stay, and the focus on them.
+  const shape = JSON.stringify(base);
+  const [drawn, setDrawn] = useState(shape);
+  if (drawn !== shape) {
+    setDrawn(shape);
+    setZoom(null);
+    setPan({ x: 0, y: 0 });
+    setLooking(false);
+  }
   // The named side lies under the Outpost; the view carries it only for those who may know it.
   const { station } = base;
   const other = station.side === "terran_outpost" ? station.named : null;
@@ -102,6 +111,11 @@ export function BaseView({
       observer.disconnect();
     };
   }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a drag ends with the Base it began on
+  useLayoutEffect(() => {
+    dragging.current = null;
+  }, [shape]);
 
   const changeZoom = (factor: number) => {
     setZoom(Math.max(0.15, Math.min(3, scale * factor)));
