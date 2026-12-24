@@ -15,11 +15,17 @@ const readings = [
   "Service limits: a game with no winner stops after 300 turns; a turn stops after 5,000 engine steps.",
 ] as const;
 
-export function HelpDialog({ onClose }: { readonly onClose: () => void }) {
+interface HelpDialogProps {
+  readonly onClose: () => void;
+  /** A selector for where the focus goes on close when its origin is gone. */
+  readonly returnTo?: string;
+}
+
+export function HelpDialog({ onClose, returnTo }: HelpDialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [index, setIndex] = useState(0);
-  useModalFocus(ref, { onEscape: onClose });
+  useModalFocus(ref, { onEscape: onClose, fallback: returnTo });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
@@ -127,6 +133,8 @@ export function Help() {
       </button>
       {open && (
         <HelpDialog
+          // A choice or the result can take the place of the dialog that Help was opened over.
+          returnTo='[role="dialog"][aria-modal="true"] button'
           onClose={() => {
             setOpen(false);
           }}

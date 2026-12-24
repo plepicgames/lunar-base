@@ -284,6 +284,10 @@ for (const { width, height, touch = false } of WINDOWS) {
       await influences.getByRole("button", { name: "Welfare" }).click();
       await shoot("read-influence");
       await page.keyboard.press("Escape");
+      // The focus outline of a name that has another above it.
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await shoot("influence-focused");
       await page.mouse.move(1, 1);
       // What the pointer hides: the raised card, then its zoom view, which says the price too.
       server.update(priced(lateGame)[1][1]);

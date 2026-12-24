@@ -146,9 +146,15 @@ export function ZoomDialog({
   readonly onClose: () => void;
 }) {
   return (
-    <div className={styles.zoomBackdrop}>
+    <div
+      className={styles.zoomBackdrop}
+      onMouseDown={(event) => {
+        // A press beside the controls leaves the focus in the dialog, where Escape is heard.
+        if (!(event.target instanceof HTMLButtonElement)) event.preventDefault();
+      }}
+    >
       <ZoomView cardId={cardId} focusOnOpen modal returnTo={RETURN_TO} onEscape={onClose}>
-        <button type="button" onClick={onClose}>
+        <button type="button" className={styles.zoomClose} onClick={onClose}>
           Close
         </button>
       </ZoomView>

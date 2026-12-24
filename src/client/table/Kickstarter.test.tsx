@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { cardTexts } from "../cards.ts";
 import { player, view } from "../testing/view-fixture.ts";
 import { PictureTable } from "./PictureTable.tsx";
+import { Table } from "./Table.tsx";
 
 afterEach(cleanup);
 
@@ -231,23 +232,59 @@ test("a choice that must be made closes the reading for good and takes the focus
   expect(document.activeElement).toBe(influence("Welfare"));
 });
 
-test("the result closes the reading; the final table can still be read", () => {
+/** The whole table with its result and Help, and how to give it the next view. */
+function mountTable(first: ReturnType<typeof view>) {
+  const onDecide = vi.fn();
+  const table = (gameView: typeof first) => (
+    <Table
+      game={{ game: "g1", seq: 1, view: gameView, events: [], log: [] }}
+      onDecide={onDecide}
+      onLeave={vi.fn()}
+    />
+  );
+  const { rerender } = render(table(first));
+  return {
+    onDecide,
+    update: (next: typeof first) => {
+      rerender(table(next));
+    },
+  };
+}
+
+test("the result closes the reading and takes the focus; the final table can still be read", () => {
   const calm = view({ influencesInGame: ["Welfare"] });
-  const over = {
+  const { onDecide, update } = mountTable(calm);
+  fireEvent.click(influence("Welfare"));
+  update({
     ...calm,
     pending: null,
-    result: { winners: [0], reason: "victory" as const, scores: [1, 0] },
-  };
-  const table = (gameView: typeof calm) => (
-    <PictureTable view={gameView} log={[]} onDecide={vi.fn()} />
-  );
-  const { rerender } = render(table(calm));
-  fireEvent.click(influence("Welfare"));
-  rerender(table(over));
+    result: { winners: [0], reason: "victory", scores: [1, 0] },
+  });
+  const result = screen.getByRole("dialog");
+  expect(result.getAttribute("aria-label")).toBe("Game result");
+  expect(result.contains(document.activeElement)).toBe(true);
+
+  fireEvent.click(within(result).getByRole("button", { name: "Explore the table" }));
   expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(influence("Welfare"));
   fireEvent.click(influence("Welfare"));
-  rerender(table({ ...over }));
   expect(screen.getByRole("dialog", { name: "Welfare" })).toBeTruthy();
+  expect(onDecide).not.toHaveBeenCalled();
+});
+
+test("Help closed over a choice that took the reading's place gives the focus to the choice", () => {
+  const calm = view({ influencesInGame: ["Welfare"] });
+  const { update } = mountTable(calm);
+  fireEvent.click(influence("Welfare"));
+  fireEvent.keyDown(screen.getByRole("dialog", { name: "Welfare" }), { key: "?" });
+  const help = screen.getByRole("dialog", { name: "Rulebook help" });
+  const options = [{ id: "decline", label: "Decline" }];
+  update({ ...calm, pending: { id: "d9", seat: 0, kind: "defence", options } });
+  expect(help.contains(document.activeElement)).toBe(true);
+
+  fireEvent.keyDown(help, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: "Rulebook help" })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Decline" }));
 });
 
 test("a Draft card button includes the engine's extra price", () => {

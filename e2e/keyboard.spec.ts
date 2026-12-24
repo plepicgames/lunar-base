@@ -380,11 +380,49 @@ test("an Influence in the game opens from its name while it can be Drafted, and 
   await expect(dialog).toBeVisible();
   await page.mouse.click(card.x + card.width / 2, card.y + card.height / 2);
   expect(sent).toEqual([]);
+  // The press leaves the focus in the dialog, so Escape still closes it.
+  expect(await focusInDialog(page, "Welfare")).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(name).toBeFocused();
+  await name.click();
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(name).toBeFocused();
   expect(sent).toEqual([]);
 });
+
+for (const { width, height } of [
+  { width: 1024, height: 768 },
+  { width: 1280, height: 720 },
+  { width: 820, height: 1180 },
+]) {
+  test(`the card that is read, its text and a Close of 44 px fit at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    // The Influence with the longest text.
+    await script(page, { ...mainActionView(), influencesInGame: ["Blood Moon"] });
+    await enter(page, "Blood Moon");
+    await page.getByRole("button", { name: "Blood Moon" }).click();
+    const dialog = page.getByRole("dialog", { name: "Blood Moon" });
+    const close = dialog.getByRole("button", { name: "Close" });
+    const box = await close.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    // The look of the table's own buttons, not the browser's.
+    await expect(close).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    for (const part of [dialog, close, dialog.locator("img"), ...(await dialog.locator("p").all())])
+      await expect(part).toBeInViewport({ ratio: 1 });
+    // Nothing reaches out of the dialog's own box.
+    expect(
+      await dialog.evaluate((node) => [
+        node.scrollWidth - node.clientWidth,
+        node.scrollHeight - node.clientHeight,
+      ]),
+    ).toEqual([0, 0]);
+  });
+}
 
 test("a card zoomed with the space bar keeps the focus, then gives it back", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });

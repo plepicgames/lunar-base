@@ -2005,7 +2005,8 @@ Tab and Shift+Tab inside it, pulls back focus that lands outside, closes on
 Escape wherever the focus is, and gives the focus back to the control that had
 it. When that control is gone, the focus goes to the first control of the
 decision bar or the hand. When a dialog makes way for another, the last one to
-close gives the focus back to the control that opened the first.
+close gives the focus back to the control that opened the first. Help that
+closes over a dialog which arrived under it gives the focus to that dialog.
 `src/client/cards/modal-focus.ts` holds the rules.
 When dialogs overlap, only the last dialog in document order traps focus and
 handles Escape. The leave confirmation follows the table dialogs, and Help

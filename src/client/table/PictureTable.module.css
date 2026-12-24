@@ -176,6 +176,10 @@
   text-align: start;
   text-decoration: underline;
 }
+/* Clear of the underline of the name above. */
+.influences button:focus-visible {
+  outline-offset: 1px;
+}
 /* The press reaches halfway into the gaps around the name, which cost no height. */
 .influences button::after {
   position: absolute;
