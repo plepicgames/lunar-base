@@ -14,9 +14,12 @@
   text-align: left;
 }
 
-/* The wider border of a chosen Station takes from the padding, so nothing below it moves. */
+/* The wider border of a chosen Station takes from the padding, and its text is no bolder: a long
+   name takes the same lines, so nothing below it moves. */
 .station[aria-pressed="true"] {
   --edge: 5px;
+
+  font-weight: inherit;
 
   /* Dark on the button's own colour, so the two lines of the border show. */
   border-color: var(--space-900);

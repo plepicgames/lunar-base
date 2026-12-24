@@ -42,6 +42,11 @@
   opacity: 0.75;
 }
 
+/* On one line "non-human" does not break at its hyphen: the name gives way. */
+.kind {
+  white-space: var(--counters-wrap, normal);
+}
+
 .disconnected {
   color: var(--influence);
   opacity: 1;

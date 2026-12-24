@@ -2063,8 +2063,8 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   Bea's Station", and the bar has no button. Otherwise it is a toggle, and the
   bar's button is enabled only while an option Flips exactly the Stations
   chosen. It then says what it Flips: "Flip Bea’s and Cy’s Stations", "Flip no
-  Stations", or "Flip 3 Stations", whose accessible name adds the engine's
-  label. Until then it says "Choose two Stations", or "Choose Stations". With
+  Stations", or "Flip 3 Stations". Its accessible name adds the engine's label
+  where that differs. Choosing a Station moves no panel. Until then it says "Choose two Stations", or "Choose Stations". With
   as many chosen as an option can Flip, the other Stations are disabled. An
   option without a list of seats of this game is a button of its own in the
   bar. The words are in `src/client/words/stations.ts`, which the phone table

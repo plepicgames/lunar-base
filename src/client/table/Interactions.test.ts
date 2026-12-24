@@ -396,7 +396,11 @@ describe("Flip decisions", () => {
     expect(barButtons()[0].disabled).toBe(true);
     press("Ann's Station");
     expect(onDecide).not.toHaveBeenCalled();
-    fireEvent.click(bar().getByRole("button", { name: "Flip your Station and Cal’s" }));
+    fireEvent.click(
+      bar().getByRole("button", {
+        name: "Flip your Station and Cal’s: Flip Ann's Station, Cal's Station",
+      }),
+    );
     expect(onDecide.mock.calls).toEqual([["flip", "5"]]);
   });
 
@@ -407,6 +411,9 @@ describe("Flip decisions", () => {
     expect(onDecide).toHaveBeenLastCalledWith("flip", "0");
     press("Ann's Station");
     expect(barButtons()[0].textContent).toBe("Flip your Station");
+    expect(
+      bar().getByRole("button", { name: "Flip your Station: Flip Ann's Station" }),
+    ).toBeTruthy();
     press("Cal's Station");
     press("Dee's Station");
     expect(
@@ -431,6 +438,24 @@ describe("Flip decisions", () => {
     press("Cal's Station");
     fireEvent.click(bar().getByRole("button", { name: "Flip Cal’s Station" }));
     expect(onDecide.mock.calls).toEqual([["flip", "4"]]);
+  });
+
+  test("a pair that no option Flips cannot be sent, and an offered pair sends its own id", () => {
+    const pairs = sets((size) => size === 2).filter(({ id }) => id === "3" || id === "6");
+    expect(pairs.map(({ seats }) => seats)).toEqual([
+      [0, 1],
+      [1, 2],
+    ]);
+    const onDecide = mount(flip(pairs));
+    press("Ann's Station");
+    press("Cal's Station");
+    expect(barButtons()[0].disabled).toBe(true);
+    fireEvent.click(barButtons()[0]);
+    expect(onDecide).not.toHaveBeenCalled();
+    press("Ann's Station");
+    press("Bea's Station");
+    fireEvent.click(barButtons()[0]);
+    expect(onDecide.mock.calls).toEqual([["flip", "6"]]);
   });
 
   test.each([

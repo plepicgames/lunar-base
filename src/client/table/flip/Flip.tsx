@@ -96,14 +96,13 @@ function SendStations({ view, flip, chosen, onDecide }: FlipProps) {
   }
   const words = flipping(view, set.seats);
   const says = words.charAt(0).toUpperCase() + words.slice(1);
+  const label = withNames(set.option.label, view.players);
   return (
     <button
       type="button"
       className={`${table.option} ${styles.send}`}
-      // The count does not say whose: the engine's label does.
-      aria-label={
-        set.seats.length > 2 ? `${says}: ${withNames(set.option.label, view.players)}` : undefined
-      }
+      // The engine's label follows the words that show, unless only the apostrophe differs.
+      aria-label={says.replaceAll("’", "'") === label ? undefined : `${says}: ${label}`}
       onClick={() => {
         onDecide(flip.decision, set.option.id);
       }}

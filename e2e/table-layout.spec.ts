@@ -162,6 +162,43 @@ test("a Flip by the keyboard: a chosen Station shows it and moves nothing, and t
   await expect.poll(() => decisions).toEqual([{ decision: "flip", option: "34" }]);
 });
 
+for (const [width, height, name] of [
+  [1280, 720, "Richard White"],
+  [1024, 768, "Richard White"],
+  // A name that takes two lines in its button. The rail may scroll then, but nothing moves.
+  [1280, 720, "Theodora Finch-Hatton"],
+  [1024, 768, "Theodora Finch-Hatton"],
+] as const) {
+  test(`choosing a Station moves no panel beside ${name}'s at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const names = ["Ann Brown", "Richard Brown", "Richard Green", "Bob", name, "Richard Black"];
+    const players = names.map((who, seat) => player(seat, { name: who, kind: "bot" }));
+    await showTable(page, 6, 0, "", { players, ...flipOf(6, 2) });
+    const rail = page.getByRole("region", { name: "Opponents" });
+    const last = rail.getByRole("button", { name: "Richard Black's Station" });
+    if (name === "Richard White") await expect(last).toBeInViewport({ ratio: 1 });
+    /** Where each button lies in the rail, however far it is scrolled. */
+    const places = () =>
+      rail.evaluate((node) =>
+        [...node.querySelectorAll("button")].map((button) => {
+          const { top, height } = button.getBoundingClientRect();
+          return [Math.round(top + node.scrollTop), Math.round(height)];
+        }),
+      );
+    const before = await places();
+    for (const who of names) {
+      const station = rail.getByRole("button", { name: `${who}'s Station` });
+      await station.press("Enter");
+      await expect(station).toHaveAttribute("aria-pressed", "true");
+      expect(await places(), who).toEqual(before);
+      await station.press("Enter");
+    }
+    if (name === "Richard White") await expect(last).toBeInViewport({ ratio: 1 });
+  });
+}
+
 for (const [seats, width, height] of [
   [6, 1024, 768],
   [6, 1280, 720],
