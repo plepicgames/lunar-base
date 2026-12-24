@@ -12,7 +12,8 @@
 }
 
 .button,
-.confirm {
+.confirm,
+.skip {
   padding: var(--spacing-2) var(--spacing-3);
   border: 2px solid var(--action);
   border-radius: var(--radius-sm);
@@ -25,4 +26,26 @@
   background: var(--action);
   color: var(--space-900);
   font-weight: 600;
+}
+
+.button:disabled,
+.confirm:disabled {
+  border-style: dashed;
+  opacity: 0.55;
+}
+
+/* Skip sends at once and ends the Build: it keeps the far end of the row at
+   every step, 16 px or more from Confirm, in a quieter outline. */
+.apart {
+  margin-left: auto;
+  padding-left: var(--spacing-2);
+}
+.skip {
+  border-color: color-mix(in srgb, var(--paper) 45%, transparent);
+}
+
+/* A price or a list of Orbs is not broken over two lines. */
+.status > strong,
+.status > span {
+  white-space: nowrap;
 }
