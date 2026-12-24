@@ -5,7 +5,7 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import { cardsOf, splitNames, type LogEvent } from "../table/Log.tsx";
-import { withNames } from "./decision-model.ts";
+import { withNames } from "../words/decisions.ts";
 import type { SheetParts } from "./Sheet.tsx";
 import type { Group } from "./ui.ts";
 import styles from "./More.module.css";

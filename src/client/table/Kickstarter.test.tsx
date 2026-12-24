@@ -85,15 +85,18 @@ test("Kafka offers each other Station as a button", () => {
         seat: 0,
         kind: "exchange_station",
         options: [
-          { id: "1", target: 1, label: "Exchange with player 2's Station" },
-          { id: "2", target: 2, label: "Exchange with player 3's Station" },
+          { id: "1", target: 1, label: "Exchange with Player 2's Station" },
+          { id: "2", target: 2, label: "Exchange with Player 3's Station" },
         ],
       },
     }),
   );
   const strip = screen.getByRole("region", { name: "Opponents" });
-  const buttons = within(strip).getAllByRole("button", { name: /Exchange with player/ });
-  expect(buttons).toHaveLength(2);
+  const buttons = within(strip).getAllByRole("button", { name: /Exchange with/ });
+  expect(buttons.map((button) => button.textContent)).toEqual([
+    "Exchange with Bea's Station",
+    "Exchange with Cy's Station",
+  ]);
   fireEvent.click(buttons[0]);
   fireEvent.click(buttons[1]);
   expect(onDecide.mock.calls).toEqual([

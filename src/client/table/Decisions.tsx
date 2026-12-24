@@ -1,12 +1,13 @@
 // Decisions that have an interaction of their own (architecture, Behaviour):
 // D2 lists the Main Action boxes grouped by card; D3 and D7 are dialogs over
-// the table. Every control is named by the engine's label.
+// the table. Every control is named by the engine's label, with player names.
 
 import { useEffect, useId, useRef } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { cardTexts } from "../cards.ts";
 import { Card, cardLabel } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { withNames } from "../words/decisions.ts";
 import { cardIdOf } from "./card-options.ts";
 import styles from "./Decisions.module.css";
 
@@ -60,7 +61,7 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
                 onDecide(pending.id, option.id);
               }}
             >
-              {option.label}
+              {withNames(option.label, view.players)}
             </button>
           </li>
         ));
@@ -140,7 +141,9 @@ export function ChoiceDialog({ view, pending, onDecide, agentCardId }: Props) {
                   onDecide(pending.id, option.id);
                 }}
               >
-                {pending.kind === "defence" && option.id === "decline" ? "Decline" : option.label}
+                {pending.kind === "defence" && option.id === "decline"
+                  ? "Decline"
+                  : withNames(option.label, view.players)}
               </button>
             </li>
           ))}

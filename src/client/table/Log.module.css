@@ -16,7 +16,9 @@
   padding: 0;
   list-style: none;
 }
+/* A name may be one word as long as the log is wide. */
 .list li {
+  overflow-wrap: anywhere;
   margin-bottom: var(--spacing-2);
 }
 .turn {
@@ -45,6 +47,9 @@
   background: var(--space-900);
   color: var(--paper);
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 65%);
+}
+.dialog h2 {
+  overflow-wrap: anywhere;
 }
 .cards {
   display: flex;

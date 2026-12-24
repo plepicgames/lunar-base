@@ -5,6 +5,7 @@ import type { GameState } from "../connection.ts";
 import { Card } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { ZoomView } from "../cards/Zoom.tsx";
+import { withNames } from "../words/decisions.ts";
 import styles from "./Log.module.css";
 
 interface LogProps {
@@ -59,20 +60,26 @@ export function splitNames(
   return parts;
 }
 
+/**
+ * One line: its cards are links and its players have names. The engine's own words are cut at the
+ * cards first, so a player named "Depot" is never a link.
+ */
 function Sentence({
   text,
   event,
+  players,
   onZoom,
 }: {
   readonly text: string;
   readonly event: ViewEvent | undefined;
+  readonly players: GameView["players"];
   readonly onZoom: (cardId: string) => void;
 }) {
   return (
     <>
       {splitNames(text, cardsOf(event)).map((part, key) =>
         typeof part === "string" ? (
-          part
+          withNames(part, players)
         ) : (
           <button
             className={styles.cardLink}
@@ -200,7 +207,7 @@ export function Log({ lines, events, players = [] }: LogProps) {
                 {event?.type === "turn_started" && (
                   <div className={styles.turn}>Turn {event.turn}</div>
                 )}
-                <Sentence text={line} event={event} onZoom={setZoom} />
+                <Sentence text={line} event={event} players={players} onZoom={setZoom} />
               </li>
             );
           })}

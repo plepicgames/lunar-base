@@ -1754,7 +1754,8 @@ Deck and Discard counts, your hand and the log. The Station's line names the
 side that is up and, while the Terran Outpost side is up and the view carries
 `base.station.named`, the side under it: "Terran Outpost (other side:
 Shackleton)". A pending decision of this
-seat shows its kind and one button per option, named by the engine's label;
+seat shows its kind and one button per option, named by the engine's label
+with player names;
 a press sends `game.decide` with the game, decision and option ids. Another
 seat's decision shows as a line naming that player and the kind. The log
 keeps one sentence per event for every update since the client joined the
@@ -1819,6 +1820,17 @@ The dialog moves focus to its first button and keeps it inside: Tab wraps,
 and focus that lands outside is pulled back. It has no close control, because
 the choice has to be made. When it goes, focus returns to the control that had
 it, if that is still on the table. Every button is named by the engine's label.
+
+The engine knows seats and not names, so its labels and sentences say
+"Player 2". Both tables show the name instead: `withNames`
+(`src/client/words/decisions.ts`) replaces each "Player N" by the name of seat
+N - 1 in one pass, and leaves a seat that is not in the game as it is. On the
+picture table it covers the log, the decision bar, the cards that answer, the
+Stations and players in the rail, the Modules to steal and the choice dialogs,
+"Target Ann: Flip Bea's Station, Cy's Station"; the option ids do not change.
+A long name wraps in a button and in the log and is never cut there. Under
+64rem wide a rail with players to choose from is at most half the window high
+and scrolls, so the decision and the hand stay on the page.
 
 Your hand (`src/client/table/Hand.tsx`) is a fan: the cards share the
 width of the region, overlapping only as much as the hand needs, and the
@@ -1995,7 +2007,7 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   Stations, Modules or players. Defence (D12) is a dialog over the table.
 - Target decisions (D9) mark only the players named by options, including
   your own seat when offered, first in the rail. Their rail buttons use the
-  option labels.
+  option labels, with the whole consequence and player names.
   Flip (D10) offers a Station button for each seat named by an option. One
   Station sends its option immediately; two or any number can be toggled and
   confirmed, with the selected seat set matched to an engine option. Steal
@@ -2051,13 +2063,15 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   measures.
 - The table log keeps seat-projected events in arrival order and announces new
   lines politely. It separates turns, follows the newest line until the reader
-  scrolls up, and opens a named card in the zoom view. A private `hand_seen`
+  scrolls up, and opens a named card in the zoom view. A line is cut at its
+  card names before the player names go in, so a player named "Depot" is never
+  a link to that card. A private `hand_seen`
   event that arrives while the table is open opens one dialog of the seen cards;
   a look already in restored history stays in the log without reopening it.
   Closing the dialog leaves its sentence in the log. A public `hand_seen`
   event has no card list or dialog.
-- Every option is a real button with the engine's label as its accessible
-  name. The game can be played with the keyboard, and tests find controls
+- Every option is a real button with the engine's label, with player names, as
+  its accessible name. The game can be played with the keyboard, and tests find controls
   by role and name. Colour is never the only sign: Orb colours are named
   in labels and in the Build bar's text; a card that answers the decision
   carries a "Pick" tag ("✓ Picked" once chosen, "Placing" on the preview of a

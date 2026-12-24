@@ -24,6 +24,7 @@ import {
 import { Hand, useCardWidths, type HandAction } from "./Hand.tsx";
 import { Log, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
+import { withNames } from "../words/decisions.ts";
 import styles from "./PictureTable.module.css";
 
 interface PictureTableProps {
@@ -81,7 +82,7 @@ function Decision({ view, build, onDecide, selectedStations }: DecisionProps) {
                 onDecide(pending.id, option.id);
               }}
             >
-              {option.label}
+              {withNames(option.label, view.players)}
             </button>
           </li>
         ))}
@@ -307,12 +308,15 @@ export function PictureTable({
       return { decision: asked?.id, seats: next };
     });
   };
+  const labelOf = (option: Option | undefined) => withNames(option?.label ?? "", view.players);
   const stationLabel = (seat: number) =>
     singleStation
-      ? flipOptions.find(
-          (option) => optionSeats(option).length === 1 && optionSeats(option)[0] === seat,
-        )?.label
-      : `Player ${String(seat + 1)}'s Station`;
+      ? labelOf(
+          flipOptions.find(
+            (option) => optionSeats(option).length === 1 && optionSeats(option)[0] === seat,
+          ),
+        )
+      : withNames(`Player ${String(seat + 1)}'s Station`, view.players);
   const decide = (card: string) => {
     const option = options.get(card);
     if (option !== undefined) onDecide(option.decision, option.option);
@@ -398,7 +402,7 @@ export function PictureTable({
                       .map((option) => [
                         option.card as string,
                         {
-                          label: option.label,
+                          label: labelOf(option),
                           onPress: () => {
                             if (asked) onDecide(asked.id, option.id);
                           },
@@ -479,7 +483,7 @@ export function PictureTable({
                     if (asked && option) onDecide(asked.id, option.id);
                   }}
                 >
-                  {targetOptions.get(me.seat)?.label}
+                  {labelOf(targetOptions.get(me.seat))}
                 </button>
               )}
               {stationSeats.has(me.seat) && (
@@ -503,7 +507,7 @@ export function PictureTable({
                     if (asked && option) onDecide(asked.id, option.id);
                   }}
                 >
-                  {exchangeOptions.get(me.seat)?.label}
+                  {labelOf(exchangeOptions.get(me.seat))}
                 </button>
               )}
             </div>
@@ -531,7 +535,7 @@ export function PictureTable({
                   if (asked && option) onDecide(asked.id, option.id);
                 }}
               >
-                {targetOptions.get(player.seat)?.label}
+                {labelOf(targetOptions.get(player.seat))}
               </button>
             )}
             {stationSeats.has(player.seat) && (
@@ -555,7 +559,7 @@ export function PictureTable({
                   if (asked && option) onDecide(asked.id, option.id);
                 }}
               >
-                {exchangeOptions.get(player.seat)?.label}
+                {labelOf(exchangeOptions.get(player.seat))}
               </button>
             )}
             <button
