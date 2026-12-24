@@ -123,7 +123,15 @@ async function tabTo(page: Page, name: string | RegExp): Promise<void> {
 /** The label of the table region that holds the focused control, or null. */
 async function regionOfFocus(page: Page): Promise<string | null> {
   return await page.evaluate(() => {
-    const names = ["Your decision", "Your hand", "Base", "Supply", "Opponents", "Log"];
+    const names = [
+      "Your decision",
+      "Your hand",
+      "Base",
+      "Supply",
+      "Influences in this game",
+      "Opponents",
+      "Log",
+    ];
     const region = document.activeElement?.closest("section[aria-label]");
     const label = region?.getAttribute("aria-label") ?? null;
     return label !== null && names.includes(label) ? label : null;
@@ -175,9 +183,11 @@ test("a whole turn with the keyboard only: choose a box, Build with a place, con
   ]);
 });
 
-test("Tab goes from the decision to hand, Base, Supply, opponents and log", async ({ page }) => {
+test("Tab goes from the decision to hand, Base, Supply, Influences, opponents and log", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await script(page, mainActionView());
+  await script(page, { ...mainActionView(), influencesInGame: ["Welfare", "Quarantine"] });
   await enter(page, "Terran Outpost: Build");
 
   const seen: string[] = [];
@@ -188,10 +198,19 @@ test("Tab goes from the decision to hand, Base, Supply, opponents and log", asyn
   }
   // Each region is entered once, in this order; a scrollable region the
   // browser makes focusable itself can only repeat a name, never reorder them.
-  const order = ["Your decision", "Your hand", "Base", "Supply", "Opponents", "Log"];
+  const order = [
+    "Your decision",
+    "Your hand",
+    "Base",
+    "Supply",
+    "Influences in this game",
+    "Opponents",
+    "Log",
+  ];
   const first = [...new Set(seen)];
   expect(first).toEqual(order.filter((name) => first.includes(name)));
   expect(first.slice(0, 3)).toEqual(["Your decision", "Your hand", "Base"]);
+  expect(first).toContain("Influences in this game");
 });
 
 test("a choice dialog keeps the focus inside while it is open", async ({ page }) => {
@@ -320,6 +339,51 @@ test("a card opened from the log with the keyboard keeps the focus, then gives i
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(link).toBeFocused();
+});
+
+test("an Influence in the game opens from its name while it can be Drafted, and answers nothing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const label = "Draft Welfare, pay 3";
+  const sent = await script(page, {
+    ...mainActionView(),
+    influencesInGame: ["Quarantine", "Welfare"],
+    supply: [{ instance: "i1", cardId: "ks-inf-welfare" }],
+    pending: {
+      id: "d4",
+      seat: 0,
+      kind: "draft",
+      options: [{ id: "i1", card: "i1", label, price: 3 }],
+    },
+  });
+  await enter(page, label);
+  const name = page
+    .getByRole("region", { name: "Influences in this game" })
+    .getByRole("button", { name: "Welfare" });
+  const dialog = page.getByRole("dialog", { name: "Welfare" });
+  await tabTo(page, "Quarantine");
+  await page.keyboard.press("Tab");
+  await expect(name).toBeFocused();
+  for (const key of ["Enter", "Space"]) {
+    await page.keyboard.press(key);
+    await expect(dialog).toContainText("Bases need 6 different Achievements to win");
+    await expectContained(page, "Welfare");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(name).toBeFocused();
+  }
+  // The card in Supply is seen beside the dialog. A click there must not Draft it.
+  const card = await page.getByRole("button", { name: label }).boundingBox();
+  if (card === null) throw new Error("no card in Supply");
+  await name.click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(card.x + card.width / 2, card.y + card.height / 2);
+  expect(sent).toEqual([]);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(name).toBeFocused();
+  expect(sent).toEqual([]);
 });
 
 test("a card zoomed with the space bar keeps the focus, then gives it back", async ({ page }) => {

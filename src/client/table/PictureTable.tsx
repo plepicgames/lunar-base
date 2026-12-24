@@ -7,7 +7,7 @@
 import type { GameView } from "../../protocol/messages.ts";
 import { useId, useRef, useState } from "react";
 import { Card, DECK_BACK } from "../cards/Card.tsx";
-import { supplyInfluenceText } from "../cards.ts";
+import { influenceId, supplyInfluenceText } from "../cards.ts";
 import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { BaseView } from "./BaseView.tsx";
@@ -23,7 +23,7 @@ import {
 } from "./Decisions.tsx";
 import { FlipButtons, StationButton, flipAsks, flipOf, type Flip } from "./flip/Flip.tsx";
 import { Hand, useCardWidths, type HandAction } from "./Hand.tsx";
-import { Log, type LogEvent } from "./Log.tsx";
+import { Log, ZoomDialog, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
 import { ofKind, waitingLine, withNames } from "../words/decisions.ts";
 import styles from "./PictureTable.module.css";
@@ -231,6 +231,63 @@ function PublicDiscard({
           cards={cards}
           onClose={() => {
             setOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** The Influences of the game by name. A name opens its card to read, which answers nothing. */
+function InfluencesInGame({
+  names,
+  over,
+}: {
+  readonly names: readonly string[];
+  /** What lies over the table and must be seen: a choice dialog's decision, the result, or null. */
+  readonly over: string | null;
+}) {
+  const [reading, setReading] = useState<string | null>(null);
+  const [seen, setSeen] = useState(over);
+  if (seen !== over) {
+    setSeen(over);
+    // It takes the place of the card, which stays closed after it.
+    if (over !== null) setReading(null);
+  }
+  return (
+    <>
+      <section aria-label="Influences in this game" className={styles.influences}>
+        <h3 className={styles.heading}>Influences in this game</h3>
+        <ul>
+          {names.map((name) => {
+            const cardId = influenceId(name);
+            return (
+              <li key={name}>
+                {cardId === undefined ? (
+                  name
+                ) : (
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={(event) => {
+                      // Safari gives a pressed button no focus, and the dialog returns it here.
+                      event.currentTarget.focus();
+                      setReading(cardId);
+                    }}
+                  >
+                    {name}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      {reading !== null && (
+        <ZoomDialog
+          cardId={reading}
+          onClose={() => {
+            setReading(null);
           }}
         />
       )}
@@ -462,14 +519,16 @@ export function PictureTable({
         </section>
       </div>
       {view.influencesInGame.length > 0 && (
-        <section aria-label="Influences in this game" className={styles.influences}>
-          <h3 className={styles.heading}>Influences in this game</h3>
-          <ul>
-            {view.influencesInGame.map((name) => (
-              <li key={name}>{name}</li>
-            ))}
-          </ul>
-        </section>
+        <InfluencesInGame
+          names={view.influencesInGame}
+          over={
+            view.result !== null
+              ? "result"
+              : asked !== null && DIALOG_KINDS.has(asked.kind)
+                ? asked.id
+                : null
+          }
+        />
       )}
       <section aria-label="Opponents" className={styles.opponents}>
         {me &&

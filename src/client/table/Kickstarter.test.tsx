@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { cardTexts } from "../cards.ts";
 import { player, view } from "../testing/view-fixture.ts";
 import { PictureTable } from "./PictureTable.tsx";
 
@@ -153,7 +154,100 @@ test("the table lists the eight selected Influences once the game starts", () =>
   mount(view({ influencesInGame: names }));
   const list = screen.getByRole("region", { name: "Influences in this game" });
   expect(within(list).getAllByRole("listitem")).toHaveLength(8);
+  expect(within(list).getAllByRole("button")).toHaveLength(8);
   for (const name of names) expect(within(list).getByText(name)).toBeTruthy();
+});
+
+const influence = (name: string) =>
+  within(screen.getByRole("region", { name: "Influences in this game" })).getByRole("button", {
+    name,
+  });
+
+test.each([
+  ["Welfare", "ks-inf-welfare"],
+  ["Quarantine", "inf-quarantine"],
+])("the name %s opens its card with the printed text and answers nothing", (name, cardId) => {
+  // The same Influence can be Drafted for a price: reading it must not do that.
+  const onDecide = mount(
+    view({
+      influencesInGame: ["Welfare", "Quarantine"],
+      supply: [{ instance: "i1", cardId }],
+      pending: {
+        id: "d4",
+        seat: 0,
+        kind: "draft",
+        options: [{ id: "i1", card: "i1", label: `Draft ${name}, pay 3`, price: 3 }],
+      },
+    }),
+  );
+  const button = influence(name);
+  expect(button.hasAttribute("data-decision-option")).toBe(false);
+  expect(button.getAttribute("aria-haspopup")).toBe("dialog");
+  fireEvent.click(button);
+  const dialog = screen.getByRole("dialog", { name });
+  expect(dialog.querySelector("img")?.getAttribute("src")).toContain(`cards/w591/${cardId}.webp`);
+  expect(cardTexts(cardId).length).toBeGreaterThan(1);
+  for (const text of cardTexts(cardId)) expect(within(dialog).getByText(text)).toBeTruthy();
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(button);
+  fireEvent.click(button);
+  fireEvent.keyDown(screen.getByRole("dialog", { name }), { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(button);
+  expect(onDecide).not.toHaveBeenCalled();
+});
+
+test("an Influence the catalogue does not know, or a card of another type, is plain text", () => {
+  mount(view({ influencesInGame: ["Moon Tax", "Depot"] }));
+  const list = screen.getByRole("region", { name: "Influences in this game" });
+  expect(
+    within(list)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Moon Tax", "Depot"]);
+  expect(within(list).queryByRole("button")).toBeNull();
+});
+
+test("a choice that must be made closes the reading for good and takes the focus", () => {
+  const calm = view({ influencesInGame: ["Welfare"] });
+  const table = (gameView: typeof calm) => (
+    <PictureTable view={gameView} log={[]} onDecide={vi.fn()} />
+  );
+  const { rerender } = render(table(calm));
+  fireEvent.click(influence("Welfare"));
+  // Another player's turn goes on under the reading.
+  rerender(table({ ...calm, deck: 3 }));
+  expect(screen.getByRole("dialog", { name: "Welfare" })).toBeTruthy();
+
+  const options = [{ id: "decline", label: "Decline" }];
+  rerender(table({ ...calm, pending: { id: "d9", seat: 0, kind: "defence", options } }));
+  expect(screen.getByRole("dialog").textContent).toContain("Defend against Agent");
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Decline" }));
+
+  rerender(table(calm));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(influence("Welfare"));
+});
+
+test("the result closes the reading; the final table can still be read", () => {
+  const calm = view({ influencesInGame: ["Welfare"] });
+  const over = {
+    ...calm,
+    pending: null,
+    result: { winners: [0], reason: "victory" as const, scores: [1, 0] },
+  };
+  const table = (gameView: typeof calm) => (
+    <PictureTable view={gameView} log={[]} onDecide={vi.fn()} />
+  );
+  const { rerender } = render(table(calm));
+  fireEvent.click(influence("Welfare"));
+  rerender(table(over));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(influence("Welfare"));
+  rerender(table({ ...over }));
+  expect(screen.getByRole("dialog", { name: "Welfare" })).toBeTruthy();
 });
 
 test("a Draft card button includes the engine's extra price", () => {

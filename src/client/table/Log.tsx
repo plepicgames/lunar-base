@@ -146,7 +146,7 @@ export function ZoomDialog({
   readonly onClose: () => void;
 }) {
   return (
-    <div className={styles.dialog}>
+    <div className={styles.zoomBackdrop}>
       <ZoomView cardId={cardId} focusOnOpen modal returnTo={RETURN_TO} onEscape={onClose}>
         <button type="button" onClick={onClose}>
           Close
