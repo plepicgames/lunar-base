@@ -6,11 +6,14 @@ import { flip, target } from "./phone/choices.ts";
 import {
   building,
   early,
+  ended,
   late,
+  longNames,
   openTable,
   over,
   six,
   threeOrbs,
+  twoPlayers,
   waitingOn,
   type Moment,
 } from "./phone/games.ts";
@@ -201,11 +204,7 @@ for (const { width, height, touch = false } of WINDOWS) {
       await shoot("six-watched");
       if (LONG_NAMES_AT.has(width)) {
         const asked = target(await six());
-        const players = asked.view.players.map((player) => ({
-          ...player,
-          name: `${player.name} `.padEnd(20, "Moonwalker of Tycho"),
-        }));
-        server.update({ ...asked, view: { ...asked.view, players } });
+        server.update(longNames(asked));
         await shoot("six-target-long-names");
         server.update(asked);
         await shoot("six-target");
@@ -321,6 +320,29 @@ for (const { width, height, touch = false } of WINDOWS) {
       server.update(await over());
       await expect(page.getByRole("dialog")).toBeVisible();
       await shoot("result");
+      // Each is another game, so that its result opens by itself.
+      const results: readonly (readonly [string, Moment])[] = [
+        ["result-two", ended(twoPlayers(lateGame))],
+        ["result-six", ended(sixGame)],
+        ["result-six-shared", ended(sixGame, true)],
+        ["result-six-long-names", longNames(ended(sixGame, true))],
+      ];
+      const body = page.getByRole("group", { name: "Standings" });
+      for (const [name, moment] of results) {
+        server.update(moment, name);
+        await expect(page.getByRole("dialog")).toBeFocused();
+        await shoot(name);
+        if (name !== "result-two" && name !== "result-six") continue;
+        // Scrolled to its end, and opened again.
+        await body.evaluate((element) => {
+          element.scrollTop = element.scrollHeight;
+        });
+        await shoot(`${name}-end`);
+        await page.getByRole("button", { name: "Explore the table" }).click();
+        if (name === "result-two") await shoot("result-closed");
+        await page.getByRole("button", { name: "Show result" }).click();
+        await shoot(`${name}-reopened`);
+      }
       writeFileSync(`${FOLDER}/measures-${size}.json`, `${JSON.stringify(measures, null, 1)}\n`);
     });
   });

@@ -1709,7 +1709,7 @@ Beside the wordmark the footer holds the links "Report a problem" and
 | Lobby | Open games with seats and options; "Create game" with players, non-human players, Influences, Kickstarter cards |
 | Waiting | Seats and options shown while seats fill; the game starts by itself |
 | Table | Below |
-| Result | A dialog over the final table: winner or winners, each player's conditions met (R11.3), explore the table, back to the lobby |
+| Result | A dialog over the final table: winner or winners, a row a player with the conditions met (R11.3), the winner's revealed Influences, explore the table, back to the lobby |
 
 `src/client/App.tsx` picks the screen:
 
@@ -1761,18 +1761,26 @@ guard of [No choice by accident](#no-choice-by-accident). Another
 seat's decision shows as a line naming that player and the kind. The log
 keeps one sentence per event for every update since the client joined the
 game (`GameState.log`). The Result screen (`src/client/screens/Result.tsx`)
-names the winner or winners, shows each player's three public conditions
-against the view's `targets` with the engine's score, says plainly that a
-`step_limit`, `turn_limit` or `engine_error` game was stopped with no
-winner, and offers Explore the table and Back to lobby (`game.leave`).
-Condition 4 shows from the `influences_revealed` event. `?plain=1` selects
+names the winner or winners at its top and shows a row a player, the winners
+first and then the others, each in seat order: "Winner", the engine's score
+and the three public conditions against the view's `targets`, "Credits 6/20",
+with a ✓ behind a met one; a screen reader hears "met" or "not met". It says
+plainly that a `step_limit`, `turn_limit` or `engine_error` game was stopped
+with no winner, and offers Explore the table and Back to lobby (`game.leave`).
+Condition 4 shows from the `influences_revealed` event, as the winner's cards
+below the rows ("Bea's Influences"). `?plain=1` selects
 the plain table over the picture table.
 
 When the game ends, the table stays drawn and the Result opens over it as a
-modal dialog (`ResultDialog`). Explore the table or Escape closes it, so the
-players can look at the final Bases, the log and the counters; zoom views and
-the Discard pile work as before, and no decision is pending. Leave game is
-gone. In its place, by the same layout rules, "Show result" opens the dialog
+modal dialog (`ResultDialog`), at most 60rem wide. Who won and the two buttons
+always show; only the rows and cards between them scroll. The dialog itself
+has the focus when it opens (`initialFocus: "root"` of `modal-focus.ts`), so it
+opens at who won each time, and by itself in every game
+(`e2e/result.spec.ts`). When it closes, the control that had the focus before
+gets it back, or Show result if that control is gone. Explore the table or
+Escape closes it, so the players can look at the final Bases, the log and the
+counters; zoom views and the Discard pile work as before, and no decision is
+pending. Leave game is gone. In its place, by the same layout rules, "Show result" opens the dialog
 again and "Back to lobby" sends `game.leave` without a confirmation, because
 the game is over. The server drops a finished game after 10 minutes (see
 Lobby), which ends the exploring too: `lobby.state` takes the table away.

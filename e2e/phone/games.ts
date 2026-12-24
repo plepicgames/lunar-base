@@ -223,14 +223,17 @@ export async function six(): Promise<Moment> {
  * The end of the late game: Bea shows her four Influences and wins, or Bea and Cy share the
  * victory by what everyone can see.
  */
-export async function over(shared = false): Promise<Moment> {
-  const { view, events } = await late();
+export const over = async (shared = false): Promise<Moment> => ended(await late(), shared);
+
+/** The same end for any of these games: two players, four or six. */
+export function ended({ view, events }: Moment, shared = false): Moment {
   const cards = ["quarantine", "lunar-alliance", "entropic-cascade", "terran-embargo"].map(
     (name) => ({ instance: `won-${name}`, cardId: `inf-${name}` }),
   );
-  const result = shared
-    ? { reason: "victory" as const, winners: [1, 2], scores: [2, 21, 21, 3] }
-    : { reason: "victory" as const, winners: [1], scores: [2, 6, 2, 3] };
+  const { reason, winners, scores } = shared
+    ? { reason: "victory" as const, winners: [1, 2], scores: [2, 21, 21, 3, 1, 1] }
+    : { reason: "victory" as const, winners: [1], scores: [2, 6, 2, 3, 1, 1] };
+  const result = { reason, winners, scores: scores.slice(0, view.players.length) };
   const met = [{ credits: 21 }, { colonists: 11, credits: 10 }];
   const players = view.players.map((player) =>
     shared && result.winners.includes(player.seat)
@@ -256,6 +259,24 @@ export async function over(shared = false): Promise<Moment> {
   ];
   return { view: { ...view, players, pending: null, result }, events: [...events, ...last] };
 }
+
+/** The same moment with names of 20 characters, the longest there are. */
+export const longNames = ({ view, events }: Moment): Moment => ({
+  view: {
+    ...view,
+    players: view.players.map((player) => ({
+      ...player,
+      name: `${player.name} `.padEnd(20, "Moonwalker of Tycho"),
+    })),
+  },
+  events,
+});
+
+/** The same moment with the first two players alone. */
+export const twoPlayers = ({ view, events }: Moment): Moment => ({
+  view: { ...view, players: view.players.slice(0, 2), config: { ...view.config, seats: 2 } },
+  events,
+});
 
 /** The same moment while another player decides. */
 export function waitingOn({ view, events }: Moment, seat: number): Moment {

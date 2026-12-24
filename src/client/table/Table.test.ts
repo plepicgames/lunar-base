@@ -849,6 +849,66 @@ describe("After the game ends", () => {
     expect(resultDialog()).toBeTruthy();
   });
 
+  test("the result opens on itself, named by its title and described by who won", () => {
+    mount(ended());
+    const dialog = screen.getByRole("dialog", { name: "Game result", description: "Bea wins" });
+    expect(document.activeElement).toBe(dialog);
+    const [explore, back] = within(dialog).getAllByRole("button");
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(back);
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).not.toBe(back);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    // Focus that strays to the table is brought back.
+    screen.getByRole("button", { name: "View Bea's Base" }).focus();
+    expect(document.activeElement).toBe(dialog);
+    explore.focus();
+    expect(document.activeElement).toBe(explore);
+  });
+
+  test("a closed result gives the focus to Show result, and opens on itself again", () => {
+    mount(ended());
+    const closes = [
+      () => fireEvent.click(screen.getByRole("button", { name: "Explore the table" })),
+      () => fireEvent.keyDown(document, { key: "Escape" }),
+    ];
+    for (const close of closes) {
+      close();
+      const show = screen.getByRole("button", { name: "Show result" });
+      expect(document.activeElement).toBe(show);
+      fireEvent.click(show);
+      expect(document.activeElement).toBe(resultDialog());
+    }
+  });
+
+  test("a result that came while Leave game was asked gives the focus to Show result", () => {
+    const { result } = mount(threeSeats());
+    fireEvent.click(screen.getByRole("button", { name: "Leave game" }));
+    const game: GameState = { game: "g1", seq: 2, view: ended(), events: [], log: [] };
+    result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() }));
+    expect(document.activeElement).toBe(resultDialog());
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show result" }));
+  });
+
+  test("a result closed in one game opens by itself in the next", () => {
+    const { result } = mount(ended());
+    const next = (id: string, gameView: View) => {
+      const game: GameState = { game: id, seq: 2, view: gameView, events: [], log: [] };
+      result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() }));
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
+    next("g1", ended());
+    expect(resultDialog()).toBeNull();
+    next("g2", threeSeats());
+    next("g2", ended());
+    expect(resultDialog()).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    // Straight from one finished game to another.
+    next("g3", ended());
+    expect(resultDialog()).toBeTruthy();
+  });
+
   test("Back to lobby while exploring calls onLeave once, without a confirmation", () => {
     const { onLeave } = mount(ended());
     fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));

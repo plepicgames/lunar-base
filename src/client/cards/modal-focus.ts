@@ -13,6 +13,11 @@ interface Options {
   readonly onEscape?: () => void;
   /** A selector for the control to focus when the one that had focus is gone. */
   readonly fallback?: string;
+  /**
+   * Where the focus goes in: to the first control, or to the dialog itself, which needs a
+   * tabIndex of -1. The dialog itself is for one that is read from its top.
+   */
+  readonly initialFocus?: "first" | "root";
   /** Set to false for a view that is not modal; nothing is trapped. */
   readonly enabled?: boolean;
 }
@@ -41,7 +46,7 @@ function isTopModal(root: HTMLElement): boolean {
  */
 export function useModalFocus(
   ref: RefObject<HTMLElement | null>,
-  { onEscape, fallback, enabled = true }: Options = {},
+  { onEscape, fallback, initialFocus = "first", enabled = true }: Options = {},
 ): void {
   const [before] = useState(() =>
     document.activeElement instanceof HTMLElement ? document.activeElement : null,
@@ -54,12 +59,15 @@ export function useModalFocus(
     const at = document.activeElement;
     const origin =
       before?.isConnected !== true && at instanceof HTMLElement && !root.contains(at) ? at : before;
-    if (isTopModal(root) && !root.contains(document.activeElement))
-      (focusables(root)[0] ?? root).focus();
+    const enter = () => {
+      if (initialFocus === "root") root.focus({ preventScroll: true });
+      else (focusables(root)[0] ?? root).focus();
+    };
+    if (isTopModal(root) && !root.contains(document.activeElement)) enter();
 
     const keepIn = (event: FocusEvent) => {
       if (!isTopModal(root) || root.contains(event.target as Node)) return;
-      (focusables(root)[0] ?? root).focus();
+      enter();
     };
     const onKey = (event: KeyboardEvent) => {
       if (!isTopModal(root)) return;
