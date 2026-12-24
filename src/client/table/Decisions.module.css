@@ -94,3 +94,96 @@
 .choices .option {
   width: 100%;
 }
+
+/* An order and a defence show cards with their text: the heading stands still
+   and the body under it scrolls when the window is too low. */
+.wide {
+  width: min(42rem, calc(100vw - var(--spacing-8)));
+  max-width: none;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+/* It has the focus when it opens; its border shows where that is. */
+.wide:focus {
+  outline: none;
+}
+
+.wide .title {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+/* The padding leaves room for the focus outline, which the scrolling would cut. */
+.body {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin: calc(-1 * var(--spacing-2));
+  padding: var(--spacing-2);
+  overflow-y: auto;
+}
+
+.body p,
+.body h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.body h3 {
+  font-size: 1rem;
+}
+
+/* The focus outline of a button does not touch the next one. */
+.body .choices {
+  gap: var(--spacing-2);
+}
+
+.body .option {
+  width: 100%;
+  min-height: 2.75rem;
+}
+
+.effects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A card and, beside it, what it does and what you can answer. */
+.about {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-4);
+}
+
+.text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+/* "Do not defend" stands apart, in a quieter outline. */
+.apart {
+  margin-top: var(--spacing-3);
+}
+
+.apart .option {
+  border-color: color-mix(in srgb, var(--paper) 45%, transparent);
+}
+
+@media (max-height: 800px) {
+  .effectCard > span {
+    --card-width: 64px !important;
+  }
+
+  .agentCard > span {
+    --card-width: 100px !important;
+  }
+}

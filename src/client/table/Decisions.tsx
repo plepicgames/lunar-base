@@ -1,6 +1,7 @@
 // Decisions that have an interaction of their own (architecture, Behaviour):
-// D2 lists the Main Action boxes grouped by card; D3 and D7 are dialogs over
-// the table. Every control is named by the engine's label, with player names.
+// D2 lists the Main Action boxes grouped by card; D3, D7, D12 and D13 are
+// dialogs over the table. Every control is named by the engine's label, with
+// player names.
 
 import { useEffect, useId, useRef } from "react";
 import type { GameView } from "../../protocol/messages.ts";
@@ -8,15 +9,17 @@ import { cardTexts } from "../cards.ts";
 import { Card, cardLabel } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { withNames } from "../words/decisions.ts";
+import { DEFENCE_NOTE, declineLast, defenceTitle } from "../words/defence.ts";
 import { cardIdOf } from "./card-options.ts";
 import styles from "./Decisions.module.css";
+import type { LogEvent } from "./Log.tsx";
 
 type Pending = NonNullable<GameView["pending"]>;
 export type Asked = Extract<Pending, { options: unknown }>;
 type Option = Asked["options"][number];
 
 export const MAIN_ACTION = "main_action";
-/** D3 "do one" and D7 resolve now or later. */
+/** D3 "do one", D7 resolve now or later, D12 defence and D13 the order of effects. */
 export const DIALOG_KINDS: ReadonlySet<string> = new Set([
   "choose_one",
   "defer",
@@ -28,7 +31,6 @@ interface Props {
   readonly view: GameView;
   readonly pending: Asked;
   readonly onDecide: (decision: string, option: string) => void;
-  readonly agentCardId?: string;
 }
 
 function cardOf(option: Option): string | null {
@@ -82,32 +84,160 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
   );
 }
 
-/** D3 and D7: the card in question and one button per option. Focus stays inside. */
-export function ChoiceDialog({ view, pending, onDecide, agentCardId }: Props) {
-  const ref = useRef<HTMLDivElement>(null);
-  const titleId = useId();
-  const instance = pending.options.map(cardOf).find((card) => card !== null) ?? null;
-  const cardId =
-    pending.kind === "order"
-      ? null
-      : pending.kind === "defence"
-        ? (agentCardId ?? null)
-        : instance === null
-          ? null
-          : cardIdOf(view, instance);
-  const title =
-    pending.kind === "defer"
-      ? "Resolve the text now or later"
-      : pending.kind === "defence"
-        ? "Defend against Agent"
-        : pending.kind === "order"
-          ? "Order immediate effects"
-          : "Choose one";
-  useModalFocus(ref);
+interface ChoiceProps extends Props {
+  /** What this seat was told, oldest first: it names a card that has just left the table. */
+  readonly history?: readonly LogEvent[];
+}
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new decision moves the focus to its first button
+type Asks = Pick<Props, "view" | "pending">;
+
+/** The card that the options name: the one a D3 or D7 is about. */
+function subjectOf({ view, pending }: Asks): string | null {
+  const instance = pending.options.map(cardOf).find((card) => card !== null) ?? null;
+  return instance === null ? null : cardIdOf(view, instance);
+}
+
+function titleOf({ view, pending }: Asks): string {
+  if (pending.kind === "order") return "Order immediate effects";
+  const defence = pending.kind === "defence";
+  const played = defenceTitle(view, pending);
+  if (played !== null) return played;
+  const cardId = defence ? view.play.at(-1)?.cardId : subjectOf({ view, pending });
+  const title = defence
+    ? "Defend against Agent"
+    : pending.kind === "defer"
+      ? "Resolve the text now or later"
+      : "Choose one";
+  return cardId == null ? title : `${title}: ${cardLabel(cardId)}`;
+}
+
+interface AnswerProps extends Props {
+  readonly option: Option;
+  readonly className?: string;
+}
+
+/** The button that sends one option. */
+function Answer({ view, pending, onDecide, option, className = styles.option }: AnswerProps) {
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={() => {
+        onDecide(pending.id, option.id);
+      }}
+    >
+      {withNames(option.label, view.players)}
+    </button>
+  );
+}
+
+/** D13: each effect with its card and what it does, in the engine's order. */
+function Effects({ history = [], ...props }: ChoiceProps) {
+  const { view, pending } = props;
+  /** A card drafted into another hand is nowhere on the table: its event still names it. */
+  const drafted = (instance: string) =>
+    history.flatMap((event) =>
+      event.type === "card_drafted" && event.card.instance === instance ? [event.card.cardId] : [],
+    )[0] ?? null;
+  return (
+    <>
+      <p>Which effect resolves next?</p>
+      <ul className={styles.effects} aria-label="Effects">
+        {pending.options.map((option) => {
+          const instance = cardOf(option);
+          const cardId = instance === null ? null : (cardIdOf(view, instance) ?? drafted(instance));
+          const other = view.players.find(
+            ({ seat }) => seat === option.actor && seat !== pending.seat,
+          );
+          return (
+            <li key={option.id} className={styles.about}>
+              {cardId !== null && (
+                <span className={styles.effectCard}>
+                  <Card cardId={cardId} width={80} />
+                </span>
+              )}
+              <div className={styles.text}>
+                {cardId !== null && (
+                  <>
+                    <h3>{cardLabel(cardId)}</h3>
+                    <p>{cardTexts(cardId)[0]}</p>
+                  </>
+                )}
+                {other !== undefined && <p>{other.name} resolves this effect.</p>}
+                <Answer {...props} option={option} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+/** D12: the Agent in play with its printed actions, and "Do not defend" apart from the rest. */
+function Defence(props: Props) {
+  const { view, pending } = props;
+  const agent = view.play.at(-1)?.cardId ?? null;
+  const actions = agent === null ? undefined : cardTexts(agent)[0];
+  return (
+    <div className={styles.about}>
+      {agent !== null && (
+        <span className={styles.agentCard}>
+          <Card cardId={agent} width={120} />
+        </span>
+      )}
+      <div className={styles.text}>
+        <p>{actions ?? "An Agent action is about to affect you or your Base."}</p>
+        <p>{DEFENCE_NOTE}</p>
+        <ul className={styles.choices}>
+          {declineLast(pending.options).map((option) => (
+            <li key={option.id} className={option.id === "decline" ? styles.apart : undefined}>
+              <Answer {...props} option={option} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+/** D3 and D7: the card in question and one button per option. */
+function OneCard(props: Props) {
+  const cardId = subjectOf(props);
+  return (
+    <>
+      {cardId === null ? null : <Card cardId={cardId} width={160} />}
+      <ul className={styles.choices}>
+        {props.pending.options.map((option) => (
+          <li key={option.id}>
+            <Answer {...props} option={option} />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** The kinds with cards to compare first: the dialog takes the focus, so a stray key sends nothing. */
+const READ_FIRST: ReadonlySet<string> = new Set(["defence", "order"]);
+
+/**
+ * D3, D7, D12 and D13: a dialog over the table. Focus stays inside. Give it the decision's kind as
+ * its key: where the focus goes in is fixed when it opens.
+ */
+export function ChoiceDialog({ history, ...props }: ChoiceProps) {
+  const { pending } = props;
+  const ref = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const wide = READ_FIRST.has(pending.kind);
+  useModalFocus(ref, { initialFocus: wide ? "root" : "first" });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new decision is read from its top and moves the focus to where it goes in
   useEffect(() => {
-    ref.current?.querySelector("button")?.focus();
+    if (body.current !== null) body.current.scrollTop = 0;
+    if (wide) ref.current?.focus({ preventScroll: true });
+    else ref.current?.querySelector("button")?.focus();
   }, [pending.id]);
 
   return (
@@ -117,37 +247,24 @@ export function ChoiceDialog({ view, pending, onDecide, agentCardId }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={styles.dialog}
+        tabIndex={wide ? -1 : undefined}
+        data-focus-self={wide ? "" : undefined}
+        className={wide ? `${styles.dialog} ${styles.wide}` : styles.dialog}
       >
         <h2 id={titleId} className={styles.title}>
-          {title}
-          {cardId === null ? "" : `: ${cardLabel(cardId)}`}
+          {titleOf(props)}
         </h2>
-        {cardId === null ? null : <Card cardId={cardId} width={160} />}
-        {pending.kind === "defence" ? (
-          <p>
-            {cardId === null
-              ? "An Agent action is about to affect you or your Base."
-              : `Agent actions: ${cardTexts(cardId)[0] ?? "An Agent action is about to affect you or your Base."}`}
-          </p>
-        ) : null}
-        <ul className={styles.choices}>
-          {pending.options.map((option) => (
-            <li key={option.id}>
-              <button
-                type="button"
-                className={styles.option}
-                onClick={() => {
-                  onDecide(pending.id, option.id);
-                }}
-              >
-                {pending.kind === "defence" && option.id === "decline"
-                  ? "Decline"
-                  : withNames(option.label, view.players)}
-              </button>
-            </li>
-          ))}
-        </ul>
+        {wide ? (
+          <div ref={body} className={styles.body}>
+            {pending.kind === "order" ? (
+              <Effects {...props} history={history} />
+            ) : (
+              <Defence {...props} />
+            )}
+          </div>
+        ) : (
+          <OneCard {...props} />
+        )}
       </div>
     </div>
   );

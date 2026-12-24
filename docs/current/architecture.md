@@ -1831,7 +1831,7 @@ changes, it starts fitted; its controls stay, with the focus on them. The browse
 its own title back when you cannot (`useTitle` in `Table.tsx`). The decision
 bar is generic: a sentence and one button per option that names no card, named
 "Your decision" when this seat is asked and "Decision" otherwise. The kind
-stays in its `data-kind`. Four kinds have an interaction of their own
+stays in its `data-kind`. Six kinds have an interaction of their own
 (`src/client/table/Decisions.tsx`; `src/client/table/build/`); any other kind
 keeps the generic bar:
 
@@ -1841,10 +1841,18 @@ keeps the generic bar:
 | D3 `choose_one` | A dialog over the table shows the card named by the options' `card` and one button per printed option. With no `card` it shows the buttons alone |
 | D6 `build` | Module, place, turn, Confirm: [Build](#build-interaction) below |
 | D7 `defer` | The same dialog shows the built Module and the two buttons, resolve now or after the current card |
+| D12 `defence` | A dialog titled "Bea played Double Agent", or "You played ..." (`defenceTitle` in `src/client/words/defence.ts`, which the phone shows too). The Agent in play stands beside its printed actions, "You may defend with an Influence from your hand." and the buttons. "Do not defend" is the last, apart from the others in a quieter outline. When the view does not say who played it, the title is "Defend against Agent: Spybot.py"; with no Agent in play it is "Defend against Agent", with no card |
+| D13 `order` | A dialog titled "Order immediate effects" that asks "Which effect resolves next?" Each effect has a row, in the engine's order: its card, name, first printed block and button. "Bea resolves this effect." stands there when the option's `actor` is another player than the one who chooses. A card that is nowhere on the table is named by its `card_drafted` event; one that is not found leaves its button alone |
 
-The dialog moves focus to its first button and keeps it inside: Tab wraps,
-and focus that lands outside is pulled back. It has no close control, because
-the choice has to be made. When it goes, focus returns to the control that had
+The dialogs of D12 and D13 are at most 42rem wide. The heading stands still and
+the rest scrolls under it when the window is too low. Their cards are pictures
+to look at and no focus stops; they are smaller in windows up to 800 px high.
+
+D12 and D13 take the focus themselves when they open, so a stray Enter or Space
+answers nothing; Tab goes to the first choice. The dialog of D3 and D7 moves
+focus to its first button. All keep it inside: Tab wraps,
+and focus that lands outside is pulled back. They have no close control, because
+the choice has to be made. When one goes, focus returns to the control that had
 it, if that is still on the table. Every button is named by the engine's label.
 
 The sentence says what is asked and where to click: "Draft a card. Click a
@@ -2072,8 +2080,8 @@ game or by the button for a Station's other side, the leave confirmation, the
 result) takes the focus when it opens, keeps
 Tab and Shift+Tab inside it, pulls back focus that lands outside, closes on
 Escape wherever the focus is, and gives the focus back to the control that had
-it. When that control is gone, the focus goes to the first control of the
-decision bar or the hand. When a dialog makes way for another, the last one to
+it. When that control is gone, the focus goes to an open Defence or Order dialog
+itself, else to the first control of the decision bar or the hand. When a dialog makes way for another, the last one to
 close gives the focus back to the control that opened the first. Help that
 closes over a dialog which arrived under it gives the focus to that dialog, and
 when that one closes too, the focus goes to the control it had before both.
@@ -2189,11 +2197,11 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   (R11.4), on the result screen. The interface never works a count out
   from the log.
 - A Supply Influence shows its card and the printed text of its active Supply
-  effect. D12 and D13 use dialogs over the table. D12 names the Agent in the
-  public play area and shows its printed actions from `cards.json`. Each D12
-  option also carries the pending public action and its acting seat for decision
-  makers. D13 lists each
-  offered order without presenting one source card as the subject. The result
+  effect. D12 and D13 use dialogs over the table
+  ([Screens](#screens)). D12 shows the Agent in the public play area and
+  its printed actions from `cards.json`: the whole Agent, not which action is
+  pending. Each D12 option also carries that public action, and its acting
+  seat, which the title names. D13 shows the card of each effect. The result
   screen uses the public `influences_revealed` event to draw the winner's
   revealed cards.
 - Events drive motion (`src/client/table/motion.ts`): a card moves from where

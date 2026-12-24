@@ -101,7 +101,7 @@ function Sentence({
 }
 
 const RETURN_TO =
-  'section[aria-label="Your decision"] button, section[aria-label="Your hand"] button';
+  '[data-focus-self], section[aria-label="Your decision"] button, section[aria-label="Your hand"] button';
 
 /**
  * The card that is open to read, or null, and its setter. When `over` changes, a choice dialog or
