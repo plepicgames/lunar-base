@@ -434,6 +434,7 @@
    air keep them all in view without scrolling: two lines of text are as low as they can be. */
 @media (min-width: 64rem) and (max-height: 850px) {
   .opponents:has(> :nth-child(4)[data-flip]) {
+    --counters-kind: nowrap;
     --flip-preview: 1.75rem;
     --station-inline: 0.25rem;
     --station-padding: 0.125rem;
@@ -454,6 +455,7 @@
 }
 @media (min-width: 64rem) and (min-height: 801px) and (max-height: 1100px) {
   .opponents:has(> :nth-child(5)[data-flip]) {
+    --counters-kind: nowrap;
     --flip-preview: 1.75rem;
     --station-inline: 0.25rem;
     --station-padding: 0.3125rem;

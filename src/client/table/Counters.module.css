@@ -42,9 +42,10 @@
   opacity: 0.75;
 }
 
-/* On one line "non-human" does not break at its hyphen: the name gives way. */
+/* In a Flip "non-human" does not break at its hyphen: the name, which the Station's button says
+   whole, gives way. */
 .kind {
-  white-space: var(--counters-wrap, normal);
+  white-space: var(--counters-kind, normal);
 }
 
 .disconnected {
