@@ -73,10 +73,12 @@ function instruction(kind: string, onTable: boolean): string {
 interface DecisionProps extends Pick<PictureTableProps, "view" | "onDecide"> {
   /** Your Build decision, when that is what is pending. */
   readonly build: Build | null;
+  /** Another player's Base is on the table. */
+  readonly away: boolean;
   readonly selectedStations: ReadonlySet<number>;
 }
 
-function Decision({ view, build, onDecide, selectedStations }: DecisionProps) {
+function Decision({ view, build, away, onDecide, selectedStations }: DecisionProps) {
   const { pending } = view;
   const yours = yourDecision(view) !== null;
   let body;
@@ -118,14 +120,12 @@ function Decision({ view, build, onDecide, selectedStations }: DecisionProps) {
     const dialog = DIALOG_KINDS.has(pending.kind);
     const lead = (
       <span data-decision-kind={pending.kind}>
-        {build === null
-          ? instruction(pending.kind, inBar.length < pending.options.length)
-          : "Build"}
+        {instruction(pending.kind, inBar.length < pending.options.length)}
       </span>
     );
     body =
       build !== null ? (
-        <BuildBar build={build} lead={lead} onDecide={onDecide} />
+        <BuildBar build={build} away={away} onDecide={onDecide} />
       ) : (
         <>
           <p>{lead}</p>
@@ -348,9 +348,11 @@ export function PictureTable({
     if (option !== undefined) onDecide(option.decision, option.option);
   };
   // A Module is placed on your own Base: picking one brings it back into focus.
-  const build = useBuild(view, asked?.kind === BUILD ? asked : null, () => {
+  const away = shown?.seat !== view.you;
+  const onPick = () => {
     setFocus({ decision: asked?.id, seat: null });
-  });
+  };
+  const build = useBuild(view, asked?.kind === BUILD ? asked : null, onPick, away);
   const handActions =
     build?.modules ??
     new Map(
@@ -367,7 +369,13 @@ export function PictureTable({
     );
   return (
     <section ref={root} aria-label="Table" className={styles.table} data-layout="picture">
-      <Decision view={view} build={build} onDecide={onDecide} selectedStations={selectedStations} />
+      <Decision
+        view={view}
+        build={build}
+        away={away}
+        onDecide={onDecide}
+        selectedStations={selectedStations}
+      />
       <div className={styles.mine}>
         <Hand cards={view.hand} actions={handActions} cardWidth={widths.hand} />
         {me === undefined ? null : (

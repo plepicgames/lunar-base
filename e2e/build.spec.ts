@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { buildView, capitalView } from "../src/client/testing/build-fixture.ts";
 import { expect, test } from "./fixtures.ts";
+import { building, openTable, threeOrbs, type Moment } from "./phone/games.ts";
 
 // The Build interaction over the real built client. The spec answers the
 // socket with a scripted D6 decision and collects what the client sends.
@@ -89,8 +90,9 @@ test("Build with the mouse: Module, place, a click to turn, Confirm", async ({ p
   await expect(preview).toHaveAttribute("data-turns", "2");
 
   const bar = page.getByRole("region", { name: "Your decision" });
-  await expect(bar.getByRole("status")).toContainText("Price: 1 Credit.");
-  await expect(bar.getByRole("status")).toContainText("Orbs formed: yellow, red.");
+  await expect(bar.getByRole("status")).toHaveText(
+    "Depot · Price 1 Credit · forms yellow and red Orbs · Turn 2 of 3",
+  );
   expect(sent).toEqual([]);
 
   const confirm = bar.getByRole("button", { name: /^Confirm: / });
@@ -114,7 +116,7 @@ test("the report's position: the place above the Station takes Lunar Capital lyi
   await expect(preview).toHaveAttribute("data-turns", "3");
 
   const bar = page.getByRole("region", { name: "Your decision" });
-  await expect(bar.getByRole("status")).toContainText("Orbs formed: red, blue.");
+  await expect(bar.getByRole("status")).toContainText("forms red and blue Orbs");
   await bar.getByRole("button", { name: /^Confirm: / }).click();
   expect(sent).toEqual([decide("c-4:-1,-1,3")]);
 });
@@ -138,6 +140,111 @@ for (const width of [1024, 1280]) {
     expect(board.wide).toBeLessThanOrEqual(width);
   });
 }
+
+/** The longest status a Build can have: the longest Module name, 12 Credits and four kinds of Orb. */
+async function longest(): Promise<Moment> {
+  const { view, events } = threeOrbs(await building());
+  const { pending } = view;
+  if (pending === null || !("options" in pending)) throw new Error("no Build");
+  const options = pending.options.map((option) =>
+    typeof option.card === "string"
+      ? { ...option, orbs: ["yellow", "red", "blue", "wild"] }
+      : option,
+  );
+  const first = options.find((option) => typeof option.card === "string")?.card;
+  const hand = view.hand.map((card) =>
+    card.instance === first ? { ...card, cardId: "mod-underground-headquarters" } : card,
+  );
+  return { view: { ...view, hand, pending: { ...pending, options } }, events };
+}
+
+/** The boxes of the bar and its buttons, by their words, and what is cut off. */
+const barBoxes = (page: Page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector('section[aria-label="Your decision"]');
+    if (bar === null) throw new Error("no bar");
+    const { height } = bar.getBoundingClientRect();
+    const buttons = [...bar.querySelectorAll("button")].map((button) => {
+      const { left, right, top, bottom } = button.getBoundingClientRect();
+      return { words: button.textContent, left, right, top, bottom };
+    });
+    const cut = bar.scrollHeight - bar.clientHeight + bar.scrollWidth - bar.clientWidth;
+    const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;
+    return { height, buttons, cut, page: [scrollWidth - clientWidth, scrollHeight - clientHeight] };
+  });
+
+// The highest the bar may be in each window, with the longest status a Build can have.
+for (const [width, height, most] of [
+  [1024, 768, 96],
+  [1152, 768, 96],
+  [1180, 820, 104],
+  [1248, 768, 96],
+  [1249, 768, 76],
+  [1280, 720, 76],
+  [1366, 768, 76],
+  [1440, 900, 84],
+  [2560, 1440, 84],
+  [820, 1180, 84],
+] as const) {
+  test(`the Build bar keeps one height at every step at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openTable(page, await longest());
+    const steps = [await barBoxes(page)];
+    await page.getByRole("button", { name: "Build Underground Headquarters" }).click();
+    steps.push(await barBoxes(page));
+    await page
+      .getByRole("button", { name: /^Place / })
+      .first()
+      .click();
+    steps.push(await barBoxes(page));
+    await page.getByRole("button", { name: "View Bea's Base" }).click();
+    steps.push(await barBoxes(page));
+
+    const skip = steps[0].buttons[0];
+    for (const step of steps) {
+      expect(step.height).toBeLessThanOrEqual(most);
+      expect(Math.abs(step.height - steps[0].height)).toBeLessThanOrEqual(1);
+      expect(step.cut).toBe(0);
+      expect(step.page).toEqual([0, 0]);
+      // "Do not Build" stands still, last in the row and apart from the button before it.
+      expect(step.buttons.at(-1)).toEqual(skip);
+      for (const [at, button] of step.buttons.slice(1).entries()) {
+        const before = step.buttons[at];
+        const gap = button === step.buttons.at(-1) ? 16 : 8;
+        expect(button.top).toBe(before.top);
+        expect(button.left - before.right).toBeGreaterThanOrEqual(gap);
+      }
+    }
+    expect(steps[2].buttons.map(({ words }) => words)).toEqual([
+      "Back",
+      "Turn ⟳",
+      "Confirm",
+      "Do not Build",
+    ]);
+  });
+}
+
+test("the Turn button by keyboard: it keeps the focus and turns, and Confirm sends that turn", async ({
+  page,
+}) => {
+  const sent = await showBuild(page);
+  await page.getByRole("button", { name: "Build Depot" }).click();
+  await page.getByRole("button", { name: "Place Depot at 1,0" }).click();
+  await tabTo(page, /^Turn$/);
+  const turn = page.getByRole("button", { name: "Turn", exact: true });
+  const preview = page.getByRole("button", { name: "Turn Depot" });
+  for (const turns of ["2", "3"]) {
+    await page.keyboard.press("Enter");
+    await expect(preview).toHaveAttribute("data-turns", turns);
+    await expect(turn).toBeFocused();
+  }
+  expect(sent).toEqual([]);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  expect(sent).toEqual([decide("c-1:1,0,3")]);
+});
 
 test("Build with Tab, Enter, R and Escape only", async ({ page }) => {
   const sent = await showBuild(page);

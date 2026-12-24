@@ -10,6 +10,7 @@ import {
   openTable,
   over,
   six,
+  threeOrbs,
   waitingOn,
   type Moment,
 } from "./phone/games.ts";
@@ -206,6 +207,20 @@ for (const { width, height, touch = false } of WINDOWS) {
         .first()
         .click();
       await shoot("build-3-preview");
+      await page.getByRole("button", { name: "View Cy's Base" }).click();
+      await shoot("build-4-away");
+      // The longest status: 12 Credits, three colours and the longest name of a Module.
+      const wordy = threeOrbs(await building());
+      const hand = wordy.view.hand.map((card) =>
+        card.cardId.startsWith("mod-") ? { ...card, cardId: "mod-underground-headquarters" } : card,
+      );
+      server.update({ ...wordy, view: { ...wordy.view, hand } });
+      await page.locator('section[aria-label="Your hand"] [data-decision-option]').first().click();
+      await page
+        .getByRole("button", { name: /^Place / })
+        .first()
+        .click();
+      await shoot("build-5-three-orbs");
       // The last click left the mouse on the table, where a card under it opens its zoom view.
       await page.mouse.move(1, 1);
       for (const [name, moment] of priced(lateGame)) {
