@@ -265,7 +265,7 @@
 
   display: flex;
   min-height: var(--bar);
-  max-height: 20vh;
+  max-height: 33vh;
   grid-area: decision;
   flex-wrap: wrap;
   place-content: safe center flex-start;
@@ -283,6 +283,11 @@
   padding-left: calc(var(--spacing-3) - 4px);
   border-left: 4px solid var(--action);
   background: color-mix(in srgb, var(--action) 14%, var(--space-700));
+}
+
+/* The ring of a focused button fits between the button and the edge of the lowest bar. */
+.decision > ul :focus-visible {
+  outline-offset: 1px;
 }
 
 /* The sentence may hold a long name. Beside a button it may take two lines. */
@@ -313,6 +318,15 @@
 }
 .decision[data-kind="build"] > ul {
   flex: none;
+}
+
+/* Other options of the engine may be many and long: they wrap under the status. */
+.decision[data-kind="build"]:has(> ul[data-others]) {
+  flex-wrap: wrap;
+}
+.decision[data-kind="build"] > p:has(+ ul[data-others]),
+.decision[data-kind="build"] > ul[data-others] {
+  flex: 1 0 100%;
 }
 
 .options > li {

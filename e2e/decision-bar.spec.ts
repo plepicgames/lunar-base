@@ -31,6 +31,23 @@ const WINDOWS = [
 /** The kinds that a player's panel answers or marks. */
 const ON_PANELS = new Set(["target", "flip", "steal_module", "exchange_station"]);
 
+/** The first sentence of the bar for each kind: it is there once the bar shows that decision. */
+const ASKS: Readonly<Record<string, string>> = {
+  main_action: "Choose a Main Action here.",
+  agent: "Play an Agent.",
+  draft: "Draft a card.",
+  discard: "Discard a card.",
+  resell: "Resell a card.",
+  target: "Choose a player.",
+  steal_module: "Steal a Module.",
+  exchange_station: "Exchange Stations.",
+  choose_one: "Choose one effect.",
+  defer: "Resolve the Module's text now or later.",
+  defence: "Decide whether to defend.",
+  order: "Choose which effect resolves next.",
+  flip: "to Flip.",
+};
+
 /** Where the bar, the Base and its Station are, and what is cut off. */
 const measure = (page: Page) =>
   page.evaluate(() => {
@@ -102,24 +119,25 @@ for (const { width, height, bar, base, station, touch = false } of WINDOWS) {
       const goOn = { id: "go_on", label: "Go on to the Main Action" };
       const nobody = { ...game, view: { ...game.view, pending: null } };
       const watcher = waitingOn(game, 2);
-      for (const [what, moment] of [
-        ["waiting", watcher],
-        ["nothing pending", nobody],
-        ["an Agent or go on", asking(game, "agent", [...cards, goOn])],
+      const says = page.locator(
+        'section[aria-label="Your decision"] > p, section[aria-label="Decision"] > p',
+      );
+      for (const [what, moment, sentence] of [
+        ["nothing pending", nobody, "Nothing is pending."],
+        ["an Agent or go on", asking(game, "agent", [...cards, goOn]), ASKS.agent],
         ...everyKind(game)
           // Build has its steps below.
           .filter(({ kind }) => kind !== "build")
-          .map(({ kind, moment: asked }) => [kind, withPending(game, asked)] as const),
+          .map(({ kind, moment: asked }) => [kind, withPending(game, asked), ASKS[kind]] as const),
       ] as const) {
+        // You wait between two decisions, so no sentence is left over from the one before.
+        server.update(watcher);
+        await expect(says).toHaveText("Cy is choosing a main action.");
+        await steady("waiting");
         server.update(moment);
-        await expect(page.locator('section[aria-label="Table"]')).toBeAttached();
-        await page.waitForTimeout(50);
+        await expect(says).toContainText(sentence);
         await steady(what);
       }
-      await page.keyboard.press("Escape");
-      server.update(watcher);
-      await expect(page.getByRole("region", { name: "Decision", exact: true })).toBeVisible();
-      await steady("waiting again");
 
       // A watcher's table has no hand to compare the Base with; the bar is the same.
       server.update({ ...watcher, view: { ...watcher.view, you: null, hand: [] } });
@@ -143,11 +161,13 @@ for (const { width, height, bar, base, station, touch = false } of WINDOWS) {
           .locator('section[aria-label="Your hand"] [data-decision-option]')
           .first()
           .click();
+        await expect(page.getByRole("status")).toContainText("Pick a place on your Base.");
         await steady("places");
         await page
           .getByRole("button", { name: /^Place / })
           .first()
           .click();
+        await expect(page.getByRole("button", { name: /^Confirm: / })).toBeVisible();
         await steady("preview");
       };
       await steady("pick");
@@ -163,6 +183,8 @@ for (const { width, height, bar, base, station, touch = false } of WINDOWS) {
       const gap = skip.x - confirm.x - confirm.width;
       expect(gap).toBeGreaterThanOrEqual(16);
       expect(gap).toBeLessThanOrEqual(width >= 1366 ? 24 : 240);
+      // The row ends 52rem from the left edge of the bar, however wide the window is.
+      if (width >= 1440) expect(skip.x + skip.width - first.bar.x).toBeCloseTo(832, 0);
       if (width >= 1366) {
         const status = await page.getByRole("status").boundingBox();
         expect(status?.y).toBeLessThan(confirm.y + confirm.height);
@@ -234,4 +256,83 @@ test("your decision has an edge and a bold first sentence, waiting has neither",
   expect(yours.ground).not.toBe(waiting.ground);
   // The words begin at the same place.
   expect(yours.left).toBe(waiting.left);
+});
+
+/** What of the bar's buttons is out of the bar or over the sentence, and what scrolls. */
+const buttonsOf = (page: Page) =>
+  page.getByRole("region", { name: "Your decision" }).evaluate((bar) => {
+    const edges = bar.getBoundingClientRect();
+    const text = bar.querySelector("p")?.getBoundingClientRect();
+    const buttons = [...bar.querySelectorAll("button")].map((button) =>
+      button.getBoundingClientRect(),
+    );
+    const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;
+    return {
+      out: buttons.filter(
+        ({ left, right, top, bottom }) =>
+          left < edges.left || right > edges.right || top < edges.top || bottom > edges.bottom,
+      ).length,
+      over: buttons.filter(
+        ({ left, top }) => text !== undefined && left < text.right && top < text.bottom,
+      ).length,
+      textWidth: text?.width ?? 0,
+      scrolls: [bar.scrollWidth - bar.clientWidth, bar.scrollHeight - bar.clientHeight],
+      page: [scrollWidth - clientWidth, scrollHeight - clientHeight],
+    };
+  });
+
+for (const { width, height } of WINDOWS) {
+  test(`a Build with other long options wraps them at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const { view, events } = await building();
+    const { pending } = view;
+    if (pending === null || !("options" in pending)) throw new Error("no Build");
+    const others = [1, 2, 3].map((at) => ({
+      id: `other-${String(at)}`,
+      label: `Build Underground Headquarters at ${String(at)},0 upright, pay 12`,
+    }));
+    const options = [...pending.options, ...others];
+    await openTable(page, { view: { ...view, pending: { ...pending, options } }, events });
+    const whole = async () => {
+      const found = await buttonsOf(page);
+      expect(found).toMatchObject({ out: 0, over: 0, scrolls: [0, 0], page: [0, 0] });
+      expect(found.textWidth).toBeGreaterThan(200);
+    };
+    for (const { label } of others) {
+      await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
+    }
+    await whole();
+    await page.locator('section[aria-label="Your hand"] [data-decision-option]').first().click();
+    await page
+      .getByRole("button", { name: /^Place / })
+      .first()
+      .click();
+    await expect(page.getByRole("button", { name: /^Confirm: / })).toBeVisible();
+    await whole();
+  });
+}
+
+test("the focus ring of a button is whole in the lowest bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openTable(page, await late());
+  const button = page.getByRole("region", { name: "Your decision" }).getByRole("button").first();
+  for (let press = 0; press < 60; press += 1) {
+    if (await button.evaluate((element) => element.matches(":focus-visible"))) break;
+    await page.keyboard.press("Tab");
+  }
+  await expect(button).toBeFocused();
+  const [ring, room] = await button.evaluate((element) => {
+    const { outlineWidth, outlineOffset } = getComputedStyle(element);
+    const bar = element.closest("section[data-kind]")?.getBoundingClientRect();
+    const { top, bottom } = element.getBoundingClientRect();
+    if (bar === undefined) throw new Error("no bar");
+    return [
+      Number.parseFloat(outlineWidth) + Number.parseFloat(outlineOffset),
+      Math.min(top - bar.top, bar.bottom - bottom),
+    ];
+  });
+  expect(ring).toBeGreaterThan(1);
+  expect(ring).toBeLessThanOrEqual(room);
 });

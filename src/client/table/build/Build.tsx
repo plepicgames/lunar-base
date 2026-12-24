@@ -203,7 +203,7 @@ export function BuildBar({ build, away, onDecide }: BuildBarProps) {
       </>
     );
   } else if (away) {
-    status = "Return to your Base to finish building.";
+    status = <strong>Return to your Base to finish building.</strong>;
   } else if (option === null) {
     status = <>{lead}. Pick a place on your Base.</>;
   } else {
@@ -219,6 +219,7 @@ export function BuildBar({ build, away, onDecide }: BuildBarProps) {
     );
   }
   const plain = plainOptions(pending.options);
+  const others = plain.filter(({ id }) => id !== SKIP);
   const plainButton = ({ id, label }: Asked["options"][number]) => (
     <li key={id} className={id === SKIP ? styles.apart : undefined}>
       <button
@@ -235,7 +236,7 @@ export function BuildBar({ build, away, onDecide }: BuildBarProps) {
       <p role="status" className={styles.status}>
         {status}
       </p>
-      <ul className={styles.buttons}>
+      <ul className={styles.buttons} data-others={others.length > 0 ? "" : undefined}>
         {name === null ? null : (
           <li>
             <button type="button" className={styles.button} onClick={build.back}>
@@ -270,7 +271,7 @@ export function BuildBar({ build, away, onDecide }: BuildBarProps) {
             </li>
           </>
         )}
-        {plain.filter(({ id }) => id !== SKIP).map(plainButton)}
+        {others.map(plainButton)}
         {plain.filter(({ id }) => id === SKIP).map(plainButton)}
       </ul>
     </>

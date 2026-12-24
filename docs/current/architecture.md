@@ -1932,7 +1932,7 @@ with nothing chosen.
 | Another Base on the table | With a Module picked the bar says "Return to your Base to finish building.", and Turn, R and Confirm do nothing until "Your Base" brings the preview back. The choice is kept, and "Do not Build" still answers |
 | Keyboard | Tab, Enter and R are enough. Picking a Module moves focus to its first place, the first row by row; picking a place moves it to the preview; stepping back returns it to the place or the Module that was left. R with Ctrl, Alt or Meta is left to the browser |
 | Nothing computed | The client reads the places, turns, price and Orb colours from the options. Each placement is reached from both of its cells and from no other. The client adds no option, checks no placement and works out no price or Orb; the second cell of a placement is the only thing it derives |
-| Bar height | The ordinary height of the decision bar at every step, so the Base does not move while a Module is placed. The status, on up to two lines, lies beside the buttons, in smaller text under 85rem wide and on up to three lines on a tablet. The row ends at 52rem, so "Do not Build" stays 16 px from Confirm in a wide window. Where the centre column is too narrow (the bar of 72 px below), the status keeps two lines over the buttons. `e2e/build.spec.ts` holds the bar's height at every step in ten windows, with the longest status a Build can have, and plays the path with the mouse and with the keyboard |
+| Bar height | The ordinary height of the decision bar at every step, so the Base does not move while a Module is placed. The status, on up to two lines, lies beside the buttons, in smaller text under 85rem wide and on up to three lines on a tablet. The row ends at 52rem, so "Do not Build" stays 16 px from Confirm in a wide window. When the engine offers other options that name no placement, the buttons wrap under the status and the bar is higher. Where the centre column is too narrow (the bar of 72 px below), the status keeps two lines over the buttons. `e2e/build.spec.ts` holds the bar's height at every step in ten windows, with the longest status a Build can have, and plays the path with the mouse and with the keyboard |
 | `BaseView` | Takes an `offer`: cells to outline, a card to preview and the placements to fit. It knows nothing of Build |
 | Plain table | Unchanged: one button per option |
 
@@ -1954,11 +1954,15 @@ the Base stands still between them: 56 px, and 48 px in a window up to 800 px
 high. That holds two lines of text beside a row of buttons, and a button of 44
 px on a tablet. It is 72 px, two rows, from 64rem to 72rem wide, up to 78rem in
 a window up to 800 px high, and under 48rem, because a Build needs two rows
-there. Only a long list of options makes the bar higher, up to a fifth of the
-window. Your own decision has an edge of 4 px at the left, a stronger ground and
+there. Only a long list of options makes the bar higher, up to a third of the
+window, and then the Base gives it the room. There is one exception: under
+1,024 px wide the opponents' panels lie above the Base and grow when they carry
+a choice (a target, a Flip, a Module to steal, a Station to exchange), so the
+Base moves then, although the bar does not. Your own decision has an edge of 4 px at the left, a stronger ground and
 a bold first sentence (`data-yours`); while you wait the bar is quiet, and the
-words begin at the same place. `e2e/decision-bar.spec.ts` holds the height, the
-place of the Base and the size of the late game's Base at eight windows.
+words begin at the same place. `e2e/decision-bar.spec.ts` holds the height and the
+size of the late game's Base at eight windows, and the place of the Base but for
+that exception.
 
 Every player's progress stays on screen: when the rail is short of height it
 draws each player denser (three in the rail in a window up to 800 px high, four

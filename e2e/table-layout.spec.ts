@@ -1511,9 +1511,15 @@ for (const { width, seats } of CASES.filter(({ events }) => events === 0)) {
 }
 
 // D2 groups the Main Action boxes by card; the bar must not take the board's room.
-for (const width of [1024, 1280]) {
-  test(`a D2 decision leaves the Base board usable at ${String(width)}x720`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 720 });
+for (const [width, height] of [
+  [1024, 720],
+  [1024, 768],
+  [1280, 720],
+]) {
+  test(`a D2 decision leaves the Base board usable at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
     const base = {
       station: {
         instance: "station-0",
@@ -1549,6 +1555,12 @@ for (const width of [1024, 1280]) {
     await expect(
       page.getByRole("button", { name: "Fusion Reactor: Build, Draw, Discard" }),
     ).toBeInViewport();
+    // Every box is whole in the bar, which does not scroll.
+    const region = page.getByRole("region", { name: "Your decision" });
+    expect(await region.evaluate((bar) => bar.scrollHeight - bar.clientHeight)).toBe(0);
+    const buttons = await region.getByRole("button").all();
+    expect(buttons).toHaveLength(4);
+    for (const button of buttons) await expect(button).toBeInViewport({ ratio: 1 });
 
     const board = await page.evaluate(() => {
       const element = document.querySelector('section[aria-label="Base"]')?.parentElement;
@@ -1558,7 +1570,7 @@ for (const width of [1024, 1280]) {
     // The board keeps the viewport the generic one-row bar leaves it (91px here),
     // not the 3px strip the vertical box list left; the page still fits.
     expect(board.height).toBeGreaterThanOrEqual(90);
-    expect(board.page).toBeLessThanOrEqual(720);
+    expect(board.page).toBeLessThanOrEqual(height);
   });
 }
 
