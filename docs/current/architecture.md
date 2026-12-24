@@ -2196,7 +2196,10 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   | `station_flipped` | The Station turns over in place |
 
   The first render and a restored history do not move. A card that lands
-  in the hand moves itself by an inline `transform`. A card that lands in a
+  in the hand is a button at its final place from the start; only the picture
+  in it moves, by an inline `transform` with `pointer-events: none`. So a press
+  on the place answers at once, and a press on what the picture flies over
+  reaches that (`e2e/desk-choice.spec.ts`). A card that lands in a
   scaled or clipped region (a Base), or that has no box of its own at its end
   (a Discard, an opponent's hand), moves as a `pointer-events: none` ghost
   image fixed to the page: it starts on the card's old box, or on its seat's
