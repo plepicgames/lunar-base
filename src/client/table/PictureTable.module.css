@@ -194,6 +194,12 @@
   background: color-mix(in srgb, var(--space-700) 70%, transparent);
 }
 
+/* The sentence may hold a long name. */
+.decision > p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .options > li {
   min-width: 0;
 }
@@ -339,6 +345,13 @@
   .decision:not([data-kind="build"]) > p,
   .decision:not([data-kind="build"]) > ul {
     margin: 0;
+  }
+
+  /* Beside a button the sentence may take two lines, which are as high as the
+     button: the bar stays one row and the Base keeps its height. */
+  .decision:not([data-kind="build"]) > p {
+    max-width: max-content;
+    flex: 1 1 14rem;
   }
 }
 

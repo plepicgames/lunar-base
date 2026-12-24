@@ -24,7 +24,7 @@ const WINDOWS = [
 ];
 
 /** Every decision kind is drawn at these widths only. */
-const KINDS_AT = new Set([1280, 1440]);
+const KINDS_AT = new Set([1024, 1280, 1440]);
 
 /** Six players choose a target with names as long as a name can be at these widths only. */
 const LONG_NAMES_AT = new Set([1024, 820]);

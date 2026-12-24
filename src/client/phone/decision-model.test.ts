@@ -94,23 +94,37 @@ describe("decisionModel", () => {
     expect(model.hint).toBe("Tap a glowing Module");
   });
 
-  test.each(["choose_one", "defer", "defence", "order", "target", "flip", "a_new_kind"])(
-    "%s is answered in the decision's sheet, which may open by itself",
-    (kind) => {
-      const model = decisionModel(
-        view({
-          pending: asked(kind, [
-            { id: "0", label: "First", card: "m-depot" },
-            { id: "1", label: "Second" },
-          ]),
-        }),
-      );
-      expect(model.opens).toBe("decision");
-      expect(model.autoOpen).toBe(true);
-      expect(model.cards.size).toBe(0);
-      expect(model.loose).toEqual([]);
-    },
-  );
+  test.each([
+    "choose_one",
+    "defer",
+    "defence",
+    "order",
+    "target",
+    "flip",
+    "a_new_kind",
+    "constructor",
+  ])("%s is answered in the decision's sheet, which may open by itself", (kind) => {
+    const model = decisionModel(
+      view({
+        pending: asked(kind, [
+          { id: "0", label: "First", card: "m-depot" },
+          { id: "1", label: "Second" },
+        ]),
+      }),
+    );
+    expect(model.opens).toBe("decision");
+    expect(model.autoOpen).toBe(true);
+    expect(model.cards.size).toBe(0);
+    expect(model.loose).toEqual([]);
+  });
+
+  test("a kind named like something every object inherits is a kind it does not know", () => {
+    const model = decisionModel(
+      view({ pending: asked("toString", [{ id: "0", label: "First" }]) }),
+    );
+    expect(model).toMatchObject({ line: "Your decision", hint: "Choose one of the options" });
+    expect(sheetTitle("toString")).toBe("Your decision");
+  });
 
   const rover = { instance: "m-rover", cardId: "mod-rover-1", x: 1, y: 0, q: 0 as const };
   const withRover = [
