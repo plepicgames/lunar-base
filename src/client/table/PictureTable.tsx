@@ -24,7 +24,7 @@ import {
 import { Hand, useCardWidths, type HandAction } from "./Hand.tsx";
 import { Log, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
-import { waitingLine, withNames } from "../words/decisions.ts";
+import { ofKind, waitingLine, withNames } from "../words/decisions.ts";
 import styles from "./PictureTable.module.css";
 
 interface PictureTableProps {
@@ -56,7 +56,7 @@ const INSTRUCTIONS: Readonly<Record<string, readonly [ask: string, where?: strin
   target: ["Choose a player.", "Use the highlighted player panels."],
   flip: ["Choose which Stations to Flip."],
   steal_module: ["Steal a Module.", "Click a glowing Module on an opponent's Base."],
-  exchange_station: ["Exchange Stations.", "Choose another player's Station."],
+  exchange_station: ["Exchange Stations.", "Use the highlighted player panels."],
   choose_one: ["Choose one effect."],
   defer: ["Resolve the Module's text now or later."],
   defence: ["Decide whether to defend."],
@@ -65,7 +65,7 @@ const INSTRUCTIONS: Readonly<Record<string, readonly [ask: string, where?: strin
 
 /** The bar's sentence for you. With no option on the table it points at the bar's own buttons. */
 function instruction(kind: string, onTable: boolean): string {
-  const [ask, where] = INSTRUCTIONS[kind] ?? ["Choose an option."];
+  const [ask, where] = ofKind(INSTRUCTIONS, kind) ?? ["Choose an option."];
   if (where === undefined) return ask;
   return `${ask} ${onTable ? where : "Choose here."}`;
 }

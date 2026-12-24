@@ -346,6 +346,13 @@
   .decision:not([data-kind="build"]) > ul {
     margin: 0;
   }
+
+  /* Beside a button the sentence may take two lines, which are as high as the
+     button: the bar stays one row and the Base keeps its height. */
+  .decision:not([data-kind="build"]) > p {
+    max-width: max-content;
+    flex: 1 1 14rem;
+  }
 }
 
 /* In a short window the bar has less padding: the height goes to the Base. */

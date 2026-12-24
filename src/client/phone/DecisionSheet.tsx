@@ -20,6 +20,7 @@ import { useOwnBox } from "./press.ts";
 import type { SheetParts } from "./Sheet.tsx";
 import { ConfirmStations, StationFace, StationSwitches, you } from "./StationSwitches.tsx";
 import { whereIs, type Group } from "./ui.ts";
+import { ofKind } from "../words/decisions.ts";
 import styles from "./DecisionSheet.module.css";
 import sheet from "./Sheet.module.css";
 
@@ -331,7 +332,7 @@ function OptionList({
   apart,
 }: Pick<ContentProps, "view" | "asked" | "onSent" | "apart">) {
   const groups = optionGroups(view, asked).filter((group) => !apart || !isLoose(group));
-  const hint = LIST_HINTS[asked.kind];
+  const hint = ofKind(LIST_HINTS, asked.kind);
   return (
     <>
       {hint !== undefined && <p className={sheet.hint}>{hint}</p>}

@@ -5,7 +5,7 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
-import { ASKS, waitingLine, withNames } from "../words/decisions.ts";
+import { ASKS, ofKind, waitingLine, withNames } from "../words/decisions.ts";
 
 type Pending = NonNullable<GameView["pending"]>;
 export type Asked = Extract<Pending, { options: unknown }>;
@@ -58,7 +58,7 @@ const CARD_WHERE: Readonly<Record<string, Where>> = {
 /** What the decision sheet is called, by kind. */
 export function sheetTitle(kind: string): string {
   if (kind === "main_action") return "Choose a main action";
-  return ASKS[kind]?.[0] ?? "Your decision";
+  return ofKind(ASKS, kind)?.[0] ?? "Your decision";
 }
 
 /** Where a Module to steal lies in its Base, which tells a player little. */
@@ -128,8 +128,12 @@ export function decisionModel(view: GameView): DecisionModel {
     const none = { cards: empty, where: null, loose: [], opens: null, seats: [], autoOpen: false };
     return { asked: null, line, hint: null, ...none };
   }
-  const [line, , hint] = ASKS[asked.kind] ?? ["Your decision", "", "Choose one of the options"];
-  const where = CARD_WHERE[asked.kind] ?? null;
+  const [line, , hint] = ofKind(ASKS, asked.kind) ?? [
+    "Your decision",
+    "",
+    "Choose one of the options",
+  ];
+  const where = ofKind(CARD_WHERE, asked.kind) ?? null;
   const cards = new Map<string, Choice[]>();
   const loose: Choice[] = [];
   let stranded = false;

@@ -1899,7 +1899,8 @@ the Base, where a player builds, is the largest region:
   hand, top to bottom. Supply, the bar and the hand keep their size. The Base
   takes the height that is left and shrinks before anything scrolls, so the
   whole Base is on screen. The bar puts its lead and its buttons on one row
-  when they fit.
+  when they fit; beside one button the lead may take two lines, which are as
+  high as the button.
 - Right, 14rem wide: your own counters, the Influences of the game when there
   are any, and the log, which scrolls inside its column.
 

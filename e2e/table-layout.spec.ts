@@ -740,6 +740,50 @@ for (const width of [1024, 1280]) {
   });
 }
 
+// The sentence wraps beside the one button of the bar: two lines are as high as the button, so the
+// bar stays one row and the Base keeps its height.
+for (const { width, height, bar } of [
+  { width: 1024, height: 720, bar: 48 },
+  { width: 1024, height: 768, bar: 48 },
+  { width: 1180, height: 820, bar: 56 },
+  { width: 1280, height: 720, bar: 48 },
+]) {
+  for (const [kind, card] of [
+    ["agent", "h0"],
+    ["draft", "s0"],
+    ["discard", "h0"],
+    ["resell", "s0"],
+  ]) {
+    test(`${kind} with a button to go on is one row at ${String(width)}x${String(height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await showTable(page, 4, 0, "", {
+        pending: {
+          id: "d1",
+          seat: 0,
+          kind,
+          options: [
+            { id: card, label: "Depot, pay 1", card },
+            { id: "go_on", label: "Go on to the Main Action" },
+          ],
+        },
+      });
+      const region = page.getByRole("region", { name: "Your decision" });
+      const button = region.getByRole("button", { name: "Go on to the Main Action" });
+      const [whole, sentence, control] = await Promise.all(
+        [region, region.locator("p"), button].map((part) => part.boundingBox()),
+      );
+      if (whole === null || sentence === null || control === null) throw new Error("no bar");
+      expect(whole.height).toBe(bar);
+      expect(control.x).toBeGreaterThanOrEqual(sentence.x + sentence.width);
+      expect(control.x + control.width).toBeLessThanOrEqual(whole.x + whole.width);
+      expect(sentence.y).toBeGreaterThanOrEqual(whole.y);
+      expect(sentence.y + sentence.height).toBeLessThanOrEqual(whole.y + whole.height);
+    });
+  }
+}
+
 test("the plain table scrolls like a page to reach its decision", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await showTable(page, 3, 0, "?plain=1");

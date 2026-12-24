@@ -280,12 +280,15 @@ describe("Decision bar", () => {
       { card: "m-rover", target: 1 },
       "Steal a Module. Click a glowing Module on an opponent's Base.",
     ],
-    ["exchange_station", { target: 1 }, "Exchange Stations. Choose another player's Station."],
+    ["exchange_station", { target: 1 }, "Exchange Stations. Use the highlighted player panels."],
     ["choose_one", {}, "Choose one effect."],
     ["defer", { card: "c-1" }, "Resolve the Module's text now or later."],
     ["defence", { card: "c-1" }, "Decide whether to defend."],
     ["order", { card: "s-1" }, "Choose which effect resolves next."],
     ["something_new", { card: "c-1" }, "Choose an option."],
+    // Names that every object inherits are kinds nobody knows, too.
+    ["constructor", {}, "Choose an option."],
+    ["toString", {}, "Choose an option."],
   ])("your %s is asked in a sentence", (kind, option, sentence) => {
     mount(anyKind(kind, [option, option]));
     expect(asks()).toBe(sentence);
@@ -319,7 +322,7 @@ describe("Decision bar", () => {
 
   test("an exchange with one player who is gone keeps that option in the bar only", () => {
     mount(anyKind("exchange_station", [{ target: 1 }, { target: 9 }]));
-    expect(asks()).toBe("Exchange Stations. Choose another player's Station.");
+    expect(asks()).toBe("Exchange Stations. Use the highlighted player panels.");
     expect(screen.getAllByRole("button", { name: "Do 0" })).toHaveLength(1);
     const bar = screen.getByRole("region", { name: "Your decision" });
     expect(
@@ -345,6 +348,7 @@ describe("Decision bar", () => {
     ["defence", "Bea is deciding on a defence."],
     ["order", "Bea is choosing an order."],
     ["something_new", "Bea is deciding."],
+    ["constructor", "Bea is deciding."],
   ])("another player's %s names who decides, in no button", (kind, sentence) => {
     // It is Ann's turn: the player who decides is not always the active one.
     mount(threeSeats({ pending: { seat: 1, kind } }));

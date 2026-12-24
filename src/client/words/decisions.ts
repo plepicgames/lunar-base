@@ -13,6 +13,11 @@ export function withNames(text: string, players: GameView["players"]): string {
   });
 }
 
+/** What a table of kinds says of `kind`. A kind such as "constructor" finds nothing inherited. */
+export function ofKind<T>(table: Readonly<Record<string, T>>, kind: string): T | undefined {
+  return Object.hasOwn(table, kind) ? table[kind] : undefined;
+}
+
 /**
  * What each decision asks: the line for you, the words after another player's name, and the phone's
  * hint how to answer. The desktop table is answered in other places, so its instructions are its own.
@@ -40,7 +45,7 @@ export const ASKS: Readonly<Record<string, readonly [string, string, string]>> =
 
 /** Who decides and what, without a full stop: "Bea is building". */
 export function waitingLine(kind: string, name: string): string {
-  return `${name} ${ASKS[kind]?.[1] ?? "is deciding"}`;
+  return `${name} ${ofKind(ASKS, kind)?.[1] ?? "is deciding"}`;
 }
 
 /** The seat that `distinctNames` puts behind a name. */
