@@ -117,28 +117,128 @@ test("a mouse click on a candidate Module sends its D11 option", async ({ page }
   await expect.poll(() => decisions).toEqual([{ decision: "steal", option: "candidate" }]);
 });
 
-test("a selected Station has a visible state before confirmation", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 1100 });
-  await showTable(page, 3, 0, "", {
-    pending: {
-      id: "flip",
-      seat: 0,
-      kind: "flip",
-      options: [
-        { id: "0", label: "Flip no Stations", seats: [] },
-        { id: "1", label: "Flip Player 1's Station", seats: [0] },
-        { id: "2", label: "Flip Player 2's Station", seats: [1] },
-        { id: "3", label: "Flip Players 1 and 2's Stations", seats: [0, 1] },
-      ],
-    },
-  });
+/** The engine's Flip of `size` Stations among `count`. */
+function flipOf(count: number, size: 1 | 2): Partial<GameView> {
+  const options = Array.from({ length: 2 ** count }, (_, mask) => {
+    const seats = [...NAMES.keys()].filter((seat) => (mask & (1 << seat)) !== 0);
+    const stations = seats.map((seat) => `Player ${String(seat + 1)}'s Station`);
+    return { id: String(mask), label: `Flip ${stations.join(", ")}`, seats };
+  }).filter(({ seats }) => seats.length === size);
+  return { pending: { id: "flip", seat: 0, kind: "flip", options } };
+}
+
+test("a Flip by the keyboard: a chosen Station shows it and moves nothing, and the bar names the pair", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const decisions: { decision: string; option: string }[] = [];
+  await showTable(page, 6, 0, "", flipOf(6, 2), decisions);
   const station = page.getByRole("button", { name: "Bea's Station" });
-  const before = await station.evaluate((element) => getComputedStyle(element).backgroundColor);
-  await station.click();
+  const look = () =>
+    station.evaluate((element) => {
+      const { backgroundColor, borderTopStyle } = getComputedStyle(element);
+      const { height, width } = element.getBoundingClientRect();
+      return { backgroundColor, borderTopStyle, box: [height, width] };
+    });
+  const send = page.getByRole("region", { name: "Your decision" }).getByRole("button");
+  await expect(send).toHaveText("Choose two Stations");
+  await expect(send).toBeDisabled();
+  const before = await look();
+  await station.focus();
+  await page.keyboard.press("Enter");
   await expect(station).toHaveAttribute("aria-pressed", "true");
-  const after = await station.evaluate((element) => getComputedStyle(element).backgroundColor);
-  expect(after).not.toBe(before);
+  await expect(station).toBeFocused();
+  const after = await look();
+  expect(after.backgroundColor).not.toBe(before.backgroundColor);
+  expect(after.borderTopStyle).toBe("double");
+  expect(after.box).toEqual(before.box);
+  await expect(send).toBeDisabled();
+  await page.getByRole("button", { name: "Flo's Station" }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", { name: "Cy's Station" })).toBeDisabled();
+  await expect(send).toHaveText("Flip Bea’s and Flo’s Stations");
+  await send.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => decisions).toEqual([{ decision: "flip", option: "34" }]);
 });
+
+for (const [width, height, name] of [
+  [1280, 720, "Richard White"],
+  [1024, 768, "Richard White"],
+  // A name that takes two lines in its button. The rail may scroll then, but nothing moves.
+  [1280, 720, "Theodora Finch-Hatton"],
+  [1024, 768, "Theodora Finch-Hatton"],
+] as const) {
+  test(`choosing a Station moves no panel beside ${name}'s at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const names = ["Ann Brown", "Richard Brown", "Richard Green", "Bob", name, "Richard Black"];
+    const players = names.map((who, seat) => player(seat, { name: who, kind: "bot" }));
+    await showTable(page, 6, 0, "", { players, ...flipOf(6, 2) });
+    const rail = page.getByRole("region", { name: "Opponents" });
+    const last = rail.getByRole("button", { name: "Richard Black's Station" });
+    if (name === "Richard White") await expect(last).toBeInViewport({ ratio: 1 });
+    /** Where each button lies in the rail, however far it is scrolled. */
+    const places = () =>
+      rail.evaluate((node) =>
+        [...node.querySelectorAll("button")].map((button) => {
+          const { top, height } = button.getBoundingClientRect();
+          return [Math.round(top + node.scrollTop), Math.round(height)];
+        }),
+      );
+    const before = await places();
+    for (const who of names) {
+      const station = rail.getByRole("button", { name: `${who}'s Station` });
+      await station.press("Enter");
+      await expect(station).toHaveAttribute("aria-pressed", "true");
+      expect(await places(), who).toEqual(before);
+      await station.press("Enter");
+    }
+    if (name === "Richard White") await expect(last).toBeInViewport({ ratio: 1 });
+  });
+}
+
+for (const [seats, width, height] of [
+  [6, 1024, 768],
+  [6, 1280, 720],
+  [5, 1280, 720],
+  [4, 1280, 720],
+  [6, 1366, 768],
+  [6, 1440, 900],
+  [6, 1920, 1080],
+  [6, 1180, 820],
+  [6, 820, 1180],
+]) {
+  test(`${String(seats)} Stations to Flip are all in view at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    // The longest second line: a named Station that turns to the Outpost, and three Achievements.
+    const players = NAMES.slice(0, seats).map((name, seat) => {
+      const { base } = player(seat);
+      const station = { ...base.station, cardId: "stn-selene-labs", side: "named" as const };
+      const achievements = ["atom", "dog", "dome"] as GameView["players"][number]["achievements"];
+      return player(seat, { name, kind: "bot", achievements, base: { ...base, station } });
+    });
+    await showTable(page, seats, 6, "", { players, ...flipOf(seats, 1) });
+    const rail = page.getByRole("region", { name: "Opponents" });
+    const buttons = rail.getByRole("button", { name: /^Flip / });
+    await expect(buttons).toHaveCount(seats);
+    // Nothing was scrolled: the last Station can be pressed as the page opens.
+    for (const button of await buttons.all()) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      expect(await button.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+    }
+    await expect(rail.getByRole("button", { name: /^View / })).toHaveCount(seats - 1);
+    expect(
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement;
+        return [scrollWidth - clientWidth, scrollHeight - clientHeight];
+      }),
+    ).toEqual([0, 0]);
+  });
+}
 
 for (const { width, height } of [
   { width: 1024, height: 768 },

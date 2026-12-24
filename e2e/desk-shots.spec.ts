@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { asking, everyKind } from "./phone/decisions.ts";
-import { target } from "./phone/choices.ts";
+import { flip, target } from "./phone/choices.ts";
 import {
   building,
   early,
@@ -198,6 +198,29 @@ for (const { width, height, touch = false } of WINDOWS) {
         server.update({ ...asked, view: { ...asked.view, players: twins } });
         await shoot("six-target-one-name");
       }
+      // The three forms of a Flip: one Station, exactly two with a pair chosen, and any number.
+      const sixGame = await six();
+      server.update(flip(sixGame, 1));
+      await shoot("flip-one");
+      const opponents = page.getByRole("region", { name: "Opponents" });
+      const choose = async (...names: string[]) => {
+        for (const name of names)
+          await opponents.getByRole("button", { name: `${name}'s Station` }).click();
+        await page.mouse.move(1, 1);
+        // Back to the top of the rail, as a player who has not scrolled it sees it.
+        await opponents.evaluate((rail) => {
+          rail.scrollTop = 0;
+        });
+      };
+      server.update(flip(sixGame, 2));
+      await choose("Bea");
+      await shoot("flip-two-half");
+      await choose("Cy");
+      await shoot("flip-two");
+      server.update(flip(sixGame, "any"));
+      await shoot("flip-any-none");
+      await choose("Ann", "Cy", "Dee");
+      await shoot("flip-any-three");
       server.update(await building());
       await shoot("build-1-pick");
       await page.locator('section[aria-label="Your hand"] [data-decision-option]').first().click();

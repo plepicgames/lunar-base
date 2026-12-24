@@ -1,0 +1,42 @@
+/* The Station's owner, and under it the side that shows and the side it turns to. The rail sets
+   the custom properties when it is short of height. */
+.station {
+  --edge: 2px;
+
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
+  padding: calc(var(--station-padding, var(--spacing-2)) + 3px - var(--edge))
+    calc(var(--station-inline, var(--spacing-2)) + 3px - var(--edge));
+  font-size: var(--station-size, 1rem);
+  line-height: var(--station-line, 1.15);
+  text-align: left;
+}
+
+/* The wider border of a chosen Station takes from the padding, and its text is no bolder: a long
+   name takes the same lines, so nothing below it moves. */
+.station[aria-pressed="true"] {
+  --edge: 5px;
+
+  font-weight: inherit;
+
+  /* Dark on the button's own colour, so the two lines of the border show. */
+  border-color: var(--space-900);
+}
+
+.side {
+  font-size: var(--station-side, 0.75rem);
+  font-weight: 400;
+}
+
+/* The line breaks between the two sides, never inside a name. */
+.side > span {
+  white-space: nowrap;
+}
+
+.station:disabled,
+.send:disabled {
+  border-style: dashed;
+  opacity: 0.55;
+}

@@ -274,7 +274,7 @@ describe("Decision bar", () => {
     ["resell", { card: "s-1" }, "Resell a card. Click a glowing card in Supply."],
     ["build", place, "Build. Pick a Module in your hand."],
     ["target", { target: 1 }, "Choose a player. Use the highlighted player panels."],
-    ["flip", { seats: [1] }, "Choose which Stations to Flip."],
+    ["flip", { seats: [1] }, "Choose a Station to Flip. Use the highlighted player panels."],
     [
       "steal_module",
       { card: "m-rover", target: 1 },

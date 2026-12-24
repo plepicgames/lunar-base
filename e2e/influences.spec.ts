@@ -49,7 +49,10 @@ for (const kickstarter of [false, true]) {
           button = named(bar, "Terran Outpost: Resell x2, Draw") ?? enabled(bar);
         else if (kind === "flip")
           button =
-            named(bar, "Confirm Stations") ??
+            enabled(bar) ??
+            document.querySelector<HTMLButtonElement>(
+              'section[aria-label="Opponents"] button[aria-pressed="false"]:enabled',
+            ) ??
             enabled(document.querySelector('section[aria-label="Opponents"]'));
         else
           button =

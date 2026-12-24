@@ -42,6 +42,12 @@
   opacity: 0.75;
 }
 
+/* In a Flip "non-human" does not break at its hyphen: the name, which the Station's button says
+   whole, gives way. */
+.kind {
+  white-space: var(--counters-kind, normal);
+}
+
 .disconnected {
   color: var(--influence);
   opacity: 1;

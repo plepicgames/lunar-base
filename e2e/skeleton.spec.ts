@@ -40,11 +40,13 @@ function answerLater(): { previous: string; selected: boolean } | null {
   } else if (kind === "build") {
     choice = named(bar, "Do not Build");
   } else if (kind === "flip") {
-    choice = barButtons.find((button) => !button.disabled);
-    if (choice === undefined) {
-      choice = opponentButton;
-      selected = true;
-    }
+    // The bar's button once an option Flips the Stations chosen, else a Station not chosen yet.
+    // One Station to Flip has no state to choose: its button sends.
+    choice =
+      barButtons.find((button) => !button.disabled) ??
+      opponents?.querySelector<HTMLButtonElement>('button[aria-pressed="false"]:enabled') ??
+      opponentButton;
+    selected = choice?.hasAttribute("aria-pressed") === true;
   } else {
     choice =
       dialog ??
@@ -164,13 +166,18 @@ test("one player Builds and Drafts on the picture table, then reaches the result
         await bar.getByRole("button", { name: "Do not Build" }).click();
       }
     } else if (kind === "flip") {
-      await page
-        .getByRole("region", { name: "Opponents" })
-        .getByRole("button", { name: /^Flip / })
-        .first()
-        .click();
-      const confirm = bar.getByRole("button", { name: "Confirm Stations" });
-      if (await confirm.isEnabled()) await confirm.click();
+      const opponents = page.getByRole("region", { name: "Opponents" });
+      const send = bar.getByRole("button");
+      if ((await send.count()) === 0) {
+        await opponents
+          .getByRole("button", { name: /^Flip / })
+          .first()
+          .click();
+      } else {
+        while (await send.first().isDisabled())
+          await opponents.locator('button[aria-pressed="false"]:enabled').first().click();
+        await send.first().click();
+      }
     } else {
       const buttons = page.getByRole("dialog").getByRole("button");
       const handCards = hand.locator("button[data-decision-option]");
