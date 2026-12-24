@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { everyKind } from "./phone/decisions.ts";
+import { target } from "./phone/choices.ts";
 import { building, early, late, openTable, over, six, waitingOn } from "./phone/games.ts";
 
 // The desktop table's pictures and measures at the windows of
@@ -24,6 +25,9 @@ const WINDOWS = [
 
 /** Every decision kind is drawn at these widths only. */
 const KINDS_AT = new Set([1280, 1440]);
+
+/** Six players choose a target with names as long as a name can be at these widths only. */
+const LONG_NAMES_AT = new Set([1024, 820]);
 
 /** What a picture cannot be compared by: sizes in CSS pixels, and what does not fit. */
 const measure = (page: Page) =>
@@ -76,6 +80,23 @@ for (const { width, height, touch = false } of WINDOWS) {
       await shoot("waiting");
       server.update(await six());
       await shoot("six");
+      if (LONG_NAMES_AT.has(width)) {
+        const asked = target(await six());
+        const players = asked.view.players.map((player) => ({
+          ...player,
+          name: `${player.name} `.padEnd(20, "Moonwalker of Tycho"),
+        }));
+        server.update({ ...asked, view: { ...asked.view, players } });
+        await shoot("six-target-long-names");
+        server.update(asked);
+        await shoot("six-target");
+        // Two of the six share a name.
+        const twins = asked.view.players.map((player) =>
+          player.seat === 1 || player.seat === 2 ? { ...player, name: "Bot 3" } : player,
+        );
+        server.update({ ...asked, view: { ...asked.view, players: twins } });
+        await shoot("six-target-one-name");
+      }
       server.update(await building());
       await shoot("build-1-pick");
       await page.locator('section[aria-label="Your hand"] [data-decision-option]').first().click();

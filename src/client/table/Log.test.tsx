@@ -120,3 +120,42 @@ test("reading older lines prevents automatic scrolling until the reader reaches 
   rerender(<Log lines={[first.text, second.text, third.text]} events={[first, second, third]} />);
   expect(region.scrollTop).toBe(300);
 });
+
+test("a sentence names each player by name, in every place", () => {
+  const players = [player(0), player(1), player(2, { name: "Player 2" })];
+  const texts = [
+    "Player 1 stole 2 Credits from Player 2.",
+    "Player 1's Station flipped to Shackleton. Player 3's Station flipped to Dark Side.",
+    "Player 5 drew a card.",
+  ];
+  const events = texts.map((text) => ({ type: "card_drawn", seat: 0, text }) as ViewEvent);
+  render(<Log lines={texts} events={events} players={players} />);
+  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "Ann stole 2 Credits from Bea.",
+    "Ann's Station flipped to Shackleton. Player 2's Station flipped to Dark Side.",
+    "Player 5 drew a card.",
+  ]);
+});
+
+test("a player named as a card is no link to it, and the card in the sentence is", () => {
+  const event = {
+    type: "module_built",
+    seat: 0,
+    card: { instance: "c1", cardId: "mod-depot" },
+    text: "Player 1 built Depot.",
+  } as unknown as ViewEvent;
+  render(<Log lines={[event.text]} events={[event]} players={[player(0, { name: "Depot" })]} />);
+  const line = screen.getByRole("listitem");
+  expect(line.textContent).toBe("Depot built Depot.");
+  expect(within(line).getAllByRole("button", { name: "Depot" })).toHaveLength(1);
+  expect(line.firstChild?.nodeType).toBe(Node.TEXT_NODE);
+  fireEvent.click(within(line).getByRole("button", { name: "Depot" }));
+  expect(screen.getByRole("dialog", { name: "Depot" })).toBeTruthy();
+});
+
+test("a private look in the engine's words shows names, and stays closed when restored", () => {
+  const event: ViewEvent = { ...seen, text: "Player 1 looked at Player 2's hand: Depot." };
+  render(<Log lines={[event.text]} events={[event]} players={[player(0), player(1)]} />);
+  expect(screen.getByRole("listitem").textContent).toBe("Ann looked at Bea's hand: Depot.");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

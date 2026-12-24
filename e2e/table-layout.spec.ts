@@ -113,7 +113,7 @@ test("a mouse click on a candidate Module sends its D11 option", async ({ page }
     },
     decisions,
   );
-  await page.getByRole("button", { name: "Steal Depot at 1,0 from Player 2" }).click();
+  await page.getByRole("button", { name: "Steal Depot at 1,0 from Bea" }).click();
   await expect.poll(() => decisions).toEqual([{ decision: "steal", option: "candidate" }]);
 });
 
@@ -132,12 +132,102 @@ test("a selected Station has a visible state before confirmation", async ({ page
       ],
     },
   });
-  const station = page.getByRole("button", { name: "Player 2's Station" });
+  const station = page.getByRole("button", { name: "Bea's Station" });
   const before = await station.evaluate((element) => getComputedStyle(element).backgroundColor);
   await station.click();
   await expect(station).toHaveAttribute("aria-pressed", "true");
   const after = await station.evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(after).not.toBe(before);
+});
+
+for (const { width, height } of [
+  { width: 1024, height: 768 },
+  { width: 820, height: 1180 },
+]) {
+  test(`six long names stay whole on every target and log line at ${String(width)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const decisions: { decision: string; option: string }[] = [];
+    // One word of the longest name a player can have, in the widest letter.
+    const names = NAMES.map((name) => name.charAt(0) + "W".repeat(19));
+    const label = (seat: number, who: (at: number) => string) =>
+      `Target ${who(seat)}: Flip ${who((seat + 5) % 6)}'s Station, ${who((seat + 1) % 6)}'s Station`;
+    await showTable(
+      page,
+      6,
+      6,
+      "",
+      {
+        players: names.map((name, seat) => player(seat, { name })),
+        config: { seats: 6, influences: true, kickstarter: false },
+        influencesInGame: [
+          "Quarantine",
+          "Lunar Alliance",
+          "Entropic Cascade",
+          "Terran Embargo",
+          "Terran Crackdown",
+          "Laika's Paradise",
+          "Space Cowboy Capitalism",
+          "Runaway Bureaucracy",
+        ],
+        pending: {
+          id: "six",
+          seat: 0,
+          kind: "target",
+          options: names.map((_, seat) => ({
+            id: String(seat),
+            label: label(seat, (at) => `Player ${String(at + 1)}`),
+            target: seat,
+          })),
+        },
+      },
+      decisions,
+    );
+    for (const seat of names.keys()) {
+      const button = page.getByRole("button", { name: label(seat, (at) => names[at]) });
+      await button.scrollIntoViewIfNeeded();
+      expect(await button.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+      await button.click();
+    }
+    await expect
+      .poll(() => decisions.map(({ option }) => option))
+      .toEqual(["0", "1", "2", "3", "4", "5"]);
+    const log = page.getByRole("region", { name: "Log" });
+    await expect(log).toContainText(`${names[5]} started turn 6.`);
+    for (const region of [log, page.getByRole("region", { name: "Opponents" })]) {
+      expect(await region.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+    }
+    expect(
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement;
+        return [scrollWidth - clientWidth, scrollHeight - clientHeight];
+      }),
+    ).toEqual([0, 0]);
+    // However long the names, the decision and the hand stay on the page.
+    for (const name of ["Your decision", "Your hand"]) {
+      await expect(page.getByRole("region", { name })).toBeInViewport({ ratio: 0.99 });
+    }
+    await page.screenshot({
+      path: test.info().outputPath(`six-long-names-${String(width)}.png`),
+    });
+  });
+}
+
+test("six players in a low window: two of one name can be told apart in the rail", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const twin = "W".repeat(20);
+  const names = ["Ann", twin, twin, "Bot 4", "Bot 4", "Flo"];
+  await showTable(page, 6, 0, "", { players: names.map((name, seat) => player(seat, { name })) });
+  const opponents = page.getByRole("region", { name: "Opponents" });
+  for (const name of [`${twin} (seat 2)`, `${twin} (seat 3)`, "Bot 4 (seat 4)", "Bot 4 (seat 5)"]) {
+    const shown = opponents.getByRole("group", { name }).getByText(name, { exact: true });
+    await expect(shown).toBeVisible();
+    expect(await shown.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+  }
+  expect(await opponents.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
 });
 
 /** Each region's box, the page's scroll size, the board's scroll range and each opponent's box. */

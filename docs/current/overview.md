@@ -57,7 +57,7 @@ change the label at triage; see [`AGENTS.md`](../../AGENTS.md).
 | `src/protocol/` | Message schemas (`zod`), view and event types, protocol version |
 | `src/bots/` | The `DecisionMaker` interface, the built-in player, the Jev adapter |
 | `src/server/` | HTTP, WebSocket, sessions, lobby, game rooms, game log |
-| `src/client/` | The React application. `table/` is the picture table, `phone/` the [phone table](./architecture.md#phone-table) |
+| `src/client/` | The React application. `table/` is the picture table, `phone/` the [phone table](./architecture.md#phone-table), `words/` what both say |
 | `tools/` | Image pipeline, replay, soak run, scenario recorder, Jev probe |
 | `assets/` | Derived images and their manifests |
 | `docs/design/cards.json` | The card catalogue. The engine and the client load it |

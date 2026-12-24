@@ -3,6 +3,7 @@
 
 import { cardName } from "../cards.ts";
 import type { GameView } from "../../protocol/messages.ts";
+import { withNames } from "../words/decisions.ts";
 import { Log, type LogEvent } from "./Log.tsx";
 
 type Card = GameView["hand"][number];
@@ -87,7 +88,7 @@ function Decision({ view, onDecide }: Pick<PlainTableProps, "view" | "onDecide">
                   onDecide(pending.id, option.id);
                 }}
               >
-                {option.label}
+                {withNames(option.label, view.players)}
               </button>
             </li>
           ))}

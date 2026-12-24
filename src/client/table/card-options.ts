@@ -2,6 +2,7 @@
 // The engine names the card of each option; the client only looks it up.
 
 import type { GameView } from "../../protocol/messages.ts";
+import { withNames } from "../words/decisions.ts";
 
 /** D1 play an Agent, D4 Draft, D5 Discard and D8 Resell pick a card. */
 const CARD_KINDS: ReadonlySet<string> = new Set(["agent", "draft", "discard", "resell"]);
@@ -35,7 +36,8 @@ export function cardOptions(view: GameView): ReadonlyMap<string, CardOption> {
   for (const option of pending.options) {
     const card = optionCard(pending.kind, option);
     if (card !== null) {
-      result.set(card, { decision: pending.id, option: option.id, label: option.label });
+      const label = withNames(option.label, view.players);
+      result.set(card, { decision: pending.id, option: option.id, label });
     }
   }
   return result;

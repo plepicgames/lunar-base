@@ -212,10 +212,10 @@ describe("Target decisions", () => {
       }),
     );
     const strip = screen.getByRole("region", { name: "Opponents" });
-    expect(within(strip).getByRole("button", { name: "Player 1 Discards" })).toBeTruthy();
-    expect(within(strip).getByRole("button", { name: "Player 3 Discards" })).toBeTruthy();
-    expect(within(strip).queryByRole("button", { name: "Player 2 Discards" })).toBeNull();
-    fireEvent.click(within(strip).getByRole("button", { name: "Player 3 Discards" }));
+    expect(within(strip).getByRole("button", { name: "Ann Discards" })).toBeTruthy();
+    expect(within(strip).getByRole("button", { name: "Cal Discards" })).toBeTruthy();
+    expect(within(strip).queryByRole("button", { name: "Bea Discards" })).toBeNull();
+    fireEvent.click(within(strip).getByRole("button", { name: "Cal Discards" }));
     expect(onDecide).toHaveBeenCalledWith("target", "2");
   });
 
@@ -240,14 +240,14 @@ describe("Target decisions", () => {
     const bar = screen.getByRole("region", { name: "Your decision" });
     fireEvent.click(within(bar).getByRole("button", { name: "Confirm Stations" }));
     expect(onDecide).toHaveBeenLastCalledWith("flip", "0");
-    fireEvent.click(screen.getByRole("button", { name: "Player 1's Station" }));
-    fireEvent.click(screen.getByRole("button", { name: "Player 3's Station" }));
-    expect(
-      screen.getByRole("button", { name: "Player 3's Station" }).getAttribute("aria-pressed"),
-    ).toBe("true");
-    expect(
-      screen.getByRole("button", { name: "Player 2's Station" }).getAttribute("aria-pressed"),
-    ).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Ann's Station" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cal's Station" }));
+    expect(screen.getByRole("button", { name: "Cal's Station" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Bea's Station" }).getAttribute("aria-pressed")).toBe(
+      "false",
+    );
     expect(
       screen.getByRole("region", { name: "Opponents" }).querySelectorAll("[data-targeted]"),
     ).toHaveLength(3);
@@ -255,7 +255,7 @@ describe("Target decisions", () => {
     expect(onDecide).toHaveBeenLastCalledWith("flip", "5");
   });
 
-  test("D10 one Station uses the engine label as the button name", () => {
+  test("D10 one Station uses the engine label, with the player's name, as the button name", () => {
     const onDecide = mount(
       view({
         players: [player(0), player(1)],
@@ -270,7 +270,7 @@ describe("Target decisions", () => {
         },
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Flip Player 2's Station" }));
+    fireEvent.click(screen.getByRole("button", { name: "Flip Bea's Station" }));
     expect(onDecide).toHaveBeenCalledWith("flip-one", "2");
   });
 
@@ -307,7 +307,107 @@ describe("Target decisions", () => {
     expect(screen.getByRole("heading", { name: "Your Base" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "View Bea's Base" }));
     const base = screen.getByRole("region", { name: "Base" });
-    fireEvent.click(within(base).getByRole("button", { name: "Steal Depot at 1,0 from Player 2" }));
+    fireEvent.click(within(base).getByRole("button", { name: "Steal Depot at 1,0 from Bea" }));
     expect(onDecide).toHaveBeenCalledWith("steal", "candidate");
+  });
+
+  test("every offered target shows its whole consequence by name, yours too", () => {
+    const names = ["Ann", "Bea", "Cy", "Dee", "Eve", "Wilhelmina Longname"];
+    const label = (seat: number, who: (at: number) => string) =>
+      `Target ${who(seat)}: Flip ${[(seat + 5) % 6, (seat + 1) % 6]
+        .map((at) => `${who(at)}'s Station`)
+        .join(", ")}`;
+    const onDecide = mount(
+      view({
+        players: names.map((name, seat) => player(seat, { name })),
+        pending: {
+          id: "six",
+          seat: 0,
+          kind: "target",
+          options: names.map((_, seat) => ({
+            id: String(seat),
+            label: label(seat, (at) => `Player ${String(at + 1)}`),
+            target: seat,
+          })),
+        },
+      }),
+    );
+    const strip = screen.getByRole("region", { name: "Opponents" });
+    const buttons = within(strip).getAllByRole("button", { name: /^Target / });
+    expect(buttons.map((button) => button.textContent)).toEqual(
+      names.map((_, seat) => label(seat, (at) => names[at])),
+    );
+    fireEvent.click(buttons[5]);
+    expect(onDecide).toHaveBeenCalledWith("six", "5");
+  });
+});
+
+describe("Player names on every other control", () => {
+  const options = [{ id: "x", label: "Take it from Player 2", card: "c-1" }];
+  const named = "Take it from Bea";
+
+  test.each(["main_action", "choose_one", "discard", "something_new"])("%s", (kind) => {
+    const onDecide = mount(withPending({ id: "d", seat: 0, kind, options }));
+    fireEvent.click(screen.getByRole("button", { name: named }));
+    expect(onDecide).toHaveBeenCalledWith("d", "x");
+  });
+
+  test("an option that nothing on the table carries", () => {
+    const onDecide = mount(
+      withPending({
+        id: "d",
+        seat: 0,
+        kind: "discard",
+        options: [{ ...options[0], card: "gone" }],
+      }),
+    );
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    fireEvent.click(within(bar).getByRole("button", { name: named }));
+    expect(onDecide).toHaveBeenCalledWith("d", "x");
+  });
+});
+
+describe("Two players with one name", () => {
+  const players = [player(0), player(1, { name: "Bot 3" }), player(2, { name: "Bot 3" })];
+
+  test("counters, targets and the log tell them apart, and the option ids stay", () => {
+    const gameView = view({
+      players,
+      pending: {
+        id: "steal",
+        seat: 0,
+        kind: "target",
+        options: [1, 2].map((seat) => ({
+          id: String(seat),
+          label: `Steal from Player ${String(seat + 1)}`,
+          target: seat,
+        })),
+      },
+    });
+    const onDecide = vi.fn();
+    const log = ["Player 2 drew a card.", "Player 3 drew a card."];
+    const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log };
+    render(createElement(Table, { game, onDecide, onLeave: vi.fn() }));
+    fireEvent.click(screen.getByRole("button", { name: "Steal from Bot 3 (seat 3)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Steal from Bot 3 (seat 2)" }));
+    expect(onDecide.mock.calls).toEqual([
+      ["steal", "2"],
+      ["steal", "1"],
+    ]);
+    expect(screen.getByRole("group", { name: "Bot 3 (seat 2)" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Ann (you)" })).toBeTruthy();
+    const lines = within(screen.getByRole("region", { name: "Log" })).getAllByRole("listitem");
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "Bot 3 (seat 2) drew a card.",
+      "Bot 3 (seat 3) drew a card.",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "View Bot 3 (seat 3)'s Base" }));
+    expect(screen.getByRole("heading", { name: "Bot 3 (seat 3)'s Base" })).toBeTruthy();
+  });
+
+  test("the result names the winner by seat", () => {
+    mount(view({ players, result: { reason: "victory", winners: [2], scores: [1, 2, 6] } }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(/Bot 3 \(seat 3\) wins/)).toBeTruthy();
   });
 });

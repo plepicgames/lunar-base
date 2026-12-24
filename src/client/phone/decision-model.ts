@@ -5,6 +5,7 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
+import { withNames } from "../words/decisions.ts";
 
 type Pending = NonNullable<GameView["pending"]>;
 export type Asked = Extract<Pending, { options: unknown }>;
@@ -80,13 +81,6 @@ const CARD_WHERE: Readonly<Record<string, Where>> = {
 export function sheetTitle(kind: string): string {
   if (kind === "main_action") return "Choose a main action";
   return ASKS[kind]?.[0] ?? "Your decision";
-}
-
-/** The engine names players by seat; the table names them by name. */
-export function withNames(text: string, players: GameView["players"]): string {
-  return text.replace(/\bPlayer (\d)\b/g, (whole, seat: string) => {
-    return players[Number(seat) - 1]?.name ?? whole;
-  });
 }
 
 /** Where a Module to steal lies in its Base, which tells a player little. */

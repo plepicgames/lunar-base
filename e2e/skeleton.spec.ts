@@ -187,8 +187,8 @@ test("one player Builds and Drafts on the picture table, then reaches the result
     }
     if (built && drafted && (await table.isVisible())) {
       const log = page.getByRole("region", { name: "Log" });
-      await expect(log).toContainText("Player 1 drafted");
-      await expect(log).toContainText("Player 1 built");
+      await expect(log).toContainText("Cy drafted");
+      await expect(log).toContainText("Cy built");
       await expect(hand.locator("img").first()).toBeVisible();
       await expect(supply.locator("img").first()).toBeVisible();
       expect(await base.locator("img").count()).toBeGreaterThanOrEqual(2);
