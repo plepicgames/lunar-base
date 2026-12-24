@@ -187,6 +187,25 @@ describe("Card tags", () => {
     expect(tags(region)).toEqual(cards.map(({ instance }) => [instance, verb]));
   });
 
+  test("in a Draft where one card has a price the free ones say 0", () => {
+    const four = [...supply, { instance: "s-4", cardId: "inf-quarantine" }];
+    const options = four.map(({ instance }, at) => ({
+      id: instance,
+      card: instance,
+      label: `Draft ${instance}`,
+      // A price that is no number is unknown, not zero, and so is an Influence without one.
+      ...[{ price: 3 }, {}, { price: "7" }, {}][at],
+    }));
+    const pending = { id: "d4", seat: 0, kind: "draft", options };
+    mount(view({ players: [ann, bea], supply: four, pending }));
+    expect(tags("Supply")).toEqual([
+      ["s-1", "Draft · 3"],
+      ["s-2", "Draft · 0"],
+      ["s-3", "Draft"],
+      ["s-4", "Draft"],
+    ]);
+  });
+
   test("a Resell shows no number, because it earns a Credit", () => {
     const options = [{ id: "s-1", card: "s-1", label: "Resell Depot", price: 1 }];
     mount(

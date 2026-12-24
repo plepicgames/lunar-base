@@ -2,6 +2,7 @@
 // The engine names the card of each option; the client only looks it up.
 
 import type { GameView } from "../../protocol/messages.ts";
+import { cardType } from "../cards.ts";
 import type { CardTag } from "../cards/Tag.tsx";
 import { withNames } from "../words/decisions.ts";
 
@@ -37,11 +38,30 @@ export function optionCard(kind: string, option: Asked["options"][number]): stri
   return CARD_KINDS.has(kind) && typeof card === "string" ? card : null;
 }
 
-/** The tag of the card an option points at: the verb of its kind and the engine's price. */
-function optionTag(kind: string, { price }: Asked["options"][number]): CardTag | null {
+/** Drafting a Module or an Agent is free by rule: only an Influence can cost there (R12.6). */
+function freeDraft(view: GameView, instance: string): boolean {
+  const type = cardType(cardIdOf(view, instance) ?? "");
+  return type === "module" || type === "agent";
+}
+
+/**
+ * The tag of `card`, which an option points at: the verb of its kind and the engine's price. Once
+ * one card of a Draft has a price, the free ones say 0 beside it.
+ */
+function optionTag(
+  view: GameView,
+  { kind, options }: Asked,
+  { price }: Asked["options"][number],
+  card: string,
+): CardTag | null {
   const verb = CARD_KINDS.get(kind);
   if (verb === undefined) return null;
-  return PAID_KINDS.has(kind) && typeof price === "number" ? { verb, price } : { verb };
+  if (!PAID_KINDS.has(kind)) return { verb };
+  if (typeof price === "number") return { verb, price };
+  const beside = options.some((other) => typeof other.price === "number");
+  return kind === "draft" && price === undefined && beside && freeDraft(view, card)
+    ? { verb, price: 0 }
+    : { verb };
 }
 
 /** Card instance to the option that picks it. Empty unless you are the one deciding. */
@@ -51,7 +71,7 @@ export function cardOptions(view: GameView): ReadonlyMap<string, CardOption> {
   if (pending === null) return result;
   for (const option of pending.options) {
     const card = optionCard(pending.kind, option);
-    const tag = optionTag(pending.kind, option);
+    const tag = card === null ? null : optionTag(view, pending, option, card);
     if (card !== null && tag !== null) {
       const label = withNames(option.label, view.players);
       result.set(card, { decision: pending.id, option: option.id, label, tag });

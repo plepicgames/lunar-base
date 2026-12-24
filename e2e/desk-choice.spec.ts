@@ -149,6 +149,30 @@ for (const { name, touch, viewport } of [
   });
 }
 
+test("a press beside the Discard pile answers nothing, and Escape still closes it", async ({
+  page,
+}) => {
+  const server = await openHeld(page, await late());
+  await show(page, server, await ask("draft", "d901"));
+  // A card still moves to the pile.
+  await clock.wait(page, 1000);
+  const pile = page.getByRole("button", { name: "View Discard pile" });
+  const top = await foot(pile);
+  await page.mouse.click(top.x, top.y);
+  const dialog = page.getByRole("dialog", { name: "Discard pile" });
+  const at = await foot(first(page));
+  await page.mouse.click(at.x, at.y);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(pile).toBeFocused();
+  const other = third(page);
+  const { x, y } = await foot(other);
+  await page.mouse.click(x, y);
+  const last = `d901 ${(await other.getAttribute("data-card")) ?? ""}`;
+  expect(await decided(server, last)).toEqual([last]);
+});
+
 test("a press that begins too early sends nothing when it is released late", async ({ page }) => {
   const server = await openHeld(page, await late());
   await show(page, server, await ask("draft", "d901"));

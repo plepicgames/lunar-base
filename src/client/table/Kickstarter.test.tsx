@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { cardTexts } from "../cards.ts";
+import type { GameState } from "../connection.ts";
 import { player, view } from "../testing/view-fixture.ts";
 import { PictureTable } from "./PictureTable.tsx";
 import { Table } from "./Table.tsx";
@@ -232,6 +233,48 @@ test("a choice that must be made closes the reading for good and takes the focus
   expect(document.activeElement).toBe(influence("Welfare"));
 });
 
+test("a choice that must be made closes a card opened from the log, but not a hand you look at", () => {
+  const calm = view();
+  const drew = {
+    type: "module_built",
+    seat: 1,
+    card: { instance: "c1", cardId: "mod-depot" },
+    text: "Player 2 built Depot.",
+  } as unknown as GameState["events"][number];
+  const seen: GameState["events"][number] = {
+    type: "hand_seen",
+    looker: 0,
+    opponent: 1,
+    cards: [{ instance: "c2", cardId: "mod-lab" }],
+    text: "Player 1 looked at Player 2's hand: Lab.",
+  };
+  const table = (gameView: typeof calm, history: GameState["events"]) => (
+    <PictureTable
+      view={gameView}
+      log={history.map(({ text }) => text)}
+      history={history}
+      onDecide={vi.fn()}
+    />
+  );
+  const { rerender } = render(table(calm, [drew]));
+  const link = within(screen.getByRole("region", { name: "Log" })).getByRole("button");
+  link.focus();
+  fireEvent.click(link);
+  expect(screen.getByRole("dialog", { name: "Depot" })).toBeTruthy();
+
+  const options = [{ id: "decline", label: "Decline" }];
+  const asked = { ...calm, pending: { id: "d9", seat: 0, kind: "defence", options } };
+  rerender(table(asked, [drew]));
+  expect(screen.queryByRole("dialog", { name: "Depot" })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Decline" }));
+  rerender(table(calm, [drew]));
+  expect(document.activeElement).toBe(link);
+
+  // The look comes with the choice and is shown once, so it stays until you close it.
+  rerender(table(asked, [drew, seen]));
+  expect(screen.getByRole("dialog", { name: "Bea's hand" })).toBeTruthy();
+});
+
 /** The whole table with its result and Help, and how to give it the next view. */
 function mountTable(first: ReturnType<typeof view>) {
   const onDecide = vi.fn();
@@ -285,6 +328,11 @@ test("Help closed over a choice that took the reading's place gives the focus to
   fireEvent.keyDown(help, { key: "Escape" });
   expect(screen.queryByRole("dialog", { name: "Rulebook help" })).toBeNull();
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Decline" }));
+
+  // The choice came from under Help, which is gone: the focus goes back to where all began.
+  update(calm);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(influence("Welfare"));
 });
 
 test("a Draft card button includes the engine's extra price", () => {

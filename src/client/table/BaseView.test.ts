@@ -140,6 +140,26 @@ describe("the other side of a Station", () => {
     expect(onDecide).not.toHaveBeenCalled();
   });
 
+  test("a choice that must be made closes it for good and takes the focus", () => {
+    const calm = view({
+      players: [withStation(0, { named: "stn-shackleton" }), withStation(1, {})],
+    });
+    const options = [{ id: "decline", label: "Decline" }];
+    const asked = { ...calm, pending: { id: "d9", seat: 0, kind: "defence", options } };
+    const table = (next: typeof calm) =>
+      createElement(PictureTable, { view: next, log: [], onDecide: vi.fn() });
+    const { rerender } = render(table(calm));
+    const button = screen.getByRole("button", { name: "Look at the other side of your Station" });
+    button.focus();
+    fireEvent.click(button);
+    rerender(table(asked));
+    expect(screen.queryByRole("dialog", { name: "Shackleton" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Decline" }));
+    rerender(table(calm));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
   test("Escape closes the dialog and gives the focus back to the button", () => {
     mountStations({ named: "stn-shackleton" });
     const button = screen.getByRole("button", { name: "Look at the other side of your Station" });
