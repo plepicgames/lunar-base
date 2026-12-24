@@ -329,6 +329,11 @@ test("Help closed over a choice that took the reading's place gives the focus to
   expect(screen.queryByRole("dialog", { name: "Rulebook help" })).toBeNull();
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Decline" }));
 
+  // Help opened and closed again gives the focus to the choice, which still has none to return.
+  fireEvent.keyDown(document, { key: "?" });
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Decline" }));
+
   // The choice came from under Help, which is gone: the focus goes back to where all began.
   update(calm);
   expect(screen.queryByRole("dialog")).toBeNull();

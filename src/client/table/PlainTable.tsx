@@ -126,7 +126,12 @@ export function PlainTable({ view, log, history = [], onDecide }: PlainTableProp
         <CardList cards={view.hand} />
       </section>
       <Decision view={view} onDecide={onDecide} />
-      <Log lines={log} events={history} players={view.players} />
+      <Log
+        lines={log}
+        events={history}
+        players={view.players}
+        over={view.result === null ? null : "result"}
+      />
     </section>
   );
 }

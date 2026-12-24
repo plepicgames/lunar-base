@@ -34,7 +34,7 @@ interface BaseViewProps {
   readonly targets?: ReadonlyMap<string, { label: string; onPress: () => void }>;
   /** Names the button that shows the side of the Station that is down, when the view carries it. */
   readonly lookLabel?: string;
-  /** What lies over the table and must be seen: see `useReading`. */
+  /** What must be seen now, your decision or the result: it closes the card. See `useReading`. */
   readonly over?: string | null;
 }
 

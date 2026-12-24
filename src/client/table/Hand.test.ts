@@ -188,21 +188,26 @@ describe("Card tags", () => {
   });
 
   test("in a Draft where one card has a price the free ones say 0", () => {
-    const four = [...supply, { instance: "s-4", cardId: "inf-quarantine" }];
-    const options = four.map(({ instance }, at) => ({
+    const five = [
+      ...supply,
+      { instance: "s-4", cardId: "inf-quarantine" },
+      { instance: "s-5", cardId: "agt-investor" },
+    ];
+    const options = five.map(({ instance }, at) => ({
       id: instance,
       card: instance,
       label: `Draft ${instance}`,
       // A price that is no number is unknown, not zero, and so is an Influence without one.
-      ...[{ price: 3 }, {}, { price: "7" }, {}][at],
+      ...[{ price: 3 }, {}, { price: "7" }, {}, {}][at],
     }));
     const pending = { id: "d4", seat: 0, kind: "draft", options };
-    mount(view({ players: [ann, bea], supply: four, pending }));
+    mount(view({ players: [ann, bea], supply: five, pending }));
     expect(tags("Supply")).toEqual([
       ["s-1", "Draft · 3"],
       ["s-2", "Draft · 0"],
       ["s-3", "Draft"],
       ["s-4", "Draft"],
+      ["s-5", "Draft · 0"],
     ]);
   });
 

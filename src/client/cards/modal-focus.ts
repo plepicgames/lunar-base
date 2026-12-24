@@ -97,7 +97,9 @@ export function useModalFocus(
       const other = fallback === undefined ? null : document.querySelector<HTMLElement>(fallback);
       if (back !== null || other !== null) (back ?? other)?.focus();
       else if (origin?.isConnected === false && owed?.isConnected === true) owed.focus();
-      owed = document.querySelector(MODAL) === null ? null : (back ?? owed);
+      // A control in a dialog goes with that dialog: what is owed already lies further back.
+      const kept = owed?.isConnected === true && back?.closest(MODAL) != null ? owed : back;
+      owed = document.querySelector(MODAL) === null ? null : (kept ?? owed);
     };
   }, [enabled]);
 }

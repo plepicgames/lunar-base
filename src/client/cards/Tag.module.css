@@ -43,6 +43,23 @@
   bottom: 2px;
 }
 
+/* A priced tag on a narrow Supply card is one line as wide as the card, so it covers little of what
+   is printed. A price too wide for that goes under the verb. */
+[data-tags="low"] .tag[data-tag="stack"] {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0;
+  border-radius: 0 0 0.1875rem 0.1875rem;
+  font-size: 0.6875rem;
+}
+
+[data-tags="low"] .tag[data-tag="stack"] .separator {
+  flex-basis: auto;
+  height: auto;
+}
+
 /* In the zoom view, under the card's name. */
 .tag[data-tag="text"] {
   position: static;

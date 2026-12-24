@@ -1896,10 +1896,11 @@ adds is on a Module or an Agent in a Draft where another card has a price: they
 are free by rule, and only an Influence can cost there (R12.6). The tag is drawn over
 the card, changes no size and is hidden from assistive technology, which has
 the button's name. `tagShape` picks its shape from the width of the card that
-no neighbour covers: one line, the price under the verb (a 44 px Supply
-card), or a strip down the card's left edge (a crowded hand). So the price can
-be read without a hover. On a Supply card the tag is at the foot, clear of the
-printed name. A raised card of the hand shows its tag as one line; the card
+no neighbour covers: one line, the price under the verb (a narrow card), or a
+strip down the card's left edge (a crowded hand). So the price can be read
+without a hover. On a Supply card the tag is at the foot, clear of the
+printed name; on one 44 px wide a price makes it one line of 11 px type, as wide
+as the card. A raised card of the hand shows its tag as one line; the card
 with the keyboard focus lies over a hovered one, and a picked Module rises for
 the keyboard only, so it does not cover the tag beside it. The zoom view says
 the verb and the price under the card's name, because it can cover the card.
@@ -2067,7 +2068,8 @@ A hand you look at, the Discard pile, and a card that has a Close (one from the
 log, the name of an Influence or a Station's other side), lie on a backdrop: a
 press beside them answers nothing and leaves them open, with the focus inside,
 and Close is 44 px high. A choice dialog or the result that arrives closes such
-a card, which stays closed after it. A card opened by the space bar has no
+a card, which stays closed after it; a Station's other side closes for every new
+decision of yours. A card opened by the space bar has no
 backdrop, and a press beside it reaches the table.
 `src/client/cards/modal-focus.ts` holds the rules.
 When dialogs overlap, only the last dialog in document order traps focus and

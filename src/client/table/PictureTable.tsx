@@ -475,7 +475,8 @@ export function PictureTable({
                 )}
               </div>
               <BaseView
-                over={over}
+                // Every new decision of yours, also one that the table under the card answers.
+                over={over ?? asked?.id ?? null}
                 base={shown.base}
                 highlighted={
                   shown.seat === view.you || candidateSeats.has(shown.seat)
