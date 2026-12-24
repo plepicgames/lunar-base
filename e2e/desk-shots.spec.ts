@@ -139,11 +139,24 @@ const measure = (page: Page) =>
         ? null
         : [found.x, found.y, found.width, found.height].map(Math.round);
     };
+    const board = document.querySelector('section[aria-label="Base"]')?.parentElement;
+    const cut = (edge: "top" | "bottom") =>
+      [...document.querySelectorAll('section[aria-label="Base"] [data-testid="base-card"]')].filter(
+        (card) => {
+          const over =
+            card.getBoundingClientRect()[edge] - (board?.getBoundingClientRect()[edge] ?? 0);
+          return edge === "top" ? over < -1 : over > 1;
+        },
+      ).length;
+    const rail = document.querySelector('section[aria-label="Opponents"]');
     const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;
     return {
       pageOverflow: [scrollWidth - clientWidth, scrollHeight - clientHeight],
       base: box('section[aria-label="Base"]'),
       baseCard: box('[data-testid="base-card"]'),
+      // How many cards of the Base reach out of the board, and by how much the rail scrolls.
+      baseCut: cut("top") + cut("bottom"),
+      railScrolls: rail === null ? 0 : rail.scrollHeight - rail.clientHeight,
       decision: box('section[aria-label="Your decision"], section[aria-label="Decision"]'),
       hand: box('section[aria-label="Your hand"]'),
       opponents: box('section[aria-label="Opponents"]'),
@@ -181,6 +194,10 @@ for (const { width, height, touch = false } of WINDOWS) {
       await shoot("waiting");
       server.update(await six());
       await shoot("six");
+      // A watcher has all six in the rail.
+      const { view: seen, events } = await six();
+      server.update({ view: { ...seen, you: null, hand: [], pending: null }, events });
+      await shoot("six-watched");
       if (LONG_NAMES_AT.has(width)) {
         const asked = target(await six());
         const players = asked.view.players.map((player) => ({

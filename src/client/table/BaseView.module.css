@@ -4,6 +4,12 @@
   flex: 1;
   overflow: hidden;
 }
+/* Under a row of opponents that ask for a choice the Base gets smaller and is not cut. */
+@media (max-width: 63.99rem) {
+  .view {
+    min-height: 8rem;
+  }
+}
 @media (max-height: 800px) {
   .view {
     min-height: 5rem;

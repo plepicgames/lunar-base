@@ -1793,20 +1793,25 @@ lost with it. What follows is the row "Leave a running game" in Lobby. The
 button shares Help's layer, so a choice dialog or the Discard pile covers it:
 the player answers or closes that first.
 
-The picture table (`src/client/table/PictureTable.tsx`) lays out the
-regions below. Opponents and you share `Counters`
-(`src/client/table/Counters.tsx`): name, human or non-human, connected,
-Credits and colonists as `n/target` from `view.targets`, then hand size on a
-Deck back, then achievements as `n/target` with their icons. Credits use the
-dial. The owner's Influence count comes last when enabled. It draws no
-Influence count or hand card for an opponent. The Supply
-is one `ZoomCard` per card beside the Deck and Discard counts. The Base
-area draws the focused player's cards on a grid, with pan, zoom and fit
-controls. Your Base is in focus by default; selecting an opponent's preview
-shows theirs, and Your Base returns to yours. The decision bar is
-generic: a sentence and one button per option that names no card, named "Your
-decision" when this seat is asked and "Decision" otherwise. The kind stays in
-its `data-kind`. Four kinds have an interaction of their own
+The picture table (`src/client/table/PictureTable.tsx`) lays out the regions
+below. Opponents and you share `Counters` (`src/client/table/Counters.tsx`):
+name, human or non-human, "● away" while the connection is lost, Credits and
+colonists as `n/target` from `view.targets`, then hand size on a Deck back, the
+Orbs, and achievements as `n/target` with their icons. "connected" is in the
+text for a screen reader and is not drawn. Credits use the dial. The Orbs are
+`player.base.orbs` of the view, nothing added up: four fixed places, each a
+disc of the colour with its letter (R, B, Y, W for wild) and the count, zeros
+too, read out as "Orbs. Red 4, blue 5, yellow 2, wild 1". The counters draw the
+brand's red and blue lighter, so that text has a contrast of at least 4.5 to 1
+and lines, discs and the outlines of the badges 3 to 1. The owner's Influence
+count comes last when enabled. It draws no Influence count or hand card for an
+opponent. The Supply is one `ZoomCard` per card beside the Deck and Discard
+counts. The Base area draws the focused player's cards on a grid, with pan,
+zoom and fit controls. Your Base is in focus by default; selecting an
+opponent's preview shows theirs, and Your Base returns to yours. The decision
+bar is generic: a sentence and one button per option that names no card, named
+"Your decision" when this seat is asked and "Decision" otherwise. The kind
+stays in its `data-kind`. Four kinds have an interaction of their own
 (`src/client/table/Decisions.tsx`; `src/client/table/build/`); any other kind
 keeps the generic bar:
 
@@ -1832,8 +1837,8 @@ are `waitingLine` in `src/client/words/decisions.ts`, which the phone table
 shows too; that file also holds `ASKS`, the phone's own lines and hints. The
 plain table keeps the raw kind.
 
-The engine knows seats and not names, so its labels and sentences say
-"Player 2". Both tables show the name instead: `withNames`
+The engine knows seats and not names, so its labels and sentences say "Player
+2". Both tables show the name instead: `withNames`
 (`src/client/words/decisions.ts`) replaces each "Player N" by the name of seat
 N - 1 in one pass, and leaves a seat that is not in the game as it is. On the
 picture table it covers the log, the decision bar, the cards that answer, the
@@ -1841,11 +1846,11 @@ Stations and players in the rail, the Modules to steal and the choice dialogs,
 "Target Ann: Flip Bea's Station, Cy's Station"; the option ids do not change.
 Two players may share a name, a person and a non-human player for example. The
 desktop tables and their result then show the seat behind it, "Bot 2 (seat 3)",
-everywhere: `distinctNames` changes the view once, in `Table.tsx`. The
-counters never cut a name that ends in its seat.
-A long name wraps in a button and in the log and is never cut there. Under
-64rem wide a rail with players to choose from is at most half the window high
-and scrolls, so the decision and the hand stay on the page.
+everywhere: `distinctNames` changes the view once, in `Table.tsx`. The counters
+never cut a name that ends in its seat. A long name wraps in a button and in
+the log and is never cut there. Under 64rem wide a rail with players to choose
+from is at most half the window high, and 360 px at 820x1180, and scrolls, so
+the decision and the hand stay on the page.
 
 Your hand (`src/client/table/Hand.tsx`) is a fan: the cards share the
 width of the region, overlapping only as much as the hand needs, and the
@@ -1933,34 +1938,45 @@ the Base, where a player builds, is the largest region:
   are any, and the log, which scrolls inside its column.
 
 Every player's progress stays on screen: when the rail is short of height it
-draws each player denser (four in the rail in a window up to 850 px high, five
-up to 1,040 px, six up to 1,240 px), with a smaller dial and Deck back, the
-counters in a grid, the name on one line and a lower Base control. In the grid
-the dial, the colonists and the hand share a row and the achievements lie
-under them over the full width; icons that do not fit one line wrap, so none
-is covered. A watcher has no seat and so has every player in the rail: six in
-a window up to 850 px high are drawn with less air and smaller badges still.
-Nothing is left out. In a Flip the Station's button lies beside a narrower
-Base control, in smaller text when the rail is short, so all six Stations are
-in view without scrolling, from 1024x768 and 1280x720 up. The rail scrolls
-inside itself only when even that does not fit, as when five opponents each
-carry a target button in a window 720 px high, or names are long.
+draws each player denser (three in the rail in a window up to 800 px high, four
+up to 950 px, five up to 1,160 px, six up to 1,380 px), with a smaller dial,
+only the top of the Deck back, the counters in a grid and the name on one line.
+In the grid the colonists and the hand, and the Orbs under them, lie beside the
+dial, so the Orbs add no height. The achievements lie below over the full
+width; icons that do not fit one line wrap, so none is covered. Up to 850, 980
+and 1,160 px the rails of four, five and six also have less air, smaller badges
+and a lower Base control, as have three up to 800 px who each carry a choice. A
+watcher has no seat and so has every player in the rail: six in a window up to
+850 px high have lower lines still. Nothing is left out. In a window up to 850
+px high your own counters use the grid too. In a Flip the Station's button lies
+beside a narrower Base control, in smaller text when the rail is short, so all
+six Stations are in view without scrolling, from 1024x768 and 1280x720 up. The
+rail scrolls inside itself only when even that does not fit, as when five
+opponents each carry a target button in a window 720 px high, or names are
+long.
 
-Under 1,024 px wide the table keeps the stacked arrangement: the opponents in
-a row on top, Supply and Base (one scrolling column) beside the Influences of
-the game and the log, the decision bar, then your hand with your counters at
-its right. The lobby, waiting, result and plain-table screens keep a width of
+Under 1,024 px wide the table keeps the stacked arrangement: the opponents,
+their counters in the grid, in a row on top, five or six in two rows of three,
+their names clear of Help (when each carries a choice, it lies beside a
+narrower Base control, and the Base shrinks before the board cuts it); Supply
+and Base (one scrolling column) beside the Influences of the game and the log,
+the decision bar, then your hand with your counters, at most 14rem wide, at its
+right. The lobby, waiting, result and plain-table screens keep a width of
 72rem; the plain table and the result scroll as an ordinary page.
 
-`e2e/table-layout.spec.ts` holds the three columns at 1280x720 and 1024x768
-and the stacked arrangement at 1000x720; the fit at 1280x720 and 1024x720 with
-up to six seats and 200 log events; and with four seats, that the Base at
-1280x720 has at least twice the 832x151 px it had in the stacked table, that
-the whole Base is on screen at 1440x900 and 1920x1080 with nothing scrolling,
-that the table reaches both edges of a 1920 px window, and that the Base is
-the largest region at all three sizes. It also holds the size of a Supply
-card and of the two piles on both sides of each boundary, and that nine
-Supply cards and the piles are one row at 1440x900 and 1920x1080.
+`e2e/table-layout.spec.ts` holds the three columns at 1280x720 and 1024x768 and
+the stacked arrangement at 1000x720; the fit at 1280x720 and 1024x720 with up
+to six seats and 200 log events; and with four seats, that the Base at 1280x720
+has at least twice the 832x151 px it had in the stacked table, that the whole
+Base is on screen at 1440x900 and 1920x1080 with nothing scrolling, that the
+table reaches both edges of a 1920 px window, and that the Base is the largest
+region at all three sizes. It holds that every count of two to six players,
+with five achievements and two-digit Orbs, is whole, clear of the others and in
+view without scrolling in 14 windows from 820x1180 to 2560x1440, the two rows
+of three at 820x1180, the contrast of the counters, and that a choice on six
+panels there cuts no card of the Base. It also holds the size of a Supply card
+and of the two piles on both sides of each boundary, and that nine Supply cards
+and the piles are one row at 1440x900 and 1920x1080.
 
 A Supply card is 44 px wide: Supply is a small strip and the two piles lie
 in its row. In a window at least 1440 px wide and more than 850 px high it is
@@ -2004,9 +2020,9 @@ follows both and stays active above them.
 | n/10,       |  Pan and zoom.                   +---------------+
 | hand size,  |                                  | Log           |
 | achievements+----------------------------------+               |
-| n/5, a small| What is asked of you now, with   |               |
-| picture of  | its buttons                      |               |
-| its Base    | Your hand, overlapping           |               |
+| n/5, Orbs, a| What is asked of you now, with   |               |
+| small       | its buttons                      |               |
+| Base        | Your hand, overlapping           |               |
 +-------------+----------------------------------+---------------+
 ```
 

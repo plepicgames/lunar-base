@@ -282,21 +282,71 @@
 }
 
 /* Stacked, six players with long names to choose from would push the decision
-   and the hand off the page: the rail stops at half the window and scrolls.
-   The padding is the room of a targeted player's outline. */
+   and the hand off the page: the rail stops at half the window and scrolls. It
+   stops sooner where the Base would be cut under two rows of Supply: 51.25rem are
+   the other regions with the Base at its lowest. The padding is the room of a targeted player's outline. */
 @media (max-width: 63.99rem) {
   .opponents:has(> [data-targeted]) {
-    max-height: 50vh;
+    max-height: min(50vh, max(22.5rem, 100vh - 51.25rem));
     padding: 0.375rem;
     overflow-y: auto;
   }
 
-  /* Six Stations to Flip fit that half: the counters are as dense as in a short rail. */
-  .opponents:has(> [data-flip]) {
-    --counters-gap: var(--spacing-1);
+  /* Above the table the panels are wide and low: the Orbs lie beside the dial, and the height
+     goes to the Base. */
+  .opponents {
     --counters-row: grid;
+    --dial-ring: 1.08;
     --dial-size: 2.5rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.5rem;
     --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+  }
+
+  /* Five or six are two rows of three, with less air. */
+  .opponents:has(> :nth-child(5)) {
+    --badge-size: 1.25rem;
+    --counters-gap: var(--spacing-1);
+    --counters-wrap: nowrap;
+    --hand-height: 1.375rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* There a choice lies beside a narrower Base control, in smaller text, as in a Flip. */
+  .opponents:has(> :nth-child(5)) > .opponent:not([data-flip]):has(> .option) {
+    flex-flow: row wrap;
+    align-content: flex-start;
+  }
+  .opponents:has(> :nth-child(5)) > .opponent:not([data-flip]):has(> .option) > :first-child {
+    flex: 1 0 100%;
+  }
+  .opponents:has(> :nth-child(5)) > .opponent:not([data-flip]) > .option {
+    flex: 1 1 0;
+    padding: var(--spacing-1) var(--spacing-2);
+    font-size: 0.875rem;
+  }
+  .opponents:has(> :nth-child(5)) > .opponent:not([data-flip]) > .option ~ .preview {
+    width: auto;
+    height: auto;
+    flex: 0 0 2.75rem;
+  }
+
+  /* The name at the right end of the first row stays clear of Help. */
+  .opponents:has(> :nth-child(5)) > :nth-child(3),
+  .opponents > :last-child:nth-child(-n + 4) {
+    --heading-end: 4rem;
+  }
+
+  /* The Base shrinks before the board cuts it. */
+  .base {
+    flex-shrink: 1;
+  }
+
+  /* Beside the hand your counters keep the width of a rail: the fan gets the rest. */
+  .you {
+    max-width: 14rem;
   }
 }
 
@@ -376,6 +426,22 @@
   }
 }
 
+/* In a short window your own counters are as dense as a short rail's: the log keeps its height. */
+@media (min-width: 64rem) and (max-height: 850px) {
+  .you {
+    --badge-size: 1.25rem;
+    --counters-gap: var(--spacing-1);
+    --counters-row: grid;
+    --dial-ring: 1.08;
+    --dial-size: 2.5rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.375rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+  }
+}
+
 /* In a short window the bar has less padding: the height goes to the Base. */
 @media (min-width: 64rem) and (max-height: 800px) {
   .decision {
@@ -383,49 +449,114 @@
   }
 }
 
-/* Short of height, the rail draws each player denser: a smaller dial, the
-   counters in a grid (Counters.module.css), a smaller Deck back and a lower
-   Base control. Four in the rail need it in a window up to 850 px high, five
-   up to 1040 px, six up to 1240 px. A watcher has every player in the rail. */
+/* Short of height, the rail draws each player denser: a smaller dial with the
+   Orbs beside it (the grid of Counters.module.css) and a smaller Deck back. Three
+   in the rail need it in a window up to 800 px high, four up to 950 px, five up to
+   1160 px, six up to 1380 px. A watcher has every player in the rail. */
+@media (min-width: 64rem) and (max-height: 800px) {
+  .opponents:has(> :nth-child(3)) {
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.75rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.5rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+  }
+}
+@media (min-width: 64rem) and (max-height: 950px) {
+  .opponents:has(> :nth-child(4)) {
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.75rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.5rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+  }
+}
+@media (min-width: 64rem) and (max-height: 1160px) {
+  .opponents:has(> :nth-child(5)) {
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.75rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.5rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+  }
+}
+@media (min-width: 64rem) and (max-height: 1380px) {
+  .opponents:has(> :nth-child(6)) {
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.75rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.5rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+  }
+}
+
+/* Shorter still: less air, smaller badges and a lower Base control. Three need it when each
+   carries a choice. */
+@media (min-width: 64rem) and (max-height: 800px) {
+  .opponents:has(> :nth-child(3):last-child[data-targeted]) {
+    --badge-size: 1.25rem;
+    --counters-gap: var(--spacing-1);
+    --dial-size: 2.5rem;
+    --hand-height: 1.375rem;
+    --preview-height: 1.125rem;
+  }
+}
 @media (min-width: 64rem) and (max-height: 850px) {
   .opponents:has(> :nth-child(4)) {
+    --badge-size: 1.25rem;
     --counters-gap: var(--spacing-1);
-    --counters-row: grid;
-    --counters-wrap: nowrap;
     --dial-size: 2.5rem;
-    --hand-width: 1.25rem;
+    --hand-height: 1.375rem;
     --preview-height: 1.125rem;
   }
 }
-@media (min-width: 64rem) and (max-height: 1040px) {
+@media (min-width: 64rem) and (max-height: 980px) {
   .opponents:has(> :nth-child(5)) {
+    --badge-size: 1.25rem;
     --counters-gap: var(--spacing-1);
-    --counters-row: grid;
-    --counters-wrap: nowrap;
     --dial-size: 2.5rem;
-    --hand-width: 1.25rem;
+    --hand-height: 1.375rem;
     --preview-height: 1.125rem;
   }
 }
-@media (min-width: 64rem) and (max-height: 1240px) {
+@media (min-width: 64rem) and (max-height: 1160px) {
   .opponents:has(> :nth-child(6)) {
+    --badge-size: 1.25rem;
     --counters-gap: var(--spacing-1);
-    --counters-row: grid;
-    --counters-wrap: nowrap;
     --dial-size: 2.5rem;
-    --hand-width: 1.25rem;
+    --hand-height: 1.375rem;
     --preview-height: 1.125rem;
   }
 }
 
-/* Six in a window up to 850 px high: less air inside each player and smaller
-   badges still. The gap between two players stays. */
+/* Six in a window up to 850 px high: less air still inside each player, and lines as
+   low as their letters. The gap between two players stays. */
 @media (min-width: 64rem) and (max-height: 850px) {
   .opponents:has(> :nth-child(6)) {
-    --badge-size: 1.25rem;
+    --badge-size: 1.125rem;
     --counters-gap: 0.125rem;
-    --dial-size: 2rem;
-    --hand-width: 1rem;
+    --counters-line: 1.1;
+    --dial-ring: 1.12;
+    --dial-size: 2.25rem;
+    --dial-text: 0.65rem;
+    --hand-height: 1.25rem;
+    --icon-size: 1.125rem;
     gap: var(--spacing-1);
   }
 }
@@ -434,7 +565,6 @@
    air keep them all in view without scrolling: two lines of text are as low as they can be. */
 @media (min-width: 64rem) and (max-height: 850px) {
   .opponents:has(> :nth-child(4)[data-flip]) {
-    --counters-kind: nowrap;
     --flip-preview: 1.75rem;
     --station-inline: 0.25rem;
     --station-padding: 0.125rem;
@@ -455,7 +585,6 @@
 }
 @media (min-width: 64rem) and (min-height: 801px) and (max-height: 1100px) {
   .opponents:has(> :nth-child(5)[data-flip]) {
-    --counters-kind: nowrap;
     --flip-preview: 1.75rem;
     --station-inline: 0.25rem;
     --station-padding: 0.3125rem;
