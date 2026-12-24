@@ -12,6 +12,7 @@ import type { CardProps } from "./Card.tsx";
 import { Tag } from "./Tag.tsx";
 import type { CardTag } from "./Tag.tsx";
 import { useModalFocus } from "./modal-focus.ts";
+import { pointerIsStill } from "./still-pointer.ts";
 import styles from "./Zoom.module.css";
 
 const DELAY_MS = 500;
@@ -113,6 +114,8 @@ export function ZoomCard({
   const [open, setOpen] = useState<"hover" | "keyboard" | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  /** The pointer lies on the card, but has not moved there: see `holdHover`. */
+  const still = useRef(false);
 
   const cancel = () => {
     window.clearTimeout(timer.current);
@@ -126,6 +129,7 @@ export function ZoomCard({
   };
   const close = () => {
     cancel();
+    still.current = false;
     setOpen(null);
   };
   useEffect(
@@ -156,7 +160,14 @@ export function ZoomCard({
     setOpen("keyboard");
   };
   const onPointerEnter = (event: PointerEvent) => {
-    if (event.pointerType === "mouse" || event.pointerType === "pen") later();
+    if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+    if (pointerIsStill()) still.current = true;
+    else later();
+  };
+  const onPointerMove = () => {
+    if (!still.current || pointerIsStill()) return;
+    still.current = false;
+    later();
   };
   const onPointerDown = (event: PointerEvent) => {
     if (event.pointerType === "touch") later();
@@ -178,6 +189,7 @@ export function ZoomCard({
         onClick={onPress}
         onKeyDown={onKeyDown}
         onPointerEnter={onPointerEnter}
+        onPointerMove={onPointerMove}
         onPointerLeave={close}
         onPointerDown={onPointerDown}
         onPointerUp={cancel}

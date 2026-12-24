@@ -13,6 +13,8 @@ interface Options {
   readonly onEscape?: () => void;
   /** A selector for the control to focus when the one that had focus is gone. */
   readonly fallback?: string;
+  /** On close, a control owed the focus from a dialog that closed earlier comes before `fallback`. */
+  readonly owedFirst?: boolean;
   /**
    * Where the focus goes in: to the first control, or to the dialog itself, which needs a
    * tabIndex of -1. The dialog itself is for one that is read from its top.
@@ -46,7 +48,7 @@ function isTopModal(root: HTMLElement): boolean {
  */
 export function useModalFocus(
   ref: RefObject<HTMLElement | null>,
-  { onEscape, fallback, initialFocus = "first", enabled = true }: Options = {},
+  { onEscape, fallback, owedFirst = false, initialFocus = "first", enabled = true }: Options = {},
 ): void {
   const [before] = useState(() =>
     document.activeElement instanceof HTMLElement ? document.activeElement : null,
@@ -103,8 +105,8 @@ export function useModalFocus(
       document.removeEventListener("keydown", onKey);
       const back = origin?.isConnected === true && origin !== document.body ? origin : null;
       const other = fallback === undefined ? null : document.querySelector<HTMLElement>(fallback);
-      if (back !== null || other !== null) (back ?? other)?.focus();
-      else if (origin?.isConnected === false && owed?.isConnected === true) owed.focus();
+      const debt = origin?.isConnected === false && owed?.isConnected === true ? owed : null;
+      (back ?? (owedFirst ? (debt ?? other) : (other ?? debt)))?.focus();
       // A control in a dialog goes with that dialog: what is owed already lies further back.
       const kept = owed?.isConnected === true && back?.closest(MODAL) != null ? owed : back;
       owed = document.querySelector(MODAL) === null ? null : (kept ?? owed);

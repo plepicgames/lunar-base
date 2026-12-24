@@ -10,7 +10,6 @@ import {
   late,
   longNames,
   openTable,
-  over,
   six,
   threeOrbs,
   twoPlayers,
@@ -317,7 +316,7 @@ for (const { width, height, touch = false } of WINDOWS) {
       server.update({ ...lateGame, events: [look] });
       await shoot("hand-look");
       await page.getByRole("button", { name: "Close" }).click();
-      server.update(await over());
+      server.update(ended(lateGame));
       await expect(page.getByRole("dialog")).toBeVisible();
       await shoot("result");
       // Each is another game, so that its result opens by itself.
@@ -327,17 +326,11 @@ for (const { width, height, touch = false } of WINDOWS) {
         ["result-six-shared", ended(sixGame, true)],
         ["result-six-long-names", longNames(ended(sixGame, true))],
       ];
-      const body = page.getByRole("group", { name: "Standings" });
       for (const [name, moment] of results) {
         server.update(moment, name);
         await expect(page.getByRole("dialog")).toBeFocused();
         await shoot(name);
         if (name !== "result-two" && name !== "result-six") continue;
-        // Scrolled to its end, and opened again.
-        await body.evaluate((element) => {
-          element.scrollTop = element.scrollHeight;
-        });
-        await shoot(`${name}-end`);
         await page.getByRole("button", { name: "Explore the table" }).click();
         if (name === "result-two") await shoot("result-closed");
         await page.getByRole("button", { name: "Show result" }).click();

@@ -10,6 +10,6 @@ export default defineConfig({
     { name: "shots", testMatch: "phone-shots.spec.ts" },
     { name: "desk", testMatch: "desk-shots.spec.ts" },
   ],
-  // One test draws a dozen screens and waits for each to settle.
-  timeout: 60_000,
+  // One test draws dozens of screens and waits for each to settle.
+  timeout: 120_000,
 });

@@ -227,6 +227,8 @@ test("one player Builds and Drafts on the picture table, then reaches the result
   await expect(page.getByRole("dialog", { name: "Game result" })).toBeVisible();
   await page.screenshot({ path: "test-results/screenshots/result-dialog-1280x720.png" });
 
+  // The result takes no press of the mouse in its first moment.
+  await expect(page.locator("[data-arming]")).toHaveCount(0);
   await page.getByRole("button", { name: "Explore the table" }).click();
   await expect(page.getByRole("dialog", { name: "Game result" })).toBeHidden();
   await expect(table).toBeVisible();

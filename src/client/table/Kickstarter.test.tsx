@@ -315,6 +315,27 @@ test("the result closes the reading and takes the focus; the final table can sti
   expect(onDecide).not.toHaveBeenCalled();
 });
 
+test("the result that came under Help takes the focus, and gives it to where all began", () => {
+  const calm = view({ influencesInGame: ["Welfare"] });
+  const { update } = mountTable(calm);
+  influence("Welfare").focus();
+  fireEvent.click(influence("Welfare"));
+  fireEvent.keyDown(screen.getByRole("dialog", { name: "Welfare" }), { key: "?" });
+  const help = screen.getByRole("dialog", { name: "Rulebook help" });
+  update({
+    ...calm,
+    pending: null,
+    result: { winners: [0], reason: "victory", scores: [1, 0] },
+  });
+  expect(help.contains(document.activeElement)).toBe(true);
+
+  fireEvent.keyDown(help, { key: "Escape" });
+  expect(document.activeElement).toBe(screen.getByRole("dialog", { name: "Game result" }));
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(influence("Welfare"));
+});
+
 test("Help closed over a choice that took the reading's place gives the focus to the choice", () => {
   const calm = view({ influencesInGame: ["Welfare"] });
   const { update } = mountTable(calm);

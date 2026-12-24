@@ -133,8 +133,9 @@ export function Help() {
       </button>
       {open && (
         <HelpDialog
-          // A choice or the result can take the place of the dialog that Help was opened over.
-          returnTo='[role="dialog"][aria-modal="true"] button'
+          // A choice or the result can take the place of the dialog that Help was opened over. The
+          // result takes the focus itself, and comes before its own buttons.
+          returnTo='[data-focus-self], [role="dialog"][aria-modal="true"] button'
           onClose={() => {
             setOpen(false);
           }}

@@ -119,7 +119,7 @@ describe("Plain table", () => {
 
 describe("Result screen", () => {
   const ended = (
-    reason: "victory" | "step_limit",
+    reason: "victory" | "step_limit" | "engine_error",
     winners: number[],
     scores: number[],
     players = [player(0, { credits: 20 }), player(1)],
@@ -219,6 +219,15 @@ describe("Result screen", () => {
     render(createElement(Result, { view: ended("step_limit", [], [0, 0]), onBack: vi.fn() }));
     expect(screen.getByRole("heading", { level: 2 }).textContent).toMatch(/stopped/i);
     expect(screen.queryByText(/wins|winner/i)).toBeNull();
+  });
+
+  test("a game that an error stopped says so, names no winner and still has its rows", () => {
+    render(createElement(Result, { view: ended("engine_error", [], [1, 0]), onBack: vi.fn() }));
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
+      "The game was stopped by an error. Nobody won.",
+    );
+    expect(screen.queryByText(/wins|winner/i)).toBeNull();
+    expect(rows()).toHaveLength(2);
   });
 
   test("Back to lobby calls onBack", () => {

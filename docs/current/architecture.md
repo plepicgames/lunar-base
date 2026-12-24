@@ -1777,7 +1777,9 @@ always show; only the rows and cards between them scroll. The dialog itself
 has the focus when it opens (`initialFocus: "root"` of `modal-focus.ts`), so it
 opens at who won each time, and by itself in every game
 (`e2e/result.spec.ts`). When it closes, the control that had the focus before
-gets it back, or Show result if that control is gone. Explore the table or
+gets it back, or Show result if that control is gone. A card of the table that
+then lies under the mouse opens its zoom view only after the mouse moves
+(`cards/still-pointer.ts`). Explore the table or
 Escape closes it, so the players can look at the final Bases, the log and the
 counters; zoom views and the Discard pile work as before, and no decision is
 pending. Leave game is gone. In its place, by the same layout rules, "Show result" opens the dialog
@@ -1934,7 +1936,10 @@ player has not read. `Table` gives the tables its `decide` in place of
   released, whatever key or other pointer came in between.
 - The keyboard and assistive technology have no wait, but an Enter that is held
   down and repeats sends nothing.
-- Only sending is guarded. Reading a card, panning, picking and turning a
+- The result takes no press of a pointer for its first 250 ms either
+  (`useArming`), so a double click on the choice that ends the game does not
+  land on Back to lobby.
+- Otherwise only sending is guarded. Reading a card, panning, picking and turning a
   Module and choosing Stations work at once.
 
 Another game starts with nothing sent. The phone table has a guard of its own

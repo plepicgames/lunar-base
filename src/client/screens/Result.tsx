@@ -3,6 +3,8 @@ import type { GameView } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
 import { Card } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { holdHover } from "../cards/still-pointer.ts";
+import { useArming } from "../table/desk-choice.ts";
 import { assetUrl } from "../base.ts";
 import styles from "./Result.module.css";
 
@@ -149,15 +151,23 @@ interface ResultDialogProps extends Omit<ResultProps, "onExplore" | "headlineId"
 export function ResultDialog({ onClose, ...props }: ResultDialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const headlineId = useId();
+  // The second click of a double click on the last choice must not leave the game.
+  const arming = useArming<HTMLDivElement>();
+  const close = () => {
+    holdHover();
+    onClose();
+  };
   // It opens on itself, not on a control, so that it is read from who won. On closing, the control
-  // that had the focus may be gone with its decision or with this dialog: then Show result has it.
+  // that had the focus may be gone with its decision or with this dialog: then Show result has it, unless
+  // a dialog that made way for this one, or lay over it, still owes the focus to its own control.
   useModalFocus(ref, {
-    onEscape: onClose,
+    onEscape: close,
     initialFocus: "root",
+    owedFirst: true,
     fallback: "[data-explore] button",
   });
   return (
-    <div className={styles.backdrop}>
+    <div className={styles.backdrop} {...arming}>
       <div
         ref={ref}
         role="dialog"
@@ -165,9 +175,10 @@ export function ResultDialog({ onClose, ...props }: ResultDialogProps) {
         aria-label="Game result"
         aria-describedby={headlineId}
         tabIndex={-1}
+        data-focus-self=""
         className={styles.dialog}
       >
-        <Result {...props} headlineId={headlineId} onExplore={onClose} />
+        <Result {...props} headlineId={headlineId} onExplore={close} />
       </div>
     </div>
   );
