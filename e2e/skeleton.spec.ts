@@ -138,6 +138,8 @@ test("one player Builds and Drafts on the picture table, then reaches the result
       await page.waitForTimeout(5);
       continue;
     }
+    // The mouse may answer a decision only a moment after it appeared.
+    await expect(page.locator("[data-arming]")).toHaveCount(0);
     const kind = await bar.getAttribute("data-kind");
     const previous = await decisionSignature(page);
     if (kind === "main_action") {

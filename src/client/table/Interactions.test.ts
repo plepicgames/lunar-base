@@ -162,7 +162,7 @@ describe("D7 resolve now or later", () => {
   };
 
   test("a dialog shows the built Module and two buttons, each sending its option", () => {
-    const onDecide = mount(withPending(defer));
+    const now = mount(withPending(defer));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("img", { name: "Depot" })).toBeTruthy();
     const buttons = within(dialog).getAllByRole("button");
@@ -171,9 +171,11 @@ describe("D7 resolve now or later", () => {
       "Resolve the text of Depot after the current card",
     ]);
     fireEvent.click(buttons[0]);
-    expect(onDecide).toHaveBeenCalledWith("d9", "now");
-    fireEvent.click(buttons[1]);
-    expect(onDecide).toHaveBeenLastCalledWith("d9", "later");
+    expect(now).toHaveBeenCalledExactlyOnceWith("d9", "now");
+    cleanup();
+    const later = mount(withPending(defer));
+    fireEvent.click(within(screen.getByRole("dialog")).getAllByRole("button")[1]);
+    expect(later).toHaveBeenCalledExactlyOnceWith("d9", "later");
   });
 });
 
@@ -428,10 +430,12 @@ describe("Flip decisions", () => {
   });
 
   test("any number: none is a choice, and from three on the count shows and the owners are read", () => {
-    const onDecide = mount(flip(sets(() => true)));
+    const none = mount(flip(sets(() => true)));
     expect(asks()).toBe("Choose Stations to Flip. You may choose none.");
     fireEvent.click(bar().getByRole("button", { name: "Flip no Stations" }));
-    expect(onDecide).toHaveBeenLastCalledWith("flip", "0");
+    expect(none).toHaveBeenCalledExactlyOnceWith("flip", "0");
+    cleanup();
+    const three = mount(flip(sets(() => true)));
     press("Ann's Station");
     expect(barButtons()[0].textContent).toBe("Flip your Station");
     expect(
@@ -450,7 +454,7 @@ describe("Flip decisions", () => {
         name: "Flip 3 Stations: Flip Ann's Station, Cal's Station, Dee's Station",
       }),
     );
-    expect(onDecide).toHaveBeenLastCalledWith("flip", "13");
+    expect(three).toHaveBeenCalledExactlyOnceWith("flip", "13");
   });
 
   test("one or two but not none: nothing chosen is no answer", () => {
@@ -564,16 +568,16 @@ describe("Two players with one name", () => {
         })),
       },
     });
-    const onDecide = vi.fn();
     const log = ["Player 2 drew a card.", "Player 3 drew a card."];
     const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log };
-    render(createElement(Table, { game, onDecide, onLeave: vi.fn() }));
-    fireEvent.click(screen.getByRole("button", { name: "Steal from Bot 3 (seat 3)" }));
-    fireEvent.click(screen.getByRole("button", { name: "Steal from Bot 3 (seat 2)" }));
-    expect(onDecide.mock.calls).toEqual([
-      ["steal", "2"],
-      ["steal", "1"],
-    ]);
+    for (const seat of [1, 2]) {
+      cleanup();
+      const onDecide = vi.fn();
+      render(createElement(Table, { game, onDecide, onLeave: vi.fn() }));
+      const name = `Steal from Bot 3 (seat ${String(seat + 1)})`;
+      fireEvent.click(screen.getByRole("button", { name }));
+      expect(onDecide.mock.calls).toEqual([["steal", String(seat)]]);
+    }
     expect(screen.getByRole("group", { name: "Bot 3 (seat 2)" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Ann (you)" })).toBeTruthy();
     const lines = within(screen.getByRole("region", { name: "Log" })).getAllByRole("listitem");

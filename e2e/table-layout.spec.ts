@@ -17,6 +17,8 @@ async function showTable(
   query = "",
   scripted: Partial<GameView> = {},
   decisions: { decision: string; option: string }[] = [],
+  /** The server answers a choice by asking the same again as a new decision. */
+  again = false,
 ): Promise<void> {
   const state = view({
     config: { seats, influences: false, kickstarter: false },
@@ -52,6 +54,10 @@ async function showTable(
       };
       if (message.type === "game.decide" && message.decision && message.option) {
         decisions.push({ decision: message.decision, option: message.option });
+        const seq = decisions.length + 1;
+        const pending = { ...state.pending, id: `again-${String(seq)}` };
+        const next = { game: "g1", seq, view: { ...state, pending }, events: log.slice(-1) };
+        if (again) socket.send(JSON.stringify({ type: "game.update", ...next }));
       }
       if (message.type !== "hello") return;
       socket.send(
@@ -379,12 +385,17 @@ for (const { width, height } of [
         },
       },
       decisions,
+      true,
     );
     for (const seat of names.keys()) {
       const button = page.getByRole("button", { name: label(seat, (at) => names[at]) });
       await button.scrollIntoViewIfNeeded();
       expect(await button.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
       await button.click();
+      // The next click answers the next decision, once the mouse may.
+      const lines = page.getByRole("region", { name: "Log" }).getByRole("listitem");
+      await expect(lines).toHaveCount(names.length + seat + 1);
+      await expect(page.locator("[data-arming]")).toHaveCount(0);
     }
     await expect
       .poll(() => decisions.map(({ option }) => option))

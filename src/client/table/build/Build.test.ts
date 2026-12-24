@@ -402,14 +402,15 @@ describe("Build: a place is any cell a placement covers", () => {
 
 describe("Build: Skip and Escape", () => {
   test("Skip sends the skip option at every step", () => {
-    const onDecide = mount();
+    const first = mount();
     fireEvent.click(within(bar()).getByRole("button", { name: "Do not Build" }));
-    expect(onDecide).toHaveBeenLastCalledWith("d6", "skip");
+    expect(first).toHaveBeenCalledExactlyOnceWith("d6", "skip");
 
+    cleanup();
+    const placed = mount();
     pick("Depot", "1,0");
     fireEvent.click(within(bar()).getByRole("button", { name: "Do not Build" }));
-    expect(onDecide).toHaveBeenCalledTimes(2);
-    expect(onDecide).toHaveBeenLastCalledWith("d6", "skip");
+    expect(placed).toHaveBeenCalledExactlyOnceWith("d6", "skip");
   });
 
   test("Do not Build with a Module picked and no place yet sends one skip", () => {
