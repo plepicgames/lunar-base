@@ -55,6 +55,31 @@ describe("ZoomCard", () => {
     expect(dialog.querySelector("p")?.textContent).toBeTruthy();
   });
 
+  test("the zoom view says what a press does and pays, because it can cover the card", () => {
+    vi.useFakeTimers();
+    const tag = { verb: "Play", price: 2 } as const;
+    const label = "Play Depot, pay 2";
+    render(
+      createElement(ZoomCard, {
+        cardId: "mod-depot",
+        width: 110,
+        actionLabel: label,
+        actionTag: tag,
+      }),
+    );
+    fireEvent.pointerEnter(screen.getByRole("button", { name: label }), { pointerType: "mouse" });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    const dialog = screen.getByRole("dialog", { name: "Depot" });
+    expect(dialog.querySelector("[data-tag]")?.textContent).toBe("Play · 2");
+  });
+
+  test("the zoom view of a card that answers nothing has no tag", () => {
+    fireEvent.keyDown(open(), { key: " " });
+    expect(screen.getByRole("dialog").querySelector("[data-tag]")).toBeNull();
+  });
+
   test("Escape closes the dialog and focus returns to the card", () => {
     const trigger = open();
     trigger.focus();

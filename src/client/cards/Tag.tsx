@@ -41,8 +41,8 @@ interface TagProps {
   readonly tag: CardTag;
   /** The card is picked and stays picked. */
   readonly checked?: boolean;
-  /** The width of the card that shows at rest. */
-  readonly room: number;
+  /** The width of the card that shows at rest. Left out in the zoom view. */
+  readonly room?: number;
 }
 
 export function Tag({ tag, checked = false, room }: TagProps) {
@@ -50,7 +50,7 @@ export function Tag({ tag, checked = false, room }: TagProps) {
     <span
       aria-hidden="true"
       className={styles.tag}
-      data-tag={tagShape(tag, checked, room)}
+      data-tag={room === undefined ? "text" : tagShape(tag, checked, room)}
       data-checked={checked ? "" : undefined}
     >
       {checked ? <span>✓ </span> : null}

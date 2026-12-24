@@ -82,8 +82,18 @@
   overflow-wrap: anywhere;
 }
 
-.name {
+/* The tag has a line of its own: beside a short name it would lie under Help on
+   a tablet held upright. */
+.title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-1);
   margin: 0 0 var(--spacing-3);
+}
+
+.name {
+  margin: 0;
   font-size: 1.5rem;
 }
 

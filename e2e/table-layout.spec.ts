@@ -464,17 +464,22 @@ async function measureTags(page: Page, region: string) {
       if (tag === null) throw new Error("no tag");
       const own = card.getBoundingClientRect();
       const next = cards.at(at + 1)?.getBoundingClientRect().left ?? Infinity;
-      const words = [...tag.children]
-        .filter((part) => getComputedStyle(part).display !== "none" && part.textContent !== " · ")
-        .map((part) => part.getBoundingClientRect());
+      const parts = [...tag.children]
+        .filter((part) => part.textContent !== " · ")
+        .map((part) => ({ text: part.textContent, box: part.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 0 && box.height > 0);
+      const words = parts.map(({ box }) => box);
       const shows = Math.min(own.right, next > own.left ? next - ring : Infinity);
       return {
         text: tag.textContent,
+        // The verb and the price that are drawn, whatever the text says.
+        drawn: parts.map(({ text }) => text),
         shape: tag.getAttribute("data-tag"),
         covered: Math.max(0, ...words.map(({ right }) => Math.ceil(right - shows - 0.5))),
         outside: words.some(({ left, top, bottom }) => {
           return left < own.left || top < own.top || bottom > own.bottom;
         }),
+        low: words.every(({ top }) => top > (own.top + own.bottom) / 2),
         type: Number.parseFloat(getComputedStyle(tag).fontSize),
       };
     });
@@ -506,18 +511,95 @@ for (const { width, height, crowded } of [
       await showTable(page, 4, 0, "", { hand, pending }, decisions);
       const tags = await measureTags(page, "Your hand");
       expect(tags.map(({ text }) => text)).toEqual(hand.map((_, at) => `Play · ${String(at + 3)}`));
+      expect(tags.map(({ drawn }) => drawn)).toEqual(hand.map((_, at) => ["Play", String(at + 3)]));
       expect(tags.map(({ covered }) => covered)).toEqual(hand.map(() => 0));
       expect(tags.some(({ outside, type }) => outside || type < 12)).toBe(false);
       expect(tags[0].shape).toBe(crowded);
       expect(tags[8].shape).toBe(crowded);
 
-      // The raised card shows its tag on one line, and the press sends that card.
+      // The pointer rests on the right end of the second card while the keyboard is on the first.
+      const next = page.locator('[data-card="h1"]');
+      await next.hover({ position: { x: 10, y: 60 } });
+      await page.waitForTimeout(200);
+      const beside = await next.boundingBox();
+      if (beside === null) throw new Error("no second card");
+      await page.mouse.move(beside.x + beside.width - 6, beside.y + 60, { steps: 4 });
       const first = page.getByRole("button", { name: "Play Investor 0, pay 3" });
       await first.focus();
-      const tag = await first.locator("[data-tag]").boundingBox();
-      expect(tag?.height).toBe(20);
+      await page.keyboard.press("Shift");
+      await expect
+        .poll(async () => (await first.locator("[data-tag]").boundingBox())?.height)
+        .toBe(20);
+      // Both have risen, the focused one shows its tag on one line, and it lies on top.
+      const slot = (card: string) => page.locator(`[data-instance="${card}"]`);
+      const order = (card: string) =>
+        slot(card).evaluate((element) => Number(getComputedStyle(element).zIndex));
+      expect(await order("h0")).toBeGreaterThan(await order("h1"));
+      const price = await first.locator("[data-tag] > :last-child").boundingBox();
+      if (price === null) throw new Error("no price");
+      const top = await page.evaluate(
+        ([x, y]) =>
+          document.elementFromPoint(x, y)?.closest("[data-card]")?.getAttribute("data-card"),
+        [price.x + price.width / 2, price.y + price.height / 2],
+      );
+      expect(top).toBe("h0");
+      await page.mouse.move(1, 1);
       await first.tap({ position: { x: 10, y: 30 } });
       await expect.poll(() => decisions).toEqual([{ decision: "d1", option: "h0" }]);
+    });
+
+    test("the zoom view of a hovered card shows its price, clear of the other controls", async ({
+      page,
+    }) => {
+      const hand = [{ instance: "h0", cardId: "agt-investor" }];
+      const options = [{ id: "h0", card: "h0", label: "Play Investor, pay 2", price: 2 }];
+      await showTable(page, 4, 0, "", {
+        hand,
+        pending: { id: "d1", seat: 0, kind: "agent", options },
+      });
+      await page.locator('[data-card="h0"]').hover({ position: { x: 10, y: 60 } });
+      const zoom = page.getByRole("dialog", { name: "Investor" });
+      await expect(zoom.locator("[data-tag]")).toHaveText("Play · 2");
+      const tag = await zoom.locator("[data-tag]").boundingBox();
+      const help = await page.getByRole("button", { name: "Help" }).boundingBox();
+      if (tag === null || help === null) throw new Error("no price or no Help");
+      expect(tag.y >= help.y + help.height || tag.y + tag.height <= help.y).toBe(true);
+      // The risen card and its zoom view lie above the buttons that zoom the Base.
+      const zIndex = (selector: string) =>
+        page.locator(selector).evaluate((element) => Number(getComputedStyle(element).zIndex));
+      expect(await zIndex('[data-instance="h0"]')).toBeGreaterThan(
+        await zIndex(':has(> [aria-label="Fit Base"])'),
+      );
+    });
+
+    test("a picked Module leaves the price of its neighbour in view", async ({ page }) => {
+      const hand = Array.from({ length: 10 }, (_, at) => ({
+        instance: `h${String(at)}`,
+        cardId: "mod-depot",
+      }));
+      const options = hand.map(({ instance }, at) => ({
+        id: `${instance}:1,0,0`,
+        label: `Build Depot ${String(at)}`,
+        card: instance,
+        ...{ x: 1, y: 0, q: 0, price: 2, orbs: [] },
+      }));
+      await showTable(page, 4, 0, "", {
+        hand,
+        pending: { id: "d6", seat: 0, kind: "build", options },
+      });
+      const picked = page.locator('[data-card="h3"]');
+      const rest = await page.locator('[data-instance="h4"]').boundingBox();
+      // By the mouse, which stays on the card.
+      await picked.click({ position: { x: 10, y: 60 } });
+      await expect(picked).toHaveAttribute("aria-pressed", "true");
+      await expect.poll(async () => (await picked.boundingBox())?.y).toBe(rest?.y);
+      const tags = await measureTags(page, "Your hand");
+      expect(tags.map(({ covered }) => covered)).toEqual(hand.map(() => 0));
+      expect(tags[3].text).toBe("✓ Build · 2");
+      const order = await page
+        .locator('[data-instance="h3"]')
+        .evaluate((element) => getComputedStyle(element).zIndex);
+      expect(order).toBe("auto");
     });
 
     test("the verb of ten cards to discard is whole", async ({ page }) => {
@@ -535,18 +617,20 @@ for (const { width, height, crowded } of [
         pending: { id: "d5", seat: 0, kind: "discard", options },
       });
       const tags = await measureTags(page, "Your hand");
-      for (const { text, covered, outside } of tags) {
-        expect([text, covered, outside]).toEqual(["Discard", 0, false]);
+      for (const { drawn, covered, outside } of tags) {
+        expect([drawn, covered, outside]).toEqual([["Discard"], 0, false]);
       }
       // The narrowest hand has no room for the word across: it runs down the card's edge.
       expect(tags[0].shape).toBe(width === 820 ? "strip" : "line");
       await page.getByRole("button", { name: "Discard h0" }).focus();
+      await page.keyboard.press("Shift");
       const raised = page.locator('[data-card="h0"] [data-tag]');
       await expect.poll(async () => (await raised.boundingBox())?.height).toBe(20);
     });
 
     for (const [kind, price, text] of [
       ["draft", { price: 3 }, "Draft · 3"],
+      ["draft", { price: 0 }, "Draft · 0"],
       ["draft", {}, "Draft"],
       ["resell", {}, "Resell"],
     ] as const) {
@@ -557,6 +641,9 @@ for (const { width, height, crowded } of [
         expect(tags).toHaveLength(2);
         for (const tag of tags) {
           expect([tag.text, tag.covered, tag.outside, tag.type]).toEqual([text, 0, false, 12]);
+          expect(tag.drawn).toEqual(text.split(" · "));
+          // The printed name is in the upper half.
+          expect(tag.low).toBe(true);
         }
       });
     }

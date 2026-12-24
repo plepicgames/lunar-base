@@ -18,6 +18,10 @@ const DELAY_MS = 500;
 
 interface ZoomViewProps {
   readonly cardId: string;
+  /** What a press on the card does and pays: the view can cover the card's own tag. */
+  readonly tag?: CardTag;
+  /** The card is picked and stays picked. */
+  readonly checked?: boolean;
   readonly onEscape: () => void;
   readonly focusOnOpen: boolean;
   /** Set when the view is a modal dialog of its own: focus is kept in it. */
@@ -30,6 +34,8 @@ interface ZoomViewProps {
 
 export function ZoomView({
   cardId,
+  tag,
+  checked,
   onEscape,
   focusOnOpen,
   modal = false,
@@ -57,9 +63,12 @@ export function ZoomView({
     >
       <img className={styles.image} src={assetUrl(`cards/w591/${cardId}.webp`)} alt="" />
       <div className={styles.text}>
-        <h2 id={titleId} className={styles.name}>
-          {name}
-        </h2>
+        <div className={styles.title}>
+          <h2 id={titleId} className={styles.name}>
+            {name}
+          </h2>
+          {tag === undefined ? null : <Tag tag={tag} checked={checked} />}
+        </div>
         {cardId === DECK_BACK
           ? null
           : cardTexts(cardId).map((text) => (
@@ -153,6 +162,7 @@ export function ZoomCard({
     if (event.pointerType === "touch") later();
   };
 
+  const tag = actionLabel === undefined ? undefined : actionTag;
   return (
     <span className={styles.anchor}>
       <button
@@ -177,13 +187,13 @@ export function ZoomCard({
         }}
       >
         <Card {...card} />
-        {actionLabel === undefined || actionTag === undefined ? null : (
-          <Tag tag={actionTag} checked={pressed} room={room ?? card.width} />
-        )}
+        {tag === undefined ? null : <Tag tag={tag} checked={pressed} room={room ?? card.width} />}
       </button>
       {open === null ? null : (
         <ZoomView
           cardId={card.cardId}
+          tag={tag}
+          checked={pressed}
           focusOnOpen={open === "keyboard"}
           modal={open === "keyboard"}
           onEscape={() => {

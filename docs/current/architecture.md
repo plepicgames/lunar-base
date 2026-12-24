@@ -1876,7 +1876,11 @@ the card, changes no size and is hidden from assistive technology, which has
 the button's name. `tagShape` picks its shape from the width of the card that
 no neighbour covers: one line, the price under the verb (a 44 px Supply
 card), or a strip down the card's left edge (a crowded hand). So the price can
-be read without a hover. A raised card of the hand shows its tag as one line.
+be read without a hover. On a Supply card the tag is at the foot, clear of the
+printed name. A raised card of the hand shows its tag as one line; the card
+with the keyboard focus lies over a hovered one, and a picked Module rises for
+the keyboard only, so it does not cover the tag beside it. The zoom view says
+the verb and the price under the card's name, because it can cover the card.
 On a Base drawn small the tag grows against the scale, at most 1.9 times.
 
 #### Build interaction

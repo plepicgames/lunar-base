@@ -443,7 +443,7 @@ export function PictureTable({
         </section>
         <section aria-label="Supply" className={styles.supply}>
           {view.supply.map((card) => (
-            <div key={card.instance} className={styles.supplyCard}>
+            <div key={card.instance} className={styles.supplyCard} data-tags="low">
               <ZoomCard
                 cardId={card.cardId}
                 instance={card.instance}
