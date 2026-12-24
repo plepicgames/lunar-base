@@ -1,13 +1,19 @@
-/* The opponents rail of the picture table sets the custom properties read
-   here when it is short of height; everywhere else the fallbacks apply. */
+/* The picture table sets the custom properties read here where a panel is short
+   of height; everywhere else the fallbacks apply. The brand's red and blue are
+   too dark for a thin line on this ground, so both are lighter here. */
 .counters {
+  --red: color-mix(in srgb, var(--achievement) 65%, white);
+  --blue: color-mix(in srgb, var(--colonist) 70%, white);
+
+  position: relative;
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: var(--counters-gap, var(--spacing-2));
-  padding: var(--counters-gap, var(--spacing-2)) var(--spacing-3);
+  padding: var(--counters-gap, var(--spacing-2)) var(--counters-side, var(--spacing-3));
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--space-900) 80%, transparent);
+  line-height: var(--counters-line, normal);
 }
 
 .heading {
@@ -15,6 +21,7 @@
   flex-wrap: var(--counters-wrap, wrap);
   align-items: baseline;
   gap: var(--spacing-2);
+  padding-right: var(--heading-end, 0);
 }
 
 /* On one line a long name is cut; the group's accessible name stays whole. */
@@ -36,32 +43,45 @@
 }
 
 .kind,
-.connected,
 .disconnected {
-  font-size: 0.75rem;
-  opacity: 0.75;
-}
-
-/* In a Flip "non-human" does not break at its hyphen: the name, which the Station's button says
-   whole, gives way. */
-.kind {
-  white-space: var(--counters-kind, normal);
+  flex: none;
+  color: color-mix(in srgb, var(--paper) 85%, var(--space-900));
+  font-size: 0.8125rem;
+  white-space: nowrap;
 }
 
 .disconnected {
   color: var(--influence);
-  opacity: 1;
 }
 
-/* As a grid: dial, Colonists and the hand in the first row, Achievements under
-   them over the full width, so that no number of icons reaches the hand. */
+/* Read by a screen reader and not drawn. */
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* As a grid: beside the dial Colonists and the hand, and under those the Orbs, both
+   within the dial's height. Achievements lie below over the full width, so that
+   no number of icons reaches the hand. */
 .row {
   display: var(--counters-row, flex);
   flex-wrap: wrap;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   justify-items: start;
-  gap: var(--counters-gap, var(--spacing-3)) var(--spacing-3);
+  gap: var(--counters-gap, var(--spacing-2)) var(--counters-column, var(--spacing-3));
+}
+
+/* In the grid your Influences stand at the end of the last row, beside the Achievements. */
+.influences {
+  grid-area: 3 / 3;
+}
+.achievements:has(~ .influences) {
+  grid-column-end: 3;
 }
 
 .counter {
@@ -71,13 +91,10 @@
   border-bottom: 2px solid currentcolor;
 }
 
-.credits {
-  color: var(--credit);
-}
-
 .dial {
   position: relative;
   display: inline-grid;
+  grid-area: 1 / 1 / 3;
   width: var(--dial-size, 3.5rem);
   height: var(--dial-size, 3.5rem);
   flex: none;
@@ -117,12 +134,56 @@
 }
 
 .colonists {
-  color: var(--colonist);
+  color: var(--blue);
 }
 
 .achievements {
   grid-column: 1 / -1;
-  color: var(--achievement);
+  grid-row: 3;
+  color: var(--red);
+}
+
+/* Four places that stay where they are, with room for two digits in each. */
+.orbs {
+  display: grid;
+  width: 100%;
+  max-width: 11rem;
+  flex: 1 0 100%;
+  grid-area: 2 / 2 / auto / -1;
+  grid-template-columns: repeat(4, minmax(max-content, 1fr));
+  gap: 3px;
+  font-size: var(--orbs-size, 0.875rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.orb {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* The letter says the colour as well, dark on a disc of the colour. */
+.orb > b {
+  display: inline-grid;
+  width: var(--orb-disc, 1.125rem);
+  height: var(--orb-disc, 1.125rem);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--space-900);
+  font-size: 0.75rem;
+  font-weight: 700;
+  place-items: center;
+}
+.orb[data-orb="red"] > b {
+  background: var(--red);
+}
+.orb[data-orb="blue"] > b {
+  background: var(--blue);
+}
+.orb[data-orb="yellow"] > b {
+  background: var(--credit);
 }
 
 .badge {
@@ -130,6 +191,12 @@
   width: var(--badge-size, 1.5rem);
   height: var(--badge-size, 1.5rem);
   object-fit: contain;
+
+  /* Its thin lines are in the brand's red and blue as well. */
+  filter: saturate(0.85) brightness(1.4);
+}
+.achievements > .badge {
+  filter: saturate(0.8) brightness(1.8);
 }
 
 .value {
@@ -146,8 +213,8 @@
 
 .icon {
   display: block;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: var(--icon-size, 1.25rem);
+  height: var(--icon-size, 1.25rem);
   object-fit: contain;
 }
 
@@ -157,12 +224,16 @@
   grid-area: 1 / 3;
   align-items: center;
   gap: var(--spacing-1);
-  height: calc(var(--hand-width, 28px) * 2);
+  height: var(--hand-height, calc(var(--hand-width, 28px) * 2));
+  border-radius: 3px;
+  overflow: hidden;
 }
 
 /* The Deck back carries its width inline: only this can draw it smaller, as
-   the dense rail does to keep the hand in the dial's row. */
+   the dense rail does. There the back is cut too, so that the Orbs fit under it,
+   and its plain upper part shows behind the number. */
 .hand > :first-child {
+  align-self: flex-start;
   --card-width: var(--hand-width, 28px) !important;
 }
 
@@ -173,6 +244,7 @@
   width: var(--hand-width, 28px);
   align-items: center;
   justify-content: center;
+  background: color-mix(in srgb, var(--space-900) 50%, transparent);
   color: var(--paper);
   font-weight: 700;
   text-shadow: 0 0 4px var(--space-900);

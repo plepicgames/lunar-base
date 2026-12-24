@@ -1,5 +1,6 @@
 // One player's public counters: Credits, colonists and achievements each
-// against its target, and the hand size as a number on a Deck back. Opponents
+// against its target, the Orbs of the Base by colour, and the hand size as a
+// number on a Deck back. Opponents
 // and you use this one component. It draws only what the view publishes: no
 // opponent Influences, and no card of an opponent hand (architecture, Hidden information).
 
@@ -94,6 +95,33 @@ function CreditDial({ value, target }: { readonly value: number; readonly target
   );
 }
 
+/** Each colour with the letter that says it too, in the order of the phone table. */
+const ORBS = [
+  ["red", "R"],
+  ["blue", "B"],
+  ["yellow", "Y"],
+  ["wild", "W"],
+] as const;
+
+/** The Orbs of a public Base, which set prices and income (R5.8). A zero is said too. */
+function OrbTotals({ orbs }: { readonly orbs: Player["base"]["orbs"] }) {
+  const says = ORBS.map(([colour]) => `${colour} ${String(orbs[colour])}`).join(", ");
+  return (
+    <span
+      role="group"
+      aria-label={`Orbs. ${says.charAt(0).toUpperCase()}${says.slice(1)}`}
+      className={styles.orbs}
+    >
+      {ORBS.map(([colour, letter]) => (
+        <span key={colour} className={styles.orb} data-orb={colour} aria-hidden="true">
+          <b>{letter}</b>
+          <span>{orbs[colour]}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function Counters({ player, targets, label, influenceCount }: CountersProps) {
   return (
     <section
@@ -105,9 +133,14 @@ export function Counters({ player, targets, label, influenceCount }: CountersPro
       <header className={styles.heading} data-name-seat={endsInSeat(player.name) ? "" : undefined}>
         <span className={styles.name}>{player.name}</span>
         <span className={styles.kind}>{player.kind === "bot" ? "non-human" : "human"}</span>
-        <span className={player.connected ? styles.connected : styles.disconnected}>
-          {player.connected ? "connected" : "● away"}
-        </span>
+        {player.connected ? (
+          // The ordinary state takes no room: only a lost connection is drawn.
+          <span className={styles.heard} data-heard="">
+            connected
+          </span>
+        ) : (
+          <span className={styles.disconnected}>● away</span>
+        )}
       </header>
       <div className={styles.row}>
         <CreditDial value={player.credits} target={targets.credits} />
@@ -126,6 +159,7 @@ export function Counters({ player, targets, label, influenceCount }: CountersPro
           <Card cardId={DECK_BACK} width={28} />
           <span className={styles.handSize}>{player.handSize}</span>
         </span>
+        <OrbTotals orbs={player.base.orbs} />
         <span
           role="group"
           aria-label={`Achievements ${String(player.achievements.length)} of ${String(targets.achievements)}`}
@@ -154,7 +188,7 @@ export function Counters({ player, targets, label, influenceCount }: CountersPro
           <span
             role="group"
             aria-label={`Influences ${String(influenceCount)} of 4`}
-            className={styles.counter}
+            className={`${styles.counter} ${styles.influences}`}
           >
             <span className={styles.value}>{influenceCount}/4</span>
           </span>

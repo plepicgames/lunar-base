@@ -231,6 +231,8 @@ for (const [seats, width, height] of [
       expect(await button.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
     }
     await expect(rail.getByRole("button", { name: /^View / })).toHaveCount(seats - 1);
+    // The Base gives way instead of being cut: its whole region shows without scrolling.
+    await expect(page.getByRole("region", { name: "Base" })).toBeInViewport({ ratio: 0.999 });
     expect(
       await page.evaluate(() => {
         const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement;
@@ -809,14 +811,19 @@ test("with six players the last opponent's target button sends its option at 128
   await expect.poll(() => decisions).toEqual([{ decision: "d9", option: "t5" }]);
 });
 
-/** For each player in the rail: the pairs of its counters that overlap, and whether the rail shows all of it. */
-async function measureRail(page: Page) {
-  return await page.evaluate(() => {
-    const rail = document.querySelector('section[aria-label="Opponents"]');
-    if (rail === null) throw new Error("no Opponents");
-    const clip = rail.getBoundingClientRect();
-    return [...rail.querySelectorAll("section[data-seat]")].map((section) => {
-      const { top, bottom } = section.getBoundingClientRect();
+/**
+ * For each player in the rail: the pairs of its counters that overlap, the Orbs drawn, the parts
+ * that are cut or outside the panel, and whether the rail shows all of it.
+ */
+async function measureRail(
+  page: Page,
+  panels = 'section[aria-label="Opponents"] section[data-seat]',
+) {
+  return await page.evaluate((selector) => {
+    return [...document.querySelectorAll(selector)].map((section) => {
+      const rail = section.closest('section[aria-label="Opponents"]') ?? document.documentElement;
+      const clip = rail.getBoundingClientRect();
+      const { top, bottom, left, right } = section.getBoundingClientRect();
       const counters = [...section.querySelectorAll(':scope > div > [role="group"]')].map(
         (counter) => ({ name: counter.ariaLabel, box: counter.getBoundingClientRect() }),
       );
@@ -832,20 +839,56 @@ async function measureRail(page: Page) {
           )
           .map((other) => `${String(one.name)} and ${String(other.name)}`),
       );
+      const orbs = [...section.querySelectorAll("[data-orb]")];
+      const cut = [...orbs, ...section.querySelectorAll('[role="group"], [role="group"] img')]
+        // The Deck back is cut on purpose: its number is not.
+        .filter((part) => part.closest('[aria-label^="Hand "]') === null)
+        .filter((part) => {
+          const box = part.getBoundingClientRect();
+          const inside = box.left >= left && box.right <= right && box.bottom <= bottom;
+          return !inside || part.scrollWidth > part.clientWidth + 1;
+        })
+        .map((part) => part.ariaLabel ?? part.textContent);
+      const crowded = orbs.some(
+        (orb, at) =>
+          at > 0 && orbs[at - 1].getBoundingClientRect().right > orb.getBoundingClientRect().left,
+      );
       const shown = top >= clip.top && bottom <= clip.bottom;
-      return { counters: counters.length, overlaps, shown };
+      return {
+        counters: counters.length,
+        orbs: orbs.map((orb) => orb.textContent).join(" "),
+        overlaps,
+        cut,
+        crowded,
+        shown,
+      };
     });
-  });
+  }, panels);
 }
 
-// Credits, Colonists, Hand and Achievements, clear of each other and on screen.
-const WHOLE = { counters: 4, overlaps: [], shown: true };
+// Credits, Colonists, Hand, Orbs and Achievements, clear of each other and on screen.
+const WHOLE = {
+  counters: 5,
+  orbs: "R11 B10 Y3 W0",
+  overlaps: [],
+  cut: [],
+  crowded: false,
+  shown: true,
+};
 // Welfare raises the achievements target to 6: five icons are an ordinary
 // count before a victory.
 const FIVE_ICONS = {
   targets: { credits: 20, colonists: 10, achievements: 6 },
   players: NAMES.map((name, seat) =>
-    player(seat, { name, achievements: ["atom", "dog", "rocket", "dna", "brain"], handSize: 3 }),
+    player(seat, {
+      name,
+      kind: "bot",
+      credits: 14,
+      colonists: 9,
+      achievements: ["atom", "dog", "rocket", "dna", "brain"],
+      handSize: 10,
+      base: { ...player(seat).base, orbs: { red: 11, blue: 10, yellow: 3, wild: 0 } },
+    }),
   ),
 };
 
@@ -862,12 +905,175 @@ test("a watcher of six players sees every player's counters without scrolling", 
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await showTable(page, 6, 0, "", { ...FIVE_ICONS, you: null, hand: [], pending: null });
-  for (const height of [720, 851, 1241]) {
+  for (const height of [720, 768, 820, 851, 900, 1080, 1161, 1241, 1381]) {
     await page.setViewportSize({ width: 1280, height });
     await expect
       .poll(() => measureRail(page), { message: String(height) })
       .toEqual(Array.from({ length: 6 }, () => WHOLE));
+    expect(await rangeOf(page, "Opponents"), String(height)).toBe(0);
   }
+});
+
+/** How far a region scrolls. */
+const rangeOf = (page: Page, name: string) =>
+  page
+    .getByRole("region", { name, exact: true })
+    .evaluate((region) => region.scrollHeight - region.clientHeight);
+
+for (const seats of [2, 3, 4, 5, 6]) {
+  test(`every Orb is counted for ${String(seats)} players at every window`, async ({ page }) => {
+    const players = FIVE_ICONS.players.slice(0, seats);
+    const config = { seats, influences: true, kickstarter: false };
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await showTable(page, seats, 6, "", { ...FIVE_ICONS, config, players });
+    // Your panel has your Influences as well.
+    const mine = 'section[aria-label="Ann (you)"]';
+    for (const [width, height] of [
+      [1024, 768],
+      [1280, 720],
+      [1366, 768],
+      [1180, 820],
+      // On both sides of each height at which a rail of four or five players gets denser.
+      [1440, 850],
+      [1440, 851],
+      [1440, 900],
+      [1440, 951],
+      [1440, 980],
+      [1440, 981],
+      [1920, 1080],
+      [1920, 1161],
+      [2560, 1440],
+      [820, 1180],
+    ]) {
+      const size = `${String(width)}x${String(height)}`;
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(() => measureRail(page), { message: size })
+        .toEqual(Array.from({ length: seats - 1 }, () => WHOLE));
+      expect(await rangeOf(page, "Opponents"), size).toBe(0);
+      expect(await measureRail(page, mine), size).toEqual([{ ...WHOLE, counters: 6 }]);
+    }
+  });
+}
+
+for (const [seats, you] of [
+  [6, 0],
+  [5, 0],
+  [4, 0],
+  [3, 0],
+  // A watcher has every player in the rail.
+  [6, null],
+  [5, null],
+] as const) {
+  const rail = seats - (you === null ? 0 : 1);
+  test(`${String(rail)} panels of ${String(seats)} players at 820x1180 lie in even rows, clear of Help`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    const players = FIVE_ICONS.players
+      .slice(0, seats)
+      .map((one) => ({ ...one, name: `${one.name} Moonwalker of Tycho`.slice(0, 20) }));
+    const watcher = you === null ? { you, hand: [], pending: null } : {};
+    await showTable(page, seats, 6, "", { ...FIVE_ICONS, players, ...watcher });
+    expect(await measureRail(page)).toEqual(Array.from({ length: rail }, () => WHOLE));
+    const found = await page.evaluate(() => {
+      const region = document.querySelector('section[aria-label="Opponents"]');
+      const help = [...document.querySelectorAll("button")].find(
+        (button) => button.textContent === "Help",
+      );
+      if (region === null || help === undefined) throw new Error("no rail or no Help");
+      const corner = help.getBoundingClientRect();
+      const read = region.querySelectorAll(
+        "header > span:not([data-heard]), [data-orb], [role=group] [role=group], button",
+      );
+      const covered = [...read].filter((part) => {
+        const box = part.getBoundingClientRect();
+        return box.right > corner.left && box.top < corner.bottom;
+      });
+      const tops = [...region.children].map((panel) => panel.getBoundingClientRect().top);
+      return {
+        height: region.getBoundingClientRect().height,
+        rows: [...new Set(tops)].map((top) => tops.filter((one) => one === top).length),
+        covered: covered.map((part) => part.textContent),
+      };
+    });
+    expect(found.covered).toEqual([]);
+    expect(found.height).toBeLessThanOrEqual(360);
+    expect(found.rows).toEqual(rail > 4 ? [3, rail - 3] : [rail]);
+  });
+}
+
+test("the counters can be read: text at 4.5 to 1 and lines and discs at 3 to 1", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const players = FIVE_ICONS.players.map((one, seat) => ({
+    ...one,
+    kind: seat === 0 ? ("human" as const) : one.kind,
+    connected: seat !== 2,
+  }));
+  await showTable(page, 6, 0, "", { ...FIVE_ICONS, players });
+  const found = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    const pen = canvas.getContext("2d", { willReadFrequently: true });
+    if (pen === null) throw new Error("no canvas");
+    // The colours are painted one over the other, as the browser does. The lowest is the picture
+    // behind the table at its lightest: white under the 78% veil.
+    const paint = (colours: readonly string[]) => {
+      for (const colour of ["#fff", "rgb(16 21 51 / 78%)", ...colours]) {
+        pen.fillStyle = colour;
+        pen.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map((part) => {
+        const share = part / 255;
+        return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (one: number, other: number) =>
+      (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
+    const under = (element: Element | null): string[] => {
+      const list: string[] = [];
+      for (let at = element; at !== null && at.matches("section *, section"); at = at.parentElement)
+        if (at.parentElement?.closest("section") != null || at.matches("[data-seat]"))
+          list.unshift(getComputedStyle(at).backgroundColor);
+      return list;
+    };
+    const texts: [string, number][] = [];
+    const marks: [string, number][] = [];
+    for (const section of document.querySelectorAll("section[data-seat]")) {
+      for (const node of section.querySelectorAll("span, b, text")) {
+        const own = [...node.childNodes].some(({ nodeType }) => nodeType === Node.TEXT_NODE);
+        // The number of the hand lies on the picture of a Deck back.
+        if (!own || node.closest('[data-heard], [aria-label^="Hand "]') !== null) continue;
+        const style = getComputedStyle(node);
+        const ink = node instanceof SVGElement ? style.fill : style.color;
+        const ground = under(node);
+        texts.push([
+          node.textContent ?? "",
+          Number(style.opacity) * ratio(paint([...ground, ink]), paint(ground)),
+        ]);
+      }
+      const panel = under(section);
+      for (const disc of section.querySelectorAll("[data-orb] > b"))
+        marks.push([
+          disc.textContent ?? "",
+          ratio(paint([...panel, getComputedStyle(disc).backgroundColor]), paint(panel)),
+        ]);
+      for (const line of section.querySelectorAll('[aria-label^="Col"], [aria-label^="Ach"]'))
+        marks.push([
+          line.ariaLabel ?? "",
+          ratio(paint([...panel, getComputedStyle(line).borderBottomColor]), paint(panel)),
+        ]);
+    }
+    return { texts, marks };
+  });
+  expect(found.texts.map(([text]) => text)).toEqual(
+    expect.arrayContaining(["Ann", "human", "non-human", "● away", "14", "9/10", "R", "11", "5/6"]),
+  );
+  expect(found.texts.filter(([, contrast]) => contrast < 4.5)).toEqual([]);
+  expect(found.marks).toHaveLength(6 * 6);
+  expect(found.marks.filter(([, contrast]) => contrast < 3)).toEqual([]);
 });
 
 const CASES = [

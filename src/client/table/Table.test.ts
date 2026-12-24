@@ -140,6 +140,57 @@ describe("Opponents strip", () => {
     expect(bea.textContent).toContain("away");
   });
 
+  test("every seat says its public Orbs in one order, zeros too, and follows the next view", () => {
+    const orbs = (red: number, blue: number, yellow: number, wild: number) => ({
+      base: { ...player(0).base, orbs: { red, blue, yellow, wild } },
+    });
+    const seats = (bea: ReturnType<typeof orbs>) => [
+      player(0, orbs(4, 5, 2, 1)),
+      player(1, bea),
+      player(2, { name: "Cy", ...orbs(11, 3, 1, 1) }),
+    ];
+    const { result } = mount(threeSeats({ players: seats(orbs(0, 0, 0, 0)) }));
+    const shown = (name: string) => {
+      const group = within(screen.getByRole("group", { name })).getByRole("group", {
+        name: /^Orbs/,
+      });
+      const drawn = [...group.querySelectorAll("[data-orb]")].map((orb) => orb.textContent);
+      return [group.getAttribute("aria-label"), ...drawn];
+    };
+    expect(shown("Ann (you)")).toEqual([
+      "Orbs. Red 4, blue 5, yellow 2, wild 1",
+      ...["R4", "B5", "Y2", "W1"],
+    ]);
+    expect(shown("Bea")).toEqual([
+      "Orbs. Red 0, blue 0, yellow 0, wild 0",
+      ...["R0", "B0", "Y0", "W0"],
+    ]);
+    expect(shown("Cy")[0]).toBe("Orbs. Red 11, blue 3, yellow 1, wild 1");
+
+    // A Steal took Orbs from one Base: the next view alone says what is left. A watcher sees all.
+    const next = threeSeats({ you: null, hand: [], players: seats(orbs(2, 0, 10, 0)) });
+    const game: GameState = { game: "g1", seq: 2, view: next, events: [], log: [] };
+    result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() }));
+    expect(shown("Bea")).toEqual([
+      "Orbs. Red 2, blue 0, yellow 10, wild 0",
+      ...["R2", "B0", "Y10", "W0"],
+    ]);
+    expect(shown("Ann")[0]).toBe("Orbs. Red 4, blue 5, yellow 2, wild 1");
+    expect(screen.queryByRole("group", { name: "Ann (you)" })).toBeNull();
+  });
+
+  test("a connected seat says so to a screen reader only, and a lost one shows it", () => {
+    const away = player(2, { name: "Cy", kind: "bot", connected: false });
+    mount(threeSeats({ players: [player(0), player(1), away] }));
+    const bea = opponent("Bea");
+    expect(within(bea).getByText("human")).toBeTruthy();
+    expect(within(bea).getByText("connected").hasAttribute("data-heard")).toBe(true);
+    const cy = opponent("Cy");
+    expect(within(cy).getByText("non-human")).toBeTruthy();
+    expect(within(cy).getByText("● away").hasAttribute("data-heard")).toBe(false);
+    expect(cy.textContent).not.toContain("connected");
+  });
+
   test("two fixtures that differ only in an opponent's hand cards render the same markup", () => {
     // The wire format carries no opponent cards; a hand smuggled into the player
     // object must change nothing, so the markup can only depend on the size.
