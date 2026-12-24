@@ -1756,7 +1756,8 @@ side that is up and, while the Terran Outpost side is up and the view carries
 Shackleton)". A pending decision of this
 seat shows its kind and one button per option, named by the engine's label
 with player names;
-a press sends `game.decide` with the game, decision and option ids. Another
+a press sends `game.decide` with the game, decision and option ids, through the
+guard of [No choice by accident](#no-choice-by-accident). Another
 seat's decision shows as a line naming that player and the kind. The log
 keeps one sentence per event for every update since the client joined the
 game (`GameState.log`). The Result screen (`src/client/screens/Result.tsx`)
@@ -1902,6 +1903,33 @@ the keyboard only, so it does not cover the tag beside it. The zoom view says
 the verb and the price under the card's name, because it can cover the card.
 On a Base drawn small the tag grows against the scale, at most 1.9 times.
 
+#### No choice by accident
+
+One click sends a choice, on both desktop tables. `useDeskChoice`
+(`src/client/table/desk-choice.ts`) keeps a second one from answering what the
+player has not read. `Table` gives the tables its `decide` in place of
+`onDecide`:
+
+- A decision is answered once. The lock opens again when the choice could not
+  be sent, when the server refused it (but not as `stale_decision`), and when
+  the connection drops, because the choice may be lost with it. Nothing is
+  sent again by itself.
+- When your next decision appears after a choice of yours, a mouse, pen or
+  finger cannot answer it for 250 ms (`DESK_ARM_MS`), however long the server
+  took and whoever decided in between. The buttons look the same; the element
+  around the table has `data-arming` meanwhile, which the tests wait for.
+- What counts is where the press began: one that went down in those 250 ms, on
+  another decision or before the connection came back sends nothing when it is
+  released.
+- The keyboard and assistive technology have no wait, but an Enter that is held
+  down and repeats sends nothing.
+- Only sending is guarded. Reading a card, panning, picking and turning a
+  Module and choosing Stations work at once.
+
+Another game starts with nothing sent. The phone table has a guard of its own
+(see [Phone table](#phone-table)). `e2e/desk-choice.spec.ts` presses twice at
+the same place with a mouse and with a finger, on a clock held still.
+
 #### Build interaction
 
 `buildSelection(options, action, from)` in `build/selection.ts` is a pure
@@ -2032,6 +2060,8 @@ it. When that control is gone, the focus goes to the first control of the
 decision bar or the hand. When a dialog makes way for another, the last one to
 close gives the focus back to the control that opened the first. Help that
 closes over a dialog which arrived under it gives the focus to that dialog.
+A press beside a hand you look at or beside a card answers nothing and leaves
+the dialog open. The Close of these two is 44 px high.
 `src/client/cards/modal-focus.ts` holds the rules.
 When dialogs overlap, only the last dialog in document order traps focus and
 handles Escape. The leave confirmation follows the table dialogs, and Help

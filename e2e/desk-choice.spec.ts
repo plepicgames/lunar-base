@@ -1,0 +1,185 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { everyKind } from "./phone/decisions.ts";
+import { late, openHeld, type FakeServer, type Moment } from "./phone/games.ts";
+import { clock } from "./phone/touch.ts";
+
+// No choice of the desktop table is sent by accident: not by a press beside a dialog, and not by
+// the second press of a double click, which can land on the decision that follows.
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+/**
+ * What was sent, once `last` has arrived. Messages arrive in order but later than the press that
+ * sent them, so a test ends with a press that must send, and then sees all that came before it.
+ */
+async function decided(server: FakeServer, last: string): Promise<readonly string[]> {
+  const all = () =>
+    (server.sent as readonly { type: string; decision?: string; option?: string }[])
+      .filter(({ type }) => type === "game.decide")
+      .map(({ decision = "", option = "" }) => `${decision} ${option}`);
+  await expect.poll(() => all().at(-1)).toBe(last);
+  return all();
+}
+
+/** The late game while it asks you a decision of `kind`, as decision `id`. */
+async function ask(kind: string, id: string): Promise<Moment> {
+  const found = everyKind(await late()).find((asked) => asked.kind === kind);
+  const pending = found?.moment.view.pending;
+  if (found === undefined || pending == null) throw new Error(`no ${kind}`);
+  return { ...found.moment, view: { ...found.moment.view, pending: { ...pending, id } } };
+}
+
+/** Your look at Bea's hand, which comes with the next decision. */
+const looked = ({ view, events }: Moment): Moment => ({
+  view,
+  events: [
+    ...events,
+    {
+      type: "hand_seen",
+      looker: 0,
+      opponent: 1,
+      cards: [
+        { instance: "seen-1", cardId: "mod-depot" },
+        { instance: "seen-2", cardId: "mod-lab" },
+      ],
+      text: "Player 1 looked at Player 2's hand: Depot, Lab.",
+    },
+  ],
+});
+
+/** A point near the foot of `target`. */
+async function foot(target: Locator) {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error("nothing to press");
+  return { x: box.x + box.width / 2, y: box.y + box.height - 8 };
+}
+
+const cards = (page: Page) =>
+  page.getByRole("region", { name: "Your hand" }).locator("[data-decision-option]");
+
+test("a press beside a hand you look at answers nothing and leaves the hand open", async ({
+  page,
+}) => {
+  const server = await openHeld(page, await late());
+  server.update(looked(await ask("discard", "d901")));
+  const dialog = page.getByRole("dialog", { name: "Bea's hand" });
+  await expect(dialog).toBeVisible();
+  const at = await foot(cards(page).last());
+  const box = await dialog.boundingBox();
+  if (box === null) throw new Error("no dialog");
+  expect(at.y, "the card's foot lies below the dialog").toBeGreaterThan(box.y + box.height);
+
+  await page.mouse.click(at.x, at.y);
+  await expect(dialog).toBeVisible();
+  // The focus is still in the dialog, where Escape is heard.
+  expect(await dialog.evaluate((root) => root.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  const other = cards(page).first();
+  const { x, y } = await foot(other);
+  await page.mouse.click(x, y);
+  const last = `d901 ${(await other.getAttribute("data-card")) ?? ""}`;
+  expect(await decided(server, last)).toEqual([last]);
+});
+
+/** The first card of Supply, which a Draft and the Resell after it both make a button. */
+const first = (page: Page) =>
+  page.getByRole("region", { name: "Supply" }).locator("[data-card]").first();
+
+/** Shows `moment` and waits until the bar asks for it. No time passes on the page's clock. */
+async function show(page: Page, server: FakeServer, moment: Moment) {
+  server.update(moment);
+  await expect(page.getByRole("region", { name: "Your decision" })).toHaveAttribute(
+    "data-kind",
+    moment.view.pending?.kind ?? "",
+  );
+}
+
+for (const { name, touch, viewport } of [
+  { name: "mouse", touch: false, viewport: { width: 1440, height: 900 } },
+  { name: "finger", touch: true, viewport: { width: 1180, height: 820 } },
+]) {
+  test.describe(`with a ${name}`, () => {
+    test.use({ viewport, hasTouch: touch });
+    const press = (page: Page, { x, y }: { x: number; y: number }) =>
+      touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+
+    /** You Draft the first card; `ms` later the server asks for a Resell of the same card. */
+    async function drafted(page: Page, ms: number) {
+      const server = await openHeld(page, await late());
+      await show(page, server, await ask("draft", "d901"));
+      const at = await foot(first(page));
+      const id = (await first(page).getAttribute("data-card")) ?? "";
+      await press(page, at);
+      await clock.wait(page, ms);
+      await show(page, server, await ask("resell", "d902"));
+      expect(await foot(first(page))).toEqual(at);
+      return { server, at, sent: `d901 ${id}`, next: `d902 ${id}` };
+    }
+
+    for (const [answered, after] of [
+      [17, 0],
+      [50, 0],
+      [17, 249],
+      [3000, 249],
+    ]) {
+      test(`a second press ${String(after)} ms after the next decision, which took ${String(answered)} ms, sends nothing`, async ({
+        page,
+      }) => {
+        const { server, at, sent, next } = await drafted(page, answered);
+        await clock.wait(page, after);
+        await press(page, at);
+        // Exactly when the wait is over the same press answers, once.
+        await clock.wait(page, 250 - after);
+        await press(page, at);
+        await press(page, at);
+        await show(page, server, await ask("draft", "d903"));
+        await clock.wait(page, 250);
+        await press(page, at);
+        const last = sent.replace("d901", "d903");
+        expect(await decided(server, last)).toEqual([sent, next, last]);
+      });
+    }
+  });
+}
+
+test("a press that begins too early sends nothing when it is released late", async ({ page }) => {
+  const server = await openHeld(page, await late());
+  await show(page, server, await ask("draft", "d901"));
+  const { x, y } = await foot(first(page));
+  await page.mouse.click(x, y);
+  await show(page, server, await ask("resell", "d902"));
+  await page.mouse.down();
+  await clock.wait(page, 400);
+  await page.mouse.up();
+  const second = page.getByRole("region", { name: "Supply" }).locator("[data-card]").nth(1);
+  const at = await foot(second);
+  await page.mouse.click(at.x, at.y);
+  const last = `d902 ${(await second.getAttribute("data-card")) ?? ""}`;
+  expect(await decided(server, last)).toHaveLength(2);
+});
+
+test("a choice lost with the connection may be made again, once", async ({ page }) => {
+  const server = await openHeld(page, await late());
+  await show(page, server, await ask("draft", "d901"));
+  const { x, y } = await foot(first(page));
+  await page.mouse.click(x, y);
+  const id = `d901 ${(await first(page).getAttribute("data-card")) ?? ""}`;
+  await decided(server, id);
+  server.drop();
+  await expect(page.getByText("Reconnecting")).toBeVisible();
+  await page.mouse.click(x, y);
+  // The page tries again after 250 ms and is answered with the same decision.
+  await clock.wait(page, 300);
+  await expect.poll(() => server.sent.at(-1)?.type).toBe("hello");
+  server.restore();
+  await expect(page.getByText("Reconnecting")).toHaveCount(0);
+  await page.mouse.click(x, y);
+  await page.mouse.click(x, y);
+  await show(page, server, await ask("resell", "d902"));
+  await clock.wait(page, 250);
+  await page.mouse.click(x, y);
+  const last = id.replace("d901", "d902");
+  expect(await decided(server, last)).toEqual([id, id, last]);
+});

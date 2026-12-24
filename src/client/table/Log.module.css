@@ -46,18 +46,16 @@
   border-radius: var(--radius-sm);
   background: var(--space-900);
   color: var(--paper);
-  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 65%);
 }
-/* The zoom view draws its own box. This covers the table, so a press beside the card answers
-   nothing. */
-.zoomBackdrop {
+/* The dialogs draw their own box. This covers the table, so a press beside them answers nothing. */
+.backdrop {
   position: fixed;
   z-index: 20;
   inset: 0;
   background: rgb(0 0 0 / 65%);
 }
 /* The look of the table's own options, and as high as a finger needs. */
-.zoomClose {
+.close {
   min-width: 2.75rem;
   min-height: 2.75rem;
   padding: var(--spacing-2) var(--spacing-3);
@@ -73,4 +71,5 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-3);
+  margin-bottom: var(--spacing-3);
 }

@@ -99,7 +99,7 @@ describe("Card decisions in the hand", () => {
         { id: "go_on", label: "Go on to the Main Action" },
       ],
     };
-    const onDecide = mount(view({ players: [ann, bea], hand, supply, pending }));
+    const goOn = mount(view({ players: [ann, bea], hand, supply, pending }));
     const mine = screen.getByRole("region", { name: "Your hand" });
     expect(mine.querySelectorAll("[data-decision-option]")).toHaveLength(1);
     expect(within(mine).getByRole("button", { name: "Play Second, pay 2" })).toBeTruthy();
@@ -108,10 +108,13 @@ describe("Card decisions in the hand", () => {
     const bar = screen.getByRole("region", { name: "Your decision" });
     expect(within(bar).getAllByRole("button")).toHaveLength(1);
     fireEvent.click(within(bar).getByRole("button", { name: "Go on to the Main Action" }));
-    expect(onDecide).toHaveBeenLastCalledWith("d1", "go_on");
+    expect(goOn).toHaveBeenCalledExactlyOnceWith("d1", "go_on");
 
-    fireEvent.click(within(mine).getByRole("button", { name: "Play Second, pay 2" }));
-    expect(onDecide).toHaveBeenLastCalledWith("d1", "h-2");
+    // A decision is answered once, so the other answer needs a table of its own.
+    cleanup();
+    const play = mount(view({ players: [ann, bea], hand, supply, pending }));
+    fireEvent.click(screen.getByRole("button", { name: "Play Second, pay 2" }));
+    expect(play).toHaveBeenCalledExactlyOnceWith("d1", "h-2");
   });
 
   test("a Main Action box stays in the bar although its option names a card", () => {

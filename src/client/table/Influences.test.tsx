@@ -30,7 +30,11 @@ function mount(gameView: ReturnType<typeof view>, events: GameState["events"] = 
   return onDecide;
 }
 
-test("D12 names the Agent and action and sends each defence choice", () => {
+test.each([
+  ["Decline", "decline"],
+  ["Discard Quarantine to defend", "i1"],
+  ["Discard Lunar Alliance to defend", "i2"],
+])("D12 names the Agent and action, and %s sends its choice", (label, id) => {
   const onDecide = mount(
     view({
       config: { seats: 2, influences: true, kickstarter: false },
@@ -61,14 +65,8 @@ test("D12 names the Agent and action and sends each defence choice", () => {
   expect(dialog.textContent).toMatch(/Spybot.py/);
   expect(dialog.textContent).toMatch(/Look at an opponent's hand/);
   expect(dialog.textContent).toMatch(/that opponent Discards a card/);
-  for (const [label, id] of [
-    ["Decline", "decline"],
-    ["Discard Quarantine to defend", "i1"],
-    ["Discard Lunar Alliance to defend", "i2"],
-  ]) {
-    fireEvent.click(within(dialog).getByRole("button", { name: label }));
-    expect(onDecide).toHaveBeenLastCalledWith("d12", id);
-  }
+  fireEvent.click(within(dialog).getByRole("button", { name: label }));
+  expect(onDecide).toHaveBeenCalledExactlyOnceWith("d12", id);
 });
 
 test("D13 shows one button per immediate effect order", () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
 import type { GameState } from "../connection.ts";
@@ -100,6 +101,30 @@ function Sentence({
 const RETURN_TO =
   'section[aria-label="Your decision"] button, section[aria-label="Your hand"] button';
 
+/** Covers the table under a dialog, so that a press beside it answers nothing. */
+function Backdrop({ children }: { readonly children: ReactNode }) {
+  return (
+    <div
+      className={styles.backdrop}
+      onMouseDown={(event: MouseEvent) => {
+        // A press beside the controls leaves the focus in the dialog, where Escape is heard.
+        if (!(event.target instanceof HTMLButtonElement)) event.preventDefault();
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** The Close of a dialog that only shows cards. */
+function CloseButton({ onClose }: { readonly onClose: () => void }) {
+  return (
+    <button type="button" className={styles.close} onClick={onClose}>
+      Close
+    </button>
+  );
+}
+
 /** Another player's hand, seen through a private look. A modal dialog. */
 function HandDialog({
   name,
@@ -113,24 +138,24 @@ function HandDialog({
   const ref = useRef<HTMLDivElement>(null);
   useModalFocus(ref, { onEscape: onClose, fallback: RETURN_TO });
   return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${name}'s hand`}
-      tabIndex={-1}
-      className={styles.dialog}
-    >
-      <h2>{name}'s hand</h2>
-      <div className={styles.cards}>
-        {cards.map((card) => (
-          <Card key={card.instance} cardId={card.cardId} width={110} />
-        ))}
+    <Backdrop>
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${name}'s hand`}
+        tabIndex={-1}
+        className={styles.dialog}
+      >
+        <h2>{name}'s hand</h2>
+        <div className={styles.cards}>
+          {cards.map((card) => (
+            <Card key={card.instance} cardId={card.cardId} width={110} />
+          ))}
+        </div>
+        <CloseButton onClose={onClose} />
       </div>
-      <button type="button" onClick={onClose}>
-        Close
-      </button>
-    </div>
+    </Backdrop>
   );
 }
 
@@ -146,19 +171,11 @@ export function ZoomDialog({
   readonly onClose: () => void;
 }) {
   return (
-    <div
-      className={styles.zoomBackdrop}
-      onMouseDown={(event) => {
-        // A press beside the controls leaves the focus in the dialog, where Escape is heard.
-        if (!(event.target instanceof HTMLButtonElement)) event.preventDefault();
-      }}
-    >
+    <Backdrop>
       <ZoomView cardId={cardId} focusOnOpen modal returnTo={RETURN_TO} onEscape={onClose}>
-        <button type="button" className={styles.zoomClose} onClick={onClose}>
-          Close
-        </button>
+        <CloseButton onClose={onClose} />
       </ZoomView>
-    </div>
+    </Backdrop>
   );
 }
 
