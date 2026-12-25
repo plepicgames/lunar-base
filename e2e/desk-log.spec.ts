@@ -174,6 +174,29 @@ test.describe("Since your last choice", () => {
     expect(Math.abs((await top()) - at)).toBeLessThanOrEqual(1);
   });
 
+  test("a log at its end stays there when its height or its text changes, as when a font arrives", async ({
+    page,
+  }) => {
+    await openTable(page, await late());
+    const below = () =>
+      logOf(page).evaluate((log) => log.scrollHeight - log.scrollTop - log.clientHeight);
+    await expect.poll(below).toBeLessThanOrEqual(1);
+    for (const [property, value] of [
+      ["margin-bottom", "90px"],
+      ["letter-spacing", "1.5px"],
+    ]) {
+      await logOf(page).evaluate(
+        (log, [name, to]) => {
+          log.style.setProperty(name, to);
+        },
+        [property, value],
+      );
+      await page.waitForTimeout(100);
+      expect(await below(), property).toBeLessThanOrEqual(1);
+      expect(await cutAtTop(page), property).toEqual([]);
+    }
+  });
+
   test("a link that takes the focus is clear of the fade at the top of a scrolled log", async ({
     page,
   }) => {

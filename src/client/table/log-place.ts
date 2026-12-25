@@ -80,10 +80,14 @@ export function useLogPlace(region: RefObject<HTMLElement | null>, count: number
   useEffect(() => {
     const log = region.current;
     if (log === null || typeof ResizeObserver === "undefined") return;
+    // The window, the regions above and a font that arrives late change the log or its lines.
     const observer = new ResizeObserver(() => {
+      if (pinned.current) log.scrollTop = log.scrollHeight;
       settle(log);
     });
     observer.observe(log);
+    const list = log.querySelector("ul");
+    if (list !== null) observer.observe(list);
     return () => {
       observer.disconnect();
     };
