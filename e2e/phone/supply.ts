@@ -84,3 +84,27 @@ export const baseCut = (page: Page) =>
       );
     }).length;
   });
+
+/** Ten Modules that can be Built, each at the places of the first, for 12 Credits. */
+export function tenModules({ view, events }: Moment): Moment {
+  const { pending } = view;
+  if (pending === null || !("options" in pending)) throw new Error("no Build");
+  const first = pending.options.find(({ card }) => typeof card === "string")?.card;
+  const places = pending.options.filter(({ card }) => card === first);
+  const hand = Array.from({ length: 10 }, (_, at) => ({
+    instance: `b${String(at)}`,
+    cardId: ["mod-depot", "mod-bacon-printer", "mod-oort-dome"][at % 3],
+  }));
+  const options = hand.flatMap(({ instance }) =>
+    places.map((place, at) => ({
+      ...place,
+      id: `${instance}:${String(at)}`,
+      card: instance,
+      price: 12,
+    })),
+  );
+  return {
+    view: { ...view, hand, pending: { ...pending, id: `${pending.id}-ten`, options } },
+    events,
+  };
+}

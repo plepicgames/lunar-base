@@ -90,7 +90,7 @@ export interface ZoomCardProps extends CardProps {
   readonly actionLabel?: string;
   /** What that press does and pays, drawn on the card. */
   readonly actionTag?: CardTag;
-  /** The width of the card that no neighbour covers at rest; all of it when left out. */
+  /** In a hand, the width that no neighbour covers at rest: the tag hangs over the top edge. */
   readonly room?: number;
   /** Names a press that does not answer a game decision. */
   readonly pressLabel?: string;
@@ -199,7 +199,9 @@ export function ZoomCard({
         }}
       >
         <Card {...card} />
-        {tag === undefined ? null : <Tag tag={tag} checked={pressed} room={room ?? card.width} />}
+        {tag === undefined ? null : (
+          <Tag tag={tag} checked={pressed} room={room ?? card.width} hangs={room !== undefined} />
+        )}
       </button>
       {open === null ? null : (
         <ZoomView

@@ -1696,7 +1696,7 @@ Beside the wordmark the footer holds the links "Report a problem" and
 
 | Part | Rule |
 | --- | --- |
-| `Card` (`src/client/cards/Card.tsx`) | Draws a catalogue id, or `back-deck`, at a pixel width with 0 to 3 quarter turns, from `/cards/w240/<id>.webp`. The card's name is the alternative text; the Deck back is "Deck back". Height is twice the width |
+| `Card` (`src/client/cards/Card.tsx`) | Draws a catalogue id, or `back-deck`, at a pixel width with 0 to 3 quarter turns, from `/cards/w240/<id>.webp`. On a large Base the browser may take the `w591` image (`srcset`, by the drawn width and the density of the screen). The card's name is the alternative text; the Deck back is "Deck back". Height is twice the width |
 | Corners | CSS rounds them: `--card-radius-ratio` (0.06) times the width. Measured once from the cutline: 3.0 mm on 50 mm |
 | `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. Hover for 500 ms with a mouse or pen, a touch held for 500 ms, or the space bar opens a dialog with the `w591` image, the name and the printed rules, defence and footer text from `cards.json` as real text. Escape closes it and returns focus to the card; moving away or ending the press closes it |
 | Data | The client imports `cards.json` for names and texts only (`src/client/cards.ts`) |
@@ -1904,7 +1904,7 @@ does and, where the engine names one, the price it pays:
 | Agent to play | "Play · 2", free "Play · 0" |
 | Card to Draft | "Draft"; once one of the cards has a price, every card says what it costs: "Draft · 3", "Draft · 0" |
 | Card to discard or to Resell | "Discard", "Resell"; a Resell earns a Credit, so it shows no number |
-| Module to Build | "Build · 1", picked "✓ Build · 1"; the verb alone if its placements differ in price |
+| Module to Build | "Build · 1"; picked, the check mark ✓ is at the foot of the card; the verb alone if its placements differ in price |
 | Module to Steal | "Steal" |
 | Card of your Base with a box of your main action | "Action"; the card is no button, the boxes are in the bar |
 
@@ -1916,13 +1916,20 @@ the card, changes no size and is hidden from assistive technology, which has
 the button's name. `tagShape` picks its shape from the width of the card that
 no neighbour covers: one line, the price under the verb (a narrow card), or a
 strip down the card's left edge (a crowded hand). So the price can be read
-without a hover. On a Supply card the tag is at the foot, clear of the
+without a hover. On a card of the hand the tag hangs 8 px over the top edge, clear
+of the printed name, and there `tagShape` has one more shape between the first
+two: "tight", one line of 11 px type with a small space for the point. At
+820x1180 ten cards to discard need it. The room over the cards is that of a
+risen card, which rises 8 px; under reduced motion it rises at once. A press on
+the part above the card reaches the card's button. The check mark of a picked card
+takes no width from the tag. On a Supply card the tag is at the foot, clear of the
 printed name; on one 44 px wide a price makes it one line of 11 px type, as wide
 as the card. A raised card of the hand shows its tag as one line; the card
 with the keyboard focus lies over a hovered one, and a picked Module rises for
 the keyboard only, so it does not cover the tag beside it. The zoom view says
 the verb and the price under the card's name, because it can cover the card.
-On a Base drawn small the tag grows against the scale, at most 1.9 times.
+On a Base drawn small the tag grows against the scale, at most 1.9 times; on one
+drawn wider than 135 px a card it grows no further.
 
 #### No choice by accident
 
@@ -1984,7 +1991,7 @@ with nothing chosen.
 | Another Base on the table | With a Module picked the bar says "Return to your Base to finish building.", and Turn, R and Confirm do nothing until "Your Base" brings the preview back. The choice is kept, and "Do not Build" still answers |
 | Keyboard | Tab, Enter and R are enough. Picking a Module moves focus to its first place, the first row by row; picking a place moves it to the preview; stepping back returns it to the place or the Module that was left. R with Ctrl, Alt or Meta is left to the browser |
 | Nothing computed | The client reads the places, turns, price and Orb colours from the options. Each placement is reached from both of its cells and from no other. The client adds no option, checks no placement and works out no price or Orb; the second cell of a placement is the only thing it derives |
-| Bar height | The ordinary height of the decision bar at every step, so the Base does not move while a Module is placed. The status, on up to two lines, lies beside the buttons, in smaller text under 100rem wide, where it may take three lines. The row ends at 52rem, so "Do not Build" stays 16 px from Confirm in a wide window. When the engine offers other options that name no placement, the buttons wrap under the status and the bar is higher. Where the centre column is too narrow (the bar of 72 px below), the status keeps two lines over the buttons. `e2e/build.spec.ts` holds the bar's height at every step in eleven windows, with the longest status a Build can have, and plays the path with the mouse and with the keyboard |
+| Bar height | The ordinary height of the decision bar at every step, so the Base does not move while a Module is placed. The status, on up to two lines, lies beside the buttons, in smaller text under 100rem wide, where it may take three lines. Each part of the status wraps whole, and the point between two parts goes when the second begins a line. The row ends at 64em, so "Do not Build" stays 16 px from Confirm in a wide window. When the engine offers other options that name no placement, the buttons wrap under the status and the bar is higher. Where the centre column is too narrow (the bar of 72 px below), the status keeps two lines over the buttons. `e2e/build.spec.ts` holds the bar's height at every step in eleven windows, with the longest status a Build can have, and plays the path with the mouse and with the keyboard |
 | `BaseView` | Takes an `offer`: cells to outline, a card to preview and the placements to fit. It knows nothing of Build |
 | Plain table | Unchanged: one button per option |
 
@@ -1992,7 +1999,7 @@ The table is as tall as the window and the page never scrolls. From 1,024 px
 (64rem) wide it is as wide as the window too and has three columns, so that
 the Base, where a player builds, is the largest region:
 
-- Left, a rail 13rem wide: the opponents, one below the other, each with its
+- Left, a rail 13rem wide, wider where the text is larger: the opponents, one below the other, each with its
   counters, its decision buttons and the control that shows its Base.
 - Centre, the width that is left: the Base with Supply as a column at its
   right, the decision bar under the Base, and your hand under both. Supply, the
@@ -2000,7 +2007,7 @@ the Base, where a player builds, is the largest region:
   shrinks before anything scrolls, so the whole Base is on screen, and nothing
   that comes to Supply changes its size. In a window at least 80rem wide and
   700 to 800 px high the bar spans the Base and Supply.
-- Right, 14rem wide, 12rem under 72rem: your own counters, the Influences of the game when there
+- Right, 14rem wide, 12rem under 72rem and wider where the text is larger: your own counters, the Influences of the game when there
   are any, and the log, which scrolls inside its column.
 
 The decision bar has one height for waiting and for every ordinary decision, so
@@ -2020,7 +2027,7 @@ that exception.
 
 Every player's progress stays on screen: when the rail is short of height it
 draws each player denser (three in the rail in a window up to 800 px high, four
-up to 950 px, five up to 1,160 px, six up to 1,380 px), with a smaller dial,
+up to 950 px, five up to 1,160 px, six up to 1,380 px, or with the larger text five up to 1,310 px and six up to 1,439 px), with a smaller dial,
 only the top of the Deck back, the counters in a grid and the name on one line.
 In the grid the colonists and the hand, and the Orbs under them, lie beside the
 dial, so the Orbs add no height. The achievements lie below over the full
@@ -2051,7 +2058,7 @@ Base is on screen at 1440x900 and 1920x1080 with nothing scrolling, that the
 table reaches both edges of a 1920 px window, and that the Base is the largest
 region at all three sizes. It holds that every count of two to six players,
 with five achievements and two-digit Orbs, is whole, clear of the others and in
-view without scrolling in 14 windows from 820x1180 to 2560x1440, the two rows
+view without scrolling in 18 windows from 820x1180 to 2560x1440, the two rows
 of three at 820x1180, the contrast of the counters, and that a choice on six
 panels there cuts no card of the Base. It also holds the size of a Supply card
 and of the two piles on both sides of each boundary.
@@ -2085,8 +2092,30 @@ nothing. A rule that does not fit whole is not drawn, and the line counts it:
 one nine cells by three, and where the flight of a drafted and a drawn card
 begins: a card that was scrolled out of view flies from the edge of the column.
 
+**Sizes that follow the window** (`src/client/table/sizing.ts`). A list of media
+queries, of which the first that matches decides, gives the width of a hand card
+and the size of the table's text; Supply uses the same function.
+
+| Window | Hand card | Text |
+| --- | --- | --- |
+| under 760 px high | 64 px | 16 px |
+| 760 to 800 px high | 73 px | 16 px |
+| higher, under 80rem wide | 80 px | 16 px |
+| higher and wider | 100 px | 16 px |
+| at least 1760 px wide, 1000 px high | 126 px | 18 px |
+| at least 2240 px wide, 1250 px high | 156 px | 20 px |
+
+Without `matchMedia` a hand card is 110 px wide. In the last two windows the Base is
+fitted with cells of at most 190 px instead of 135: a Base of up to three cards
+keeps 135, and each further card allows 14 px more. In them a wider hand card would make the Base of six players smaller. The
+text grows by `--text` on the table: every size in it is multiplied by that. A
+dialog that opens from the table keeps its own sizes. The side columns grow with
+the text and the lines of the log lie closer, so at 1920x1080 and 2560x1440 the
+log breaks no line sooner and shows no fewer sentences than with 16 px.
+`e2e/hand.spec.ts` holds the sizes, the tags and the least Base.
+
 In a window 800
-px high or less the hand is drawn smaller (64 px wide, not 110), the gaps
+px high or less the gaps
 shrink and the Base may be 5rem high. At 1280x720, 1024x768, 1440x900 and
 1920x1080, with up to six seats and nine Supply cards, the seven regions
 (Opponents, Supply, Base, Log, decision, hand, your counters) and the decision
@@ -2206,8 +2235,8 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   shares. Steal
   Module (D11) marks candidate Bases, focuses the first one, and puts each
   candidate Module's named option button on its card.
-- Cards are small on the table (the hand about 110 px wide, Supply 44 px, up
-  to 112 px in a large window). Hover, long press or the space bar opens the `w591`
+- Cards are small on the table (the hand 64 to 156 px wide, Supply 44 to 112 px,
+  by the window). Hover, long press or the space bar opens the `w591`
   image, with the card's name and rules text from `cards.json` as real text
   beside it.
 - Progress toward the three public victory conditions (Credits, colonists,

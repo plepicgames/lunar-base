@@ -116,7 +116,7 @@ for (const { width, height, columns, six: least, wide } of WINDOWS) {
           .evaluateAll((found) =>
             found.map((pile) => {
               const { x, y } = pile.getBoundingClientRect();
-              return [x, y];
+              return [Math.round(x), Math.round(y)];
             }),
           );
       const places = await piles();

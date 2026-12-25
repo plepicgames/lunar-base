@@ -20,17 +20,17 @@ import {
 /**
  * The ordinary bar in each window, the least size of the late game's Base, and that of its Station.
  * A short side under 75, 69, 81, 70, 115, 135 or 61 px would be smaller than before Supply was a
- * column; these hold what the column gained, less 1 px.
+ * column; these hold what the column and the hand's sizes gave it, less 1 or 2 px.
  */
 const WINDOWS = [
-  { width: 1024, height: 768, bar: 72, base: [484, 470], station: [75, 151] },
-  { width: 1280, height: 720, bar: 48, base: [660, 446], station: [96, 193] },
-  { width: 1366, height: 768, bar: 48, base: [746, 494], station: [108, 217] },
-  { width: 1440, height: 900, bar: 56, base: [742, 518], station: [114, 229] },
-  { width: 1920, height: 1080, bar: 56, base: [1162, 698], station: [134, 268] },
-  { width: 2560, height: 1440, bar: 56, base: [1724, 1058], station: [134, 268] },
-  { width: 1180, height: 820, bar: 72, base: [596, 422], station: [90, 180], touch: true },
-  { width: 820, height: 1180, bar: 56, base: [496, 409], station: [73, 145], touch: true },
+  { width: 1024, height: 768, bar: 72, base: [484, 468], station: [75, 151] },
+  { width: 1280, height: 720, bar: 48, base: [660, 462], station: [100, 201] },
+  { width: 1366, height: 768, bar: 48, base: [746, 492], station: [108, 216] },
+  { width: 1440, height: 900, bar: 56, base: [754, 562], station: [120, 241] },
+  { width: 1920, height: 1080, bar: 56, base: [1145, 690], station: [134, 268] },
+  { width: 2560, height: 1440, bar: 56, base: [1528, 990], station: [134, 268] },
+  { width: 1180, height: 820, bar: 72, base: [608, 506], station: [95, 191], touch: true },
+  { width: 820, height: 1180, bar: 56, base: [496, 548], station: [74, 149], touch: true },
 ];
 
 /** The kinds that a player's panel answers or marks. */
@@ -188,8 +188,13 @@ for (const { width, height, bar, base, station, touch = false } of WINDOWS) {
       const gap = skip.x - confirm.x - confirm.width;
       expect(gap).toBeGreaterThanOrEqual(16);
       expect(gap).toBeLessThanOrEqual(width >= 1280 ? 24 : 240);
-      // The row ends 52rem from the left edge of the bar, however wide the window is.
-      if (first.bar.width >= 832) expect(skip.x + skip.width - first.bar.x).toBeCloseTo(832, 0);
+      // The row ends 64em from the left edge of the bar, however wide the window is.
+      const end = 64 * (width === 2560 ? 20 : width === 1920 ? 18 : 16);
+      if (width >= 1280)
+        expect(skip.x + skip.width - first.bar.x).toBeCloseTo(
+          Math.min(end, first.bar.width - 12),
+          0,
+        );
       if (width >= 1366) {
         const status = await page.getByRole("status").boundingBox();
         expect(status?.y).toBeLessThan(confirm.y + confirm.height);

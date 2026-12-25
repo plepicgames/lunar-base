@@ -57,9 +57,9 @@
 .heading {
   margin: 0;
   padding-inline: var(--spacing-1);
-  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--text, 1));
   font-weight: 600;
-  line-height: 1rem;
+  line-height: calc(1rem * var(--text, 1));
 }
 .supply[data-columns] .window {
   position: relative;
@@ -110,8 +110,8 @@
 }
 /* Only the captions: a card of a pile opens to read inside the pile, in type of its own. */
 .supply[data-columns] .caption {
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: calc(0.75rem * var(--text, 1));
+  line-height: calc(1rem * var(--text, 1));
   white-space: nowrap;
 }
 
@@ -199,7 +199,7 @@
   border: 0;
   background: none;
   color: var(--paper);
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--text, 1));
   line-height: 1.25;
   text-align: start;
   overflow: hidden;
@@ -228,7 +228,7 @@
   border-radius: var(--radius-sm);
   background: var(--space-900);
   color: var(--paper);
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--text, 1));
   line-height: 1;
   white-space: nowrap;
 }
