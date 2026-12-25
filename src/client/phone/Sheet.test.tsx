@@ -191,7 +191,7 @@ describe("Supply", () => {
     const onRead = vi.fn();
     render(<SupplyBody view={view({ supply })} onRead={onRead} picks={new Set(["s2"])} />);
     const cards = within(screen.getByRole("list", { name: "Supply" })).getAllByRole("button");
-    expect(cards[1].getAttribute("aria-label")).toBe("Investor, answers your decision");
+    expect(cards[1].getAttribute("aria-label")).toBe("Investor, Pick: answers your decision");
     expect(cards[1].textContent).toContain("Pick");
     expect(cards[0].textContent).not.toContain("Pick");
     fireEvent.click(cards[1]);

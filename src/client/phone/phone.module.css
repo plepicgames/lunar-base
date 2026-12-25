@@ -83,6 +83,16 @@
   white-space: nowrap;
 }
 
+/* Read by a screen reader and not drawn. */
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .badge {
   width: 15px;
   height: 15px;
@@ -176,8 +186,8 @@
   white-space: nowrap;
 }
 
-/* The numbers carry their badge's colour. A tab too narrow for the badges, as
-   with five or six players or two-digit counters, keeps the coloured numbers. */
+/* The numbers carry their badge's colour, and never the colour alone: a tab too narrow for
+   the badges, as with five or six players or two-digit counters, has a sign over each number. */
 .tabCounters [data-counter="credits"] {
   color: var(--credit);
 }
@@ -208,18 +218,43 @@
   margin-right: 1px;
 }
 
+.sign {
+  display: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 auto;
+  fill: currentcolor;
+}
+
 /* Four tabs at 360 px have content boxes of 72 px: room for the badges and "you"
    while every count has one digit. */
 @container (max-width: 65px) {
-  .tabName small,
+  .tabName small {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .tabCounters {
+    margin-top: 1px;
+    line-height: 14px;
+  }
   .tabCounters .badge {
     display: none;
+  }
+  .sign {
+    display: block;
   }
 }
 
 @container (max-width: 95px) {
+  .tabs[data-wide] .tabCounters {
+    margin-top: 1px;
+    line-height: 14px;
+  }
   .tabs[data-wide] .tabCounters .badge {
     display: none;
+  }
+  .tabs[data-wide] .sign {
+    display: block;
   }
 }
 
@@ -739,8 +774,10 @@ button.promptText {
   scroll-snap-align: start;
 }
 
+/* The picture stands over the name and comes after it in the markup, as the button's name says it. */
 .handButton {
-  display: block;
+  display: flex;
+  flex-direction: column-reverse;
   width: 100%;
   padding: 0;
   border: 0;
@@ -861,12 +898,13 @@ button.promptText {
   font-size: 12px;
 }
 
+/* The number stands over the name and comes after it in the markup, as the button's name says it. */
 .barButton {
   display: flex;
   min-width: 0;
   height: 46px;
   flex: 1 1 0;
-  flex-direction: column;
+  flex-direction: column-reverse;
   align-items: center;
   justify-content: center;
   padding: 0 4px;

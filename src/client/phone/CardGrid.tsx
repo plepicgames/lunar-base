@@ -5,7 +5,7 @@
 import type { GameView } from "../../protocol/messages.ts";
 import { DECK_BACK } from "../cards/Card.tsx";
 import { cardName } from "../cards.ts";
-import { PhoneCard } from "./PhoneCard.tsx";
+import { PhoneCard, pickName } from "./PhoneCard.tsx";
 import { groupCards, type GroupCard } from "./ui.ts";
 import styles from "./Sheet.module.css";
 
@@ -27,21 +27,22 @@ export function CardGrid({ cards, label, onRead, picks = NO_PICKS }: CardGridPro
           <button
             type="button"
             className={styles.gridCard}
-            aria-label={`${cardName(card.cardId)}${picks.has(card.instance) ? ", answers your decision" : ""}`}
+            aria-label={pickName(card.cardId, picks.has(card.instance))}
             data-instance={card.instance}
             onClick={() => {
               onRead(card.instance);
             }}
           >
+            <span className={styles.caption}>{cardName(card.cardId)}</span>
             <span className={styles.gridFace}>
               <PhoneCard cardId={card.cardId} />
               {picks.has(card.instance) && (
                 <span className={styles.pick} aria-hidden="true">
+                  {" "}
                   Pick
                 </span>
               )}
             </span>
-            <span className={styles.caption}>{cardName(card.cardId)}</span>
           </button>
         </li>
       ))}

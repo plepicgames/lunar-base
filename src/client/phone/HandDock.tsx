@@ -10,7 +10,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
-import { PhoneCard } from "./PhoneCard.tsx";
+import { PhoneCard, pickName } from "./PhoneCard.tsx";
 import styles from "./phone.module.css";
 
 type Side = "left" | "right";
@@ -122,21 +122,22 @@ export function HandDock({ view, onRead, picks = NO_PICKS }: HandDockProps) {
                 type="button"
                 className={styles.handButton}
                 data-instance={card.instance}
-                aria-label={`${cardName(card.cardId)}${picks.has(card.instance) ? ", answers your decision" : ""}`}
+                aria-label={pickName(card.cardId, picks.has(card.instance))}
                 aria-haspopup="dialog"
                 onClick={() => {
                   onRead(card.instance);
                 }}
               >
+                <span className={styles.caption}>{cardName(card.cardId)}</span>
                 <span className={styles.crop}>
                   <PhoneCard cardId={card.cardId} width={70} />
                   {picks.has(card.instance) && (
                     <span className={styles.pick} aria-hidden="true">
+                      {" "}
                       Pick
                     </span>
                   )}
                 </span>
-                <span className={styles.caption}>{cardName(card.cardId)}</span>
               </button>
             </li>
           ))}
