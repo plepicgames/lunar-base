@@ -98,8 +98,6 @@ type Aside = "hidden" | "shown" | null;
 interface DecisionProps extends Pick<PictureTableProps, "view" | "history" | "onDecide"> {
   /** Your Build decision, when that is what is pending. */
   readonly build: Build | null;
-  /** Another player's Base is on the table. */
-  readonly away: boolean;
   /** Your Flip, when that is what is pending, and the seats whose Stations you chose. */
   readonly flip: Flip | null;
   readonly selectedStations: ReadonlySet<number>;
@@ -111,7 +109,6 @@ function Decision({
   view,
   history,
   build,
-  away,
   flip,
   onDecide,
   selectedStations,
@@ -169,7 +166,7 @@ function Decision({
     );
     body =
       build !== null ? (
-        <BuildBar build={build} away={away} onDecide={onDecide} />
+        <BuildBar build={build} onDecide={onDecide} />
       ) : (
         <>
           <p>{lead}</p>
@@ -426,7 +423,6 @@ export function PictureTable({
         view={view}
         history={history}
         build={build}
-        away={away}
         flip={flip}
         onDecide={onDecide}
         selectedStations={selectedStations}

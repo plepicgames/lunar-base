@@ -55,11 +55,12 @@ let latest: Build | null = null;
 interface HarnessProps {
   readonly onDecide: (decision: string, option: string) => void;
   readonly away: boolean;
+  readonly overflow: boolean;
 }
 
-function Harness({ onDecide, away }: HarnessProps) {
+function Harness({ onDecide, away, overflow }: HarnessProps) {
   const committer = useCommitter(game, onDecide, false);
-  const build = useBuild(game, pending, () => {});
+  const build = useBuild(game, pending, () => {}, away);
   latest = build;
   return (
     <CommitContext value={committer}>
@@ -67,8 +68,7 @@ function Harness({ onDecide, away }: HarnessProps) {
         <BuildBar
           view={game}
           build={build}
-          overflow={false}
-          away={away}
+          overflow={overflow}
           onRead={() => {}}
           onList={() => {}}
         />
@@ -77,9 +77,9 @@ function Harness({ onDecide, away }: HarnessProps) {
   );
 }
 
-function mount(away = false) {
+function mount(away = false, overflow = false) {
   const onDecide = vi.fn();
-  render(<Harness onDecide={onDecide} away={away} />);
+  render(<Harness onDecide={onDecide} away={away} overflow={overflow} />);
   return onDecide;
 }
 
@@ -211,6 +211,29 @@ describe("BuildBar", () => {
     expect(onDecide).not.toHaveBeenCalled();
   });
 
+  test("on another player's Base it says to return before a place is chosen too", () => {
+    mount(true, true);
+    pickModule();
+    expect(status()).toContain("Depot: return to your Base");
+    expect(status()).toContain("9 places on your Base");
+    expect(status()).not.toMatch(/tap a place|drag/);
+  });
+
+  test("R turns the Module in view, and not one on a Base out of view", () => {
+    mount();
+    pickModule();
+    pickCell(0, 1);
+    fireEvent.keyDown(document.body, { key: "r" });
+    expect(latest?.selection.option?.id).toBe("c-1:0,0,0");
+    cleanup();
+
+    mount(true);
+    pickModule();
+    pickCell(0, 1);
+    fireEvent.keyDown(document.body, { key: "r" });
+    expect(latest?.selection.option?.id).toBe("c-1:0,1,0");
+  });
+
   test("three Orbs and a two-digit price are short parts", () => {
     mount();
     pickModule();
@@ -230,19 +253,12 @@ describe("BuildBar", () => {
     const onRead = vi.fn();
     function Listing() {
       const committer = useCommitter(game, vi.fn(), false);
-      const build = useBuild(game, pending, () => {});
+      const build = useBuild(game, pending, () => {}, false);
       latest = build;
       return (
         <CommitContext value={committer}>
           {build !== null && (
-            <BuildBar
-              view={game}
-              build={build}
-              overflow
-              away={false}
-              onRead={onRead}
-              onList={onList}
-            />
+            <BuildBar view={game} build={build} overflow onRead={onRead} onList={onList} />
           )}
         </CommitContext>
       );

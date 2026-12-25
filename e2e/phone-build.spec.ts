@@ -177,6 +177,10 @@ test.describe("Build on the stage", () => {
     await place(page, 1, 1).tap();
     await page.getByRole("tab", { name: /^Cy/ }).tap();
     await expect(bar(page)).toContainText("Oort Dome: return to your Base");
+    // A keyboard at the phone does not turn the Module that nobody sees.
+    await expect(bar(page)).toContainText("turn 1 of");
+    await page.keyboard.press("r");
+    await expect(bar(page)).toContainText("turn 1 of");
     const confirm = bar(page).getByRole("button", { name: "Confirm Build" });
     await expect(confirm).toBeDisabled();
     await clock.wait(page, 450);
@@ -187,6 +191,18 @@ test.describe("Build on the stage", () => {
     await press(confirm);
     await clock.wait(page, 100);
     expect(decides(server)).toHaveLength(1);
+  });
+
+  test("before a place is chosen the bar says to return from another player's Base too", async ({
+    page,
+  }) => {
+    await openHeld(page, moment);
+    await pick(page, "Oort Dome");
+    await page.getByRole("tab", { name: /^Cy/ }).tap();
+    await expect(places(page)).toHaveCount(0);
+    await expect(bar(page)).toContainText("Oort Dome: return to your Base");
+    await page.getByRole("button", { name: "Your Base" }).tap();
+    await expect(bar(page)).toContainText("Oort Dome: tap a place");
   });
 
   test("the list stays as a fallback, and a drag while placing keeps your Base", async ({
