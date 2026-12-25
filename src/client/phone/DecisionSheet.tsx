@@ -20,6 +20,7 @@ import { useOwnBox } from "./press.ts";
 import type { SheetParts } from "./Sheet.tsx";
 import { ConfirmStations, StationFace, StationSwitches, you } from "./StationSwitches.tsx";
 import { whereIs, type Group } from "./ui.ts";
+import { ofKind } from "../words/decisions.ts";
 import styles from "./DecisionSheet.module.css";
 import sheet from "./Sheet.module.css";
 
@@ -266,15 +267,15 @@ function Counters({ player }: { readonly player: PlayerChoice["player"] }) {
   const { credits, colonists, achievements } = player;
   return (
     <span className={styles.counters}>
-      <span aria-label={`${String(credits)} Credits`}>
+      <span role="img" aria-label={`${String(credits)} Credits`}>
         <Badge name="credits" />
         {credits}
       </span>
-      <span aria-label={`${String(colonists)} colonists`}>
+      <span role="img" aria-label={`${String(colonists)} colonists`}>
         <Badge name="colonists" />
         {colonists}
       </span>
-      <span aria-label={`${String(achievements.length)} achievements`}>
+      <span role="img" aria-label={`${String(achievements.length)} achievements`}>
         <Badge name="scientific-achievement" />
         {achievements.length}
       </span>
@@ -331,7 +332,7 @@ function OptionList({
   apart,
 }: Pick<ContentProps, "view" | "asked" | "onSent" | "apart">) {
   const groups = optionGroups(view, asked).filter((group) => !apart || !isLoose(group));
-  const hint = LIST_HINTS[asked.kind];
+  const hint = ofKind(LIST_HINTS, asked.kind);
   return (
     <>
       {hint !== undefined && <p className={sheet.hint}>{hint}</p>}

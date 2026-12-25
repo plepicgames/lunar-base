@@ -96,15 +96,9 @@ button:disabled {
 }
 
 .shell.table:has([data-layout="picture"]) .main {
+  width: 100%;
   min-height: 0;
-}
-
-/* Three columns from 1024 px wide: the picture table is as wide as the window. */
-@media (min-width: 64rem) {
-  .shell.table:has([data-layout="picture"]) .main {
-    width: 100%;
-    padding: 0;
-  }
+  padding: 0;
 }
 
 .shell.table:has([data-layout="picture"]) .footer {
@@ -115,6 +109,15 @@ button:disabled {
 
 .shell.table:has([data-layout="picture"]) .footer img {
   width: 100px;
+}
+
+/* A narrow footer band is shared: the links at its left, the buttons of the game at its right. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .shell.table:has([data-layout="picture"]) .footer {
+    justify-content: flex-start;
+    padding-right: 17rem;
+    padding-left: var(--spacing-3);
+  }
 }
 
 .header {

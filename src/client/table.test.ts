@@ -119,20 +119,91 @@ describe("Plain table", () => {
 
 describe("Result screen", () => {
   const ended = (
-    reason: "victory" | "step_limit",
+    reason: "victory" | "step_limit" | "engine_error",
     winners: number[],
     scores: number[],
     players = [player(0, { credits: 20 }), player(1)],
   ) => view({ players, result: { reason, winners, scores } });
 
-  test("a victory lists the winners and each player's conditions", () => {
+  /** Each row as it is seen, and its counters as they are heard. */
+  const rows = () =>
+    within(screen.getByRole("list", { name: "Players" }))
+      .getAllByRole("listitem")
+      .map((row) => ({
+        text: row.textContent,
+        heard: within(row)
+          .getAllByRole("img")
+          .map((counter) => counter.getAttribute("aria-label")),
+      }));
+
+  test("a victory has a row a player with the score and each counter against its target", () => {
     render(createElement(Result, { view: ended("victory", [0], [1, 0]), onBack: vi.fn() }));
-    expect(screen.getByRole("heading", { name: /Ann wins/ })).toBeTruthy();
-    const ann = screen.getByRole("region", { name: "Ann" });
-    expect(ann.textContent).toContain("Credits 20 of 20: met");
-    expect(ann.textContent).toContain("colonists 0 of 10: not met");
-    expect(ann.textContent).toContain("score 1");
-    expect(screen.getByRole("region", { name: "Bea" }).textContent).toContain("score 0");
+    expect(screen.getByRole("heading", { name: "Ann wins" })).toBeTruthy();
+    const [ann, bea] = rows();
+    expect(ann).toEqual({
+      text: "AnnWinnerscore 1Credits 20/20 ✓Colonists 0/10Achievements 0/5",
+      heard: [
+        "Credits 20 of 20, met",
+        "Colonists 0 of 10, not met",
+        "Achievements 0 of 5, not met",
+      ],
+    });
+    expect(bea.text).toBe("Beascore 0Credits 3/20Colonists 0/10Achievements 0/5");
+  });
+
+  test("Influences that were revealed are a condition in that player's row, and in no other", () => {
+    const cards = ["a", "b", "c", "d"].map((instance) => ({ instance, cardId: "inf-quarantine" }));
+    const text = "Player 1 revealed 4 Influences.";
+    const history = [{ type: "influences_revealed" as const, seat: 0, cards, text }];
+    const players = [player(0, { credits: 3 }), player(1)];
+    render(
+      createElement(Result, {
+        view: ended("victory", [0], [1, 0], players),
+        history,
+        onBack: vi.fn(),
+      }),
+    );
+    const [ann, bea] = rows();
+    expect(ann.text).toBe(
+      "AnnWinnerscore 1Credits 3/20Colonists 0/10Achievements 0/5Influences 4/4 ✓",
+    );
+    expect(ann.heard.at(-1)).toBe("Influences 4 of 4, met");
+    expect(bea.text).toBe("Beascore 0Credits 3/20Colonists 0/10Achievements 0/5");
+  });
+
+  test("a player who revealed four Influences and did not win has them in the row too", () => {
+    const cards = ["a", "b", "c", "d"].map((instance) => ({ instance, cardId: "inf-quarantine" }));
+    const text = "Player 1 revealed 4 Influences.";
+    const history = [{ type: "influences_revealed" as const, seat: 0, cards, text }];
+    const players = [player(0, { credits: 3 }), player(1, { credits: 20, colonists: 10 })];
+    render(
+      createElement(Result, {
+        view: ended("victory", [1], [1, 2], players),
+        history,
+        onBack: vi.fn(),
+      }),
+    );
+    expect(rows().map((row) => row.text.replace(/.*Achievements 0\/5/, ""))).toEqual([
+      "",
+      "Influences 4/4 ✓",
+    ]);
+  });
+
+  test("the winners come first, then the others, each in seat order", () => {
+    const names = ["Ann", "Bea", "Cy", "Dee"];
+    const players = names.map((name, seat) => player(seat, { name }));
+    render(
+      createElement(Result, {
+        view: ended("victory", [3, 1], [0, 2, 1, 2], players),
+        onBack: vi.fn(),
+      }),
+    );
+    expect(rows().map(({ text }) => text.replace(/Credits.*/, ""))).toEqual([
+      "BeaWinnerscore 2",
+      "DeeWinnerscore 2",
+      "Annscore 0",
+      "Cyscore 1",
+    ]);
   });
 
   test("a shared victory names every winner", () => {
@@ -166,12 +237,13 @@ describe("Result screen", () => {
       }),
     );
     expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("Ann and Bea");
-    const ann = screen.getByRole("region", { name: "Ann" });
-    const bea = screen.getByRole("region", { name: "Bea" });
-    expect(ann.textContent).toContain("Credits 20 of 20: met");
-    expect(ann.textContent).toContain("colonists 10 of 10: met");
-    expect(bea.textContent).toContain("Credits 2 of 20: not met");
-    expect(bea.textContent).toContain("achievements 5 of 5: met");
+    const [ann, bea] = rows();
+    expect(ann.heard.slice(0, 2)).toEqual(["Credits 20 of 20, met", "Colonists 10 of 10, met"]);
+    expect(bea.heard).toEqual([
+      "Credits 2 of 20, not met",
+      "Colonists 0 of 10, not met",
+      "Achievements 5 of 5, met",
+    ]);
   });
 
   test("a turn_limit result says the game was stopped without naming a winner", () => {
@@ -185,6 +257,15 @@ describe("Result screen", () => {
     render(createElement(Result, { view: ended("step_limit", [], [0, 0]), onBack: vi.fn() }));
     expect(screen.getByRole("heading", { level: 2 }).textContent).toMatch(/stopped/i);
     expect(screen.queryByText(/wins|winner/i)).toBeNull();
+  });
+
+  test("a game that an error stopped says so, names no winner and still has its rows", () => {
+    render(createElement(Result, { view: ended("engine_error", [], [1, 0]), onBack: vi.fn() }));
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
+      "The game was stopped by an error. Nobody won.",
+    );
+    expect(screen.queryByText(/wins|winner/i)).toBeNull();
+    expect(rows()).toHaveLength(2);
   });
 
   test("Back to lobby calls onBack", () => {

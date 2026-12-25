@@ -4,6 +4,7 @@ import type { GameView } from "../src/protocol/messages.ts";
 import { buildView } from "../src/client/testing/build-fixture.ts";
 import { player, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
+import { naming } from "./phone/choices.ts";
 
 // The table with the keyboard only, and its seven regions at the two sizes the
 // brief names and two larger ones. The spec answers the socket itself, so it can script a whole
@@ -62,6 +63,8 @@ async function script(
   page: Page,
   first: GameView,
   answers: Partial<Record<string, GameView | { view: GameView; events: object[] }>> = {},
+  /** What happened before `first`, for the log. */
+  history: readonly object[] = [],
 ): Promise<{ id: string; option: string }[]> {
   const sent: { id: string; option: string }[] = [];
   let seq = 1;
@@ -95,7 +98,7 @@ async function script(
         }),
       );
       socket.send(
-        JSON.stringify({ type: "game.update", game: "g1", seq, view: first, events: [] }),
+        JSON.stringify({ type: "game.update", game: "g1", seq, view: first, events: history }),
       );
     });
   });
@@ -123,7 +126,15 @@ async function tabTo(page: Page, name: string | RegExp): Promise<void> {
 /** The label of the table region that holds the focused control, or null. */
 async function regionOfFocus(page: Page): Promise<string | null> {
   return await page.evaluate(() => {
-    const names = ["Your decision", "Your hand", "Base", "Supply", "Opponents", "Log"];
+    const names = [
+      "Your decision",
+      "Your hand",
+      "Base",
+      "Supply",
+      "Influences in this game",
+      "Opponents",
+      "Log",
+    ];
     const region = document.activeElement?.closest("section[aria-label]");
     const label = region?.getAttribute("aria-label") ?? null;
     return label !== null && names.includes(label) ? label : null;
@@ -160,14 +171,14 @@ test("a whole turn with the keyboard only: choose a box, Build with a place, con
 
   await tabTo(page, "Place Depot at 1,0");
   await page.keyboard.press("Enter");
-  await expect(base.getByRole("button", { name: "Turn Depot" })).toBeFocused();
+  await expect(base.getByRole("button", { name: "Placing: Turn Depot" })).toBeFocused();
   // Turn 1 of 3 is upright; two presses reach the third turn.
   await page.keyboard.press("r");
   await page.keyboard.press("r");
 
   await tabTo(page, /^Confirm: /);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toContainText("Bea decides");
+  await expect(page.getByRole("status")).toHaveText("Bea is choosing a main action.");
 
   expect(sent).toEqual([
     { id: "d2", option: "station-0:1" },
@@ -175,23 +186,91 @@ test("a whole turn with the keyboard only: choose a box, Build with a place, con
   ]);
 });
 
-test("Tab goes from the decision to hand, Base, Supply, opponents and log", async ({ page }) => {
+test("Tab goes from the decision to hand, Base, Supply, opponents, Influences and log", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const first = { ...mainActionView(), influencesInGame: ["Welfare", "Quarantine"] };
+  // A line of the log whose card is a link.
+  await script(page, first, {}, [naming(0, "drew", "mod-oort-dome")]);
+  await enter(page, "Terran Outpost: Build");
+
+  await expect(
+    page.getByRole("region", { name: "Log" }).getByRole("button", { name: "Oort Dome" }),
+  ).toBeVisible();
+
+  // Once round the page from the first control of the decision, by buttons only: a region that
+  // scrolls may be a stop of its own.
+  await tabTo(page, "Terran Outpost: Draft");
+  const seen = ["Your decision"];
+  for (let press = 0; press < 80; press += 1) {
+    await page.keyboard.press("Tab");
+    if (await page.evaluate(() => document.activeElement?.tagName !== "BUTTON")) continue;
+    const region = await regionOfFocus(page);
+    if (region === "Your decision" && seen.length > 1) break;
+    if (region !== null && seen.at(-1) !== region) seen.push(region);
+  }
+  expect(seen).toEqual([
+    "Your decision",
+    "Your hand",
+    "Base",
+    "Supply",
+    "Opponents",
+    // With the log, over which they are drawn.
+    "Influences in this game",
+    "Log",
+  ]);
+});
+
+/** Presses Tab in Help from Close until the focus is back there, and says where it stopped. */
+async function roundHelp(page: Page): Promise<string[]> {
+  const help = page.getByRole("dialog", { name: "Rulebook help" });
+  await expect(help.getByRole("button", { name: "Close" })).toBeFocused();
+  const stops: string[] = [];
+  do {
+    stops.push(
+      await page.evaluate(() => {
+        const at = document.activeElement;
+        return at?.getAttribute("aria-label") ?? at?.textContent ?? "";
+      }),
+    );
+    await page.keyboard.press("Tab");
+  } while (
+    stops.length < 10 &&
+    !(await help
+      .getByRole("button", { name: "Close" })
+      .evaluate((close) => close === document.activeElement))
+  );
+  return stops;
+}
+
+test("Tab in Help stops at the rulings on the desktop, where they scroll on their own", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await script(page, mainActionView());
   await enter(page, "Terran Outpost: Build");
+  await page.getByRole("button", { name: "Help", exact: true }).click();
+  expect(await roundHelp(page)).toEqual(["Close", "Next", "Lunar Base rulings"]);
+});
 
-  const seen: string[] = [];
-  for (let press = 0; press < 80; press += 1) {
-    await page.keyboard.press("Tab");
-    const region = await regionOfFocus(page);
-    if (region !== null && seen.at(-1) !== region) seen.push(region);
-  }
-  // Each region is entered once, in this order; a scrollable region the
-  // browser makes focusable itself can only repeat a name, never reorder them.
-  const order = ["Your decision", "Your hand", "Base", "Supply", "Opponents", "Log"];
-  const first = [...new Set(seen)];
-  expect(first).toEqual(order.filter((name) => first.includes(name)));
-  expect(first.slice(0, 3)).toEqual(["Your decision", "Your hand", "Base"]);
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("Tab in Help goes from Next back to Close", async ({ page }) => {
+    await script(page, mainActionView());
+    await page.goto("./");
+    await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+    await page.getByRole("button", { name: "Enter the lobby" }).tap();
+    await page.getByRole("button", { name: "More" }).tap();
+    // A control of a sheet that just opened waits, so that a second tap does not reach it.
+    const help = page.getByRole("dialog", { name: "Rulebook help" });
+    await expect(async () => {
+      await page.getByRole("button", { name: "Rules help" }).tap({ timeout: 1000 });
+      await expect(help).toBeVisible({ timeout: 500 });
+    }).toPass();
+    expect(await roundHelp(page)).toEqual(["Close", "Next"]);
+  });
 });
 
 test("a choice dialog keeps the focus inside while it is open", async ({ page }) => {
@@ -322,6 +401,89 @@ test("a card opened from the log with the keyboard keeps the focus, then gives i
   await expect(link).toBeFocused();
 });
 
+test("an Influence in the game opens from its name while it can be Drafted, and answers nothing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const label = "Draft Welfare, pay 3";
+  const sent = await script(page, {
+    ...mainActionView(),
+    influencesInGame: ["Quarantine", "Welfare"],
+    supply: [{ instance: "i1", cardId: "ks-inf-welfare" }],
+    pending: {
+      id: "d4",
+      seat: 0,
+      kind: "draft",
+      options: [{ id: "i1", card: "i1", label, price: 3 }],
+    },
+  });
+  await enter(page, label);
+  const name = page
+    .getByRole("region", { name: "Influences in this game" })
+    .getByRole("button", { name: "Welfare" });
+  const dialog = page.getByRole("dialog", { name: "Welfare" });
+  await tabTo(page, "Quarantine");
+  await page.keyboard.press("Tab");
+  await expect(name).toBeFocused();
+  for (const key of ["Enter", "Space"]) {
+    await page.keyboard.press(key);
+    await expect(dialog).toContainText("Bases need 6 different Achievements to win");
+    await expectContained(page, "Welfare");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(name).toBeFocused();
+  }
+  // The card in Supply is seen beside the dialog. A click there must not Draft it.
+  const card = await page.getByRole("button", { name: label }).boundingBox();
+  if (card === null) throw new Error("no card in Supply");
+  await name.click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(card.x + card.width / 2, card.y + card.height / 2);
+  expect(sent).toEqual([]);
+  // The press leaves the focus in the dialog, so Escape still closes it.
+  expect(await focusInDialog(page, "Welfare")).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(name).toBeFocused();
+  await name.click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(name).toBeFocused();
+  expect(sent).toEqual([]);
+});
+
+for (const { width, height } of [
+  { width: 1024, height: 768 },
+  { width: 1280, height: 720 },
+  { width: 820, height: 1180 },
+]) {
+  test(`the card that is read, its text and a Close of 44 px fit at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    // The Influence with the longest text.
+    await script(page, { ...mainActionView(), influencesInGame: ["Blood Moon"] });
+    await enter(page, "Blood Moon");
+    await page.getByRole("button", { name: "Blood Moon" }).click();
+    const dialog = page.getByRole("dialog", { name: "Blood Moon" });
+    const close = dialog.getByRole("button", { name: "Close" });
+    const box = await close.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    // The look of the table's own buttons, not the browser's.
+    await expect(close).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    for (const part of [dialog, close, dialog.locator("img"), ...(await dialog.locator("p").all())])
+      await expect(part).toBeInViewport({ ratio: 1 });
+    // Nothing reaches out of the dialog's own box.
+    expect(
+      await dialog.evaluate((node) => [
+        node.scrollWidth - node.clientWidth,
+        node.scrollHeight - node.clientHeight,
+      ]),
+    ).toEqual([0, 0]);
+  });
+}
+
 test("a card zoomed with the space bar keeps the focus, then gives it back", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await script(page, mainActionView());
@@ -442,15 +604,19 @@ for (const { width, height } of SIZES) {
         }
       }
 
-      // Nothing in the board is cut off: it holds its content without a scrollbar.
+      // Nothing of the Base or Supply is cut off: they hold their content without a scrollbar.
       expect(
         await page.evaluate(() => {
-          const board = document.querySelector('section[aria-label="Base"]')?.parentElement;
-          return board === null || board === undefined
-            ? 0
-            : board.scrollHeight - board.clientHeight;
+          const found = ["Base", "Supply"].map((name) =>
+            document.querySelector(`section[aria-label="${name}"]`),
+          );
+          return Math.max(
+            ...found.map((region) =>
+              region === null ? Infinity : region.scrollHeight - region.clientHeight,
+            ),
+          );
         }),
-        "the board holds the Base and Supply",
+        "the Base and Supply hold their content",
       ).toBeLessThanOrEqual(1);
 
       // The decision bar and every control in it lie inside the window.

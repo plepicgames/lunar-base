@@ -1,14 +1,36 @@
 .log {
   grid-area: log;
   min-height: 0;
-  padding: var(--spacing-3);
+  padding: var(--spacing-3) var(--log-inline, var(--spacing-3));
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--space-900) 80%, transparent);
+  line-height: var(--log-line, normal);
   overflow-y: auto;
+  /* `useLogPlace` holds the reader's line: not every browser does. */
+  overflow-anchor: none;
+  /* A link that takes the focus stops below the fade. */
+  scroll-padding-top: 1.25rem;
+}
+/* The top line of a scrolled log fades out, so it does not look cut off. At the end of the log the
+   rest of a cut line, `--cut` high, is hidden and the next line is clear. It takes no room. */
+.log::before {
+  position: sticky;
+  z-index: 1;
+  top: calc(-1 * var(--spacing-3));
+  display: block;
+  height: 1.25rem;
+  margin: calc(-1 * var(--spacing-3)) calc(-1 * var(--log-inline, var(--spacing-3)))
+    calc(var(--spacing-3) - 1.25rem);
+  background: linear-gradient(
+    var(--space-900) var(--cut, 20%),
+    transparent calc(var(--cut, 1.125rem) + 0.125rem)
+  );
+  content: "";
+  pointer-events: none;
 }
 .heading {
   margin: 0 0 var(--spacing-1);
-  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--text, 1));
   font-weight: 600;
 }
 .list {
@@ -16,23 +38,56 @@
   padding: 0;
   list-style: none;
 }
+/* A name may be one word as long as the log is wide. */
 .list li {
-  margin-bottom: var(--spacing-2);
+  overflow-wrap: anywhere;
+  margin-bottom: var(--log-air, var(--spacing-2));
 }
 .turn {
   border-top: 1px solid var(--action);
-  margin-top: var(--spacing-2);
+  margin: var(--spacing-2) 0 0;
   padding-top: var(--spacing-1);
+  font-size: inherit;
   font-weight: 600;
+}
+/* One rule is enough when a turn follows it. */
+.since + .turn {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+/* A small label in a thin rule: another colour and another form than a turn's line. */
+.since {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-block: var(--spacing-2);
+  color: color-mix(in srgb, var(--paper) 80%, var(--space-900));
+  font-size: calc(0.8rem * var(--text, 1));
+}
+.since::before,
+.since::after {
+  min-width: var(--spacing-2);
+  flex: 1;
+  border-top: 1px solid currentcolor;
+  content: "";
 }
 .cardLink {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--action);
-  text-decoration: underline;
+  color: var(--paper);
   cursor: pointer;
   font: inherit;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
+/* The name alone looks like a link, not the stop after it. */
+.cardLink > span {
+  color: var(--action);
+  text-decoration: underline;
 }
 .dialog {
   position: fixed;
@@ -44,10 +99,36 @@
   border-radius: var(--radius-sm);
   background: var(--space-900);
   color: var(--paper);
-  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 65%);
+}
+/* Ten cards in two rows, the name and Close fit a window 720 px high. */
+@media (max-height: 800px) {
+  .dialog {
+    inset-block: 7%;
+  }
+}
+/* The dialogs draw their own box. This covers the table, so a press beside them answers nothing. */
+.backdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  background: rgb(0 0 0 / 65%);
+}
+/* The look of the table's own options, and as high as a finger needs. */
+.close {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 2px solid var(--action);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--paper);
+}
+.dialog h2 {
+  overflow-wrap: anywhere;
 }
 .cards {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-3);
+  margin-bottom: var(--spacing-3);
 }

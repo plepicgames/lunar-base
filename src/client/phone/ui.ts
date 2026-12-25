@@ -140,14 +140,6 @@ function nameOf(view: GameView, seat: number): string {
   return view.players[seat]?.name ?? "A player";
 }
 
-/** The other face of a Station that this view may know, or null. */
-export function stationBack({
-  side,
-  named,
-}: GameView["players"][number]["base"]["station"]): string | null {
-  return side === "named" ? "stn-terran-outpost" : named;
-}
-
 /** The name of a group, as the reader's header shows it. */
 export function groupLabel(view: GameView, group: Group): string {
   switch (group.kind) {

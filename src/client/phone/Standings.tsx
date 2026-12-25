@@ -4,26 +4,14 @@
 // own Influences are counted; about another player's the row says nothing.
 
 import type { GameView } from "../../protocol/messages.ts";
+import { COUNTERS, INFLUENCES_WIN, TO_WIN } from "../words/goal.ts";
 import { Achievements, Badge } from "./Players.tsx";
 import { you } from "./StationSwitches.tsx";
 import styles from "./More.module.css";
 
 type Player = GameView["players"][number];
 
-/** The three public ways to win, in the order the tabs show them. */
-const COUNTERS = [
-  ["credits", "Credits"],
-  ["colonists", "colonists"],
-  ["achievements", "achievements"],
-] as const;
-
-const BADGES = {
-  credits: "credits",
-  colonists: "colonists",
-  achievements: "scientific-achievement",
-} as const;
-
-const countOf = (player: Player, counter: keyof typeof BADGES) =>
+const countOf = (player: Player, counter: (typeof COUNTERS)[number][0]) =>
   counter === "achievements" ? player.achievements.length : player[counter];
 
 /** The Influences in your own hand, the only ones this view knows, or null without the option. */
@@ -60,7 +48,7 @@ export function Standings({ view, final = false }: StandingsProps) {
               )}
             </p>
             <p className={styles.counters}>
-              {COUNTERS.map(([counter, name]) => {
+              {COUNTERS.map(([counter, name, badge]) => {
                 const value = countOf(player, counter);
                 const met = final && value >= targets[counter];
                 return (
@@ -70,7 +58,7 @@ export function Standings({ view, final = false }: StandingsProps) {
                     aria-label={`${name} ${String(value)} of ${String(targets[counter])}${met ? ", met" : ""}`}
                     data-met={met ? "" : undefined}
                   >
-                    <Badge name={BADGES[counter]} />
+                    <Badge name={badge} />
                     {value}/{targets[counter]}
                     {met && " ✓"}
                   </span>
@@ -95,16 +83,16 @@ export function Standings({ view, final = false }: StandingsProps) {
 export function Targets({ view }: { readonly view: GameView }) {
   return (
     <p className={styles.targets}>
-      <span>To win:</span>
-      {COUNTERS.map(([counter, name]) => (
+      <span>{TO_WIN}</span>
+      {COUNTERS.map(([counter, name, badge]) => (
         <span key={counter}>
-          <Badge name={BADGES[counter]} />
+          <Badge name={badge} />
           {view.targets[counter]} <span className={styles.long}>{name}</span>
         </span>
       ))}
       {view.config.influences && (
         <>
-          <span className={styles.long}>or 4 Influences in your hand at the end of your turn</span>
+          <span className={styles.long}>{INFLUENCES_WIN}</span>
           <span className={styles.short}>or 4 Influences</span>
         </>
       )}

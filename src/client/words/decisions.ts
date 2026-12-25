@@ -1,0 +1,82 @@
+// The words both tables use for a decision (architecture, Screens). The engine
+// knows seats, not names: its labels and sentences say "Player 2".
+
+import type { GameView } from "../../protocol/messages.ts";
+
+/**
+ * The engine's text with each "Player N" replaced by the name of seat N - 1. One pass, so a name
+ * is never read as a seat; a seat that is not in `players` keeps the engine's words.
+ */
+export function withNames(text: string, players: GameView["players"]): string {
+  return text.replace(/\bPlayer (\d+)\b/g, (whole, number: string) => {
+    return players.find(({ seat }) => seat === Number(number) - 1)?.name ?? whole;
+  });
+}
+
+/** What a table of kinds says of `kind`. A kind such as "constructor" finds nothing inherited. */
+export function ofKind<T>(table: Readonly<Record<string, T>>, kind: string): T | undefined {
+  return Object.hasOwn(table, kind) ? table[kind] : undefined;
+}
+
+/**
+ * What each decision asks: the line for you, the words after another player's name, and the phone's
+ * hint how to answer. The desktop table is answered in other places, so its instructions are its own.
+ */
+export const ASKS: Readonly<Record<string, readonly [string, string, string]>> = {
+  main_action: [
+    "Your turn: main action",
+    "is choosing a main action",
+    "Tap a glowing card on your Base",
+  ],
+  draft: ["Draft a card", "is drafting a card", "Pick a glowing card in Supply"],
+  build: ["Build", "is building", "Tap a glowing Module"],
+  agent: ["Play an Agent", "may play an Agent", "Tap a glowing Agent"],
+  discard: ["Discard a card", "is discarding", "Tap a glowing card in your hand"],
+  resell: ["Resell a card", "is reselling", "Pick a glowing card in Supply"],
+  target: ["Choose a player", "is choosing a target", "Compare the players, then choose"],
+  defence: ["Defend?", "is deciding on a defence", "An Agent action reaches you"],
+  defer: ["Now or later", "is deciding when", "Resolve the Module's text now or later"],
+  order: ["Choose the order", "is choosing an order", "Which effect resolves next"],
+  choose_one: ["Choose one", "is choosing one", "Read the card, then choose"],
+  flip: ["Flip Stations", "is flipping Stations", "Choose the Stations to Flip"],
+  steal_module: ["Steal a Module", "is choosing a Module to steal", "Tap a glowing Module"],
+  exchange_station: ["Exchange Stations", "is exchanging Stations", "Choose whose Station"],
+};
+
+/** Who decides and what, without a full stop: "Bea is building". */
+export function waitingLine(kind: string, name: string): string {
+  return `${name} ${ofKind(ASKS, kind)?.[1] ?? "is deciding"}`;
+}
+
+/** The seat that `distinctNames` puts behind a name. */
+const SEAT = / \(seat \d+\)$/;
+
+/** Whether a name ends in a seat, which must not be cut off. */
+export const endsInSeat = (name: string): boolean => SEAT.test(name);
+
+/**
+ * The view with every name used once. A person may have the name of a "Bot 2", so players who share
+ * a name, in any letter case, get their seat behind it: "Bot 2 (seat 3)". With no shared name it is
+ * the same object.
+ */
+export function distinctNames(view: GameView): GameView {
+  const { players } = view;
+  const seated = new Set<number>();
+  const shown = () =>
+    players.map((player) =>
+      seated.has(player.seat)
+        ? { ...player, name: `${player.name} (seat ${String(player.seat + 1)})` }
+        : player,
+    );
+  // A longer name may be somebody's own: look again until no two are alike.
+  for (;;) {
+    const names = shown().map(({ name }) => name.toLowerCase());
+    const shared = players.filter(
+      ({ seat }, at) =>
+        !seated.has(seat) && names.some((name, other) => other !== at && name === names[at]),
+    );
+    if (shared.length === 0) break;
+    for (const { seat } of shared) seated.add(seat);
+  }
+  return seated.size === 0 ? view : { ...view, players: shown() };
+}

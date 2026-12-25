@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { Goal } from "./Goal.tsx";
 import styles from "./Help.module.css";
 
 const pages = [4, 21, 22, 23, 24, 25, 26] as const;
@@ -15,11 +18,26 @@ const readings = [
   "Service limits: a game with no winner stops after 300 turns; a turn stops after 5,000 engine steps.",
 ] as const;
 
-export function HelpDialog({ onClose }: { readonly onClose: () => void }) {
+interface HelpDialogProps {
+  readonly onClose: () => void;
+  /** A selector for where the focus goes on close when its origin is gone. */
+  readonly returnTo?: string;
+  /** The rulings scroll on their own beside the pages, so the keyboard must reach them. */
+  readonly rulingsScroll?: boolean;
+  /** What stands first, over the rulebook pages. */
+  readonly children?: ReactNode;
+}
+
+export function HelpDialog({
+  onClose,
+  returnTo,
+  rulingsScroll = false,
+  children,
+}: HelpDialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [index, setIndex] = useState(0);
-  useModalFocus(ref, { onEscape: onClose });
+  useModalFocus(ref, { onEscape: onClose, fallback: returnTo });
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
@@ -50,6 +68,7 @@ export function HelpDialog({ onClose }: { readonly onClose: () => void }) {
             Close
           </button>
         </header>
+        {children}
         <div className={styles.content}>
           <section className={styles.pages} aria-label="Rulebook pages">
             <img
@@ -80,7 +99,11 @@ export function HelpDialog({ onClose }: { readonly onClose: () => void }) {
               </button>
             </nav>
           </section>
-          <aside className={styles.readings} aria-label="Lunar Base rulings">
+          <aside
+            className={styles.readings}
+            aria-label="Lunar Base rulings"
+            tabIndex={rulingsScroll ? 0 : undefined}
+          >
             <h3>How this game reads the rules</h3>
             <p>These choices fill gaps in the printed rulebook.</p>
             <ul>
@@ -95,7 +118,7 @@ export function HelpDialog({ onClose }: { readonly onClose: () => void }) {
   );
 }
 
-export function Help() {
+export function Help({ view }: { readonly view: GameView }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -127,10 +150,23 @@ export function Help() {
       </button>
       {open && (
         <HelpDialog
+          rulingsScroll
+          // A choice or the result can take the place of the dialog that Help was opened over. The
+          // result takes the focus itself, and comes before its own buttons.
+          returnTo='[data-focus-self], [role="dialog"][aria-modal="true"] button'
           onClose={() => {
             setOpen(false);
           }}
-        />
+        >
+          <section className={styles.goal} aria-label="How to win">
+            <Goal view={view} />
+            <p>
+              The game ends as soon as somebody gets there. The achievements must all be different.
+              When several players get there together, the one who has reached the most of these
+              goals wins, and a tie is shared.
+            </p>
+          </section>
+        </HelpDialog>
       )}
     </>
   );

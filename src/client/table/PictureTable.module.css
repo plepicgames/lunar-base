@@ -14,17 +14,14 @@
     "hand hand";
   gap: var(--spacing-3);
   padding: var(--spacing-3);
+  font-size: calc(1rem * var(--text, 1));
 }
+/* A dialog opened from the table is no part of it. */
+.table [role="dialog"] {
+  --text: 1;
 
-/* The Influences of the game lie above the log, when there are any. */
-.table:has(> .influences) {
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-  grid-template-areas:
-    "opponents opponents"
-    "board influences"
-    "board log"
-    "decision decision"
-    "hand hand";
+  font-size: 1rem;
+  line-height: normal;
 }
 
 .opponents {
@@ -42,6 +39,9 @@
   flex-direction: column;
   gap: var(--counters-gap, var(--spacing-1));
 }
+.opponent > span {
+  overflow-wrap: anywhere;
+}
 .opponent[data-targeted] {
   outline: 2px solid var(--action);
   outline-offset: 2px;
@@ -57,16 +57,41 @@
   background: var(--space-900);
   overflow: hidden;
 }
-.baseHeading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+/* A panel that answers: its button lies beside the small Base, which then takes no line of its own. */
+.opponent[data-answers] {
+  flex-flow: row wrap;
+  align-content: flex-start;
 }
-.baseHeading button {
+.opponent[data-answers] > :first-child {
+  flex: 1 0 100%;
+}
+.opponent[data-answers] > .preview {
+  width: auto;
+  height: auto;
+  flex: 0 0 var(--answer-preview, 2.75rem);
+}
+.whose {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--spacing-1);
+  font-size: calc(0.875rem * var(--text, 1));
+}
+.whose > .heading {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.away {
+  height: 1.75rem;
+  flex: none;
+  padding: 0 var(--spacing-2);
   border: 1px solid var(--action);
   border-radius: var(--radius-sm);
   background: var(--space-900);
   color: var(--paper);
+  font-size: calc(0.875rem * var(--text, 1));
 }
 
 .board {
@@ -78,83 +103,62 @@
   overflow-y: auto;
 }
 
-/* The Base comes before Supply in the document, so the keyboard reaches it
-   first; Supply is drawn above it. */
-.supply {
-  order: -1;
+/* The log, and above it what wins and the Influences of the game when there are any. In one place
+   of the table, so that their height takes nothing from the decision. */
+.beside {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--spacing-3);
-}
-
-.supplyCard {
-  display: flex;
+  min-width: 0;
+  min-height: 0;
+  grid-area: log;
   flex-direction: column;
-  gap: var(--spacing-1);
-  max-width: 12rem;
+  gap: inherit;
 }
-
-.influenceEffect {
-  margin: 0;
-  font-size: 0.75rem;
-  line-height: 1.25;
+.beside > :last-child {
+  flex: 1;
 }
-
-.piles {
+.facts {
   display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: var(--spacing-2);
-  margin-left: auto;
-}
-.piles > span {
-  display: flex;
+  flex: none;
   flex-direction: column;
-  align-items: center;
-  gap: var(--spacing-1);
-}
-.discardBackdrop {
-  position: fixed;
-  z-index: 20;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 75%);
-}
-.discardDialog {
-  max-width: min(90vw, 50rem);
-  max-height: 85vh;
-  padding: var(--spacing-4);
-  border: 1px solid var(--action);
-  border-radius: var(--radius-sm);
-  background: var(--space-900);
-  overflow: auto;
-}
-.discardCards {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--spacing-2);
-  margin-top: var(--spacing-3);
+  padding: 0 var(--spacing-2);
 }
-.influences {
-  grid-area: influences;
-  padding: 0 var(--spacing-3);
-}
+/* Two columns of names. Each takes a press on at least 24 px of height. */
 .influences ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-1) var(--spacing-3);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-1) var(--spacing-2);
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.8rem;
+  font-size: calc(0.8rem * var(--text, 1));
+  line-height: 1.15;
+}
+.influences li {
+  display: grid;
+  min-height: 1.5rem;
+  align-items: center;
+}
+/* A link as in the log. */
+.influences button {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action);
+  text-align: start;
+  text-decoration: underline;
+}
+/* Clear of the underline of the name above. */
+.influences button:focus-visible {
+  outline-offset: 1px;
 }
 
 .heading {
   margin: 0 0 var(--spacing-1);
-  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--text, 1));
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .base {
@@ -164,6 +168,18 @@
   padding: var(--spacing-3);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--space-900) 60%, transparent);
+}
+
+/* Another player's Base while you sit at the table: a grey surface and a chip, never the colours
+   that mean "press here" or "chosen". */
+.base[data-other] {
+  background: color-mix(in srgb, var(--paper) 16%, var(--space-900));
+}
+.base[data-other] .whose {
+  padding: 0 var(--spacing-2);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--space-900);
 }
 
 .log {
@@ -181,15 +197,99 @@
   list-style: none;
 }
 
+/* One height for waiting and for every ordinary decision, so the Base above stands still: two
+   lines of text beside one row of buttons, with room for buttons of 44 px. Only a long list of
+   options makes the bar higher. */
 .decision {
-  max-height: 20vh;
+  --bar: 3.5rem;
+
+  display: flex;
+  min-height: var(--bar);
+  max-height: 33vh;
   grid-area: decision;
+  flex-wrap: wrap;
+  place-content: safe center flex-start;
+  align-items: center;
+  gap: var(--spacing-1) var(--spacing-3);
   overflow-y: auto;
-  padding: var(--spacing-2) var(--spacing-3);
+  padding: var(--spacing-1) var(--spacing-3);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--space-700) 70%, transparent);
+  background: color-mix(in srgb, var(--space-700) 35%, transparent);
 }
 
+/* Yours: an edge, a stronger ground and a bold first sentence. The words begin where they do
+   while you wait. */
+.decision[data-yours] {
+  padding-left: calc(var(--spacing-3) - 4px);
+  border-left: 4px solid var(--action);
+  background: color-mix(in srgb, var(--action) 14%, var(--space-700));
+}
+
+/* The ring of a focused button fits between the button and the edge of the lowest bar. */
+.decision > ul :focus-visible {
+  outline-offset: 1px;
+}
+
+/* The rail and your counters clip what reaches out of them by more. */
+.opponents :focus-visible,
+.you :focus-visible {
+  outline-offset: 1px;
+}
+
+/* The Stations chosen are named on one line beside the sentence, however long the names are. */
+.decision[data-kind="flip"]:not(:has(> ul > :nth-child(2))) {
+  flex-wrap: nowrap;
+}
+.decision[data-kind="flip"]:not(:has(> ul > :nth-child(2))) > p {
+  min-width: 8rem;
+  flex: 0 1 auto;
+}
+.decision[data-kind="flip"] .option {
+  max-width: 100%;
+}
+
+/* The sentence may hold a long name. Beside a button it may take two lines. */
+.decision > p {
+  min-width: 0;
+  max-width: max-content;
+  flex: 1 1 14rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.decision[data-kind="main_action"] > p {
+  flex-basis: 8rem;
+}
+.decision > ul {
+  min-width: 0;
+  margin: 0;
+}
+
+/* The steps of a Build: the status, then the buttons at the end of the row. The row ends at 64em,
+   so "Do not Build" stays beside Confirm and stands still in a wide window. */
+.decision[data-kind="build"] {
+  flex-wrap: nowrap;
+  padding-right: max(var(--spacing-3), 100% - 64em);
+}
+.decision[data-kind="build"] > p {
+  max-width: none;
+  flex: 1 1 0;
+}
+.decision[data-kind="build"] > ul {
+  flex: none;
+}
+
+/* Other options of the engine may be many and long: they wrap under the status. */
+.decision[data-kind="build"]:has(> ul[data-others]) {
+  flex-wrap: wrap;
+}
+.decision[data-kind="build"] > p:has(+ ul[data-others]),
+.decision[data-kind="build"] > ul[data-others] {
+  flex: 1 0 100%;
+}
+
+.options > li {
+  min-width: 0;
+}
 .options {
   display: flex;
   flex-wrap: wrap;
@@ -199,12 +299,15 @@
   list-style: none;
 }
 
+/* An option may hold several long names: it wraps and is never cut. */
 .option {
+  min-width: 0;
   padding: var(--spacing-2) var(--spacing-3);
   border: 2px solid var(--action);
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--paper);
+  overflow-wrap: anywhere;
 }
 .option[aria-pressed="true"] {
   border-style: double;
@@ -238,42 +341,161 @@
     padding: var(--spacing-1) var(--spacing-3);
   }
 
-  /* D2 groups its boxes by card: the lead and the groups share a row. */
-  .decision[data-kind="main_action"] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--spacing-1) var(--spacing-3);
+  .decision {
+    --bar: 3rem;
+  }
+}
+
+/* Stacked, the opponents lie above the Base, three in a row. Each panel keeps a foot of one height:
+   the small Base alone, or beside a button when the player can be chosen. So no choice moves the
+   Base. The padding is the room of a targeted player's outline. */
+@media (max-width: 63.99rem) {
+  .table {
+    --foot: 3.75rem;
+
+    gap: var(--spacing-2);
+    padding: var(--spacing-2);
   }
 
-  .decision[data-kind="main_action"] > p,
-  .decision[data-kind="main_action"] > ul {
-    margin: 0;
+  .opponents {
+    --badge-size: 1.25rem;
+    --counters-gap: var(--spacing-1);
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.5rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.375rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+    --preview-height: var(--foot);
+
+    max-height: 50vh;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-2);
+    padding: var(--spacing-1);
+    overflow-y: auto;
+  }
+  .opponent > :first-child {
+    flex-grow: 1;
+  }
+  .opponent[data-answers],
+  .you {
+    --part-wrap: wrap;
+    --station-inline: 0.25rem;
+    --station-line: 1.05;
+    --station-padding: 0rem;
+    --station-side: 0.8125rem;
+    --station-size: 0.875rem;
+    --station-lines: 3;
+  }
+  .opponent[data-targeted] {
+    outline-offset: 1px;
+  }
+  .opponent[data-answers] > .preview,
+  .opponent[data-answers] > .option {
+    height: var(--foot);
+  }
+
+  /* The Base shrinks before the board cuts it. */
+  .board {
+    gap: var(--spacing-2);
+  }
+  .base {
+    flex-shrink: 1;
+    padding: var(--spacing-1);
+  }
+
+  /* Beside the hand your counters are as wide as the log. Your own button has its place under them. */
+  .mine {
+    align-items: stretch;
+    gap: var(--spacing-2);
+  }
+  .mine > :first-child {
+    align-self: flex-end;
+  }
+  .you {
+    --badge-size: 1.25rem;
+    --counters-gap: var(--spacing-1);
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.5rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.375rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+
+    display: flex;
+    width: 16rem;
+    flex: none;
+    flex-direction: column;
+    gap: var(--spacing-1);
+  }
+  .you > :first-child {
+    flex: 1;
+  }
+  .you > .option {
+    height: var(--foot);
+    flex: none;
+  }
+  /* The place of the button is kept, also under counters that a shared name makes higher. */
+  .you:not(:has(> .option)) {
+    padding-bottom: calc(var(--foot) + var(--spacing-1));
+  }
+}
+
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  /* One row of four leaves the Base the height of a second. */
+  .opponents:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* There the owner of a Station takes one line, for its two sides take two. */
+  .opponents:has(> :nth-child(4):last-child) > [data-answers="station"] {
+    --part-wrap: nowrap;
+  }
+}
+
+/* Under 768 px wide Help is over the corner of the opponents: the name there stays clear of it. */
+@media (max-width: 47.99rem) {
+  .opponents > :nth-child(3),
+  .opponents > :last-child:nth-child(-n + 3) {
+    --heading-end: 4rem;
   }
 }
 
 /* From 1024 px wide the Base has the centre of the table: the opponents are a
-   rail on the left, your counters lie above the log on the right, and Supply,
-   Base, decision and hand share the column between them. The Base takes the
-   height that is left and shrinks before the board scrolls. */
+   rail on the left, your counters lie above the log on the right. Between them
+   Supply is a column at the right of the Base and the decision, and the hand
+   spans both. The Base takes the room that is left. */
 @media (min-width: 64rem) {
   .table {
-    grid-template-columns: 13rem minmax(0, 1fr) 14rem;
+    /* The two sides of a Station in 13 px on one line, beside the small Base. */
+    --rail: 13.5625rem;
+    --side: 14rem;
+
+    gap: var(--spacing-2);
+    padding: var(--spacing-2);
+    grid-template-columns: var(--rail) minmax(0, 1fr) auto var(--side);
     grid-template-areas:
-      "opponents board you"
-      "opponents board log"
-      "opponents decision log"
-      "opponents hand log";
+      "opponents base supply you"
+      "opponents base supply log"
+      "opponents decision supply log"
+      "opponents hand hand log";
   }
 
-  .table:has(> .influences) {
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "opponents board you"
-      "opponents board influences"
-      "opponents board log"
-      "opponents decision log"
-      "opponents hand log";
+  /* The Base and Supply are places of the table itself. */
+  .board {
+    display: contents;
+  }
+  .base {
+    min-height: 0;
+    grid-area: base;
+  }
+  .board > [data-columns] {
+    grid-area: supply;
   }
 
   /* The padding is the room of a targeted opponent's outline and a focus
@@ -283,7 +505,7 @@
     min-height: 0;
     flex-direction: column;
     gap: var(--counters-gap, var(--spacing-3));
-    padding: 0.375rem;
+    padding: var(--spacing-1);
     overflow-y: auto;
   }
 
@@ -291,8 +513,18 @@
     flex: none;
   }
 
+  /* While nobody is chosen from, the small Bases share the height that the rail has left. */
+  .opponent:not([data-answers]) {
+    max-height: calc(19rem * var(--text, 1));
+    flex: 1 0 auto;
+  }
+  .opponent:not([data-answers]) > .preview {
+    height: auto;
+    flex: 1 0 var(--preview-height, 2.5rem);
+  }
+
   .base {
-    flex: 1 1 6rem;
+    padding: var(--spacing-1);
   }
 
   .mine {
@@ -306,90 +538,377 @@
   .you {
     grid-area: you;
   }
+}
 
-  /* The lead and the buttons share a row when they fit. */
-  .decision:not([data-kind="build"]) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--spacing-1) var(--spacing-3);
+/* In a low and wide window Supply needs no more height than the Base, and the decision keeps the
+   width for one row. */
+@media (min-width: 80rem) and (min-height: 700px) and (max-height: 800px) {
+  .table {
+    grid-template-areas:
+      "opponents base supply you"
+      "opponents base supply log"
+      "opponents decision decision log"
+      "opponents hand hand log";
   }
-
-  .decision:not([data-kind="build"]) > p,
-  .decision:not([data-kind="build"]) > ul {
-    margin: 0;
+}
+/* Under 1152 px the log gives the Base some of its width, and the cards come closer to its edges. */
+@media (min-width: 64rem) and (max-width: 71.99rem) {
+  .table {
+    --side: 12rem;
+  }
+  .base {
+    padding-inline: 0.125rem;
+  }
+}
+/* The large windows of `sizing.ts`. The columns grow with the text, so no line of it breaks sooner,
+   and closer lines leave the log its number of them. */
+@media (min-width: 1760px) and (min-height: 1000px) {
+  .table {
+    --counters-line: 1.15;
+    --log-air: 0.375rem;
+    --log-inline: 0.5rem;
+    --log-line: 1.15;
+    --rail: 13.75rem;
+    --side: 15.0625rem;
+  }
+  .you {
+    --dial-size: 3.5rem;
+  }
+  .opponents:has(> :nth-child(6)) {
+    --dial-size: 3.5rem;
+  }
+  .facts {
+    padding-inline: var(--log-inline);
+    line-height: 1.15;
+  }
+  .decision > p {
+    line-height: 1.15;
+  }
+}
+@media (min-width: 2240px) and (min-height: 1250px) {
+  .table {
+    --rail: 18rem;
+    --side: 22rem;
   }
 }
 
-/* In a short window the bar has less padding: the height goes to the Base. */
+/* In a short window your own counters are as dense as a short rail's: the log keeps its height. */
+@media (min-width: 64rem) and (max-height: 850px) {
+  .you {
+    --badge-size: 1.25rem;
+    --counters-gap: var(--spacing-1);
+    --counters-row: grid;
+    --dial-ring: 1.08;
+    --dial-size: 2.5rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.375rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+  }
+}
+
+/* Short of height, the rail draws each player denser: a smaller dial with the
+   Orbs beside it (the grid of Counters.module.css) and a smaller Deck back. Three
+   in the rail need it in a window up to 800 px high, four up to 950 px, five up to
+   1160 px, six up to 1380 px, and with the larger text five up to 1310 px and six up to 1439 px.
+   A watcher has every player in the rail. */
 @media (min-width: 64rem) and (max-height: 800px) {
-  .decision {
-    padding-block: var(--spacing-1);
+  .opponents:has(> :nth-child(3)) {
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.75rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.5rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+  }
+}
+@media (min-width: 64rem) and (max-height: 950px) {
+  .opponents:has(> :nth-child(4)) {
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.75rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.5rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+  }
+}
+@media (min-width: 64rem) and (max-height: 1160px), (min-width: 1760px) and (max-height: 1310px) {
+  .opponents:has(> :nth-child(5)) {
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.75rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.5rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+  }
+}
+@media (min-width: 64rem) and (max-height: 1380px), (min-width: 1760px) and (max-height: 1439px) {
+  .opponents:has(> :nth-child(6)) {
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.75rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.5rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
   }
 }
 
-/* Short of height, the rail draws each player denser: a smaller dial, the
-   counters in a grid (Counters.module.css), a smaller Deck back and a lower
-   Base control. Four in the rail need it in a window up to 850 px high, five
-   up to 1040 px, six up to 1240 px. A watcher has every player in the rail. */
+/* Shorter still: less air, smaller badges and a lower Base control. Three need it when each
+   carries a choice. */
+@media (min-width: 64rem) and (max-height: 800px) {
+  .opponents:has(> :nth-child(3):last-child[data-targeted]) {
+    --badge-size: 1.25rem;
+    --counters-gap: var(--spacing-1);
+    --dial-size: 2.5rem;
+    --hand-height: 1.375rem;
+    --preview-height: 1.125rem;
+  }
+}
 @media (min-width: 64rem) and (max-height: 850px) {
   .opponents:has(> :nth-child(4)) {
+    --badge-size: 1.25rem;
     --counters-gap: var(--spacing-1);
-    --counters-row: grid;
-    --counters-wrap: nowrap;
     --dial-size: 2.5rem;
-    --hand-width: 1.25rem;
+    --hand-height: 1.375rem;
     --preview-height: 1.125rem;
   }
 }
-@media (min-width: 64rem) and (max-height: 1040px) {
+@media (min-width: 64rem) and (max-height: 980px) {
   .opponents:has(> :nth-child(5)) {
+    --badge-size: 1.25rem;
     --counters-gap: var(--spacing-1);
-    --counters-row: grid;
-    --counters-wrap: nowrap;
     --dial-size: 2.5rem;
-    --hand-width: 1.25rem;
+    --hand-height: 1.375rem;
     --preview-height: 1.125rem;
   }
 }
-@media (min-width: 64rem) and (max-height: 1240px) {
+@media (min-width: 64rem) and (max-height: 1160px), (min-width: 1760px) and (max-height: 1310px) {
   .opponents:has(> :nth-child(6)) {
+    --badge-size: 1.25rem;
     --counters-gap: var(--spacing-1);
-    --counters-row: grid;
-    --counters-wrap: nowrap;
     --dial-size: 2.5rem;
-    --hand-width: 1.25rem;
+    --hand-height: 1.375rem;
     --preview-height: 1.125rem;
   }
 }
 
-/* Six in a window up to 850 px high: less air inside each player and smaller
-   badges still. The gap between two players stays. */
+/* Six in a window up to 850 px high: less air still inside each player, and lines as
+   low as their letters. The gap between two players stays. */
 @media (min-width: 64rem) and (max-height: 850px) {
-  .opponents:has(> :nth-child(6)) {
-    --badge-size: 1.25rem;
+  .opponents:has(> :nth-child(6)),
+  .opponents:has(> :nth-child(5)[data-answers]) {
+    --badge-size: 1.125rem;
     --counters-gap: 0.125rem;
-    --dial-size: 2rem;
-    --hand-width: 1rem;
+    --counters-line: 1.1;
+    --dial-ring: 1.12;
+    --dial-size: 2.25rem;
+    --dial-text: 0.65rem;
+    --hand-height: 1.25rem;
+    --icon-size: 1.125rem;
     gap: var(--spacing-1);
   }
 }
 
-/* The Build bar in a narrow centre column: the status of a preview takes two
-   lines and the buttons two rows. Every step keeps that room, so the Base does
-   not move while a Module is placed. */
-@media (min-width: 64rem) and (max-width: 82rem) {
-  .decision[data-kind="build"] > p {
-    min-height: 2lh;
+/* A Flip or a target puts a button in each panel, yours too. Small text, a small Base and little
+   air keep them all in view without scrolling: two lines of text are as low as they can be. */
+@media (min-width: 64rem) and (max-height: 850px) {
+  .opponents:has(> :nth-child(4)[data-answers]) {
+    --answer-preview: 1.5rem;
+    --station-inline: 0.0625rem;
+    --station-lines: 2;
+    --station-padding: 0.125rem;
+    --station-side: 0.8125rem;
+    --station-size: 0.875rem;
+    gap: var(--spacing-1);
   }
 }
-@media (min-width: 64rem) and (max-width: 72rem) {
-  .decision[data-kind="build"] > ul {
-    min-height: 4.5rem;
-    align-content: flex-start;
+/* There a Flip names the Station on one line: the panel says whose it is. */
+@media (min-width: 64rem) and (max-height: 1100px) {
+  .opponents:has(> :nth-child(4)[data-answers]) > .opponent[data-answers] {
+    column-gap: 0.125rem;
   }
+  .opponents:has(> :nth-child(4)[data-answers]) > [data-answers="station"] {
+    --station-lines: 1;
+  }
+}
+/* With six the seat behind a shared name is in smaller text, so "non-human" keeps its line. */
+@media (min-width: 64rem) and (max-height: 850px) {
+  .opponents:has(> :nth-child(6)[data-answers]) {
+    --twin-kind: 0.6875rem;
+    --twin-name: 0.875rem;
+  }
+}
+/* Six in a window 720 px high: the outlines of two players share one line. */
+@media (min-width: 64rem) and (max-height: 760px) {
+  .opponents:has(> :nth-child(6)[data-answers]) {
+    --station-line: 1.05;
+    --station-padding: 0.0625rem;
+    gap: 0.125rem;
+  }
+  /* A target has no wider border to come, which a Flip's Station takes from its padding. */
+  .opponents:has(> :nth-child(6)) > .opponent[data-answers="player"] {
+    --station-padding: 0rem;
+  }
+  .opponents:has(> :nth-child(6)[data-answers]) > .opponent {
+    outline-offset: 0;
+  }
+}
+@media (min-width: 64rem) and (min-height: 801px) and (max-height: 1100px) {
+  .opponents:has(> :nth-child(5)[data-answers]) {
+    --answer-preview: 1.5rem;
+    --station-inline: 0.0625rem;
+    --station-lines: 2;
+    --station-padding: 0.25rem;
+    --station-side: 0.8125rem;
+    --station-size: 0.875rem;
+    gap: var(--spacing-1);
+  }
+}
 
+/* For a finger (`data-coarse`) each name of an Influence is 44 px high. */
+.table[data-coarse] .influences ul {
+  row-gap: 0;
+}
+.table[data-coarse] .influences li {
+  min-height: 2.75rem;
+}
+/* A button in the rail that is lower than 44 px takes the press on the counters above it too, which
+   answer nothing. The answers are drawn that high where the rail has the room for six of them. */
+.table[data-coarse] .opponents button {
+  position: relative;
+  overflow: visible;
+}
+.table[data-coarse] .opponents button::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(2.75rem - 1px);
+  content: "";
+}
+.table[data-coarse] .opponent[data-answers] > .preview {
+  flex-basis: 2.75rem;
+}
+@media (min-height: 801px) {
+  .table[data-coarse] .opponent[data-answers] > button {
+    min-height: 2.75rem;
+  }
+}
+/* In a lower window an answer of one line would look too thin to press. */
+@media (min-height: 720px) and (max-height: 800px) {
+  .table[data-coarse] .opponent[data-answers] > button {
+    min-height: 2.125rem;
+  }
+}
+/* Your own answer stands alone at the top of the rail, with no counters above it. */
+.table[data-coarse] .opponent > .option:only-child {
+  min-height: 2.75rem;
+}
+/* The buttons of the decision bar are as high as a bar of one row allows. In a higher bar they may
+   have the second row: there the press reaches over the end of the sentence and the padding. */
+.table[data-coarse] .decision > ul button {
+  min-height: min(2.75rem, var(--bar) - 0.5rem);
+}
+/* The rail is wider by what the small Base beside an answer is. The Base gives up some width and
+   padding for it, and from 1152 px your counters and the log some width. */
+@media (min-width: 64rem) and (max-width: 1759px) {
+  .table[data-coarse] {
+    --rail: 14.8125rem;
+  }
+  .table[data-coarse] .base {
+    padding-inline: 0.125rem;
+  }
+}
+@media (min-width: 72rem) and (max-width: 1759px) {
+  .table[data-coarse] {
+    --side: 13.5rem;
+  }
+}
+/* A narrower window has no width to spare in the side columns: the gaps between them give it. */
+@media (min-width: 64rem) and (max-width: 71.99rem) {
+  .table[data-coarse] {
+    column-gap: var(--spacing-1);
+    padding-inline: 0.375rem;
+  }
+}
+
+/* With the larger text long names leave a target three lines, and five or six need denser panels. */
+@media (min-width: 1760px) and (min-height: 1000px) {
+  .opponents:has(> :nth-child(4)[data-answers]) {
+    --station-inline: 0.0625rem;
+    --station-lines: 3;
+  }
+  .opponents:has(> :nth-child(5)[data-answers]) {
+    --answer-preview: 2.75rem;
+    --badge-size: 1.25rem;
+    --counters-gap: var(--spacing-1);
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.75rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.5rem;
+    --hand-width: 1.25rem;
+  }
+}
+
+/* Under 1600 px the status of a Build is in smaller text: the longest takes two or three lines
+   beside the buttons. */
+@media (max-width: 99.99rem) {
+  .decision[data-kind="build"] > p {
+    font-size: 0.875rem;
+    line-height: 1rem;
+  }
+}
+
+/* In a narrow centre column the status and the buttons of a Build do not fit side by side. They
+   take two rows, and every other decision and waiting have that height too. */
+@media (max-width: 48rem),
+  (min-width: 64rem) and (max-width: 79.99rem),
+  (min-width: 64rem) and (max-width: 89.99rem) and (max-height: 699px),
+  (min-width: 64rem) and (max-width: 89.99rem) and (min-height: 801px) {
+  .decision {
+    --bar: 4.5rem;
+  }
+  .decision[data-kind="build"] {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .decision[data-kind="build"] > p,
+  .decision[data-kind="build"] > ul {
+    flex: 1 0 100%;
+  }
+  .decision[data-kind="build"] > p {
+    min-height: 2lh;
+    align-content: center;
+  }
   .decision[data-kind="build"] button {
     padding-block: var(--spacing-1);
+  }
+  .table[data-coarse] .decision > ul button {
+    position: relative;
+    min-height: 2.5rem;
+  }
+  .table[data-coarse] .decision > ul button::after {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
+  .table[data-coarse] .decision[data-kind="build"] > ul:not([data-others]) button {
+    min-height: 0;
+  }
+  .table[data-coarse] .decision[data-kind="build"] > ul:not([data-others]) button::after {
+    inset: calc(-0.5rem - 2px) 0 calc(-0.25rem - 2px);
   }
 }

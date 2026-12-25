@@ -10,9 +10,9 @@
   color: var(--paper);
   font: inherit;
 }
-/* From 1024 px wide the picture table has your counters under its top right
-   corner: Help joins Leave game in the footer band, on its left. */
-@media (min-width: 64rem) {
+/* The picture table has a player's counters under its top right corner: Help joins Leave game in
+   the footer band, on its left. */
+@media (min-width: 48rem) {
   [data-layout="picture"] ~ .helpButton {
     top: auto;
     right: 7.25rem;
@@ -26,6 +26,18 @@
   [data-layout="picture"] ~ [data-explore] ~ .helpButton {
     right: 13.5rem;
   }
+}
+/* For a finger it takes a press as Leave game does. */
+@media (min-width: 48rem) {
+  [data-coarse] ~ .helpButton::after {
+    position: absolute;
+    inset: auto -1px calc(-0.375rem - 1px);
+    height: 2.75rem;
+    content: "";
+  }
+}
+[data-coarse] ~ .backdrop button {
+  min-height: 2.75rem;
 }
 .backdrop {
   position: fixed;
@@ -67,6 +79,22 @@
 .dialog button:disabled {
   opacity: 0.45;
 }
+/* What wins, in the size of ordinary text, before the pages. */
+.goal {
+  margin-bottom: 1rem;
+  line-height: 1.4;
+}
+.goal > p {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+.goal > [data-goal] {
+  font-size: 1.25rem;
+}
+/* It takes its height from the page, so the buttons under that stay in view. */
+.goal ~ .content {
+  --page: calc(68vh - 3rem);
+}
 .content {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(16rem, 23rem);
@@ -74,8 +102,8 @@
 }
 .pages img {
   display: block;
-  width: min(100%, 68vh);
-  max-height: 68vh;
+  width: min(100%, var(--page, 68vh));
+  max-height: var(--page, 68vh);
   object-fit: contain;
   margin: auto;
   background: white;

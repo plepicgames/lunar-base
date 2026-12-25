@@ -61,6 +61,20 @@ describe("the reader", () => {
     expect(onRead.mock.calls).toEqual([["h3"], ["h1"]]);
   });
 
+  test("the row of cards takes the focus after the header, and one card alone does not", () => {
+    const { onRead, again } = mount(view({ hand }), { group: { kind: "hand" }, instance: "h2" });
+    expect(document.activeElement).toBe(within(dialog()).getByRole("button", { name: "Text" }));
+    const row = within(dialog()).getByRole("list", { name: "Your hand" });
+    expect(row.tabIndex).toBe(0);
+    row.focus();
+    // Not also scrolled by the browser.
+    expect(fireEvent.keyDown(row, { key: "ArrowRight" })).toBe(false);
+    expect(onRead.mock.calls).toEqual([["h3"]]);
+    again(view({ hand: hand.slice(1, 2) }));
+    expect(row.tabIndex).toBe(-1);
+    expect(document.activeElement).toBe(row);
+  });
+
   test("Text shows the name and the printed text as real text", () => {
     mount(view({ hand }), { group: { kind: "hand" }, instance: "h1" });
     const text = within(dialog()).getByRole("button", { name: "Text" });

@@ -42,12 +42,15 @@ test("appends three updates in order, separates turns and follows the newest lin
   );
   expect(region.scrollTop).toBe(300);
   rerender(<Log lines={events.map((event) => event.text)} events={events} />);
+  // A turn is its heading alone. A seat without a name keeps the engine's words.
   expect(
     within(region)
       .getAllByRole("listitem")
-      .map((item, index) => item.textContent.endsWith(events[index].text)),
-  ).toEqual([true, true, true]);
-  expect(within(region).getByText("Turn 2")).toBeTruthy();
+      .map((item) => item.textContent),
+  ).toEqual(["Turn 1 · Player 1", "Ann drew a card.", "Turn 2 · Player 1"]);
+  expect(within(region).getByRole("heading", { name: "Turn 2 · Player 1" }).dataset["turn"]).toBe(
+    "2",
+  );
   expect(region.scrollTop).toBe(300);
 });
 
@@ -119,4 +122,132 @@ test("reading older lines prevents automatic scrolling until the reader reaches 
   fireEvent.scroll(region);
   rerender(<Log lines={[first.text, second.text, third.text]} events={[first, second, third]} />);
   expect(region.scrollTop).toBe(300);
+});
+
+test("a sentence names each player by name, in every place", () => {
+  const players = [player(0), player(1), player(2, { name: "Player 2" })];
+  const texts = [
+    "Player 1 stole 2 Credits from Player 2.",
+    "Player 1's Station flipped to Shackleton. Player 3's Station flipped to Dark Side.",
+    "Player 5 drew a card.",
+  ];
+  const events = texts.map((text) => ({ type: "card_drawn", seat: 0, text }) as ViewEvent);
+  render(<Log lines={texts} events={events} players={players} />);
+  expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "Ann stole 2 Credits from Bea.",
+    "Ann's Station flipped to Shackleton. Player 2's Station flipped to Dark Side.",
+    "Player 5 drew a card.",
+  ]);
+});
+
+test("a player named as a card is no link to it, and the card in the sentence is", () => {
+  const event = {
+    type: "module_built",
+    seat: 0,
+    card: { instance: "c1", cardId: "mod-depot" },
+    text: "Player 1 built Depot.",
+  } as unknown as ViewEvent;
+  render(<Log lines={[event.text]} events={[event]} players={[player(0, { name: "Depot" })]} />);
+  const line = screen.getByRole("listitem");
+  expect(line.textContent).toBe("Depot built Depot.");
+  expect(within(line).getAllByRole("button", { name: "Depot" })).toHaveLength(1);
+  expect(line.firstChild?.nodeType).toBe(Node.TEXT_NODE);
+  fireEvent.click(within(line).getByRole("button", { name: "Depot" }));
+  expect(screen.getByRole("dialog", { name: "Depot" })).toBeTruthy();
+});
+
+test("a private look in the engine's words shows names, and stays closed when restored", () => {
+  const event: ViewEvent = { ...seen, text: "Player 1 looked at Player 2's hand: Depot." };
+  render(<Log lines={[event.text]} events={[event]} players={[player(0), player(1)]} />);
+  expect(screen.getByRole("listitem").textContent).toBe("Ann looked at Bea's hand: Depot.");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+const drawn = (text: string, ...cardIds: string[]): ViewEvent =>
+  ({
+    type: "influences_revealed",
+    seat: 0,
+    cards: cardIds.map((cardId, at) => ({ instance: `r${String(at)}`, cardId })),
+    text,
+  }) as ViewEvent;
+
+test("a turn is headed by the name of its player, and by (you) only for the one who plays", () => {
+  const events = [turn(1), { ...turn(2), seat: 1 } as ViewEvent];
+  const log = (you: number | null) => (
+    <Log
+      lines={events.map(({ text }) => text)}
+      events={events}
+      players={[player(0), player(1)]}
+      you={you}
+    />
+  );
+  const headings = () =>
+    screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
+  const { rerender } = render(log(0));
+  expect(headings()).toEqual(["Turn 1 · Ann (you)", "Turn 2 · Bea"]);
+  rerender(log(null));
+  expect(headings()).toEqual(["Turn 1 · Ann", "Turn 2 · Bea"]);
+});
+
+test("one divider lies before the first event after your last choice, and moves no reader", () => {
+  const events = [turn(1), drawn("One."), drawn("Two.")];
+  const log = (count: number, since: number | null, you: number | null = 0) => (
+    <Log
+      lines={events.slice(0, count).map(({ text }) => text)}
+      events={events.slice(0, count)}
+      you={you}
+      sinceChoice={since}
+    />
+  );
+  const divided = () =>
+    screen
+      .getAllByRole("listitem")
+      .flatMap((item, at) => (item.textContent.startsWith("Since your last choice") ? [at] : []));
+  const { rerender } = render(log(1, null));
+  expect(divided()).toEqual([]);
+  // Nothing has happened since the choice.
+  rerender(log(1, 1));
+  expect(divided()).toEqual([]);
+  const region = screen.getByRole("region", { name: "Log" });
+  Object.defineProperties(region, {
+    scrollHeight: { configurable: true, value: 300 },
+    clientHeight: { configurable: true, value: 100 },
+  });
+  region.scrollTop = 20;
+  fireEvent.scroll(region);
+  const before = screen.getAllByRole("listitem");
+  rerender(log(2, 1));
+  rerender(log(3, 1));
+  expect(divided()).toEqual([1]);
+  expect(region.scrollTop).toBe(20);
+  // The old lines are the same elements, so they are not read out again.
+  expect(screen.getAllByRole("listitem")[0]).toBe(before[0]);
+  rerender(log(3, 0));
+  expect(divided()).toEqual([0]);
+  rerender(log(3, 1, null));
+  expect(divided()).toEqual([]);
+});
+
+test.each([
+  ["Ann built Depot.", ["mod-depot"], ["Depot."]],
+  ["Ann showed Depot, Oort Dome.", ["mod-depot", "mod-oort-dome"], ["Depot,", "Oort Dome."]],
+  ["Ann built Depot...", ["mod-depot"], ["Depot."]],
+  ["Ann's Depot went. Bea drew.", ["mod-depot"], ["Depot"]],
+])("the stop after a card's name stays with the name: %s", (text, cardIds, held) => {
+  render(<Log lines={[text]} events={[drawn(text, ...cardIds)]} />);
+  const line = screen.getByRole("listitem");
+  expect(line.textContent).toBe(text);
+  const links = within(line).getAllByRole("button");
+  expect(links.map((link) => link.textContent)).toEqual(held);
+  // Its accessible name is the card's alone.
+  expect(links.map((link) => link.getAttribute("aria-label"))).toEqual(
+    held.map((name) => name.replace(/[.,]$/, "")),
+  );
+});
+
+test("a turn that lacks its number or its seat keeps the sentence it came with", () => {
+  const event = { type: "turn_started", text: "Player 1 started a turn." } as ViewEvent;
+  render(<Log lines={[event.text]} events={[event]} players={[player(0)]} you={0} />);
+  expect(screen.getByRole("listitem").textContent).toBe("Ann started a turn.");
+  expect(screen.queryByRole("heading", { level: 4 })).toBeNull();
 });
