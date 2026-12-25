@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { early, late, openTable, six } from "./phone/games.ts";
-import { nineInSupply, wideBase } from "./phone/supply.ts";
+import { early, late, openTable, six, type Moment } from "./phone/games.ts";
+import { baseCut, nineInSupply, wideBase } from "./phone/supply.ts";
 
 // From 1024 px wide Supply is a column beside the Base. Nine cards are in view in every window, and
 // what is out of view is announced. The Base keeps its least size, also a wide one.
@@ -17,15 +17,30 @@ const WINDOWS = [
   { width: 1180, height: 820, columns: 2, six: 35, wide: 63 },
 ];
 
+/** Seven Influences that hold in Supply and nine cards: sixteen in all. */
+function crowded(game: Moment): Moment {
+  const { view, events } = nineInSupply(game);
+  const more = [
+    "inf-quarantine",
+    "inf-lunar-alliance",
+    "inf-terran-embargo",
+    "inf-laikas-paradise",
+    "ks-inf-longevity",
+    "ks-inf-blood-moon",
+    "ks-inf-credit-reform",
+  ].map((cardId, at) => ({ instance: `k${String(at)}`, cardId }));
+  return { view: { ...view, supply: [...more, ...view.supply] }, events };
+}
+
 const supplyOf = (page: Page) => page.getByRole("region", { name: "Supply" });
 const sign = (page: Page, edge: "above" | "below") =>
   supplyOf(page).getByRole("button", { name: new RegExp(` ${edge} in Supply$`) });
 
-/** The cards of Supply that are whole in it and not under a sign, as [column, row]. */
+/** The cards of Supply that are whole in it and not under a sign or a pile, as [column, row]. */
 const inView = (page: Page) =>
   supplyOf(page).evaluate((region) => {
     const edges = region.getBoundingClientRect();
-    const signs = [...region.querySelectorAll("[data-edge]")].map((one) =>
+    const signs = [...region.querySelectorAll('[data-edge], [data-supply="piles"]')].map((one) =>
       one.getBoundingClientRect(),
     );
     return [...region.querySelectorAll("[data-card]")]
@@ -36,9 +51,38 @@ const inView = (page: Page) =>
           bottom <= edges.bottom &&
           left >= edges.left &&
           right <= edges.right &&
-          signs.every((one) => bottom <= one.top || top >= one.bottom),
+          signs.every(
+            (one) =>
+              bottom <= one.top || top >= one.bottom || right <= one.left || left >= one.right,
+          ),
       )
       .map(({ left, top }) => [Math.round(left), Math.round(top)]);
+  });
+
+/** Rules of which a part shows: they are whole or not drawn. The last pixel of a scroll is no part. */
+const halfRules = (page: Page) =>
+  supplyOf(page).evaluate((region) => {
+    const view = region.querySelector("[data-clips]")?.getBoundingClientRect();
+    if (view === undefined) throw new Error("no column");
+    const over = [...region.querySelectorAll('[data-edge], [data-supply="piles"]')].map((one) =>
+      one.getBoundingClientRect(),
+    );
+    return [...region.querySelectorAll<HTMLElement>('[data-supply="rules"]')].filter((rule) => {
+      const { top, bottom, left, right } = rule.getBoundingClientRect();
+      if (getComputedStyle(rule).opacity === "0") return false;
+      if (bottom <= view.top || top >= view.bottom) return false;
+      return (
+        top < view.top - 1.5 ||
+        bottom > view.bottom + 1.5 ||
+        over.some(
+          (one) =>
+            top < one.bottom - 1.5 &&
+            bottom > one.top + 1.5 &&
+            left < one.right &&
+            right > one.left,
+        )
+      );
+    }).length;
   });
 
 const overflow = (page: Page) =>
@@ -101,8 +145,14 @@ for (const { width, height, columns, six: least, wide } of WINDOWS) {
       expect(seen).toBeGreaterThanOrEqual(9);
       if (seen < 16) {
         expect(await count()).toBe(16 - seen);
-        // It answers your decision, so the sign has the colour of the cards that do.
-        await expect(sign(page, "below")).toHaveAttribute("data-offered", "");
+        // They answer your decision: the sign says so in words, for every reader.
+        await expect(sign(page, "below")).toHaveText(`${String(16 - seen)} more · Draft ↓`);
+        await expect(sign(page, "below")).toHaveAccessibleName(
+          `${String(16 - seen)} more · Draft, below in Supply`,
+        );
+        expect(
+          await sign(page, "below").evaluate((node) => node.scrollWidth - node.clientWidth),
+        ).toBe(0);
         await expect(sign(page, "above")).toHaveCount(0);
         await expect(async () => {
           if ((await sign(page, "below").count()) > 0)
@@ -152,13 +202,133 @@ for (const { width, height, columns, six: least, wide } of WINDOWS) {
       expect(server.sent.filter(({ type }) => type === "game.decide")).toEqual([]);
     });
 
+    test("the piles stay in sight and in place while the cards and the rules scroll", async ({
+      page,
+    }) => {
+      // Seven Influences, whose rules all hold, and nine cards of a new deal.
+      await openTable(page, crowded(await late()));
+      const piles = supplyOf(page).locator("[data-pile]");
+      const boxes = () =>
+        piles.evaluateAll((found) =>
+          found.map((pile) => {
+            const { x, y, width: wide, height: high } = pile.getBoundingClientRect();
+            const top = document.elementFromPoint(x + wide / 2, y + high / 2);
+            return [x, y, pile.contains(top)];
+          }),
+        );
+      const before = await boxes();
+      expect(before.map(([, , seen]) => seen)).toEqual([true, true]);
+      const rules = supplyOf(page).getByRole("button", { name: /^Read / });
+      const cards = supplyOf(page).locator("[data-card]");
+      for (const part of [
+        rules.last(),
+        cards.nth(15),
+        cards.nth(10),
+        rules.first(),
+        cards.nth(9),
+      ]) {
+        await part.focus();
+        await page.waitForTimeout(50);
+        expect(await boxes()).toEqual(before);
+        // What has the focus is whole, and nothing lies over it.
+        expect(
+          await part.evaluate((node) => {
+            const { left, right, top, bottom } = node.getBoundingClientRect();
+            return [
+              [left + 2, top + 2],
+              [right - 2, top + 2],
+              [left + 2, bottom - 2],
+              [right - 2, bottom - 2],
+            ].every(([x, y]) => node.contains(document.elementFromPoint(x, y)));
+          }),
+        ).toBe(true);
+        await expect.poll(() => halfRules(page)).toBe(0);
+      }
+      await expect(sign(page, "above")).toBeVisible();
+    });
+
+    test("no rule is cut by the sign", async ({ page }) => {
+      await openTable(page, nineInSupply(await early()));
+      expect(await halfRules(page)).toBe(0);
+      const shown = await supplyOf(page).locator('[data-supply="rules"]:not([data-cut])').count();
+      const below = await sign(page, "below").count();
+      if (below === 0) expect(shown).toBe(2);
+      else await expect(sign(page, "below")).toHaveText(shown === 1 ? "1 rule ↓" : "2 rules ↓");
+    });
+
+    test("the Discard dialog has whole cards, and a card of a pile can be read", async ({
+      page,
+    }) => {
+      const moment = await late();
+      const discard = [
+        { instance: "x0", cardId: "agt-spybot-py" },
+        { instance: "x1", cardId: "mod-artificial-intellect" },
+      ];
+      // Transparency turns the Deck up. Its top card has the longest rules.
+      const deckTop = "ks-inf-blood-moon";
+      await openTable(page, {
+        ...moment,
+        view: {
+          ...moment.view,
+          discard,
+          discardCount: 2,
+          deckTop: { instance: "x2", cardId: deckTop },
+        },
+      });
+      /** The text of the open reader is within its column and the window. */
+      const fits = async (name: string) => {
+        const reader = page.getByRole("dialog", { name });
+        await expect(reader).toBeVisible();
+        expect(
+          await reader.evaluate(
+            (node) =>
+              [...node.querySelectorAll("p")].filter((text) => {
+                const range = document.createRange();
+                range.selectNodeContents(text);
+                const { right, left } = range.getBoundingClientRect();
+                return right - left > 257 || right > window.innerWidth;
+              }).length,
+          ),
+        ).toBe(0);
+        const picture = await reader.locator("img").evaluate((img) => {
+          const { width: wide, height: high } = img.getBoundingClientRect();
+          return high / wide;
+        });
+        expect(picture).toBeCloseTo(2, 1);
+        await page.keyboard.press("Escape");
+        await expect(reader).toHaveCount(0);
+      };
+      for (const pile of ["deck", "discard"]) {
+        await supplyOf(page).locator(`[data-pile="${pile}"] > span > button`).focus();
+        await page.keyboard.press("Space");
+        await fits(pile === "deck" ? "Blood Moon" : "Artificial Intellect");
+      }
+      await page.getByRole("button", { name: "View Discard pile" }).click();
+      const dialog = page.getByRole("dialog", { name: "Discard pile" });
+      const cards = dialog.locator("[data-zoom-card]");
+      await expect(cards).toHaveCount(2);
+      for (const card of await cards.all()) {
+        const box = await card.locator("[data-rotation]").boundingBox();
+        expect([box?.width, box?.height]).toEqual([90, 180]);
+        // The press reaches no further than the card.
+        expect(await card.evaluate((node) => getComputedStyle(node, "::after").content)).toBe(
+          "none",
+        );
+      }
+      await cards.last().focus();
+      await page.keyboard.press("Space");
+      await fits("Artificial Intellect");
+    });
+
     test("a Base of six players and a wide one keep their size", async ({ page }) => {
       const server = await openTable(page, await six());
       await expect.poll(() => cell(page)).toBeGreaterThanOrEqual(least - 0.5);
+      expect(await baseCut(page)).toBe(0);
       server.update(wideBase(await late()));
       await expect(page.locator('[data-card="w8"]')).toBeVisible();
       // A Station that turned over on the way is flat at first.
       await expect.poll(() => cell(page)).toBeGreaterThanOrEqual(wide - 0.5);
+      expect(await baseCut(page)).toBe(0);
       expect(await overflow(page)).toEqual([0, 0]);
     });
 
@@ -183,9 +353,7 @@ for (const { width, height, columns, six: least, wide } of WINDOWS) {
   });
 }
 
-test("Tab goes through Supply as it is seen: nine cards, the piles, the rest, the rules", async ({
-  page,
-}) => {
+test("Tab goes through Supply as it is seen: the cards, the rules, the piles", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openTable(page, nineInSupply(await late(), 2));
   await supplyOf(page).locator("[data-card]").nth(8).focus();
@@ -201,12 +369,12 @@ test("Tab goes through Supply as it is seen: nine cards, the piles, the rest, th
     );
   }
   expect(names.map((name) => name.replace(/:.*/, ""))).toEqual([
-    "Deck",
-    "View Discard pile",
     "n9",
     "n10",
     "Read Welfare",
     "Read Moonstone Cops",
+    "Deck",
+    "View Discard pile",
   ]);
 });
 
@@ -274,3 +442,40 @@ test("a drafted card flies from its place in the column to your hand, a drawn on
     expect(Math.abs(found[id][1] - box.y)).toBeLessThanOrEqual(1);
   }
 });
+
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 720],
+]) {
+  test(`a card that another player drafts out of view flies from the edge of the column at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const moment = nineInSupply(await late(), 7);
+    const server = await openTable(page, moment);
+    const card = await supplyOf(page).locator('[data-card="n15"]').boundingBox();
+    const column = await supplyOf(page).locator("[data-clips]").boundingBox();
+    if (card === null || column === null) throw new Error("no card or no column");
+    const foot = column.y + column.height;
+    expect(card.y).toBeGreaterThan(foot);
+    await page.evaluate(() => {
+      new MutationObserver((changes) => {
+        for (const node of changes.flatMap(({ addedNodes }) => [...addedNodes])) {
+          if (!(node instanceof HTMLElement) || node.dataset["motionGhost"] === undefined) continue;
+          const { left, top, height: high } = node.style;
+          document.body.dataset["flight"] = [left, top, high].map(Number.parseFloat).join(" ");
+        }
+      }).observe(document.body, { childList: true });
+    });
+    const { view } = moment;
+    const events = [
+      { type: "card_drafted", seat: 1, card: view.supply[15], text: "Player 2 drafted a card." },
+    ] as typeof moment.events;
+    server.update({ view: { ...view, supply: view.supply.slice(0, 15) }, events });
+    await expect(page.locator("body")).toHaveAttribute("data-flight", /./);
+    const flight = (await page.locator("body").getAttribute("data-flight")) ?? "";
+    const [left, top, high] = flight.split(" ").map(Number);
+    expect(left).toBeCloseTo(card.x, 0);
+    expect(top + high).toBeCloseTo(foot, 0);
+  });
+}

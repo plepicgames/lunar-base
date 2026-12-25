@@ -6,7 +6,9 @@
   align-items: flex-start;
   gap: var(--spacing-3);
 }
+.window,
 .scroller,
+.content,
 .cards {
   display: contents;
 }
@@ -59,13 +61,26 @@
   font-weight: 600;
   line-height: 1rem;
 }
-.supply[data-columns] .scroller {
-  display: block;
+.supply[data-columns] .window {
+  position: relative;
+  display: flex;
   min-height: 0;
   flex: 1;
+}
+/* Only the cards and the rules scroll. `--covered` is what the piles take of the foot: the last of
+   them, and one that gets the focus, come clear of it. */
+.supply[data-columns] .scroller {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding-bottom: var(--covered);
   overflow: hidden auto;
-  scroll-padding-block: 1.75rem;
+  scroll-padding-block: 1.5rem max(1.5rem, var(--covered));
   scrollbar-width: none;
+}
+.supply[data-columns] .content {
+  display: block;
 }
 .supply[data-columns] .cards {
   display: grid;
@@ -76,32 +91,32 @@
 .supply[data-columns] .card {
   max-width: none;
 }
-/* The piles have a place of their own under nine cards, so they stand still. A tenth card goes on
-   below them. */
+/* The piles stand still at the foot of the column, under the part that scrolls. */
 .supply[data-columns="3"] {
   --supply-columns: 3;
 }
 .supply[data-columns="3"] .cards {
   grid-template-columns: repeat(3, var(--supply-card));
-  grid-template-rows: repeat(3, calc(2 * var(--supply-card))) auto;
 }
 .supply[data-columns="3"] .piles {
-  grid-row: 4;
   display: grid;
-  grid-column: 1 / -1;
+  flex: none;
   grid-template-columns: 1fr 1fr;
   justify-items: center;
   margin: 0;
 }
 .supply[data-columns] .piles > span {
   gap: 0;
+}
+/* Only the captions: a card of a pile opens to read inside the pile, in type of its own. */
+.supply[data-columns] .caption {
   font-size: 0.75rem;
   line-height: 1rem;
   white-space: nowrap;
 }
 
 /* Two cards wide the ninth card leaves a place beside it, which the piles share: there the pictures
-   are the upper half of a card. */
+   are the upper half of a card. More cards and the rules scroll on under the piles. */
 .supply[data-columns="2"] {
   --supply-columns: 2;
 }
@@ -109,9 +124,18 @@
   grid-template-columns: repeat(2, var(--supply-card));
   grid-template-rows: repeat(5, calc(2 * var(--supply-card)));
 }
+.supply[data-columns="2"] .cards::before {
+  grid-area: 5 / 2;
+  content: "";
+}
 .supply[data-columns="2"] .piles {
-  grid-row: 5;
-  grid-column: 2;
+  --row: calc(2 * var(--supply-card) + var(--supply-gap));
+
+  position: absolute;
+  top: calc(1rem + var(--supply-gap) + 4 * var(--row));
+  right: var(--supply-gap);
+  width: var(--supply-card);
+  height: calc(2 * var(--supply-card));
   flex-direction: column;
   justify-content: space-between;
   gap: 0;
@@ -123,33 +147,41 @@
   grid-template-rows: 0.8125rem 1.8rem;
   align-items: center;
   width: 100%;
-  font-size: 0.6875rem;
-  line-height: 0.8125rem;
 }
 .supply[data-columns="2"] .piles > span > :first-child {
   grid-area: 2 / 1;
 }
-.supply[data-columns="2"] .piles [data-rotation] {
+.supply[data-columns="2"] .piles[data-over] {
+  background: var(--space-900);
+}
+/* The thumbnail of a pile and its trigger, and not what opens from them, which lies inside too. */
+.supply[data-columns="2"] .piles > span > [data-rotation],
+.supply[data-columns="2"] .piles > span > :first-child > button > [data-rotation] {
   height: 1.8rem;
 }
-.supply[data-columns="2"] .piles img {
+.supply[data-columns="2"] .piles > span > [data-rotation] > img,
+.supply[data-columns="2"] .piles > span > :first-child > button > [data-rotation] > img {
   object-position: top;
 }
 /* The press takes the name and the number too. */
-.supply[data-columns="2"] .piles button {
+.supply[data-columns="2"] .piles > span > :first-child > button {
   position: relative;
+  display: block;
 }
-.supply[data-columns="2"] .piles button::after {
+.supply[data-columns="2"] .piles > span > :first-child > button::after {
   position: absolute;
   inset: -0.8125rem -1.25rem 0 0;
   content: "";
 }
 .supply[data-columns="2"] .pileName {
+  font-size: 0.6875rem;
+  line-height: 0.8125rem;
   grid-area: 1 / 1 / auto / span 2;
 }
 .supply[data-columns="2"] .pileCount {
   grid-area: 2 / 2;
   font-size: 0.8125rem;
+  line-height: 1;
 }
 
 .rules {
@@ -174,6 +206,11 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+/* A part of a rule says nothing: the sign counts it, and it shows once it is whole. */
+.rules > [data-cut] {
+  opacity: 0;
+  pointer-events: none;
+}
 .rules strong {
   color: var(--action);
   text-decoration: underline;
@@ -193,12 +230,13 @@
   color: var(--paper);
   font-size: 0.75rem;
   line-height: 1;
+  white-space: nowrap;
 }
 .more[data-edge="below"] {
   bottom: 0;
 }
 .more[data-edge="above"] {
-  top: 1rem;
+  top: 0;
 }
 .more[data-offered] {
   background: var(--action);

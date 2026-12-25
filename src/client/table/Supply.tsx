@@ -33,8 +33,6 @@ const SIZES: readonly (readonly [query: string, size: SupplySize])[] = [
   ["(min-width: 1760px) and (min-height: 1000px)", { card: 86, columns: 3 }],
   ["(min-width: 1440px) and (min-height: 851px)", { card: 66, columns: 3 }],
 ];
-/** The cards above the piles in a column: a deal for six players. The rest go on below. */
-const FIRST = 9;
 const COLUMN: SupplySize = { card: 44, columns: 3 };
 const STRIP: SupplySize = { card: 44, columns: null };
 
@@ -127,30 +125,37 @@ function PileCount({
   readonly count: number;
   readonly apart: boolean;
 }) {
-  if (!apart) return <span>{`${name} ${String(count)}`}</span>;
+  if (!apart) return <span className={styles.caption}>{`${name} ${String(count)}`}</span>;
   return (
     <>
-      <span className={styles.pileName}>{name}</span>{" "}
-      <span className={styles.pileCount}>{count}</span>
+      <span className={`${styles.caption} ${styles.pileName}`}>{name}</span>{" "}
+      <span className={`${styles.caption} ${styles.pileCount}`}>{count}</span>
     </>
   );
 }
 
+type Verb = CardOption["tag"]["verb"];
+
 /** What lies out of view past one edge of the column. */
 interface Hidden {
   readonly cards: number;
-  /** One of the cards answers your decision. */
-  readonly offered: boolean;
+  /** What a press on one of those cards does, when one answers your decision. */
+  readonly verb: Verb | null;
   /** Influences whose rules are out of view. */
   readonly rules: number;
-  readonly piles: boolean;
 }
-const NOTHING: Hidden = { cards: 0, offered: false, rules: 0, piles: false };
+interface Seen {
+  readonly above: Hidden;
+  readonly below: Hidden;
+  /** The height at the foot of the scrolling part where the piles lie over it. */
+  readonly covered: number;
+}
+const NOTHING: Hidden = { cards: 0, verb: null, rules: 0 };
+const ALL: Seen = { above: NOTHING, below: NOTHING, covered: 0 };
 
 /** The words of the sign: the cards first, for they may answer a decision. */
-function hiddenWords({ cards, rules, piles }: Hidden): string | null {
-  if (cards > 0) return `${String(cards)} more`;
-  if (piles) return "Deck, Discard";
+function hiddenWords({ cards, verb, rules }: Hidden): string | null {
+  if (cards > 0) return `${String(cards)} more${verb === null ? "" : ` · ${verb}`}`;
   if (rules > 0) return rules === 1 ? "1 rule" : `${String(rules)} rules`;
   return null;
 }
@@ -158,29 +163,51 @@ function hiddenWords({ cards, rules, piles }: Hidden): string | null {
 /** The height of the line that says so, which covers what lies under it. */
 const SIGN = 20;
 
-function hiddenIn(scroller: HTMLElement): { above: Hidden; below: Hidden } {
-  const { top, bottom } = scroller.getBoundingClientRect();
+/**
+ * What the column shows of its cards and rules, all of which lie in `content`. Rules of which only a
+ * part would show are marked `data-cut` and not drawn.
+ */
+function seenIn(
+  scroller: HTMLElement,
+  content: HTMLElement,
+  piles: HTMLElement,
+  verbOf: (card: string) => Verb | null,
+): Seen {
+  const view = scroller.getBoundingClientRect();
+  const over = piles.getBoundingClientRect();
   const { scrollTop, clientHeight, scrollHeight } = scroller;
-  const count = (isHidden: (box: DOMRect) => boolean): Hidden => {
-    const found = [...scroller.querySelectorAll("[data-supply]")].filter((element) =>
-      isHidden(element.getBoundingClientRect()),
+  const fits = content.offsetHeight <= clientHeight + 1;
+  const atTop = scrollTop <= 1;
+  const atEnd = scrollTop + clientHeight >= scrollHeight - 1;
+  const parts = [...content.querySelectorAll("[data-supply]")].map((element) => {
+    const { top, bottom, right } = element.getBoundingClientRect();
+    const above = !fits && !atTop && top < view.top + SIGN;
+    const underPiles =
+      over.top < view.bottom && right > over.left && bottom > over.top && top < over.bottom;
+    const below = !fits && !above && (underPiles || (!atEnd && bottom > view.bottom - SIGN));
+    return { element, above, below };
+  });
+  const count = (edge: "above" | "below"): Hidden => {
+    const found = parts.filter((part) => part[edge]).map(({ element }) => element);
+    const cards = found.filter((element) => element.getAttribute("data-supply") === "card");
+    const verbs = cards.map((card) =>
+      verbOf(card.querySelector("[data-card]")?.getAttribute("data-card") ?? ""),
     );
-    const of = (part: string) =>
-      found.filter((element) => element.getAttribute("data-supply") === part);
-    const cards = of("card");
     return {
       cards: cards.length,
-      offered: cards.some((card) => card.querySelector("[data-decision-option]") !== null),
-      rules: of("rules").length,
-      piles: of("piles").length > 0,
+      verb: verbs.find((verb) => verb !== null) ?? null,
+      rules: found.length - cards.length,
     };
   };
+  for (const { element, above, below } of parts)
+    element.toggleAttribute(
+      "data-cut",
+      element.getAttribute("data-supply") === "rules" && (above || below),
+    );
   return {
-    above: scrollTop <= 1 ? NOTHING : count((box) => box.top < top + SIGN),
-    below:
-      scrollTop + clientHeight >= scrollHeight - 1
-        ? NOTHING
-        : count((box) => box.bottom > bottom - SIGN),
+    above: count("above"),
+    below: count("below"),
+    covered: fits ? 0 : Math.max(0, Math.ceil(view.bottom - over.top)),
   };
 }
 
@@ -202,8 +229,8 @@ function MoreSign({
       tabIndex={-1}
       className={styles.more}
       data-edge={edge}
-      data-offered={hidden.offered ? "" : undefined}
-      aria-label={`${what} ${edge} in Supply`}
+      data-offered={hidden.verb === null ? undefined : ""}
+      aria-label={`${what}${hidden.verb === null ? "" : ","} ${edge} in Supply`}
       onClick={onPress}
     >
       {what} <span aria-hidden="true">{edge === "below" ? "↓" : "↑"}</span>
@@ -225,30 +252,44 @@ export function Supply({ view, options, onPick, over }: SupplyProps) {
   // In two columns the piles share the place of one card.
   const pile = columns === 2 ? 24 : Math.min(56, Math.round(width * 0.7));
   const scroller = useRef<HTMLDivElement>(null);
-  const [hidden, setHidden] = useState({ above: NOTHING, below: NOTHING });
+  const content = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(ALL);
   const [reading, setReading] = useReading(over);
 
   const look = () => {
-    const element = scroller.current;
-    if (element === null) return;
-    const next = columns === null ? { above: NOTHING, below: NOTHING } : hiddenIn(element);
-    setHidden((last) => (JSON.stringify(last) === JSON.stringify(next) ? last : next));
+    if (scroller.current === null || content.current === null || foot.current === null) return;
+    const next =
+      columns === null
+        ? ALL
+        : seenIn(
+            scroller.current,
+            content.current,
+            foot.current,
+            (card) => options.get(card)?.tag.verb ?? null,
+          );
+    setSeen((last) => (JSON.stringify(last) === JSON.stringify(next) ? last : next));
   };
+  const latest = useRef(look);
   // Every render can change the cards, and which of them answer.
-  useLayoutEffect(look);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `look` differs only by the columns
+  useLayoutEffect(() => {
+    latest.current = look;
+    look();
+  });
   useLayoutEffect(() => {
     const element = scroller.current;
     if (element === null || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(look);
+    const observer = new ResizeObserver(() => {
+      latest.current();
+    });
     observer.observe(element);
     return () => {
       observer.disconnect();
     };
-  }, [columns]);
+  }, []);
   const page = (direction: 1 | -1) => () => {
     const element = scroller.current;
-    element?.scrollBy({ top: direction * (element.clientHeight - 2 * SIGN) });
+    element?.scrollBy({ top: direction * (element.clientHeight - seen.covered - 2 * SIGN) });
   };
 
   const cards = view.supply.map((card) => {
@@ -275,7 +316,12 @@ export function Supply({ view, options, onPick, over }: SupplyProps) {
     );
   });
   const piles = (
-    <div className={styles.piles} data-supply="piles" key="piles">
+    <div
+      ref={foot}
+      className={styles.piles}
+      data-supply="piles"
+      data-over={seen.covered > 0 ? "" : undefined}
+    >
       <span data-pile="deck" aria-label={`Deck ${String(view.deck)} cards`}>
         <ZoomCard cardId={view.deckTop?.cardId ?? DECK_BACK} width={pile} />
         <PileCount name="Deck" count={view.deck} apart={columns === 2} />
@@ -299,37 +345,49 @@ export function Supply({ view, options, onPick, over }: SupplyProps) {
       aria-label="Supply"
       className={styles.supply}
       data-columns={columns ?? undefined}
-      style={{ "--supply-card": `${String(width)}px` } as CSSProperties}
+      style={
+        {
+          "--supply-card": `${String(width)}px`,
+          "--covered": `${String(seen.covered)}px`,
+        } as CSSProperties
+      }
     >
       {columns === null ? null : <h3 className={styles.heading}>Supply</h3>}
-      <div ref={scroller} className={styles.scroller} onScroll={look}>
-        <div className={styles.cards}>
-          {/* One list, so that a card keeps its focus when it moves up past the piles. */}
-          {cards.toSpliced(columns === null ? cards.length : FIRST, 0, piles)}
+      <div className={styles.window}>
+        <div
+          ref={scroller}
+          className={styles.scroller}
+          data-clips={columns === null ? undefined : ""}
+          onScroll={look}
+        >
+          <div ref={content} className={styles.content}>
+            <div className={styles.cards}>{cards}</div>
+            {columns === null || rules.length === 0 ? null : (
+              <ul className={styles.rules}>
+                {rules.map(({ instance, cardId, text }) => (
+                  <li key={instance} data-supply="rules">
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      aria-label={`Read ${cardLabel(cardId)}: ${text}`}
+                      onClick={(event) => {
+                        // Safari gives a pressed button no focus, and the dialog returns it here.
+                        event.currentTarget.focus();
+                        setReading(cardId);
+                      }}
+                    >
+                      <strong>{cardLabel(cardId)}</strong> {text}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
-        {columns === null || rules.length === 0 ? null : (
-          <ul className={styles.rules}>
-            {rules.map(({ instance, cardId, text }) => (
-              <li key={instance} data-supply="rules">
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  aria-label={`Read ${cardLabel(cardId)}: ${text}`}
-                  onClick={(event) => {
-                    // Safari gives a pressed button no focus, and the dialog returns it here.
-                    event.currentTarget.focus();
-                    setReading(cardId);
-                  }}
-                >
-                  <strong>{cardLabel(cardId)}</strong> {text}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <MoreSign hidden={seen.above} edge="above" onPress={page(-1)} />
+        <MoreSign hidden={seen.below} edge="below" onPress={page(1)} />
       </div>
-      <MoreSign hidden={hidden.above} edge="above" onPress={page(-1)} />
-      <MoreSign hidden={hidden.below} edge="below" onPress={page(1)} />
+      {piles}
       {reading !== null && (
         <ZoomDialog
           cardId={reading}

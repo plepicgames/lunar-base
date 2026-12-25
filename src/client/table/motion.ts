@@ -39,6 +39,16 @@ function boxOf(element: Element): Point {
   return { left, top, width, height };
 }
 
+/** The box of a card; one scrolled out of its region has its place at the edge it went past. */
+function visibleBoxOf(card: Element): Point {
+  const box = boxOf(card);
+  const region = card.closest("[data-clips]");
+  if (region === null) return box;
+  const { top, height } = boxOf(region);
+  if (box.top >= top + height) return { ...box, top: top + height - box.height };
+  return box.top + box.height <= top ? { ...box, top } : box;
+}
+
 /** The element a card, pile or seat key names, as the table is now. */
 function locate(root: HTMLElement, key: string): Element | null {
   const [kind, id = ""] = key.split(/:(.*)/s);
@@ -50,7 +60,7 @@ function locate(root: HTMLElement, key: string): Element | null {
 function measure(root: HTMLElement): Map<string, Point> {
   const boxes = new Map<string, Point>();
   const add = (key: string, element: Element) => {
-    if (!boxes.has(key)) boxes.set(key, boxOf(element));
+    if (!boxes.has(key)) boxes.set(key, visibleBoxOf(element));
   };
   for (const element of root.querySelectorAll<HTMLElement>("[data-card]")) {
     add(cardKey(element.dataset["card"] ?? ""), element);

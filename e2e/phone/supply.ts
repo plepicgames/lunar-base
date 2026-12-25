@@ -1,6 +1,7 @@
 // Games whose Supply or Base is harder to draw than those of a played game: nine cards in Supply
 // and more, with prices, and a Base that is wide and low.
 
+import type { Page } from "@playwright/test";
 import type { GameView } from "../../src/protocol/messages.ts";
 import { cardName } from "../../src/client/cards.ts";
 import { asking } from "./decisions.ts";
@@ -60,3 +61,26 @@ export function wideBase({ view, events }: Moment): Moment {
   );
   return { view: { ...view, players }, events };
 }
+
+/** How many cards of the fitted Base reach past an edge of what shows of it. */
+export const baseCut = (page: Page) =>
+  page.evaluate(() => {
+    const area = document.querySelector('section[aria-label="Base"] [data-testid="base-viewport"]');
+    if (area === null) throw new Error("no Base");
+    let { top, bottom, left, right } = area.getBoundingClientRect();
+    for (let parent = area.parentElement; parent; parent = parent.parentElement) {
+      const { overflowX, overflowY, display } = getComputedStyle(parent);
+      if (display === "contents" || (overflowX === "visible" && overflowY === "visible")) continue;
+      const clip = parent.getBoundingClientRect();
+      top = Math.max(top, clip.top);
+      bottom = Math.min(bottom, clip.bottom);
+      left = Math.max(left, clip.left);
+      right = Math.min(right, clip.right);
+    }
+    return [...area.querySelectorAll('[data-testid="base-card"]')].filter((card) => {
+      const box = card.getBoundingClientRect();
+      return (
+        box.top < top - 1 || box.bottom > bottom + 1 || box.left < left - 1 || box.right > right + 1
+      );
+    }).length;
+  });

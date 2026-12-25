@@ -2068,19 +2068,22 @@ under 80rem wide and at least 700 px high. `SIZES` picks the width of a card:
 | 1760 px wide, 1000 px high | 86 px | 56 px |
 | 2240 px wide, 1250 px high | 112 px | 56 px |
 
-The cards lie left to right, then down. The piles have their place under the
-first nine cards, or beside the ninth in two columns, where they show the upper
-half of a card; so nine cards and the piles are in view at the seven landscape
-windows, and the piles stand still while cards come and go. More cards go on below
-the piles, and Supply scrolls inside itself. A line at its edge then says what
-is out of view, "3 more ↓", in the action colour when one of those cards answers your
-decision; a press on it scrolls. The line is not in the tab order, because a
-card that gets the focus comes into view.
-The rules of the Influences that hold while they lie in Supply come last, two
-lines each. A press on them opens the card to read and answers nothing; what
-does not fit is announced as "2 rules ↓". In the strip the text lies under its card.
+The cards lie left to right, then down, and nine of them are in view at the seven
+landscape windows. The Deck and the Discard pile stay in sight and in place: at
+the foot of the column, or in two columns in the place beside the ninth card,
+where they show the upper half of a card. Only the cards and the rules scroll,
+in two columns also under the piles; `--covered` lets the last of them, and what
+gets the focus, come clear of the piles. A line at the edge says what is out of
+view: "3 more ↓", or "3 more · Draft ↓" when one of those cards answers your
+decision, in the action colour too. A press on it scrolls. The line is not in
+the tab order, because a card that gets the focus comes into view.
+The rules of the Influences that hold while they lie in Supply come after the
+cards, two lines each. A press on them opens the card to read and answers
+nothing. A rule that does not fit whole is not drawn, and the line counts it:
+"2 rules ↓". In the strip the text lies under its card.
 `e2e/supply.spec.ts` holds this, the least size of a Base of six players and of
-one nine cells by three, and where the flight of a drafted and a drawn card begins.
+one nine cells by three, and where the flight of a drafted and a drawn card
+begins: a card that was scrolled out of view flies from the edge of the column.
 
 In a window 800
 px high or less the hand is drawn smaller (64 px wide, not 110), the gaps

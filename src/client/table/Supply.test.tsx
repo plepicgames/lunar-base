@@ -60,11 +60,11 @@ test.each([
   const { region } = show(CARDS);
   expect(region.dataset["columns"]).toBe(columns);
   expect(within(region).getByRole("heading", { name: "Supply" })).toBeTruthy();
-  // The piles come after nine cards, where they are drawn.
+  // The piles stand below the part that scrolls.
   const parts = [...region.querySelectorAll<HTMLElement>("[data-supply]")].map(
     (part) => part.dataset["supply"],
   );
-  expect(parts).toEqual([...Array<string>(9).fill("card"), "piles", "card", "card", "rules"]);
+  expect(parts).toEqual([...Array<string>(11).fill("card"), "rules", "piles"]);
 });
 
 test("a press on the rules opens the card and answers nothing; a new decision closes it", () => {
