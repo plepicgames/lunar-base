@@ -20,7 +20,8 @@ import {
 /**
  * The ordinary bar in each window, the least size of the late game's Base, and that of its Station.
  * A short side under 75, 69, 81, 70, 115, 135 or 61 px would be smaller than before Supply was a
- * column; these hold what the column, the hand's sizes and the rail gave it, less 1 or 2 px.
+ * column; these hold what the column, the hand's sizes and the rail gave it, less 1 or 2 px. At
+ * 1180x820 the small Bases beside the answers, 44 px wide for a finger, take 12 px of its width.
  */
 const WINDOWS = [
   { width: 1024, height: 768, bar: 72, base: [475, 468], station: [75, 150] },
@@ -29,7 +30,7 @@ const WINDOWS = [
   { width: 1440, height: 900, bar: 56, base: [745, 562], station: [120, 240] },
   { width: 1920, height: 1080, bar: 56, base: [1145, 690], station: [134, 268] },
   { width: 2560, height: 1440, bar: 56, base: [1528, 990], station: [134, 268] },
-  { width: 1180, height: 820, bar: 72, base: [599, 506], station: [95, 191], touch: true },
+  { width: 1180, height: 820, bar: 72, base: [587, 506], station: [94, 189], touch: true },
   { width: 820, height: 1180, bar: 56, base: [538, 594], station: [85, 171], touch: true },
 ];
 

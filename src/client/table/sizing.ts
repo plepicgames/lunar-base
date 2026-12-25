@@ -12,6 +12,9 @@ export const LARGE = "(min-width: 1760px) and (min-height: 1000px)";
 /** Under this width the opponents lie above the Base, in a row. */
 export const STACKED: Sizes<boolean> = [["(max-width: 63.99rem)", true]];
 
+/** The first pointer is a finger: the controls take a press on 44 x 44 px (`data-coarse`). */
+export const COARSE: Sizes<boolean> = [["(pointer: coarse)", true]];
+
 function subscribe<Size>(sizes: Sizes<Size>, onChange: () => void): () => void {
   if (typeof window.matchMedia !== "function") return () => undefined;
   const lists = sizes.map(([query]) => window.matchMedia(query));

@@ -152,6 +152,11 @@
   min-height: 2.75rem;
 }
 
+/* For a finger every answer in a dialog is as high as those. */
+[data-coarse] .dialog .option {
+  min-height: 2.75rem;
+}
+
 .effects {
   display: flex;
   flex-direction: column;

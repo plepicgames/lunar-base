@@ -141,6 +141,22 @@
   line-height: 1;
   white-space: nowrap;
 }
+/* For a finger each button takes a press in the air above and below the row, and in half of the gap
+   beside it. */
+[data-coarse] .head button {
+  position: relative;
+}
+[data-coarse] .head button::after {
+  position: absolute;
+  inset: calc(-0.75rem - 1px) calc(-0.25rem - 1px) calc(-0.25rem - 1px);
+  content: "";
+}
+[data-coarse] .controls {
+  gap: var(--spacing-2);
+}
+[data-coarse] .controls button {
+  min-width: 2.25rem;
+}
 .small {
   min-height: 0;
   width: 100%;

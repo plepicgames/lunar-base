@@ -32,6 +32,7 @@ import { useCardMotion } from "./motion.ts";
 import {
   BASE,
   BASE_CARD_WIDTH,
+  COARSE,
   HAND,
   HAND_CARD_WIDTH,
   HAND_ORDINARY,
@@ -261,6 +262,7 @@ export function PictureTable({
   const handCardWidth = useSize(HAND, HAND_ORDINARY, HAND_CARD_WIDTH);
   const text = useSize(TEXT, 1, 1);
   const widest = useSize(BASE, BASE_CARD_WIDTH, BASE_CARD_WIDTH);
+  const coarse = useSize(COARSE, false, false);
   useCardMotion(root, events);
   const [focus, setFocus] = useState<{ decision: string | undefined; seat: number | null }>({
     decision: undefined,
@@ -379,6 +381,8 @@ export function PictureTable({
       aria-label="Table"
       className={styles.table}
       data-layout="picture"
+      // For the style sheets, also those of the buttons beside the table.
+      data-coarse={coarse ? "" : undefined}
       style={{ "--text": text } as CSSProperties}
     >
       <Decision

@@ -790,6 +790,55 @@
   }
 }
 
+/* For a finger (`data-coarse`) the Influences are two columns of names, each 44 px high. */
+.table[data-coarse] .influences ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--spacing-2);
+}
+.table[data-coarse] .influences button {
+  width: 100%;
+  min-height: 2.75rem;
+}
+.table[data-coarse] .influences button::after {
+  content: none;
+}
+/* A button in the rail that is lower than 44 px takes the press on the counters above it too, which
+   answer nothing. The answers are drawn that high where the rail has the room for six of them. */
+.table[data-coarse] .opponents button {
+  position: relative;
+  overflow: visible;
+}
+.table[data-coarse] .opponents button::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(2.75rem - 1px);
+  content: "";
+}
+.table[data-coarse] .opponent[data-answers] > .preview {
+  flex-basis: 2.75rem;
+}
+@media (min-height: 801px) {
+  .table[data-coarse] .opponent[data-answers] > button {
+    min-height: 2.75rem;
+  }
+}
+/* The rail is wider by what the small Base beside an answer is. The Base gives up some width and
+   padding for it, and from 1152 px your counters and the log some width. */
+@media (min-width: 64rem) and (max-width: 1759px) {
+  .table[data-coarse] {
+    --rail: 14.8125rem;
+  }
+  .table[data-coarse] .base {
+    padding-inline: 0.125rem;
+  }
+}
+@media (min-width: 72rem) and (max-width: 1759px) {
+  .table[data-coarse] {
+    --side: 13.5rem;
+  }
+}
+
 /* With the larger text long names leave a target three lines, and five or six need denser panels. */
 @media (min-width: 1760px) and (min-height: 1000px) {
   .opponents:has(> :nth-child(4)[data-answers]) {
