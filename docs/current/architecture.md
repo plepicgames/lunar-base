@@ -1767,8 +1767,10 @@ and the three public conditions against the view's `targets`, "Credits 6/20",
 with a ✓ behind a met one; a screen reader hears "met" or "not met". It says
 plainly that a `step_limit`, `turn_limit` or `engine_error` game was stopped
 with no winner, and offers Explore the table and Back to lobby (`game.leave`).
-Condition 4 shows from the `influences_revealed` event, as the winner's cards
-below the rows ("Bea's Influences"). `?plain=1` selects
+Condition 4 shows from the `influences_revealed` event: as "Influences 4/4 ✓" in
+the row of the player who revealed them, so the score adds up, and as the winner's
+cards below the rows ("Bea's Influences"). No other row says how many Influences
+its player holds. `?plain=1` selects
 the plain table over the picture table.
 
 When the game ends, the table stays drawn and the Result opens over it as a
@@ -1882,10 +1884,10 @@ nothing.
 Two players may share a name, a person and a non-human player for example. The
 desktop tables and their result then show the seat behind it, "Bot 2 (seat 3)",
 everywhere: `distinctNames` changes the view once, in `Table.tsx`. The counters
-never cut a name that ends in its seat. A long name wraps in a button and in
-the log and is never cut there. The buttons that name players
-(`src/client/table/NamedText.tsx`: those on the panels and the one that sends the
-Stations you chose) shorten each long name on its own, so that every player in the
+never cut a name that ends in its seat. In the log, in the choice dialogs and
+in the other buttons of the decision bar a long name wraps. The buttons on the
+panels, and the one that sends the Stations you chose, keep it on one line and shorten
+it where there is no room (`src/client/table/NamedText.tsx`), each name on its own, so that every player in the
 sentence can be recognised without a title, which a touch screen does not show:
 "Flip Bea Moonw…'s + Flo Moonw…'s Stations". Of names that begin alike the letters
 that tell them apart stay (`src/client/words/short-names.ts`). The accessible name is
@@ -2175,7 +2177,8 @@ when that one closes too, the focus goes to the control it had before both.
 A hand you look at, the Discard pile, and a card that has a Close (one from the
 log, the name of an Influence or a Station's other side), lie on a backdrop: a
 press beside them answers nothing and leaves them open, with the focus inside,
-and Close is 44 px high. A choice dialog or the result that arrives closes such
+and Close is 44 px high. Escape in the reader of a card of the Discard pile
+closes the reader alone and gives the focus back to that card. A choice dialog or the result that arrives closes such
 a card, which stays closed after it; a Station's other side closes for every new
 decision of yours. A card opened by the space bar has no
 backdrop, and a press beside it reaches the table.

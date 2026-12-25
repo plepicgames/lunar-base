@@ -55,8 +55,53 @@ const CONDITIONS = [
   ["achievements", "Achievements", "scientific-achievement"],
 ] as const;
 
+/** How many Influences in the hand meet the fourth condition (R11.1). */
+const INFLUENCES_TO_WIN = 4;
+
+/** The Influences that a player showed at the end: only the event of the end names them. */
+function revealOf(history: History) {
+  const reveal = history.findLast((event) => event.type === "influences_revealed");
+  return reveal?.type === "influences_revealed" ? reveal : null;
+}
+
+/** One condition: its badge, the number against the target, and whether it is met. */
+function Condition({
+  label,
+  badge,
+  value,
+  target,
+}: {
+  readonly label: string;
+  readonly badge: string;
+  readonly value: number;
+  readonly target: number;
+}) {
+  const met = value >= target;
+  return (
+    <span
+      className={styles.condition}
+      role="img"
+      aria-label={`${label} ${String(value)} of ${String(target)}, ${met ? "met" : "not met"}`}
+      data-met={met ? "" : undefined}
+    >
+      <img src={assetUrl(`brand/badges/${badge}.webp`)} alt="" />
+      {label} {value}/{target}
+      {met && " ✓"}
+    </span>
+  );
+}
+
 /** One player in one row, or in two lines of a narrow window. */
-function Row({ view, player }: { readonly view: GameView; readonly player: Player }) {
+function Row({
+  view,
+  player,
+  influences,
+}: {
+  readonly view: GameView;
+  readonly player: Player;
+  /** How many Influences this player revealed, or null when nobody may know the number. */
+  readonly influences: number | null;
+}) {
   const { result, targets } = view;
   const won = result?.winners.includes(player.seat) === true;
   return (
@@ -66,33 +111,32 @@ function Row({ view, player }: { readonly view: GameView; readonly player: Playe
         {won && <span className={styles.winner}>Winner</span>}
       </span>
       <span className={styles.score}>score {result?.scores[player.seat] ?? 0}</span>
-      {CONDITIONS.map(([counter, label, badge]) => {
-        const value = counter === "achievements" ? player.achievements.length : player[counter];
-        const target = targets[counter];
-        const met = value >= target;
-        return (
-          <span
-            key={counter}
-            className={styles.condition}
-            role="img"
-            aria-label={`${label} ${String(value)} of ${String(target)}, ${met ? "met" : "not met"}`}
-            data-met={met ? "" : undefined}
-          >
-            <img src={assetUrl(`brand/badges/${badge}.webp`)} alt="" />
-            {label} {value}/{target}
-            {met && " ✓"}
-          </span>
-        );
-      })}
+      {CONDITIONS.map(([counter, label, badge]) => (
+        <Condition
+          key={counter}
+          label={label}
+          badge={badge}
+          value={counter === "achievements" ? player.achievements.length : player[counter]}
+          target={targets[counter]}
+        />
+      ))}
+      {influences !== null && (
+        <Condition
+          label="Influences"
+          badge="influence"
+          value={influences}
+          target={INFLUENCES_TO_WIN}
+        />
+      )}
     </li>
   );
 }
 
-/** The Influences that a winner showed: only the event of the end names them. */
+/** The cards of the Influences that a winner showed. */
 function Revealed({ view, history }: { readonly view: GameView; readonly history: History }) {
   const titleId = useId();
-  const reveal = history.findLast((event) => event.type === "influences_revealed");
-  if (reveal?.type !== "influences_revealed") return null;
+  const reveal = revealOf(history);
+  if (reveal === null) return null;
   if (view.result?.winners.includes(reveal.seat) !== true) return null;
   return (
     <section aria-labelledby={titleId}>
@@ -113,6 +157,7 @@ export function Result({ view, history = [], onBack, onExplore, headlineId }: Re
   const won = ({ seat }: Player) => Number(result.winners.includes(seat));
   // The sort keeps the seat order among the winners and among the others.
   const rows = [...view.players].sort((a, b) => won(b) - won(a));
+  const reveal = revealOf(history);
   return (
     <section className={styles.result} aria-label="Result">
       <header>
@@ -121,9 +166,18 @@ export function Result({ view, history = [], onBack, onExplore, headlineId }: Re
       </header>
       {/* It takes the focus, so that the keys scroll it. */}
       <div className={styles.body} role="group" aria-label="Standings" tabIndex={0}>
-        <ul className={styles.players} aria-label="Players">
+        <ul
+          className={styles.players}
+          aria-label="Players"
+          data-influences={reveal === null ? undefined : ""}
+        >
           {rows.map((player) => (
-            <Row key={player.seat} view={view} player={player} />
+            <Row
+              key={player.seat}
+              view={view}
+              player={player}
+              influences={reveal?.seat === player.seat ? reveal.cards.length : null}
+            />
           ))}
         </ul>
         <Revealed view={view} history={history} />

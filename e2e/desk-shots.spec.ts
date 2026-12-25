@@ -326,7 +326,8 @@ for (const { width, height, touch = false } of WINDOWS) {
       await page.locator('[role="dialog"] [data-zoom-card]').first().focus();
       await page.keyboard.press("Space");
       await shoot("discard-reader");
-      // It closes the reader and the pile.
+      // The reader, then the pile.
+      await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
       const influences = page.getByRole("region", { name: "Influences in this game" });
       await influences.getByRole("button", { name: "Welfare" }).click();

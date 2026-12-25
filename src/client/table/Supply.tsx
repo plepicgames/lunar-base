@@ -57,7 +57,9 @@ function DiscardDialog({
         className={styles.discardDialog}
         tabIndex={-1}
         onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
+          // It closes the reader of a card here first, whether that has the focus or its card.
+          const reading = event.currentTarget.querySelector('[role="dialog"]') !== null;
+          if (event.key === "Escape" && !reading) onClose();
         }}
       >
         <h2 id={title}>Discard pile</h2>
