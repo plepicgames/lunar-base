@@ -68,3 +68,21 @@ the pictures of all eight windows.
   its size too, also on a low tablet of 1024x768 or 1180x750.
 - [ ] **Milestone C.** The whole, then the test environment. The whole is reviewed
   and ready; the test environment and a real iPad are left.
+
+The rows below follow a review against the interface rules: an axe scan of every
+screen, and players who used only the screen.
+
+- [ ] **8. What the rules ask of the desktop table.** The table says what wins, in
+  the words the phone uses, and the counters say what they count. The names of the
+  Influences take a press on 24 px. What a button shows is in its accessible name.
+  A Flip of two asks for the second Station.
+- [ ] **9. Names and signs on the phone.** Accessible names hold the words that are
+  drawn. With six players a sign stands beside each coloured number.
+- [ ] **10. The axe scan is part of the browser check.** Every screen, on the phone
+  and on the desktop, with no violation.
+- [ ] **11. A dialog can be set aside.** Order, Defence and the choice dialogs let the
+  player look at the table before they answer.
+- [ ] **12. Zoom.** The table can be used at 200 % and at 400 %.
+- [ ] **13. Tokens.** Sizes of space and text and radii come from the tokens.
+- [ ] **Milestone D.** Parity of the two tables: what a player can see and do on each,
+  and code that is there twice or is more than it needs to be.
