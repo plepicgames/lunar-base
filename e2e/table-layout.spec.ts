@@ -1,7 +1,15 @@
 import type { Page } from "@playwright/test";
 import type { GameView } from "../src/protocol/messages.ts";
-import { flip, target } from "./phone/choices.ts";
-import { six, type Moment } from "./phone/games.ts";
+import { exchange, flip, target } from "./phone/choices.ts";
+import {
+  late,
+  longNames,
+  openTable,
+  six,
+  waitingOn,
+  wideNames,
+  type Moment,
+} from "./phone/games.ts";
 import { buildPending, player, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
 
@@ -231,7 +239,8 @@ for (const [seats, width, height] of [
     });
     await showTable(page, seats, 6, "", { players, ...flipOf(seats, 1) });
     const rail = page.getByRole("region", { name: "Opponents" });
-    const buttons = rail.getByRole("button", { name: /^Flip / });
+    // Under 1024 px wide your own lies under your counters.
+    const buttons = page.getByRole("button", { name: /^Flip / });
     await expect(buttons).toHaveCount(seats);
     // Nothing was scrolled: the last Station can be pressed as the page opens.
     for (const button of await buttons.all()) {
@@ -264,7 +273,7 @@ for (const [width, height] of [
     const { view: asked } = target(await six());
     await showTable(page, 6, 6, "", asked);
     const rail = page.getByRole("region", { name: "Opponents" });
-    const buttons = rail.getByRole("button", { name: /^Target / });
+    const buttons = page.getByRole("button", { name: /^Target / });
     await expect(buttons).toHaveCount(6);
     await expect(buttons.nth(1)).toHaveText("Flip Ann's + Cy's Stations");
     for (const button of await buttons.all()) {
@@ -272,6 +281,147 @@ for (const [width, height] of [
       expect(await button.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
     }
     expect(await rail.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+  });
+}
+
+// Names of 20 letters: a label takes the lines that the rail has for it.
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 720],
+  [1366, 768],
+  [1440, 900],
+  [1920, 1080],
+  [2560, 1440],
+  [1180, 820],
+]) {
+  test(`six names of 20 letters: every choice on a player is in view at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const game = await six();
+    for (const [ask, count, first] of [
+      [target(game), 6, "You: Flip Bea Moonwalker of Ty's + Flo Moonwalker of Ty's Stations"],
+      [flip(game, 1), 6, "You: Flip Ann Moonwalker of Ty's Station"],
+      [exchange(game), 5, "Exchange with Bea Moonwalker of Ty's Station"],
+    ] as const) {
+      const tab = await page.context().newPage();
+      await tab.setViewportSize({ width, height });
+      const { view: asked } = longNames(ask);
+      await showTable(tab, 6, 6, "", asked);
+      const rail = tab.getByRole("region", { name: "Opponents" });
+      const buttons = rail.locator("button[title]");
+      await expect(buttons).toHaveCount(count);
+      await expect(buttons.first()).toContainText(first);
+      for (const button of await buttons.all()) await expect(button).toBeInViewport({ ratio: 1 });
+      const found = await rail.evaluate((node) => ({
+        scrolls: node.scrollHeight - node.clientHeight,
+        // The sides of the Stations: their type, and that each takes one line where height is short.
+        sides: [...node.querySelectorAll("button[title] > span + span")].map((side) => {
+          const { fontSize } = getComputedStyle(side);
+          return [
+            Number.parseFloat(fontSize) >= 13,
+            innerWidth > 1440 || side.getBoundingClientRect().height < 20,
+          ];
+        }),
+      }));
+      expect(found.scrolls).toBe(0);
+      const sides = count === 6 && first.endsWith("Station") ? 6 : 0;
+      expect(found.sides).toEqual(Array.from({ length: sides }, () => [true, true]));
+      await tab.close();
+    }
+  });
+}
+
+// Each name is shortened on its own, so that a touch player sees every player a choice names.
+for (const [width, height] of [
+  [820, 1180],
+  [1024, 768],
+  [1280, 720],
+]) {
+  test(`every player in a choice can be recognised by 20 wide letters at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const game = await six();
+    const server = await openTable(page, wideNames(waitingOn(game, 1)));
+    for (const [ask, count, each] of [
+      [target(game), 6, 2],
+      [flip(game, 1), 6, 1],
+      [exchange(game), 5, 1],
+    ] as const) {
+      for (const alike of [false, true]) {
+        const { view, events } = wideNames(ask, alike);
+        const { pending } = view;
+        if (pending === null || !("id" in pending)) throw new Error("no decision");
+        const id = `${pending.id}-${String(alike)}`;
+        server.update({ view: { ...view, pending: { ...pending, id } }, events });
+        const buttons = page.locator("section button[title]");
+        await expect(buttons).toHaveCount(count);
+        await expect(buttons.first()).toHaveAttribute("title", alike ? /W[A-F]\b/ : /[A-F]W/);
+        const names = view.players.map(({ name }) => name);
+        for (const button of await buttons.all()) {
+          await expect(button).toBeInViewport({ ratio: 1 });
+          // The accessible name is the whole sentence.
+          const said = (await button.getAttribute("aria-label")) ?? (await button.innerText());
+          expect(names.filter((name) => said.includes(name)).length).toBeGreaterThanOrEqual(each);
+          const shown = await button.evaluate((node) => {
+            const label = node.querySelector("span")?.getBoundingClientRect();
+            const inside = (part: Element) => {
+              const { left, right, top, bottom } = part.getBoundingClientRect();
+              return (
+                label !== undefined &&
+                left >= label.left - 1 &&
+                right <= label.right + 1 &&
+                top >= label.top - 1 &&
+                bottom <= label.bottom + 1
+              );
+            };
+            return [...node.querySelectorAll("[data-short-name]")].map((name) => ({
+              whole: inside(name),
+              // Two letters and the ellipsis, or the letter that tells it from the others.
+              start: name.getBoundingClientRect().width >= 36,
+              keys: [...name.querySelectorAll("[data-key]")].map(
+                (key) => inside(key) && key.scrollWidth <= key.clientWidth + 1,
+              ),
+            }));
+          });
+          expect(shown).toEqual(
+            Array.from({ length: each }, () => ({
+              whole: true,
+              start: true,
+              keys: alike ? [true] : [],
+            })),
+          );
+        }
+      }
+    }
+  });
+}
+
+// The height that the rail has left goes to the small Bases.
+for (const [width, height, four, all] of [
+  [1024, 768, 90, 32],
+  [1280, 720, 75, 24],
+  [1366, 768, 90, 32],
+  [1440, 900, 100, 58],
+  [1920, 1080, 120, 52],
+  [1180, 820, 75, 42],
+]) {
+  test(`the small Bases use the height of the rail at ${String(width)}x${String(height)}`, async ({
+    page,
+    context,
+  }) => {
+    for (const [tab, game, least] of [
+      [page, await late(), four],
+      [await context.newPage(), await six(), all],
+    ] as const) {
+      await tab.setViewportSize({ width, height });
+      await showTable(tab, game.view.players.length, 6, "", game.view);
+      const rail = tab.getByRole("region", { name: "Opponents" });
+      for (const preview of await rail.getByRole("button", { name: /^View / }).all())
+        await expect.poll(async () => (await preview.boundingBox())?.height).toBeGreaterThan(least);
+      expect(await rail.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+    }
   });
 }
 
@@ -308,10 +458,10 @@ test("six targets leave the Base its size at 820x1180", async ({ page }) => {
   const { view: asked } = target(await six());
   await showTable(page, 6, 6, "", asked);
   const box = (name: string) => page.getByRole("region", { name, exact: true }).boundingBox();
-  await expect.poll(async () => (await box("Opponents"))?.height).toBeLessThanOrEqual(324);
-  expect((await box("Base"))?.height).toBeGreaterThanOrEqual(307);
+  await expect.poll(async () => (await box("Opponents"))?.height).toBeLessThanOrEqual(341);
+  expect((await box("Base"))?.height).toBeGreaterThanOrEqual(426);
   const card = await page.getByTestId("base-card").first().boundingBox();
-  expect(Math.round(card?.width ?? 0)).toBeGreaterThanOrEqual(32);
+  expect(Math.round(card?.width ?? 0)).toBeGreaterThanOrEqual(52);
 });
 
 for (const [width, height, name] of [
@@ -345,7 +495,7 @@ for (const { width, height } of [
   { width: 1024, height: 768 },
   { width: 820, height: 1180 },
 ]) {
-  test(`six long names stay whole on every target and log line at ${String(width)}`, async ({
+  test(`six names of the widest letters answer on every target and wrap in the log at ${String(width)}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -391,6 +541,11 @@ for (const { width, height } of [
       const button = page.getByRole("button", { name: label(seat, (at) => names[at]) });
       await button.scrollIntoViewIfNeeded();
       expect(await button.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+      // Its lines may end in an ellipsis: the title says the whole label.
+      await expect(button).toHaveAttribute(
+        "title",
+        label(seat, (at) => names[at]),
+      );
       await button.click();
       // The next click answers the next decision, once the mouse may.
       const lines = page.getByRole("region", { name: "Log" }).getByRole("listitem");
@@ -1162,20 +1317,22 @@ for (const seats of [2, 3, 4, 5, 6]) {
   });
 }
 
-for (const [seats, you] of [
-  [6, 0],
-  [5, 0],
-  [4, 0],
-  [3, 0],
+for (const [seats, you, width] of [
+  [6, 0, 820],
+  // Four opponents share one row from 768 px.
+  [5, 0, 820],
+  [5, 0, 768],
+  [4, 0, 820],
+  [3, 0, 820],
   // A watcher has every player in the rail.
-  [6, null],
-  [5, null],
+  [6, null, 820],
+  [5, null, 820],
 ] as const) {
   const rail = seats - (you === null ? 0 : 1);
-  test(`${String(rail)} panels of ${String(seats)} players at 820x1180 lie in even rows, clear of Help`, async ({
+  test(`${String(rail)} panels of ${String(seats)} players at ${String(width)}x1180 lie in even rows, clear of Help`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 820, height: 1180 });
+    await page.setViewportSize({ width, height: 1180 });
     const players = FIVE_ICONS.players
       .slice(0, seats)
       .map((one) => ({ ...one, name: `${one.name} Moonwalker of Tycho`.slice(0, 20) }));
@@ -1194,7 +1351,12 @@ for (const [seats, you] of [
       );
       const covered = [...read].filter((part) => {
         const box = part.getBoundingClientRect();
-        return box.right > corner.left && box.top < corner.bottom;
+        return (
+          box.right > corner.left &&
+          box.left < corner.right &&
+          box.top < corner.bottom &&
+          box.bottom > corner.top
+        );
       });
       const tops = [...region.children].map((panel) => panel.getBoundingClientRect().top);
       return {
@@ -1369,7 +1531,7 @@ for (const [names, rename] of [
     ["target", target],
     ["Flip", (game: Moment) => flip(game, 1)],
   ] as const) {
-    // Nine is what a turn deals six players: Supply and the piles take two rows.
+    // Nine is what a turn deals six players: they lie in one row with the piles.
     for (const cards of [5, 9]) {
       test(`a ${kind} on six panels with ${names} cuts no card of the Base over ${String(cards)} in Supply at 820x1180`, async ({
         page,
@@ -1387,7 +1549,7 @@ for (const [names, rename] of [
         await showTable(page, 6, 6, "", { ...asked, players, supply });
         await expect.poll(() => cutCards(page)).toEqual({ cards: true, cut: 0 });
         const card = await page.getByTestId("base-card").first().boundingBox();
-        expect(card?.width).toBeGreaterThanOrEqual(cards === 5 ? 24 : 13);
+        expect(card?.width).toBeGreaterThanOrEqual(52);
       });
     }
   }

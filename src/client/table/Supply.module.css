@@ -13,31 +13,42 @@
   display: contents;
 }
 
-.card {
-  display: flex;
-  flex-direction: column;
+/* Nine cards and the piles lie in one row; the rules of Influences take the room that is left
+   between them, or a line of their own. */
+.supply:not([data-columns]) {
+  align-items: stretch;
   gap: var(--spacing-1);
-  max-width: 12rem;
+  padding: var(--spacing-1) 0 var(--spacing-1) var(--spacing-1);
 }
-
-.effect {
-  margin: 0;
-  font-size: 0.75rem;
-  line-height: 1.25;
+.supply:not([data-columns]) .cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
 }
-
+.supply:not([data-columns]) .rules {
+  display: grid;
+  order: 1;
+  align-content: start;
+  /* Two side by side on lines of their own. */
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  min-width: 9rem;
+  flex: 1 1 0;
+}
 .piles {
   display: flex;
-  flex-direction: row;
   align-items: flex-start;
-  gap: var(--spacing-2);
+  gap: var(--spacing-1);
   margin-left: auto;
 }
 .piles > span {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--spacing-1);
+}
+.supply:not([data-columns]) .caption {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  white-space: nowrap;
 }
 
 /* The column beside the Base. Its cards keep a frame of 4 px, the room of a glowing card's ring. */
@@ -87,9 +98,6 @@
   grid-auto-rows: calc(2 * var(--supply-card));
   gap: var(--supply-gap);
   padding: var(--spacing-1);
-}
-.supply[data-columns] .card {
-  max-width: none;
 }
 /* The piles stand still at the foot of the column, under the part that scrolls. */
 .supply[data-columns="3"] {
@@ -207,7 +215,7 @@
   -webkit-line-clamp: 2;
 }
 /* A part of a rule says nothing: the sign counts it, and it shows once it is whole. */
-.rules > [data-cut] {
+.supply[data-columns] .rules > [data-cut] {
   opacity: 0;
   pointer-events: none;
 }

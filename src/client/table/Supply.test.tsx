@@ -44,12 +44,13 @@ function show(supply: GameView["supply"], over: string | null = null, onPick = v
   };
 }
 
-test("a strip has the rules under their card and no heading", () => {
+test("a strip has the rules to read after the cards, and no heading", () => {
   windowOf("max-width: 63.99rem");
   const { region } = show(CARDS);
   expect(region.dataset["columns"]).toBeUndefined();
   expect(within(region).queryByRole("heading")).toBeNull();
-  expect(within(region).getByText("Stealing Modules is FORBIDDEN").closest("button")).toBeNull();
+  const rule = within(region).getByRole("button", { name: /^Read Moonstone Cops: Stealing/ });
+  expect(rule.closest('[data-supply="card"]')).toBeNull();
 });
 
 test.each([

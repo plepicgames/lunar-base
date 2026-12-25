@@ -14,10 +14,22 @@
   text-align: left;
 }
 
+/* Where a panel keeps a height for its button, a very long label ends in an ellipsis. The button's
+   name and title are the whole label. */
+.what {
+  display: -webkit-box;
+  overflow: hidden;
+  padding-bottom: 1px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--station-lines, none);
+}
+
 /* The wider border of a chosen Station takes from the padding, and its text is no bolder: a long
    name takes the same lines, so nothing below it moves. */
 .station[aria-pressed="true"] {
-  --edge: 5px;
+  --edge: 4px;
+
+  border-width: var(--edge);
 
   font-weight: inherit;
 
@@ -26,7 +38,7 @@
 }
 
 .side {
-  font-size: var(--station-side, calc(0.75rem * var(--text, 1)));
+  font-size: var(--station-side, calc(0.8125rem * var(--text, 1)));
   font-weight: 400;
 }
 

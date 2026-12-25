@@ -1792,9 +1792,10 @@ Both tables show a seated player a "Leave game" button
 none. On the picture table in a window 48rem wide or more it sits at the
 right of the footer band, where it covers no table region
 (`e2e/table-layout.spec.ts`); on the plain table and in a narrower window it
-sits beside Help. From 64rem wide the picture table has your counters under
+sits beside Help. There the picture table has a player's counters under
 its top right corner, so Help is in the footer band too, left of Leave game;
-a watcher sees Help alone there. The same test holds that neither button
+a watcher sees Help alone there. Under 64rem wide the links of the footer lie at its
+left, clear of these buttons and of "Show result" and "Back to lobby". The same test holds that neither button
 covers a table region or the other. Leave game opens a confirmation dialog
 with "Stay", which has the
 focus and is what Escape does, and "Leave game". Only the latter sends
@@ -1876,14 +1877,22 @@ Stations and players in the rail, the Modules to steal and the choice dialogs,
 A target that Flips Stations shows only "Flip Bea's + Cy's Stations" on its
 button (`PanelButton` in `flip/Flip.tsx`), because the button lies on Ann's
 panel; the whole label is its accessible name. Your own panel in the rail is the
-button alone, which says "You:" or "(you)".
+button alone, which begins with "You:", or ends with "(you)" where the target Flips
+nothing.
 Two players may share a name, a person and a non-human player for example. The
 desktop tables and their result then show the seat behind it, "Bot 2 (seat 3)",
 everywhere: `distinctNames` changes the view once, in `Table.tsx`. The counters
 never cut a name that ends in its seat. A long name wraps in a button and in
-the log and is never cut there. Under 64rem wide a rail with players to choose
-from is at most half the window high, and 360 px at 820x1180, and scrolls, so
-the decision and the hand stay on the page.
+the log and is never cut there. The buttons that name players
+(`src/client/table/NamedText.tsx`: those on the panels and the one that sends the
+Stations you chose) shorten each long name on its own, so that every player in the
+sentence can be recognised without a title, which a touch screen does not show:
+"Flip Bea Moonw…'s + Flo Moonw…'s Stations". Of names that begin alike the letters
+that tell them apart stay (`src/client/words/short-names.ts`). The accessible name is
+the whole label, and so is the title on a panel. Under 64rem wide a panel's button has a fixed height and
+three lines. In a rail of four or more, in a window up to 850 px high, or up to 1,100 px
+with five or more, a target has two lines, and the name of a Station to Flip one,
+because the panel says whose it is; with the larger text a target has three.
 
 Your hand (`src/client/table/Hand.tsx`) is a fan: the cards share the
 width of the region, overlapping only as much as the hand needs, and the
@@ -1999,7 +2008,8 @@ The table is as tall as the window and the page never scrolls. From 1,024 px
 (64rem) wide it is as wide as the window too and has three columns, so that
 the Base, where a player builds, is the largest region:
 
-- Left, a rail 13rem wide, wider where the text is larger: the opponents, one below the other, each with its
+- Left, a rail 217 px wide, wider where the text is larger, so that the two sides of a
+  Station to Flip fit on one line of 13 px beside the small Base: the opponents, one below the other, each with its
   counters, its decision buttons and the control that shows its Base.
 - Centre, the width that is left: the Base with Supply as a column at its
   right, the decision bar under the Base, and your hand under both. Supply, the
@@ -2016,14 +2026,10 @@ high. That holds two lines of text beside a row of buttons, and a button of 44
 px on a tablet. It is 72 px, two rows, from 64rem to 80rem wide, up to 90rem in
 a window under 700 or over 800 px high, where Supply lies beside the bar, and
 under 48rem, because a Build needs two rows there. Only a long list of options makes the bar higher, up to a third of the
-window, and then the Base gives it the room. There is one exception: under
-1,024 px wide the opponents' panels lie above the Base and grow when they carry
-a choice (a target, a Flip, a Module to steal, a Station to exchange), so the
-Base moves then, although the bar does not. Your own decision has an edge of 4 px at the left, a stronger ground and
+window, and then the Base gives it the room. Your own decision has an edge of 4 px at the left, a stronger ground and
 a bold first sentence (`data-yours`); while you wait the bar is quiet, and the
 words begin at the same place. `e2e/decision-bar.spec.ts` holds the height and the
-size of the late game's Base at eight windows, and the place of the Base but for
-that exception.
+size of the late game's Base at eight windows, and the place of the Base.
 
 Every player's progress stays on screen: when the rail is short of height it
 draws each player denser (three in the rail in a window up to 800 px high, four
@@ -2035,7 +2041,8 @@ width; icons that do not fit one line wrap, so none is covered. Up to 850, 980
 and 1,160 px the rails of four, five and six also have less air, smaller badges
 and a lower Base control, as have three up to 800 px who each carry a choice. A
 watcher has no seat and so has every player in the rail: six in a window up to
-850 px high have lower lines still. Nothing is left out. In a window up to 850
+850 px high have lower lines still. Nothing is left out. While no player is to be
+chosen, the small Bases share the height that is left, in panels of at most 19rem. In a window up to 850
 px high your own counters use the grid too. The button of a Flip, of a target or
 of a Station to exchange lies beside a narrower Base control, in smaller text
 when the rail is short, so all six are in view without scrolling, from 1024x768
@@ -2043,11 +2050,13 @@ and 1280x720 up. The rail scrolls inside itself only when even that does not
 fit, as when names are long.
 
 Under 1,024 px wide the table keeps the stacked arrangement: the opponents,
-their counters in the grid, in a row on top, five or six in two rows of three,
-their names clear of Help (the Base shrinks before the board cuts it); Supply
-and Base (one scrolling column) beside the Influences of the game and the log,
-the decision bar, then your hand with your counters, at most 14rem wide, at its
-right. The lobby, waiting, result and plain-table screens keep a width of
+their counters in the grid, on top, three in a row, or four from 768 px when there are four; Supply and Base (one scrolling
+column) beside the Influences of the game and the log, the decision bar, then your
+hand with your counters, 16rem wide, at its right. The foot of each opponent's panel
+is 60 px high at all times: it holds the control that shows the Base, and beside
+it, as high, the button of a target, of a Flip or of a Station to exchange. Your own
+button has its place under your counters, not among the opponents, and that place is
+kept free while there is none. So a choice on the panels moves neither them nor the Base. The lobby, waiting, result and plain-table screens keep a width of
 72rem; the plain table and the result scroll as an ordinary page.
 
 `e2e/table-layout.spec.ts` holds the three columns at 1280x720 and 1024x768 and
@@ -2087,7 +2096,9 @@ the tab order, because a card that gets the focus comes into view.
 The rules of the Influences that hold while they lie in Supply come after the
 cards, two lines each. A press on them opens the card to read and answers
 nothing. A rule that does not fit whole is not drawn, and the line counts it:
-"2 rules ↓". In the strip the text lies under its card.
+"2 rules ↓". In the strip nine cards and the piles lie in one row; the rules come
+after the piles, beside them while there is room, and else under the cards, two side by
+side. There every rule is drawn.
 `e2e/supply.spec.ts` holds this, the least size of a Base of six players and of
 one nine cells by three, and where the flight of a drafted and a drawn card
 begins: a card that was scrolled out of view flies from the edge of the column.
@@ -2217,17 +2228,19 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   shown before confirming. Choices of a target (D9 to D11) highlight
   Stations, Modules or players. Defence (D12) is a dialog over the table.
 - Target decisions (D9) mark only the players named by options, including
-  your own seat when offered, first in the rail. Their rail buttons use the
-  option labels, with the whole consequence and player names.
+  your own seat when offered: first in the rail, or under your counters below
+  64rem. Their buttons say the consequence and name each player in it; the option's
+  whole label is the accessible name.
   Flip (D10, `src/client/table/flip/Flip.tsx`) offers a Station button for
-  each seat named by an option. It says whose Station it is, with "(you)" on
+  each seat named by an option. It says whose Station it is, with "You:" before
   yours, and under that what it turns to: "Selene Labs → Terran Outpost", or
   "Terran Outpost → hidden side" for a side that your view does not name
   (R2.4). Where every option Flips one Station the button sends it, "Flip
   Bea's Station", and the bar has no button. Otherwise it is a toggle, and the
   bar's button is enabled only while an option Flips exactly the Stations
   chosen. It then says what it Flips: "Flip Bea’s and Cy’s Stations", "Flip no
-  Stations", or "Flip 3 Stations". Its accessible name adds the engine's label
+  Stations", or "Flip 3 Stations", on one line whatever the names, so that the bar
+  keeps its height. Its accessible name adds the engine's label
   where that differs. Choosing a Station moves no panel. Until then it says "Choose two Stations", or "Choose Stations". With
   as many chosen as an option can Flip, the other Stations are disabled. An
   option without a list of seats of this game is a button of its own in the

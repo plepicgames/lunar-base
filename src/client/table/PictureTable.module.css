@@ -224,6 +224,24 @@
   outline-offset: 1px;
 }
 
+/* The rail and your counters clip what reaches out of them by more. */
+.opponents :focus-visible,
+.you :focus-visible {
+  outline-offset: 1px;
+}
+
+/* The Stations chosen are named on one line beside the sentence, however long the names are. */
+.decision[data-kind="flip"]:not(:has(> ul > :nth-child(2))) {
+  flex-wrap: nowrap;
+}
+.decision[data-kind="flip"]:not(:has(> ul > :nth-child(2))) > p {
+  min-width: 8rem;
+  flex: 0 1 auto;
+}
+.decision[data-kind="flip"] .option {
+  max-width: 100%;
+}
+
 /* The sentence may hold a long name. Beside a button it may take two lines. */
 .decision > p {
   min-width: 0;
@@ -322,60 +340,123 @@
   }
 }
 
-/* Stacked, six players with long names to choose from would push the decision
-   and the hand off the page: the rail stops at half the window and scrolls. It
-   stops sooner where the Base would be cut under two rows of Supply: 51.25rem are
-   the other regions with the Base at its lowest. The padding is the room of a targeted player's outline. */
+/* Stacked, the opponents lie above the Base, three in a row. Each panel keeps a foot of one height:
+   the small Base alone, or beside a button when the player can be chosen. So no choice moves the
+   Base. The padding is the room of a targeted player's outline. */
 @media (max-width: 63.99rem) {
-  .opponents:has(> [data-targeted]) {
-    max-height: min(50vh, max(22.5rem, 100vh - 51.25rem));
-    padding: 0.375rem;
-    overflow-y: auto;
+  .table {
+    --foot: 3.75rem;
+
+    gap: var(--spacing-2);
+    padding: var(--spacing-2);
   }
 
-  /* Above the table the panels are wide and low: the Orbs lie beside the dial, and the height
-     goes to the Base. */
   .opponents {
+    --badge-size: 1.25rem;
+    --counters-gap: var(--spacing-1);
     --counters-row: grid;
+    --counters-wrap: nowrap;
     --dial-ring: 1.08;
     --dial-size: 2.5rem;
     --dial-text: 0.6875rem;
-    --hand-height: 1.5rem;
+    --hand-height: 1.375rem;
     --hand-width: 1.25rem;
     --orb-disc: 0.875rem;
     --orbs-size: 0.75rem;
-  }
+    --preview-height: var(--foot);
 
-  /* Five or six are two rows of three, with less air. */
-  .opponents:has(> :nth-child(5)) {
-    --badge-size: 1.25rem;
-    --counters-gap: var(--spacing-1);
-    --counters-wrap: nowrap;
-    --hand-height: 1.375rem;
+    max-height: 50vh;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-2);
+    padding: var(--spacing-1);
+    overflow-y: auto;
   }
-
-  /* There the button of a target is small too: the height goes to the Base. */
-  .opponents:has(> :nth-child(5)) > .opponent[data-answers="player"] {
-    --station-inline: 0.4375rem;
-    --station-padding: 0.1875rem;
+  .opponent > :first-child {
+    flex-grow: 1;
+  }
+  .opponent[data-answers],
+  .you {
+    --part-wrap: wrap;
+    --station-inline: 0.25rem;
+    --station-line: 1.05;
+    --station-padding: 0rem;
+    --station-side: 0.8125rem;
     --station-size: 0.875rem;
+    --station-lines: 3;
   }
-
-  /* The name at the right end of the first row stays clear of Help. */
-  .opponents:has(> :nth-child(5)) > :nth-child(3),
-  .opponents > :last-child:nth-child(-n + 4) {
-    --heading-end: 4rem;
+  .opponent[data-targeted] {
+    outline-offset: 1px;
+  }
+  .opponent[data-answers] > .preview,
+  .opponent[data-answers] > .option {
+    height: var(--foot);
   }
 
   /* The Base shrinks before the board cuts it. */
+  .board {
+    gap: var(--spacing-2);
+  }
   .base {
     flex-shrink: 1;
+    padding: var(--spacing-1);
   }
 
-  /* Beside the hand your counters keep the width of a rail: the fan gets the rest. */
+  /* Beside the hand your counters are as wide as the log. Your own button has its place under them. */
+  .mine {
+    align-items: stretch;
+    gap: var(--spacing-2);
+  }
+  .mine > :first-child {
+    align-self: flex-end;
+  }
   .you {
-    max-width: 14rem;
+    --badge-size: 1.25rem;
+    --counters-gap: var(--spacing-1);
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.5rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.375rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+
+    display: flex;
+    width: 16rem;
+    flex: none;
+    flex-direction: column;
+    gap: var(--spacing-1);
+  }
+  .you > :first-child {
+    flex: 1;
+  }
+  .you > .option {
+    height: var(--foot);
+    flex: none;
+  }
+  /* The place of the button is kept, also under counters that a shared name makes higher. */
+  .you:not(:has(> .option)) {
+    padding-bottom: calc(var(--foot) + var(--spacing-1));
+  }
+}
+
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  /* One row of four leaves the Base the height of a second. */
+  .opponents:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* There the owner of a Station takes one line, for its two sides take two. */
+  .opponents:has(> :nth-child(4):last-child) > [data-answers="station"] {
+    --part-wrap: nowrap;
+  }
+}
+
+/* Under 768 px wide Help is over the corner of the opponents: the name there stays clear of it. */
+@media (max-width: 47.99rem) {
+  .opponents > :nth-child(3),
+  .opponents > :last-child:nth-child(-n + 3) {
+    --heading-end: 4rem;
   }
 }
 
@@ -385,7 +466,8 @@
    spans both. The Base takes the room that is left. */
 @media (min-width: 64rem) {
   .table {
-    --rail: 13rem;
+    /* The two sides of a Station in 13 px on one line, beside the small Base. */
+    --rail: 13.5625rem;
     --side: 14rem;
 
     gap: var(--spacing-2);
@@ -427,12 +509,22 @@
     min-height: 0;
     flex-direction: column;
     gap: var(--counters-gap, var(--spacing-3));
-    padding: 0.375rem;
+    padding: var(--spacing-1);
     overflow-y: auto;
   }
 
   .opponent {
     flex: none;
+  }
+
+  /* While nobody is chosen from, the small Bases share the height that the rail has left. */
+  .opponent:not([data-answers]) {
+    max-height: calc(19rem * var(--text, 1));
+    flex: 1 0 auto;
+  }
+  .opponent:not([data-answers]) > .preview {
+    height: auto;
+    flex: 1 0 var(--preview-height, 2.5rem);
   }
 
   .base {
@@ -471,10 +563,13 @@
       "opponents hand hand log";
   }
 }
-/* Under 1152 px the log gives the Base some of its width. */
+/* Under 1152 px the log gives the Base some of its width, and the cards come closer to its edges. */
 @media (min-width: 64rem) and (max-width: 71.99rem) {
   .table {
     --side: 12rem;
+  }
+  .base {
+    padding-inline: 0.125rem;
   }
 }
 /* The large windows of `sizing.ts`. The columns grow with the text, so no line of it breaks sooner,
@@ -625,7 +720,8 @@
 /* Six in a window up to 850 px high: less air still inside each player, and lines as
    low as their letters. The gap between two players stays. */
 @media (min-width: 64rem) and (max-height: 850px) {
-  .opponents:has(> :nth-child(6)) {
+  .opponents:has(> :nth-child(6)),
+  .opponents:has(> :nth-child(5)[data-answers]) {
     --badge-size: 1.125rem;
     --counters-gap: 0.125rem;
     --counters-line: 1.1;
@@ -642,12 +738,22 @@
    air keep them all in view without scrolling: two lines of text are as low as they can be. */
 @media (min-width: 64rem) and (max-height: 850px) {
   .opponents:has(> :nth-child(4)[data-answers]) {
-    --answer-preview: 1.75rem;
-    --station-inline: 0.25rem;
+    --answer-preview: 1.5rem;
+    --station-inline: 0.0625rem;
+    --station-lines: 2;
     --station-padding: 0.125rem;
-    --station-side: 0.6875rem;
+    --station-side: 0.8125rem;
     --station-size: 0.875rem;
     gap: var(--spacing-1);
+  }
+}
+/* There a Flip names the Station on one line: the panel says whose it is. */
+@media (min-width: 64rem) and (max-height: 1100px) {
+  .opponents:has(> :nth-child(4)[data-answers]) > .opponent[data-answers] {
+    column-gap: 0.125rem;
+  }
+  .opponents:has(> :nth-child(4)[data-answers]) > [data-answers="station"] {
+    --station-lines: 1;
   }
 }
 /* With six the seat behind a shared name is in smaller text, so "non-human" keeps its line. */
@@ -661,6 +767,7 @@
 @media (min-width: 64rem) and (max-height: 760px) {
   .opponents:has(> :nth-child(6)[data-answers]) {
     --station-line: 1.05;
+    --station-padding: 0.0625rem;
     gap: 0.125rem;
   }
   /* A target has no wider border to come, which a Flip's Station takes from its padding. */
@@ -673,12 +780,33 @@
 }
 @media (min-width: 64rem) and (min-height: 801px) and (max-height: 1100px) {
   .opponents:has(> :nth-child(5)[data-answers]) {
-    --answer-preview: 1.75rem;
-    --station-inline: 0.25rem;
-    --station-padding: 0.3125rem;
-    --station-side: 0.6875rem;
+    --answer-preview: 1.5rem;
+    --station-inline: 0.0625rem;
+    --station-lines: 2;
+    --station-padding: 0.25rem;
+    --station-side: 0.8125rem;
     --station-size: 0.875rem;
     gap: var(--spacing-1);
+  }
+}
+
+/* With the larger text long names leave a target three lines, and five or six need denser panels. */
+@media (min-width: 1760px) and (min-height: 1000px) {
+  .opponents:has(> :nth-child(4)[data-answers]) {
+    --station-inline: 0.0625rem;
+    --station-lines: 3;
+  }
+  .opponents:has(> :nth-child(5)[data-answers]) {
+    --answer-preview: 2.75rem;
+    --badge-size: 1.25rem;
+    --counters-gap: var(--spacing-1);
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.75rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.5rem;
+    --hand-width: 1.25rem;
   }
 }
 

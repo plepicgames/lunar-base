@@ -310,6 +310,18 @@ export const longNames = ({ view, events }: Moment): Moment => ({
   events,
 });
 
+/** The same moment with 20 of the widest letters in a name; `alike` differ in the last one only. */
+export const wideNames = ({ view, events }: Moment, alike = false): Moment => ({
+  view: {
+    ...view,
+    players: view.players.map((player) => {
+      const own = player.name.charAt(0);
+      return { ...player, name: alike ? "W".repeat(19) + own : own + "W".repeat(19) };
+    }),
+  },
+  events,
+});
+
 /** The same moment with the first two players alone, and with what the others did left out. */
 export const twoPlayers = ({ view, events }: Moment): Moment => ({
   view: { ...view, players: view.players.slice(0, 2), config: { ...view.config, seats: 2 } },

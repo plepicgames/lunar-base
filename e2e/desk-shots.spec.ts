@@ -225,6 +225,18 @@ for (const { width, height, touch = false } of WINDOWS) {
         server.update({ ...asked, view: { ...asked.view, players: twins } });
         await shoot("six-target-one-name");
       }
+      // Five players upright: the four opponents share one row.
+      if (width === 820) {
+        const { view, events } = await six();
+        const players = view.players.slice(0, 5);
+        const five = { view: { ...view, players, config: { ...view.config, seats: 5 } }, events };
+        server.update(five);
+        await shoot("five");
+        server.update(longNames(target(five)));
+        await shoot("five-target-long-names");
+        server.update(longNames(flip(five, 1)));
+        await shoot("five-flip-long-names");
+      }
       // The three forms of a Flip: one Station, exactly two with a pair chosen, and any number.
       const sixGame = await six();
       server.update(flip(sixGame, 1));
@@ -232,7 +244,7 @@ for (const { width, height, touch = false } of WINDOWS) {
       const opponents = page.getByRole("region", { name: "Opponents" });
       const choose = async (...names: string[]) => {
         for (const name of names)
-          await opponents.getByRole("button", { name: `${name}'s Station` }).click();
+          await page.getByRole("button", { name: `${name}'s Station`, exact: true }).click();
         await page.mouse.move(1, 1);
         // Back to the top of the rail, as a player who has not scrolled it sees it.
         await opponents.evaluate((rail) => {
