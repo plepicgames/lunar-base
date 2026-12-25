@@ -24,6 +24,11 @@
   flex: 0 1 auto;
 }
 
+/* What `useNoGaps` moves. */
+[data-run] {
+  position: relative;
+}
+
 /* What tells two names apart stays: the end of a name goes first, then its beginning. */
 .name > span {
   flex: none;

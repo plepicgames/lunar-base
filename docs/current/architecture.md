@@ -1767,8 +1767,10 @@ and the three public conditions against the view's `targets`, "Credits 6/20",
 with a ✓ behind a met one; a screen reader hears "met" or "not met". It says
 plainly that a `step_limit`, `turn_limit` or `engine_error` game was stopped
 with no winner, and offers Explore the table and Back to lobby (`game.leave`).
-Condition 4 shows from the `influences_revealed` event, as the winner's cards
-below the rows ("Bea's Influences"). `?plain=1` selects
+Condition 4 shows from the `influences_revealed` event: as "Influences 4/4 ✓" in
+the row of the player who revealed them, so the score adds up, and as the winner's
+cards below the rows ("Bea's Influences"). No other row says how many Influences
+its player holds. `?plain=1` selects
 the plain table over the picture table.
 
 When the game ends, the table stays drawn and the Result opens over it as a
@@ -1826,7 +1828,9 @@ zoom and fit controls. Your Base is in focus by default; selecting an
 opponent's preview shows theirs on a grey surface under a chip "Viewing Cy's
 Base", and Your Base returns to yours; the heading is as high for either, so
 the cards do not move. A watcher sees the Base of the player who decides, else
-of the one whose turn it is, until they choose another. When the Base shown
+of the one whose turn it is. Another one that they choose stays while the open
+decision does: the next event, or a decision of another player or kind, brings back
+the decider's. When the Base shown
 changes, it starts fitted; its controls stay, with the focus on them. The browser tab reads
 "Your decision · Lunar Base" while you can answer on a desktop table, and gets
 its own title back when you cannot (`useTitle` in `Table.tsx`). The decision
@@ -1882,12 +1886,12 @@ nothing.
 Two players may share a name, a person and a non-human player for example. The
 desktop tables and their result then show the seat behind it, "Bot 2 (seat 3)",
 everywhere: `distinctNames` changes the view once, in `Table.tsx`. The counters
-never cut a name that ends in its seat. A long name wraps in a button and in
-the log and is never cut there. The buttons that name players
-(`src/client/table/NamedText.tsx`: those on the panels and the one that sends the
-Stations you chose) shorten each long name on its own, so that every player in the
+never cut a name that ends in its seat. In the log, in the choice dialogs and
+in the other buttons of the decision bar a long name wraps. The buttons on the
+panels, and the one that sends the Stations you chose, keep it on one line and shorten
+it where there is no room (`src/client/table/NamedText.tsx`), each name on its own, so that every player in the
 sentence can be recognised without a title, which a touch screen does not show:
-"Flip Bea Moonw…'s + Flo Moonw…'s Stations". Of names that begin alike the letters
+"Flip Bea Moonw…'s + Flo Moonw…'s Stations". What follows a cut name on its line is drawn right behind the "…" (`useNoGaps`). Of names that begin alike the letters
 that tell them apart stay (`src/client/words/short-names.ts`). The accessible name is
 the whole label, and so is the title on a panel. Under 64rem wide a panel's button has a fixed height and
 three lines. In a rail of four or more, in a window up to 850 px high, or up to 1,100 px
@@ -2022,8 +2026,8 @@ the Base, where a player builds, is the largest region:
 
 The decision bar has one height for waiting and for every ordinary decision, so
 the Base stands still between them: 56 px, and 48 px in a window up to 800 px
-high. That holds two lines of text beside a row of buttons, and a button of 44
-px on a tablet. It is 72 px, two rows, from 64rem to 80rem wide, up to 90rem in
+high. That holds two lines of text beside a row of buttons, which take a press
+on 44 px for a finger, and on 40 px in the bar of 48 px. It is 72 px, two rows, from 64rem to 80rem wide, up to 90rem in
 a window under 700 or over 800 px high, where Supply lies beside the bar, and
 under 48rem, because a Build needs two rows there. Only a long list of options makes the bar higher, up to a third of the
 window, and then the Base gives it the room. Your own decision has an edge of 4 px at the left, a stronger ground and
@@ -2133,6 +2137,29 @@ shrink and the Base may be 5rem high. At 1280x720, 1024x768, 1440x900 and
 bar's buttons lie inside the window and no two regions overlap
 (`e2e/keyboard.spec.ts`). The zoom view shows the full card.
 
+**A finger.** Where the first pointer is coarse (`COARSE` in `sizing.ts`) the
+table has `data-coarse`, and the style sheets also use it for the buttons beside
+the table. These controls then take a press on at least 44x44 px, and no two of
+these areas overlap: the buttons over the Base, Help, Leave game and what stands
+there after the game, the Deck and the Discard pile, the small Bases, the
+answers on the panels, the names of the Influences, the buttons of the decision
+bar but in a bar of 48 px, and those of the dialogs. With a mouse nothing changes.
+
+| Control | How |
+| --- | --- |
+| Over the Base, in the footer, a pile | Drawn about as before. The press reaches into the air around the button, never onto another control or a card |
+| Influences in this game | Two columns of names, each 44 px high; a long name takes two lines. The log gives the height |
+| Answer on a panel | Drawn at least 44 px high in a window over 800 px high, and 34 px from 720 px; your own, which has no counters above it, always 44 px. The small Base beside an answer is 44 px wide. For that the rail is 237 px wide under 1760 px and the Base has 2 px of padding at its sides; your column is 13.5rem wide from 72rem, and under 72rem the gaps between the columns are 4 px |
+| Decision bar | 44 px high, or 40 px in the bar of 48 px. In the bar of two rows, 72 px, they are drawn 40 px high, those of a Build 32 px, and the press reaches over the end of the sentence and the padding of the bar to 44 px. No bar gets higher |
+| Lower button in the rail | The press reaches over the counters above it, which answer nothing. So six small Bases for a watcher, and the answers in a lower window, stay in view |
+
+The rules and the "3 more ↓" line in Supply, and
+the links in the log and the footer keep the size they have with a mouse.
+`e2e/desk-touch.spec.ts` measures the areas at 1180x820 and 820x1180, with six
+players also for a target, a Flip and an exchange, and holds the size of the Base.
+It does the same for the answers at 1024x768 and at 1180x750, a tablet whose browser
+keeps its bars, and measures the piles beside three columns of Supply at 1366x768.
+
 **Tab order.** The document order is the tab order: the decision bar, your
 hand and counters, the Base, Supply, the names of the Influences in the game,
 the opponents, the log. The grid places the regions, so the order does not change what is seen: your counters follow
@@ -2155,7 +2182,8 @@ when that one closes too, the focus goes to the control it had before both.
 A hand you look at, the Discard pile, and a card that has a Close (one from the
 log, the name of an Influence or a Station's other side), lie on a backdrop: a
 press beside them answers nothing and leaves them open, with the focus inside,
-and Close is 44 px high. A choice dialog or the result that arrives closes such
+and Close is 44 px high. Escape in the reader of a card of the Discard pile
+closes the reader alone and gives the focus back to that card. A choice dialog or the result that arrives closes such
 a card, which stays closed after it; a Station's other side closes for every new
 decision of yours. A card opened by the space bar has no
 backdrop, and a press beside it reaches the table.

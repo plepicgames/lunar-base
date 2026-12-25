@@ -242,6 +242,13 @@ for (const { width, height } of WINDOWS) {
       const rows = bodyOf(page).getByRole("list", { name: "Players" }).getByRole("listitem");
       await expect(rows).toHaveCount(players);
       expect(await faults(page), name).toEqual([]);
+      // The number is public for the player who revealed them, and for no other.
+      await expect(rows.getByRole("img", { name: "Influences 4 of 4, met" }), name).toHaveCount(
+        name.includes("sharing") ? 0 : 1,
+      );
+      await expect(rows.getByRole("img", { name: /^Influences/ }), name).toHaveCount(
+        name.includes("sharing") ? 0 : 1,
+      );
       if (!name.includes("long")) expect(await hidden(page), name).toBeLessThanOrEqual(0);
       for (const row of await rows.all()) {
         await row.scrollIntoViewIfNeeded();

@@ -192,6 +192,26 @@
   line-height: 1;
 }
 
+/* For a finger a pile takes 44 x 44 px, its name and number too. */
+[data-coarse] .supply[data-columns="2"] .piles > span {
+  grid-template-rows: 0.8125rem 1.9375rem;
+}
+[data-coarse] .supply[data-columns="2"] .piles > span > [data-rotation],
+[data-coarse] .supply[data-columns="2"] .piles > span > :first-child > button > [data-rotation] {
+  height: 1.9375rem;
+}
+[data-coarse] .supply:not([data-columns]) .piles > span {
+  min-width: 2.75rem;
+}
+[data-coarse] .supply:not([data-columns="2"]) .piles > span > :first-child > button {
+  position: relative;
+}
+[data-coarse] .supply:not([data-columns="2"]) .piles > span > :first-child > button::after {
+  position: absolute;
+  inset: 0 calc((100% - 2.75rem) / 2) -1rem;
+  content: "";
+}
+
 .rules {
   display: flex;
   flex-direction: column;

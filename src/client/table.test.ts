@@ -151,6 +151,44 @@ describe("Result screen", () => {
     expect(bea.text).toBe("Beascore 0Credits 3/20Colonists 0/10Achievements 0/5");
   });
 
+  test("Influences that were revealed are a condition in that player's row, and in no other", () => {
+    const cards = ["a", "b", "c", "d"].map((instance) => ({ instance, cardId: "inf-quarantine" }));
+    const text = "Player 1 revealed 4 Influences.";
+    const history = [{ type: "influences_revealed" as const, seat: 0, cards, text }];
+    const players = [player(0, { credits: 3 }), player(1)];
+    render(
+      createElement(Result, {
+        view: ended("victory", [0], [1, 0], players),
+        history,
+        onBack: vi.fn(),
+      }),
+    );
+    const [ann, bea] = rows();
+    expect(ann.text).toBe(
+      "AnnWinnerscore 1Credits 3/20Colonists 0/10Achievements 0/5Influences 4/4 ✓",
+    );
+    expect(ann.heard.at(-1)).toBe("Influences 4 of 4, met");
+    expect(bea.text).toBe("Beascore 0Credits 3/20Colonists 0/10Achievements 0/5");
+  });
+
+  test("a player who revealed four Influences and did not win has them in the row too", () => {
+    const cards = ["a", "b", "c", "d"].map((instance) => ({ instance, cardId: "inf-quarantine" }));
+    const text = "Player 1 revealed 4 Influences.";
+    const history = [{ type: "influences_revealed" as const, seat: 0, cards, text }];
+    const players = [player(0, { credits: 3 }), player(1, { credits: 20, colonists: 10 })];
+    render(
+      createElement(Result, {
+        view: ended("victory", [1], [1, 2], players),
+        history,
+        onBack: vi.fn(),
+      }),
+    );
+    expect(rows().map((row) => row.text.replace(/.*Achievements 0\/5/, ""))).toEqual([
+      "",
+      "Influences 4/4 ✓",
+    ]);
+  });
+
   test("the winners come first, then the others, each in seat order", () => {
     const names = ["Ann", "Bea", "Cy", "Dee"];
     const players = names.map((name, seat) => player(seat, { name }));

@@ -87,3 +87,20 @@
     line-height: 1.2;
   }
 }
+/* For a finger the buttons in the footer band take a press from the edge of the window up to the
+   table, 44 px high, and those of the dialog are as high. */
+@media (min-width: 48rem) {
+  [data-coarse] ~ .below::after,
+  [data-coarse] ~ .exploreBelow button::after {
+    position: absolute;
+    inset: auto -1px calc(-0.375rem - 1px);
+    height: 2.75rem;
+    content: "";
+  }
+  [data-coarse] ~ .exploreBelow button {
+    position: relative;
+  }
+}
+[data-coarse] ~ .backdrop button {
+  min-height: 2.75rem;
+}

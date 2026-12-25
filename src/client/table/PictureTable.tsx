@@ -32,6 +32,7 @@ import { useCardMotion } from "./motion.ts";
 import {
   BASE,
   BASE_CARD_WIDTH,
+  COARSE,
   HAND,
   HAND_CARD_WIDTH,
   HAND_ORDINARY,
@@ -261,9 +262,10 @@ export function PictureTable({
   const handCardWidth = useSize(HAND, HAND_ORDINARY, HAND_CARD_WIDTH);
   const text = useSize(TEXT, 1, 1);
   const widest = useSize(BASE, BASE_CARD_WIDTH, BASE_CARD_WIDTH);
+  const coarse = useSize(COARSE, false, false);
   useCardMotion(root, events);
-  const [focus, setFocus] = useState<{ decision: string | undefined; seat: number | null }>({
-    decision: undefined,
+  const [focus, setFocus] = useState<{ during: string | undefined; seat: number | null }>({
+    during: undefined,
     seat: null,
   });
   const [selection, setSelection] = useState<{
@@ -290,7 +292,13 @@ export function PictureTable({
   );
   const firstCandidate = view.players.find((player) => candidateSeats.has(player.seat))?.seat;
   const selectedStations = selection.decision === asked?.id ? selection.seats : new Set<number>();
-  const focusedSeat = focus.decision === asked?.id ? focus.seat : null;
+  // The Base you press stays until your next decision. A watcher has none, and is not told the id of
+  // the one that is open: it is over once somebody else decides, something else, or after an event.
+  const during =
+    view.you === null
+      ? [view.pending?.seat, view.pending?.kind, history.length].join(" ")
+      : asked?.id;
+  const focusedSeat = focus.during === during ? focus.seat : null;
   const effectiveFocus = focusedSeat ?? firstCandidate;
   const seated = (seat: number | undefined) => view.players.find((player) => player.seat === seat);
   // A watcher has no Base of their own: theirs is the Base of the player who decides.
@@ -349,7 +357,7 @@ export function PictureTable({
   // A Module is placed on your own Base: picking one brings it back into focus.
   const away = shown?.seat !== view.you;
   const onPick = () => {
-    setFocus({ decision: asked?.id, seat: null });
+    setFocus({ during, seat: null });
   };
   const build = useBuild(view, asked?.kind === BUILD ? asked : null, onPick, away);
   const handActions =
@@ -379,6 +387,8 @@ export function PictureTable({
       aria-label="Table"
       className={styles.table}
       data-layout="picture"
+      // For the style sheets, also those of the buttons beside the table.
+      data-coarse={coarse ? "" : undefined}
       style={{ "--text": text } as CSSProperties}
     >
       <Decision
@@ -433,7 +443,7 @@ export function PictureTable({
                         type="button"
                         className={styles.away}
                         onClick={() => {
-                          setFocus({ decision: asked?.id, seat: view.you });
+                          setFocus({ during, seat: view.you });
                         }}
                       >
                         <span aria-hidden="true">← </span>Your Base
@@ -504,7 +514,7 @@ export function PictureTable({
                 className={styles.preview}
                 aria-label={`View ${player.name}'s Base`}
                 onClick={() => {
-                  setFocus({ decision: asked?.id, seat: player.seat });
+                  setFocus({ during, seat: player.seat });
                 }}
               >
                 <BaseView base={player.base} small />

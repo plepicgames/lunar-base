@@ -317,7 +317,18 @@ for (const { width, height, columns, six: least, wide } of WINDOWS) {
       }
       await cards.last().focus();
       await page.keyboard.press("Space");
+      // Escape closes the reader alone, and the pile only when no card of it is open.
       await fits("Artificial Intellect");
+      await expect(dialog).toBeVisible();
+      await expect(cards.last()).toBeFocused();
+      // A reader under the mouse leaves the focus where it was.
+      await cards.first().hover();
+      await fits("Spybot.py");
+      await expect(dialog).toBeVisible();
+      await expect(cards.first()).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "View Discard pile" })).toBeFocused();
     });
 
     test("a Base of six players and a wide one keep their size", async ({ page }) => {
