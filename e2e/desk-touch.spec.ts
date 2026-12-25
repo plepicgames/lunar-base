@@ -171,13 +171,15 @@ for (const { width, height } of [
         await expect(dialog).toHaveCount(0);
       }
       for (const [what, moment, count] of [
-        ["choose one", chooseOne(game), 3],
-        ["defence", defence(game), 3],
+        ["choose one", chooseOne(game), 4],
+        ["defence", defence(game), 4],
       ] as const) {
         server.update(moment);
         await expect(buttons).toHaveCount(count);
         await expect(page.locator("[data-arming]")).toHaveCount(0);
         await expectForFinger(buttons, count, what);
+        await dialog.getByRole("button", { name: "Hide and look at the table" }).click();
+        await expectForFinger(barOf(page), 1, `${what}, aside`);
       }
       server.update(game);
       server.update(look(game));

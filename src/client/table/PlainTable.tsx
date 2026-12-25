@@ -2,6 +2,7 @@
 // Behaviour). It holds no rules: it draws `view` and offers `pending.options`.
 
 import { cardName } from "../cards.ts";
+import { AsksYou } from "../cards/reading.ts";
 import type { GameView } from "../../protocol/messages.ts";
 import { withNames } from "../words/decisions.ts";
 import { Log, type LogEvent } from "./Log.tsx";
@@ -134,14 +135,15 @@ export function PlainTable({
         <CardList cards={view.hand} />
       </section>
       <Decision view={view} onDecide={onDecide} />
-      <Log
-        lines={log}
-        events={history}
-        players={view.players}
-        you={view.you}
-        sinceChoice={sinceChoice}
-        over={view.result === null ? null : "result"}
-      />
+      <AsksYou value={view.result === null ? null : "result"}>
+        <Log
+          lines={log}
+          events={history}
+          players={view.players}
+          you={view.you}
+          sinceChoice={sinceChoice}
+        />
+      </AsksYou>
     </section>
   );
 }

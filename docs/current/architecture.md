@@ -1850,7 +1850,7 @@ keeps the generic bar:
 | D3 `choose_one` | A dialog over the table shows the card named by the options' `card` and one button per printed option. With no `card` it shows the buttons alone |
 | D6 `build` | Module, place, turn, Confirm: [Build](#build-interaction) below |
 | D7 `defer` | The same dialog shows the built Module and the two buttons, resolve now or after the current card |
-| D12 `defence` | A dialog titled "Bea played Double Agent", or "You played ..." (`defenceTitle` in `src/client/words/defence.ts`, which the phone shows too). The Agent in play stands beside its printed actions, "You may defend with an Influence from your hand." and the buttons. "Do not defend" is the last, apart from the others in a quieter outline. When the view does not say who played it, the title is "Defend against Agent: Spybot.py"; with no Agent in play it is "Defend against Agent", with no card |
+| D12 `defence` | A dialog titled "Bea played Double Agent", or "You played ..." (`defenceTitle` in `src/client/words/defence.ts`, which the phone shows too). The Agent in play stands beside "You are a target." when that is so, its printed actions, "You may defend with an Influence from your hand." and the buttons. "Do not defend" is the last, apart from the others in a quieter outline. When the view does not say who played it, the title is "Defend against Agent: Spybot.py"; with no Agent in play it is "Defend against Agent", with no card |
 | D13 `order` | A dialog titled "Order immediate effects" that asks "Which effect resolves next?" Each effect has a row, in the engine's order: its card, name, first printed block and button. "Bea resolves this effect." stands there when the option's `actor` is another player than the one who chooses. A card that is nowhere on the table is named by its `card_drafted` event; one that is not found leaves its button alone |
 
 The dialogs of D12 and D13 are at most 42rem wide. The heading stands still and
@@ -1860,9 +1860,34 @@ to look at and no focus stops; they are smaller in windows up to 800 px high.
 D12 and D13 take the focus themselves when they open, so a stray Enter or Space
 answers nothing; Tab goes to the first choice. The dialog of D3 and D7 moves
 focus to its first button. All keep it inside: Tab wraps,
-and focus that lands outside is pulled back. They have no close control, because
-the choice has to be made. When one goes, focus returns to the control that had
-it, if that is still on the table. Every button is named by the engine's label.
+and focus that lands outside is pulled back. When one goes, focus returns to the control that had
+it, if that is still on the table. Every button that answers is named by the engine's label.
+"You are a target." stands there only for an action on the one player chosen for it, such as a Steal
+or a look at a hand (`TARGETS_YOU`). A Flip also reaches others: Double Agent Flips the neighbours of
+its target.
+
+The choice has to be made, but the player may look at the table first. "Hide and
+look at the table" (`HIDE_CHOICES`, the phone's words too) is the last button of each of
+these dialogs, 44 px high in a dashed outline, under the answers and outside what
+scrolls in D12 and D13. Escape does the same; a click beside the dialog does nothing. Then the
+dialog and its backdrop are gone, and the bar has its sentence and one button, "Show choices",
+which takes the focus. The bar keeps its height. Cards, other Bases, the log,
+the Discard pile, Help and Leave game can be opened, and nothing on the table answers the
+decision. "Show choices" opens the dialog as it opened first, and for 250 ms a pointer
+presses nothing in it, so a double click answers nothing (`useArming`). `PictureTable` holds
+this (`aside`) for one decision only: an update of the same decision keeps
+it, and another decision, of the same kind too, waiting or the result ends it. The next
+dialog then opens by itself.
+
+Whatever is open to read makes way when something new asks for you: your next decision, also one that
+the table answers, the choices shown again, or the result. This holds for a card opened from the hand,
+Supply, a Base, the log or the Influences, by a press, a hover or the space bar, and for the Discard pile.
+There is one rule for all of them: `useReading` in `src/client/cards/reading.ts`, which reads what
+`PictureTable` gives in `AsksYou`. An update of the same decision closes nothing. Help and Leave
+game stay open, because the player opened them on purpose, and the new choice waits under them; so does
+another player's hand that you were shown. A key
+is for the dialog that lay on top when it was pressed, so an Escape that closes Help does not
+hide the choice under it (`useModalFocus`).
 
 The sentence says what is asked and where to click: "Draft a card. Click a
 glowing card in Supply.", "Choose a Main Action here." (`INSTRUCTIONS` in

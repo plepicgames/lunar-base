@@ -13,6 +13,9 @@ export function withNames(text: string, players: GameView["players"]): string {
   });
 }
 
+/** The button that sets a decision aside, without an answer. */
+export const HIDE_CHOICES = "Hide and look at the table";
+
 /** What a table of kinds says of `kind`. A kind such as "constructor" finds nothing inherited. */
 export function ofKind<T>(table: Readonly<Record<string, T>>, kind: string): T | undefined {
   return Object.hasOwn(table, kind) ? table[kind] : undefined;

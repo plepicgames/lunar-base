@@ -298,7 +298,12 @@ test("a choice dialog keeps the focus inside while it is open", async ({ page })
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Discard" })).toBeFocused();
   await page.keyboard.press("Tab");
+  const hide = page.getByRole("button", { name: "Hide and look at the table" });
+  await expect(hide).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Draw x2" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(hide).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("button", { name: "Discard" })).toBeFocused();
   expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);

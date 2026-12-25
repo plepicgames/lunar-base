@@ -71,8 +71,14 @@ export function useModalFocus(
       if (!isTopModal(root) || root.contains(event.target as Node)) return;
       enter();
     };
+    // A key is for the dialog that lay on top when it was pressed. One that closes on it must not
+    // hand the same key on to the dialog under it.
+    let ours = false;
+    const beforeKey = () => {
+      ours = isTopModal(root);
+    };
     const onKey = (event: KeyboardEvent) => {
-      if (!isTopModal(root)) return;
+      if (!ours || !isTopModal(root)) return;
       if (event.key === "Escape") {
         onEscape?.();
         return;
@@ -99,9 +105,11 @@ export function useModalFocus(
       }
     };
     document.addEventListener("focusin", keepIn);
+    document.addEventListener("keydown", beforeKey, true);
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("focusin", keepIn);
+      document.removeEventListener("keydown", beforeKey, true);
       document.removeEventListener("keydown", onKey);
       const back = origin?.isConnected === true && origin !== document.body ? origin : null;
       const other = fallback === undefined ? null : document.querySelector<HTMLElement>(fallback);

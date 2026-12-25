@@ -40,8 +40,12 @@ const config = { seats: 2, influences: true, kickstarter: false };
 const SPYBOT = { instance: "a1", cardId: "agt-spybot-py" };
 
 /** Ann may defend against Spybot.py. `actor` is the seat that played it, if the engine says so. */
-const defending = (actor?: number, play: ReturnType<typeof view>["play"] = [SPYBOT]) => {
-  const by: Readonly<Record<string, number>> = actor === undefined ? {} : { actor };
+const defending = (
+  actor?: number,
+  play: ReturnType<typeof view>["play"] = [SPYBOT],
+  op = "look_at_opponent_hand",
+) => {
+  const by = { action: { op }, ...(actor === undefined ? {} : { actor }) };
   return view({
     config,
     hand: held,
@@ -58,10 +62,13 @@ const defending = (actor?: number, play: ReturnType<typeof view>["play"] = [SPYB
     },
   });
 };
-const namesOf = (dialog: HTMLElement) =>
-  within(dialog)
-    .getAllByRole("button")
-    .map(({ textContent }) => textContent);
+/** The buttons that send. The last button sets the choice aside and sends nothing. */
+const answersOf = (dialog: HTMLElement) => {
+  const buttons = within(dialog).getAllByRole("button");
+  expect(buttons.pop()?.textContent).toBe("Hide and look at the table");
+  return buttons;
+};
+const namesOf = (dialog: HTMLElement) => answersOf(dialog).map(({ textContent }) => textContent);
 
 test.each([
   ["Do not defend", "decline"],
@@ -71,7 +78,7 @@ test.each([
   const onDecide = mount(defending(1));
   const dialog = screen.getByRole("dialog", { name: "Bea played Spybot.py" });
   expect(within(dialog).getByRole("img", { name: "Spybot.py" })).toBeTruthy();
-  expect(dialog.textContent).toMatch(/Look at an opponent's hand/);
+  expect(dialog.textContent).toMatch(/You are a target\..*Look at an opponent's hand/);
   expect(dialog.textContent).toMatch(/that opponent Discards a card/);
   expect(dialog.textContent).toContain("You may defend with an Influence from your hand.");
   // The way out stands last; the others keep the engine's order.
@@ -98,6 +105,23 @@ test.each([
   if (!shown)
     expect(dialog.textContent).toContain("An Agent action is about to affect you or your Base.");
   expect(namesOf(dialog)).toHaveLength(3);
+});
+
+test.each([
+  ["look_at_opponent_hand", true],
+  ["that_opponent_discards", true],
+  ["target_discards", true],
+  ["opponent_resells", true],
+  ["steal_credits", true],
+  ["steal_module", true],
+  // These reach players whom nobody chose, or yourself.
+  ["flip", false],
+  ["each_opponent_discards", false],
+  ["discard", false],
+  ["something_new", false],
+])("D12 against %s says that you are a target: %s", (op, said) => {
+  mount(defending(1, [SPYBOT], op));
+  expect(screen.queryByText("You are a target.") !== null).toBe(said);
 });
 
 const COWBOY = { instance: "o1", cardId: "inf-space-cowboy-capitalism" };
@@ -136,7 +160,7 @@ test.each([0, 1])("D13 shows each card with its effect, and choice %i sends its 
   const dialog = screen.getByRole("dialog", { name: "Order immediate effects" });
   expect(dialog.textContent).toContain("Which effect resolves next?");
   expect(rows()).toHaveLength(2);
-  expect(within(dialog).getAllByRole("button")).toHaveLength(2);
+  expect(answersOf(dialog)).toHaveLength(2);
   const effects = [
     "When any player Drafts an Influence (incl. this one): THEN that player Steals two Credits immediately",
     "When any player Drafts an Influence (incl. this one): THEN that player Discards two cards immediately",

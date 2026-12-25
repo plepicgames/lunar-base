@@ -3,7 +3,7 @@
 // real text beside it. Escape or moving away closes it (architecture,
 // Behaviour).
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { assetUrl } from "../base.ts";
 import { cardTexts } from "../cards.ts";
@@ -13,6 +13,7 @@ import { nameShowing } from "../words/names.ts";
 import { Tag, tagText } from "./Tag.tsx";
 import type { CardTag } from "./Tag.tsx";
 import { useModalFocus } from "./modal-focus.ts";
+import { useReading } from "./reading.ts";
 import { pointerIsStill } from "./still-pointer.ts";
 import styles from "./Zoom.module.css";
 
@@ -115,7 +116,7 @@ export function ZoomCard({
   instance,
   ...card
 }: ZoomCardProps) {
-  const [open, setOpen] = useState<"hover" | "keyboard" | null>(null);
+  const [open, setOpen] = useReading<"hover" | "keyboard">();
   const trigger = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
   /** The pointer lies on the card, but has not moved there: see `holdHover`. */
@@ -155,7 +156,7 @@ export function ZoomCard({
     return () => {
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, setOpen]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== " ") return;

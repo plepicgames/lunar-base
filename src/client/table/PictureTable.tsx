@@ -7,6 +7,7 @@
 import type { GameView } from "../../protocol/messages.ts";
 import { useRef, useState, type CSSProperties } from "react";
 import { influenceId } from "../cards.ts";
+import { AsksYou, useReading } from "../cards/reading.ts";
 import { BaseView } from "./BaseView.tsx";
 import { BUILD, BuildBar, useBuild, type Build } from "./build/Build.tsx";
 import { cardOptions, optionCard, strandedOptions, yourDecision } from "./card-options.ts";
@@ -16,6 +17,7 @@ import {
   DIALOG_KINDS,
   MAIN_ACTION,
   MainActionBoxes,
+  ShowChoices,
   boxCards,
 } from "./Decisions.tsx";
 import {
@@ -28,7 +30,7 @@ import {
 } from "./flip/Flip.tsx";
 import { Goal } from "./Goal.tsx";
 import { Hand, type HandAction } from "./Hand.tsx";
-import { Log, ZoomDialog, useReading, type LogEvent } from "./Log.tsx";
+import { Log, ZoomDialog, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
 import {
   BASE,
@@ -87,6 +89,12 @@ function instruction(kind: string, onTable: boolean): readonly [ask: string, whe
   return [ask, onTable ? where : "Choose here."];
 }
 
+/**
+ * A decision that a dialog answers can be set aside to look at the table: null before that, "hidden",
+ * and "shown" once the dialog is open again.
+ */
+type Aside = "hidden" | "shown" | null;
+
 interface DecisionProps extends Pick<PictureTableProps, "view" | "history" | "onDecide"> {
   /** Your Build decision, when that is what is pending. */
   readonly build: Build | null;
@@ -95,9 +103,21 @@ interface DecisionProps extends Pick<PictureTableProps, "view" | "history" | "on
   /** Your Flip, when that is what is pending, and the seats whose Stations you chose. */
   readonly flip: Flip | null;
   readonly selectedStations: ReadonlySet<number>;
+  readonly aside: Aside;
+  readonly onAside: (aside: Aside) => void;
 }
 
-function Decision({ view, history, build, away, flip, onDecide, selectedStations }: DecisionProps) {
+function Decision({
+  view,
+  history,
+  build,
+  away,
+  flip,
+  onDecide,
+  selectedStations,
+  aside,
+  onAside,
+}: DecisionProps) {
   const { pending } = view;
   const yours = yourDecision(view) !== null;
   const watching = view.you === null;
@@ -153,13 +173,28 @@ function Decision({ view, history, build, away, flip, onDecide, selectedStations
       ) : (
         <>
           <p>{lead}</p>
-          {dialog ? (
+          {dialog && aside === "hidden" ? (
+            <ul className={styles.options}>
+              <li>
+                <ShowChoices
+                  className={styles.option}
+                  onShow={() => {
+                    onAside("shown");
+                  }}
+                />
+              </li>
+            </ul>
+          ) : dialog ? (
             <ChoiceDialog
               key={pending.kind}
               view={view}
               pending={pending}
               onDecide={onDecide}
               history={history}
+              reopened={aside === "shown"}
+              onHide={() => {
+                onAside("hidden");
+              }}
             />
           ) : pending.kind === MAIN_ACTION ? (
             <MainActionBoxes view={view} pending={pending} onDecide={onDecide} />
@@ -201,15 +236,8 @@ function Decision({ view, history, build, away, flip, onDecide, selectedStations
 const NO_EVENTS: readonly LogEvent[] = [];
 
 /** The Influences of the game by name. A name opens its card to read, which answers nothing. */
-function InfluencesInGame({
-  names,
-  over,
-}: {
-  readonly names: readonly string[];
-  /** What lies over the table and must be seen: see `useReading`. */
-  readonly over: string | null;
-}) {
-  const [reading, setReading] = useReading(over);
+function InfluencesInGame({ names }: { readonly names: readonly string[] }) {
+  const [reading, setReading] = useReading<string>();
   return (
     <>
       <section aria-label="Influences in this game" className={styles.influences}>
@@ -277,6 +305,13 @@ export function PictureTable({
   const opponents = view.players.filter((player) => player.seat !== view.you);
   const options = cardOptions(view);
   const asked = yourDecision(view);
+  // Whatever else is asked, or nothing, ends it: the next dialog opens by itself.
+  const askedId = view.result === null ? asked?.id : undefined;
+  const [aside, setAside] = useState<{ during: string | undefined; is: Aside }>({
+    during: askedId,
+    is: null,
+  });
+  if (aside.during !== askedId) setAside({ during: askedId, is: null });
   // A target or a Station to exchange is a button on its player's panel.
   const panelOptions = new Map<number, Option>();
   if (asked?.kind === "target" || asked?.kind === "exchange_station") {
@@ -375,14 +410,9 @@ export function PictureTable({
         },
       ]),
     );
-  /** What lies over the table and must be seen: a choice dialog's decision, the result, or null. */
-  const over =
-    view.result !== null
-      ? "result"
-      : asked !== null && DIALOG_KINDS.has(asked.kind)
-        ? asked.id
-        : null;
-  return (
+  const again = aside.is === "shown" ? " again" : "";
+  const asks = view.result !== null ? "result" : asked === null ? null : asked.id + again;
+  const table = (
     <section
       ref={root}
       aria-label="Table"
@@ -400,6 +430,11 @@ export function PictureTable({
         flip={flip}
         onDecide={onDecide}
         selectedStations={selectedStations}
+        aside={aside.is}
+        onAside={(is) => {
+          // The dialog keeps the callback it opened with, so this names no decision.
+          setAside((last) => ({ ...last, is }));
+        }}
       />
       <div className={styles.mine}>
         <Hand cards={view.hand} actions={handActions} cardWidth={handCardWidth} text={text} />
@@ -427,8 +462,6 @@ export function PictureTable({
           {shown === undefined ? null : (
             <>
               <BaseView
-                // Every new decision of yours, also one that the table under the card answers.
-                over={over ?? asked?.id ?? null}
                 base={shown.base}
                 widest={widest}
                 heading={
@@ -484,7 +517,7 @@ export function PictureTable({
             </>
           )}
         </section>
-        <Supply view={view} options={options} onPick={decide} over={over ?? asked?.id ?? null} />
+        <Supply view={view} options={options} onPick={decide} />
       </div>
       <section aria-label="Opponents" className={styles.opponents}>
         {!stacked && mineAnswers !== null && (
@@ -524,9 +557,7 @@ export function PictureTable({
       <div className={styles.beside}>
         <div className={styles.facts}>
           <Goal view={view} />
-          {view.influencesInGame.length > 0 && (
-            <InfluencesInGame names={view.influencesInGame} over={over} />
-          )}
+          {view.influencesInGame.length > 0 && <InfluencesInGame names={view.influencesInGame} />}
         </div>
         <Log
           lines={log}
@@ -534,9 +565,9 @@ export function PictureTable({
           players={view.players}
           you={view.you}
           sinceChoice={sinceChoice}
-          over={over}
         />
       </div>
     </section>
   );
+  return <AsksYou value={asks}>{table}</AsksYou>;
 }

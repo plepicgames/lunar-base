@@ -138,6 +138,11 @@ for (const { width, height, bar, base, station, touch = false } of WINDOWS) {
         server.update(moment);
         await expect(says).toContainText(sentence);
         await steady(what);
+        const hide = page.getByRole("button", { name: "Hide and look at the table" });
+        if ((await hide.count()) === 0) continue;
+        await hide.click();
+        await expect(page.getByRole("button", { name: "Show choices" })).toBeVisible();
+        await steady(`${what}, set aside`);
       }
 
       // A watcher's table has no hand to compare the Base with; the bar is the same.
