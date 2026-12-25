@@ -1734,8 +1734,9 @@ itself uses the same rule.
 On a phone (the query of `shell.ts`) the Name, Lobby and Waiting screens have
 controls at least 44 px high and no sideways scroll, and Create a game has
 buttons for one player fewer or more beside each number, because a phone's
-number field has no arrows; a wider window hides them. A touch on the field
-selects its number, so that a digit replaces it. On its side the Lobby's two panels stand beside
+number field has no arrows; a wider window hides them. The numbers have one digit, so a digit
+typed at any place of a field, on any device, is the number, held to the nearest one allowed. "Players, human or not"
+says that the first number counts all of them. On its side the Lobby's two panels stand beside
 each other and Waiting shows three seats a row. The page reaches under a notch
 (`viewport-fit=cover`) and keeps what it holds inside the safe area; its
 height is `100dvh`, with `100vh` for a browser without it.

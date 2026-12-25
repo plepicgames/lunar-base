@@ -71,7 +71,7 @@ async function enter(page: Page, name: string): Promise<void> {
 }
 
 async function create(page: Page, players: number, nonHuman: number): Promise<void> {
-  await page.getByRole("spinbutton", { name: "Players", exact: true }).fill(String(players));
+  await page.getByRole("spinbutton", { name: /^Players/ }).fill(String(players));
   await page.getByRole("spinbutton", { name: "Non-human players" }).fill(String(nonHuman));
   await page.getByRole("button", { name: "Create game" }).click();
 }

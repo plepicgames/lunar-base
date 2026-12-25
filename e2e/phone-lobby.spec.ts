@@ -230,8 +230,14 @@ for (const [width, height] of PHONES) {
       const create = page.getByRole("button", { name: "Create game" });
       await expect(create).toBeVisible();
       await whole("Lobby");
+      // Two numbers share a row: the words over one do not run into the other.
+      const between = await page.locator("form label:has([type=number])").evaluateAll((all) => {
+        const [first, second] = all.map((one) => one.getBoundingClientRect().left);
+        return second - first - all[0].scrollWidth;
+      });
+      expect(between).toBeGreaterThanOrEqual(8);
       // A tap selects the number, so that a digit replaces it; the buttons beside it count.
-      const players = page.getByRole("spinbutton", { name: "Players", exact: true });
+      const players = page.getByRole("spinbutton", { name: /^Players/ });
       await players.tap();
       await page.keyboard.type("5");
       await expect(players).toHaveValue("5");
@@ -241,7 +247,7 @@ for (const [width, height] of PHONES) {
       await page.getByRole("button", { name: "More players", exact: true }).tap();
       await page.getByRole("button", { name: "More non-human players" }).tap();
       await page.getByRole("button", { name: "More non-human players" }).tap();
-      await expect(page.getByRole("spinbutton", { name: "Players", exact: true })).toHaveValue("4");
+      await expect(page.getByRole("spinbutton", { name: /^Players/ })).toHaveValue("4");
       await expect(page.getByRole("spinbutton", { name: "Non-human players" })).toHaveValue("2");
       await page.getByRole("checkbox", { name: "Influences" }).tap();
       await create.tap();
@@ -293,4 +299,25 @@ test.describe("a window that a keyboard made low", () => {
       expect(cut, `${String(width)} wide`).toEqual([]);
     }
   });
+});
+
+test("with a keyboard a digit before or behind a number replaces it", async ({ page }) => {
+  await openLobby(page, []);
+  await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+  await page.getByRole("button", { name: "Enter the lobby" }).click();
+  const players = page.getByRole("spinbutton", { name: /^Players/ });
+  await players.click();
+  for (const [at, digit, number] of [
+    ["End", "3", "3"],
+    ["Home", "5", "5"],
+    ["Home", "0", "2"],
+    ["End", "0", "2"],
+    ["End", "9", "6"],
+  ]) {
+    await players.press(at);
+    await players.press(digit);
+    await expect(players).toHaveValue(number);
+  }
+  await players.press("ArrowDown");
+  await expect(players).toHaveValue("5");
 });

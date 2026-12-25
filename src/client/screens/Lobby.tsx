@@ -1,4 +1,4 @@
-import { useRef, useState, type SyntheticEvent } from "react";
+import { useState, type SyntheticEvent } from "react";
 import type { BotBrain, ErrorMessage, LobbyGame } from "../../protocol/messages.ts";
 import styles from "./Lobby.module.css";
 
@@ -28,7 +28,9 @@ function clamp(text: string, min: number, max: number, fallback: number): number
 }
 
 interface CountProps {
-  readonly name: string;
+  readonly label: string;
+  /** What the buttons beside the field count: "More players". */
+  readonly noun: string;
   readonly value: number;
   readonly min: number;
   readonly max: number;
@@ -36,51 +38,39 @@ interface CountProps {
 }
 
 /**
- * A number held between two others. A phone has no arrows in the field, so there two buttons
- * stand beside it; and each key is held to the nearest number, so a touch selects the field's
- * content, and so does each change after it: a digit always replaces the number.
+ * A number of one digit, held between two others, so a digit typed at any place of the field is
+ * the number. A phone has no arrows in the field: there two buttons stand beside it.
  */
-function Count({ name, value, min, max, onChange }: CountProps) {
-  const noun = name.toLowerCase();
-  const touched = useRef(false);
+function Count({ label, noun, value, min, max, onChange }: CountProps) {
   const steps = [
-    { by: -1, sign: "−", label: `Fewer ${noun}`, ends: value <= min },
-    { by: 1, sign: "+", label: `More ${noun}`, ends: value >= max },
+    { by: -1, sign: "−", says: `Fewer ${noun}`, ends: value <= min },
+    { by: 1, sign: "+", says: `More ${noun}`, ends: value >= max },
   ];
   return (
     <div className={styles.count}>
       <label className={styles.field}>
-        {name}
+        {label}
         <input
           type="number"
           min={min}
           max={max}
           value={value}
-          onPointerDown={(event) => {
-            touched.current = event.pointerType === "touch";
-          }}
-          // The browser sets the caret when the finger lifts: the selection comes after it.
-          onClick={(event) => {
-            if (touched.current) event.currentTarget.select();
-          }}
-          onChange={(event) => {
-            const field = event.currentTarget;
-            onChange(clamp(field.value, min, max, value));
-            // The next digit replaces this one, once React has written the number held.
-            if (touched.current) {
-              queueMicrotask(() => {
-                field.select();
-              });
-            }
+          onChange={({ currentTarget: field, nativeEvent }) => {
+            // The key that changed the field; the arrows and a program name none.
+            const typed = nativeEvent instanceof InputEvent ? nativeEvent.data?.at(-1) : undefined;
+            const next = clamp(typed ?? field.value, min, max, value);
+            // React leaves "02" in the field, because it is the same number.
+            field.value = String(next);
+            onChange(next);
           }}
         />
       </label>
-      {steps.map(({ by, sign, label, ends }) => (
+      {steps.map(({ by, sign, says, ends }) => (
         <button
           key={sign}
           type="button"
           className={styles.step}
-          aria-label={label}
+          aria-label={says}
           disabled={ends}
           onClick={() => {
             onChange(value + by);
@@ -154,7 +144,8 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
       <form className={styles.panel} onSubmit={submit}>
         <h2>Create a game</h2>
         <Count
-          name="Players"
+          label="Players, human or not"
+          noun="players"
           value={seats}
           min={MIN_PLAYERS}
           max={MAX_PLAYERS}
@@ -163,7 +154,14 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
             setBots((current) => Math.min(current, next));
           }}
         />
-        <Count name="Non-human players" value={bots} min={0} max={seats} onChange={setBots} />
+        <Count
+          label="Non-human players"
+          noun="non-human players"
+          value={bots}
+          min={0}
+          max={seats}
+          onChange={setBots}
+        />
         {jev ? (
           <label className={styles.field}>
             Non-human brain

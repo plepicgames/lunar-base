@@ -58,7 +58,9 @@ describe("Lobby screen", () => {
   test("choosing 3 players and 1 non-human and pressing Create sends the create message", () => {
     const props = lobbyProps();
     render(createElement(Lobby, props));
-    fireEvent.change(screen.getByLabelText("Players"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Players, human or not"), {
+      target: { value: "3" },
+    });
     fireEvent.change(screen.getByLabelText("Non-human players"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Create game" }));
     expect(props.onCreate).toHaveBeenCalledWith({
@@ -71,7 +73,7 @@ describe("Lobby screen", () => {
 
   test("the non-human field cannot exceed the number of players", () => {
     render(createElement(Lobby, lobbyProps()));
-    const players = screen.getByLabelText("Players");
+    const players = screen.getByLabelText("Players, human or not");
     const bots = screen.getByLabelText("Non-human players");
     expect(bots).toHaveProperty("max", "2");
     fireEvent.change(bots, { target: { value: "2" } });
@@ -88,11 +90,28 @@ describe("Lobby screen", () => {
 
   test("players stay between 2 and 6", () => {
     render(createElement(Lobby, lobbyProps()));
-    const players = screen.getByLabelText("Players");
+    const players = screen.getByLabelText("Players, human or not");
     fireEvent.change(players, { target: { value: "9" } });
     expect(players).toHaveProperty("value", "6");
     fireEvent.change(players, { target: { value: "1" } });
     expect(players).toHaveProperty("value", "2");
+  });
+
+  test("a digit typed at any place of a number gives that number", () => {
+    render(createElement(Lobby, lobbyProps()));
+    const players = screen.getByLabelText<HTMLInputElement>("Players, human or not");
+    const type = (value: string, data: string) => {
+      fireEvent.input(players, { target: { value }, data });
+      return players.value;
+    };
+    expect(type("23", "3")).toBe("3");
+    expect(type("43", "4")).toBe("4");
+    // Held between 2 and 6, and written as one digit.
+    expect(type("04", "0")).toBe("2");
+    expect(type("02", "0")).toBe("2");
+    expect(type("29", "9")).toBe("6");
+    // What is no number changes nothing.
+    expect(type("", "e")).toBe("6");
   });
 
   test("Influences and Kickstarter cards are enabled", () => {
@@ -202,7 +221,9 @@ describe("App flow", () => {
     openApp();
     welcome("Ann");
     lobbyState([]);
-    fireEvent.change(screen.getByLabelText("Players"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Players, human or not"), {
+      target: { value: "3" },
+    });
     fireEvent.change(screen.getByLabelText("Non-human players"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Create game" }));
     expect(FakeWebSocket.current.messages.at(-1)).toStrictEqual({
