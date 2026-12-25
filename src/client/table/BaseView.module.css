@@ -83,7 +83,7 @@
   cursor: pointer;
 }
 .preview::after {
-  content: "Placing";
+  content: attr(data-shows);
   position: absolute;
   top: 4px;
   left: 4px;

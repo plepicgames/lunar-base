@@ -82,7 +82,7 @@ test("Build with the mouse: Module, place, a click to turn, Confirm", async ({ p
   }
 
   await base.getByRole("button", { name: "Place Depot at 1,0" }).click();
-  const preview = base.getByRole("button", { name: "Turn Depot" });
+  const preview = base.getByRole("button", { name: "Placing: Turn Depot" });
   await expect(preview).toHaveAttribute("data-turns", "0");
   // The Depot's other cell, 1,1, is a place too: its outline lies over that
   // half of the preview, and the middle of the preview is on its edge.
@@ -112,7 +112,7 @@ test("the report's position: the place above the Station takes Lunar Capital lyi
   const place = base.getByRole("button", { name: "Place Lunar Capital at 0,-1" });
   await expect(place).toBeInViewport({ ratio: 1 });
   await place.click();
-  const preview = base.getByRole("button", { name: "Turn Lunar Capital" });
+  const preview = base.getByRole("button", { name: "Placing: Turn Lunar Capital" });
   await expect(preview).toHaveAttribute("data-turns", "3");
 
   const bar = page.getByRole("region", { name: "Your decision" });
@@ -235,7 +235,7 @@ test("the Turn button by keyboard: it keeps the focus and turns, and Confirm sen
   await page.getByRole("button", { name: "Place Depot at 1,0" }).click();
   await tabTo(page, /^Turn$/);
   const turn = page.getByRole("button", { name: "Turn", exact: true });
-  const preview = page.getByRole("button", { name: "Turn Depot" });
+  const preview = page.getByRole("button", { name: "Placing: Turn Depot" });
   for (const turns of ["2", "3"]) {
     await page.keyboard.press("Enter");
     await expect(preview).toHaveAttribute("data-turns", turns);
@@ -257,7 +257,7 @@ test("Build with Tab, Enter, R and Escape only", async ({ page }) => {
 
   await tabTo(page, "Place Depot at 1,0");
   await page.keyboard.press("Enter");
-  const preview = base.getByRole("button", { name: "Turn Depot" });
+  const preview = base.getByRole("button", { name: "Placing: Turn Depot" });
   await expect(preview).toBeFocused();
   await page.keyboard.press("r");
   await expect(preview).toHaveAttribute("data-turns", "2");

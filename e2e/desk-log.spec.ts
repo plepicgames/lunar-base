@@ -159,7 +159,7 @@ test.describe("Since your last choice", () => {
     // Below the divider, which goes away above the reader.
     const line = logOf(page).getByRole("listitem").nth(-2);
     await logOf(page).evaluate((log) => {
-      log.style.height = "120px";
+      log.style.maxHeight = "120px";
       log.style.overflowAnchor = "none";
       log.scrollTop = log.scrollHeight - log.clientHeight - 30;
     });

@@ -107,7 +107,7 @@ test("your own Station to choose lies under your counters, whole and without a f
   page,
 }) => {
   await openTable(page, longNames(target(await six())));
-  const button = page.getByRole("button", { name: /^Target Ann/ });
+  const button = page.getByRole("button", { name: /: Target Ann/ });
   await expect(button).toBeInViewport({ ratio: 1 });
   await expect(button).toHaveText(/^You: Flip /);
   const place = await button.boundingBox();
@@ -248,7 +248,7 @@ test("nine cards in Supply, four with a rule of two lines, leave six players a B
 test("nine cards in Supply and six long names leave the Base cards of 44 px", async ({ page }) => {
   const game = await six();
   await openTable(page, longNames(target({ ...game, view: nineInSupply(game).view })));
-  await expect(page.getByRole("button", { name: /^Target / })).toHaveCount(6);
+  await expect(page.getByRole("button", { name: /: Target / })).toHaveCount(6);
   await expect.poll(() => cellOf(page)).toBeGreaterThanOrEqual(44);
   expect(await baseCut(page)).toBe(0);
   expect((await measure(page)).scrolls).toEqual([0, 0, 0]);

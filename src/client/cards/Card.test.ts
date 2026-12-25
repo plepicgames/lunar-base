@@ -67,7 +67,9 @@ describe("ZoomCard", () => {
         actionTag: tag,
       }),
     );
-    fireEvent.pointerEnter(screen.getByRole("button", { name: label }), { pointerType: "mouse" });
+    fireEvent.pointerEnter(screen.getByRole("button", { name: `Play · 2: ${label}` }), {
+      pointerType: "mouse",
+    });
     act(() => {
       vi.advanceTimersByTime(500);
     });

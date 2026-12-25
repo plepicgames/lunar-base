@@ -9,7 +9,8 @@ import { assetUrl } from "../base.ts";
 import { cardTexts } from "../cards.ts";
 import { Card, DECK_BACK, cardLabel } from "./Card.tsx";
 import type { CardProps } from "./Card.tsx";
-import { Tag } from "./Tag.tsx";
+import { nameShowing } from "../words/names.ts";
+import { Tag, tagText } from "./Tag.tsx";
 import type { CardTag } from "./Tag.tsx";
 import { useModalFocus } from "./modal-focus.ts";
 import { pointerIsStill } from "./still-pointer.ts";
@@ -86,7 +87,10 @@ export function ZoomView({
 export interface ZoomCardProps extends CardProps {
   /** Called when the card is pressed; the zoom view does not use it. */
   readonly onPress?: () => void;
-  /** Set when pressing the card answers a decision: the card glows and this names the button. */
+  /**
+   * Set when pressing the card answers a decision: the card glows and this names the button, after
+   * the words of the tag where it lacks them.
+   */
   readonly actionLabel?: string;
   /** What that press does and pays, drawn on the card. */
   readonly actionTag?: CardTag;
@@ -174,6 +178,10 @@ export function ZoomCard({
   };
 
   const tag = actionLabel === undefined ? undefined : actionTag;
+  const named =
+    actionLabel === undefined || tag === undefined
+      ? actionLabel
+      : nameShowing(tagText(tag), actionLabel);
   return (
     <span className={styles.anchor}>
       <button
@@ -183,7 +191,7 @@ export function ZoomCard({
         aria-haspopup="dialog"
         data-zoom-card=""
         data-card={instance}
-        aria-label={pressLabel ?? actionLabel}
+        aria-label={pressLabel ?? named}
         aria-pressed={pressed}
         data-decision-option={actionLabel === undefined ? undefined : ""}
         onClick={onPress}

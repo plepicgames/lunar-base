@@ -9,6 +9,7 @@ import { useId } from "react";
 import { assetUrl } from "../base.ts";
 import { Card, DECK_BACK } from "../cards/Card.tsx";
 import { endsInSeat } from "../words/decisions.ts";
+import { COUNTERS, INFLUENCES } from "../words/goal.ts";
 import styles from "./Counters.module.css";
 
 type Player = GameView["players"][number];
@@ -24,40 +25,35 @@ interface CountersProps {
   readonly deciding?: boolean;
 }
 
-interface CounterProps {
-  readonly name: string;
-  readonly value: number;
-  readonly target: number;
-  readonly badge: string;
-  readonly tone: string;
-}
+/** What a group of numbers is called, for a screen reader and, over it, for a mouse. */
+const called = (text: string) => ({ role: "group", "aria-label": text, title: text }) as const;
 
-function Counter({ name, value, target, badge, tone }: CounterProps) {
+const BADGES = [...COUNTERS, INFLUENCES] as const;
+type Counted = (typeof BADGES)[number][0];
+
+/** The badge of one way to win, in the counter's own colour: beside its number, on the dial, in the goal. */
+export function Badge({ of }: { readonly of: Counted }) {
+  const file = BADGES.find(([counter]) => counter === of)?.[2] ?? of;
   return (
-    <span
-      role="group"
-      aria-label={`${name} ${String(value)} of ${String(target)}`}
-      className={`${styles.counter} ${tone}`}
-    >
-      <img className={styles.badge} src={assetUrl(`brand/badges/${badge}.webp`)} alt="" />
-      <span className={styles.value}>
-        {value}/{target}
-      </span>
-    </span>
+    <img
+      className={styles.badge}
+      data-badge={of}
+      src={assetUrl(`brand/badges/${file}.webp`)}
+      alt=""
+    />
   );
 }
 
+/**
+ * The value ring. The badge in the gap at its foot says what it counts, so that it is not taken for
+ * a clock.
+ */
 function CreditDial({ value, target }: { readonly value: number; readonly target: number }) {
   const limit = Math.max(target, value, 1);
   const angle = -150 + (300 * Math.max(0, value)) / limit;
   const position = (number: number) => ((-240 + (number * 300) / limit) * Math.PI) / 180;
-  const labels = [0, Math.round(limit / 2), limit];
   return (
-    <span
-      role="group"
-      aria-label={`Credits ${String(value)} of ${String(target)}`}
-      className={styles.dial}
-    >
+    <span {...called(`Credits ${String(value)} of ${String(target)}`)} className={styles.dial}>
       <svg className={styles.dialRing} viewBox="0 0 80 80" aria-hidden="true">
         <circle cx="40" cy="40" r="35" fill="none" stroke="currentColor" strokeWidth="1" />
         {Array.from({ length: limit + 1 }, (_, number) => {
@@ -76,17 +72,6 @@ function CreditDial({ value, target }: { readonly value: number; readonly target
             />
           );
         })}
-        {labels.map((label) => (
-          <text
-            key={label}
-            x={40 + 23 * Math.cos(position(label))}
-            y={40 + 23 * Math.sin(position(label))}
-            textAnchor="middle"
-            dominantBaseline="central"
-          >
-            {label}
-          </text>
-        ))}
         <g className={styles.dialMarker} style={{ transform: `rotate(${String(angle)}deg)` }}>
           <circle cx="40" cy="5" r="4" fill="currentColor" />
         </g>
@@ -94,6 +79,7 @@ function CreditDial({ value, target }: { readonly value: number; readonly target
       <span className={styles.dialReadout}>
         <span>{value}</span>/<span>{target}</span>
       </span>
+      <Badge of="credits" />
     </span>
   );
 }
@@ -111,8 +97,7 @@ function OrbTotals({ orbs }: { readonly orbs: Player["base"]["orbs"] }) {
   const says = ORBS.map(([colour]) => `${colour} ${String(orbs[colour])}`).join(", ");
   return (
     <span
-      role="group"
-      aria-label={`Orbs. ${says.charAt(0).toUpperCase()}${says.slice(1)}`}
+      {...called(`Orbs. ${says.charAt(0).toUpperCase()}${says.slice(1)}`)}
       className={styles.orbs}
     >
       {ORBS.map(([colour, letter]) => (
@@ -164,32 +149,27 @@ export function Counters({
       </header>
       <div className={styles.row}>
         <CreditDial value={player.credits} target={targets.credits} />
-        <Counter
-          name="Colonists"
-          value={player.colonists}
-          target={targets.colonists}
-          badge="colonists"
-          tone={styles.colonists}
-        />
         <span
-          role="group"
-          aria-label={`Hand ${String(player.handSize)} cards`}
-          className={styles.hand}
+          {...called(`Colonists ${String(player.colonists)} of ${String(targets.colonists)}`)}
+          className={`${styles.counter} ${styles.colonists}`}
         >
+          <Badge of="colonists" />
+          <span className={styles.value}>
+            {player.colonists}/{targets.colonists}
+          </span>
+        </span>
+        <span {...called(`Cards in hand: ${String(player.handSize)}`)} className={styles.hand}>
           <Card cardId={DECK_BACK} width={28} />
           <span className={styles.handSize}>{player.handSize}</span>
         </span>
         <OrbTotals orbs={player.base.orbs} />
         <span
-          role="group"
-          aria-label={`Achievements ${String(player.achievements.length)} of ${String(targets.achievements)}`}
+          {...called(
+            `Achievements ${String(player.achievements.length)} of ${String(targets.achievements)}`,
+          )}
           className={`${styles.counter} ${styles.achievements}`}
         >
-          <img
-            className={styles.badge}
-            src={assetUrl("brand/badges/scientific-achievement.webp")}
-            alt=""
-          />
+          <Badge of="achievements" />
           <span className={styles.value}>
             {player.achievements.length}/{targets.achievements}
           </span>
@@ -206,10 +186,10 @@ export function Counters({
         </span>
         {influenceCount === undefined ? null : (
           <span
-            role="group"
-            aria-label={`Influences ${String(influenceCount)} of 4`}
+            {...called(`Influences ${String(influenceCount)} of 4`)}
             className={`${styles.counter} ${styles.influences}`}
           >
+            <Badge of="influences" />
             <span className={styles.value}>{influenceCount}/4</span>
           </span>
         )}

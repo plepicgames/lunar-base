@@ -375,7 +375,7 @@ test("a Draft card button includes the engine's extra price", () => {
       },
     }),
   );
-  const card = screen.getByRole("button", { name: "Draft Welfare, pay 3" });
+  const card = screen.getByRole("button", { name: "Draft · 3: Draft Welfare, pay 3" });
   expect(card.querySelector("[data-tag]")?.textContent).toBe("Draft · 3");
   fireEvent.click(card);
   expect(onDecide).toHaveBeenCalledWith("d4", "i1");

@@ -187,7 +187,7 @@ describe("every option is reachable and named", () => {
 
   test("the Build decision names every button, with a Module and a place picked", () => {
     mount(buildView());
-    fireEvent.click(screen.getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(screen.getByRole("button", { name: /: Build Depot$/ }));
     fireEvent.click(screen.getByRole("button", { name: "Place Depot at 1,0" }));
     expect(screen.getAllByRole("button", { name: /\S/ })).toHaveLength(
       screen.getAllByRole("button").length,

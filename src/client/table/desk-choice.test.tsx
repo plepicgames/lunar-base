@@ -316,10 +316,10 @@ describe("What sends nothing", () => {
     const { calls, show } = mount(ask("d1"));
     press();
     show({ view: buildView() });
-    press("Build Depot");
+    press("Build · 1: Build Depot");
     press("Place Depot at 1,0");
-    press("Turn Depot");
-    press("Turn Depot");
+    press("Placing: Turn Depot");
+    press("Placing: Turn Depot");
     expect(screen.getByText("Turn 3 of 3")).toBeTruthy();
     fireEvent.pointerDown(button("Do not Build"));
     fireEvent.click(button("Do not Build"), { detail: 1 });

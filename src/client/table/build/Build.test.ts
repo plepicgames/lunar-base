@@ -40,8 +40,11 @@ const places = () => base().queryAllByRole("button", { name: /^Place / });
 const names = (buttons: HTMLElement[]) =>
   buttons.map((button) => button.getAttribute("aria-label"));
 
+/** The button of a Module in the hand begins with the tag that shows, "Build · 1". */
+const moduleNamed = (module: string) => new RegExp(`^(Build · \\d+: )?Build ${module}$`);
+
 function pick(module: string, place: string): void {
-  fireEvent.click(hand().getByRole("button", { name: `Build ${module}` }));
+  fireEvent.click(hand().getByRole("button", { name: moduleNamed(module) }));
   fireEvent.click(base().getByRole("button", { name: `Place ${module} at ${place}` }));
 }
 
@@ -66,9 +69,9 @@ describe("Build: Module, place, turn, Confirm", () => {
     });
     const sent = socket.messages.length;
 
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     fireEvent.click(base().getByRole("button", { name: "Place Depot at 1,0" }));
-    fireEvent.click(base().getByRole("button", { name: "Turn Depot" }));
+    fireEvent.click(base().getByRole("button", { name: "Placing: Turn Depot" }));
     // Nothing is sent before Confirm.
     expect(socket.messages).toHaveLength(sent);
 
@@ -85,8 +88,8 @@ describe("Build: Module, place, turn, Confirm", () => {
   test("only the Modules the options name can be picked; no place shows before one is", () => {
     mount();
     expect(names(hand().getAllByRole("button"))).toEqual([
-      "Build Depot",
-      "Build Fusion Reactor",
+      "Build · 1: Build Depot",
+      "Build · 2: Build Fusion Reactor",
       null,
     ]);
     expect(places()).toHaveLength(0);
@@ -101,20 +104,20 @@ describe("Build: Module, place, turn, Confirm", () => {
         .getAllByRole("button")
         .map((button) => button.querySelector("[data-tag]")?.textContent);
     expect(tags()).toEqual(["Build · 1", "Build · 2", undefined]);
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     expect(tags()).toEqual(["✓ Build · 1", "Build · 2", undefined]);
   });
 
   test("a Module whose placements differ in price says none", () => {
     const options = [buildOption("c-1", 1, 0, 0, 1, []), buildOption("c-1", 2, 0, 0, 3, [])];
     mount(buildView({ pending: { id: "d6", seat: 0, kind: "build", options } }));
-    const depot = hand().getByRole("button", { name: "Build Depot" });
+    const depot = hand().getByRole("button", { name: moduleNamed("Depot") });
     expect(depot.querySelector("[data-tag]")?.textContent).toBe("Build");
   });
 
   test("a picked Module is marked and outlines every cell a placement of it covers", () => {
     mount();
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     expect(names(places())).toEqual([
       "Place Depot at 1,-1",
       "Place Depot at 2,-1",
@@ -125,26 +128,30 @@ describe("Build: Module, place, turn, Confirm", () => {
       "Place Depot at -1,1",
       "Place Depot at 1,1",
     ]);
-    expect(hand().getByRole("button", { name: "Build Depot" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
+    expect(
+      hand()
+        .getByRole("button", { name: moduleNamed("Depot") })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
 
-    fireEvent.click(hand().getByRole("button", { name: "Build Fusion Reactor" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Fusion Reactor") }));
     expect(names(places())).toEqual([
       "Place Fusion Reactor at -1,-1",
       "Place Fusion Reactor at -1,0",
       "Place Fusion Reactor at 0,2",
       "Place Fusion Reactor at 0,3",
     ]);
-    expect(hand().getByRole("button", { name: "Build Depot" }).getAttribute("aria-pressed")).toBe(
-      "false",
-    );
+    expect(
+      hand()
+        .getByRole("button", { name: moduleNamed("Depot") })
+        .getAttribute("aria-pressed"),
+    ).toBe("false");
   });
 
   test("the Module is previewed at the place, turned as the option says; the other places stay", () => {
     mount();
     pick("Depot", "1,0");
-    const preview = base().getByRole("button", { name: "Turn Depot" });
+    const preview = base().getByRole("button", { name: "Placing: Turn Depot" });
     expect(within(preview).getByRole("img", { name: "Depot" })).toBeTruthy();
     expect([preview.dataset.gridX, preview.dataset.gridY, preview.dataset.turns]).toEqual([
       "1",
@@ -158,7 +165,7 @@ describe("Build: Module, place, turn, Confirm", () => {
     const turns = [];
     for (let press = 0; press < 3; press += 1) {
       fireEvent.click(preview);
-      turns.push(base().getByRole("button", { name: "Turn Depot" }).dataset.turns);
+      turns.push(base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns);
     }
     expect(turns).toEqual(["2", "3", "0"]);
   });
@@ -167,24 +174,24 @@ describe("Build: Module, place, turn, Confirm", () => {
     mount();
     pick("Depot", "1,0");
     key("r");
-    expect(base().getByRole("button", { name: "Turn Depot" }).dataset.turns).toBe("2");
+    expect(base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns).toBe("2");
     key("R");
-    expect(base().getByRole("button", { name: "Turn Depot" }).dataset.turns).toBe("3");
+    expect(base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns).toBe("3");
     key("r", { ctrlKey: true });
-    expect(base().getByRole("button", { name: "Turn Depot" }).dataset.turns).toBe("3");
+    expect(base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns).toBe("3");
   });
 
   test("picking a Module brings your Base back into focus", () => {
     mount();
     fireEvent.click(screen.getByRole("button", { name: "View Bea's Base" }));
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     expect(base().getByRole("heading").textContent).toBe("Your Base");
     expect(places()).toHaveLength(8);
   });
 
   test("an opponent's Base shows no place", () => {
     mount();
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     fireEvent.click(screen.getByRole("button", { name: "View Bea's Base" }));
     expect(places()).toHaveLength(0);
   });
@@ -200,7 +207,7 @@ describe("Build: the bar before Confirm", () => {
   test("shows the price and names the Orb colours of the previewed option", () => {
     const onDecide = mount();
     expect(status()).toBe("Build. Pick a Module in your hand.");
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     expect(status()).toBe("Depot. Pick a place on your Base.");
     expect(bar().textContent).not.toContain("Price");
 
@@ -225,12 +232,12 @@ describe("Build: the bar before Confirm", () => {
 });
 
 describe("Build: the controls of the bar", () => {
-  const lies = () => base().getByRole("button", { name: "Turn Depot" }).dataset.turns;
+  const lies = () => base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns;
 
   test("each step has its own controls, and Do not Build is always the last", () => {
     mount();
     expect(controls()).toEqual(["Do not Build"]);
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     expect(controls()).toEqual(["Back", "Do not Build"]);
     fireEvent.click(base().getByRole("button", { name: "Place Depot at 1,0" }));
     expect(controls()).toEqual(["Back", "Turn ⟳", "Confirm", "Do not Build"]);
@@ -254,7 +261,7 @@ describe("Build: the controls of the bar", () => {
     expect(byButton.map(([turns]) => turns)).toEqual(["2", "3", "0"]);
     expect(sequence(() => key("r"))).toEqual(byButton);
     expect(
-      sequence(() => fireEvent.click(base().getByRole("button", { name: "Turn Depot" }))),
+      sequence(() => fireEvent.click(base().getByRole("button", { name: "Placing: Turn Depot" }))),
     ).toEqual(byButton);
     expect(onDecide).not.toHaveBeenCalled();
   });
@@ -340,7 +347,7 @@ describe("Build: another player's Base on the table", () => {
     mount();
     look();
     expect(status()).toBe("Build. Pick a Module in your hand.");
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     look();
     expect(status()).toBe(away);
   });
@@ -355,7 +362,7 @@ describe("Build: another player's Base on the table", () => {
 });
 
 describe("Build: a place is any cell a placement covers", () => {
-  const preview = () => base().getByRole("button", { name: "Turn Lunar Capital" });
+  const preview = () => base().getByRole("button", { name: "Placing: Turn Lunar Capital" });
   const lies = () => {
     const { gridX, gridY, gridWidth, turns } = preview().dataset;
     return [gridX, gridY, gridWidth, turns];
@@ -415,7 +422,7 @@ describe("Build: Skip and Escape", () => {
 
   test("Do not Build with a Module picked and no place yet sends one skip", () => {
     const onDecide = mount();
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     fireEvent.click(inBar("Do not Build"));
     expect(onDecide).toHaveBeenCalledExactlyOnceWith("d6", "skip");
   });
@@ -425,7 +432,7 @@ describe("Build: Skip and Escape", () => {
     pick("Depot", "1,0");
 
     key("Escape");
-    expect(base().queryByRole("button", { name: "Turn Depot" })).toBeNull();
+    expect(base().queryByRole("button", { name: "Placing: Turn Depot" })).toBeNull();
     expect(places()).toHaveLength(8);
     // Focus is on the place that was left, so the keyboard goes on from there.
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Place Depot at 1,0");
@@ -433,7 +440,7 @@ describe("Build: Skip and Escape", () => {
     key("Escape");
     expect(places()).toHaveLength(0);
     expect(bar().textContent).toContain("Pick a Module in your hand");
-    const depot = hand().getByRole("button", { name: "Build Depot" });
+    const depot = hand().getByRole("button", { name: moduleNamed("Depot") });
     expect(depot.getAttribute("aria-pressed")).toBe("false");
     expect(document.activeElement).toBe(depot);
 
@@ -462,7 +469,7 @@ describe("Build: Skip and Escape", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
     key("Escape");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(base().getByRole("button", { name: "Turn Depot" })).toBeTruthy();
+    expect(base().getByRole("button", { name: "Placing: Turn Depot" })).toBeTruthy();
   });
 
   test("a new decision starts with nothing chosen", () => {
@@ -477,7 +484,7 @@ describe("Build: Skip and Escape", () => {
     pick("Depot", "1,0");
     rerender(createElement(Table, props("d9")));
     expect(places()).toHaveLength(0);
-    expect(base().queryByRole("button", { name: "Turn Depot" })).toBeNull();
+    expect(base().queryByRole("button", { name: "Placing: Turn Depot" })).toBeNull();
   });
 
   test("another game whose decision has the same id starts with nothing chosen", () => {
@@ -527,19 +534,19 @@ function enter(): void {
 describe("Build with the keyboard", () => {
   test("Tab, Enter and R alone pick the Module, the place and the turn and confirm", () => {
     const onDecide = mount();
-    tabTo("Build Depot");
+    tabTo(moduleNamed("Depot"));
     enter();
     // Focus moves to the first place, so Tab goes on through the places.
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Place Depot at 1,-1");
 
     tabTo("Place Depot at 1,0");
     enter();
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Turn Depot");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Placing: Turn Depot");
 
     key("r");
-    expect(base().getByRole("button", { name: "Turn Depot" }).dataset.turns).toBe("2");
+    expect(base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns).toBe("2");
     // The turned Module keeps the focus.
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Turn Depot");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Placing: Turn Depot");
 
     tabTo(/^Confirm: /);
     enter();
@@ -548,12 +555,12 @@ describe("Build with the keyboard", () => {
 
   test("Enter on the previewed Module turns it too", () => {
     mount();
-    tabTo("Build Depot");
+    tabTo(moduleNamed("Depot"));
     enter();
     tabTo("Place Depot at 1,0");
     enter();
     enter();
-    expect(base().getByRole("button", { name: "Turn Depot" }).dataset.turns).toBe("2");
+    expect(base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns).toBe("2");
   });
 
   test("Tab reaches Skip without a Module picked", () => {

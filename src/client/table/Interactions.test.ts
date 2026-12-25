@@ -248,7 +248,7 @@ describe("Target decisions", () => {
       }),
     );
     const strip = screen.getByRole("region", { name: "Opponents" });
-    const yours = within(strip).getByRole("button", { name: "Ann Discards" });
+    const yours = within(strip).getByRole("button", { name: "Ann Discards (you)" });
     expect(yours.textContent).toBe("Ann Discards (you)");
     expect(within(strip).getByRole("button", { name: "Cal Discards" })).toBeTruthy();
     expect(within(strip).queryByRole("button", { name: "Bea Discards" })).toBeNull();
@@ -319,10 +319,10 @@ describe("Target decisions", () => {
       }),
     );
     const strip = screen.getByRole("region", { name: "Opponents" });
-    const buttons = within(strip).getAllByRole("button", { name: /^Target / });
-    // The engine's label is read out; what shows leaves out the player whose panel it is on.
+    const buttons = within(strip).getAllByRole("button", { name: /: Target / });
+    // What shows leaves out the player whose panel it is on; the engine's label is read out after it.
     expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(
-      names.map((_, seat) => label(seat, (at) => names[at])),
+      names.map((_, seat) => `${buttons[seat].textContent}: ${label(seat, (at) => names[at])}`),
     );
     expect(buttons.map((button) => button.textContent)).toEqual([
       "You: Flip Wilhelmina Longname's + Bea's Stations",
@@ -343,9 +343,10 @@ describe("Target decisions", () => {
     ];
     mount(view({ pending: { id: "two", seat: 0, kind: "target", options } }));
     const button = (name: string) => screen.getByRole("button", { name }).textContent;
-    expect(button("Target Ann: Flip Bea's Station")).toBe("You: Flip Bea's Station");
+    expect(button("You: Flip Bea's Station: Target Ann: Flip Bea's Station")).toBe(
+      "You: Flip Bea's Station",
+    );
     expect(button("Look at Bea's hand")).toBe("Look at Bea's hand");
-    expect(screen.getByRole("button", { name: /^Target Ann/, description: "You:" })).toBeTruthy();
   });
 });
 
@@ -380,7 +381,11 @@ describe("Flip decisions", () => {
   const barButtons = () => bar().queryAllByRole<HTMLButtonElement>("button");
   const asks = () =>
     screen.getByRole("region", { name: "Your decision" }).querySelector("p")?.textContent;
-  const station = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+  /** The button of a Station, whose name goes on with the side that shows and the side it turns to. */
+  const station = (name: string) =>
+    screen.getByRole<HTMLButtonElement>("button", {
+      name: new RegExp(`^(You: )?${name}: .+ → .+`),
+    });
   const press = (name: string) => {
     fireEvent.click(station(name));
   };
@@ -398,11 +403,12 @@ describe("Flip decisions", () => {
   test("each panel says whose Station it is and what it turns to", () => {
     mount(flip(sets((size) => size === 1)));
     const labs = station("Flip Bea's Station");
-    expect(labs.textContent).toBe("Flip Bea's StationSelene Labs → Terran Outpost");
-    const described = labs.getAttribute("aria-describedby") ?? "";
-    expect(document.getElementById(described)?.textContent).toBe("Selene Labs → Terran Outpost");
+    expect(labs.textContent).toBe("Flip Bea's Station Selene Labs → Terran Outpost");
+    expect(labs.getAttribute("aria-label")).toBe(
+      "Flip Bea's Station: Selene Labs → Terran Outpost",
+    );
     const side = "Terran Outpost → hidden side";
-    expect(station("Flip Cal's Station").textContent).toBe(`Flip Cal's Station${side}`);
+    expect(station("Flip Cal's Station").textContent).toBe(`Flip Cal's Station ${side}`);
   });
 
   test("your own hidden side is named to you, and an opponent's once it was seen", () => {
@@ -437,6 +443,8 @@ describe("Flip decisions", () => {
     expect(barButtons()[0].disabled).toBe(true);
     press("Bea's Station");
     expect(barButtons()[0].disabled).toBe(true);
+    expect(barButtons()[0].textContent).toBe("Choose one more Station");
+    expect(asks()).toBe("Choose one more Station to Flip.");
     press("Cal's Station");
     // Both places are taken: only the two chosen can be pressed, to give one back.
     expect(
@@ -444,7 +452,9 @@ describe("Flip decisions", () => {
     ).toEqual([true, false, false, true]);
     expect(barButtons()[0].disabled).toBe(false);
     expect(barButtons()[0].textContent).toBe("Flip Bea’s and Cal’s Stations");
+    expect(asks()).toBe("Two Stations chosen to Flip.");
     press("Bea's Station");
+    expect(asks()).toBe("Choose one more Station to Flip.");
     expect(barButtons()[0].disabled).toBe(true);
     press("Ann's Station");
     expect(onDecide).not.toHaveBeenCalled();
@@ -557,9 +567,15 @@ describe("Player names on every other control", () => {
   const options = [{ id: "x", label: "Take it from Player 2", card: "c-1" }];
   const named = "Take it from Bea";
 
-  test.each(["main_action", "choose_one", "discard", "something_new"])("%s", (kind) => {
+  test.each([
+    ["main_action", named],
+    ["choose_one", named],
+    // The words of the card's tag come first.
+    ["discard", `Discard: ${named}`],
+    ["something_new", named],
+  ])("%s", (kind, name) => {
     const onDecide = mount(withPending({ id: "d", seat: 0, kind, options }));
-    fireEvent.click(screen.getByRole("button", { name: named }));
+    fireEvent.click(screen.getByRole("button", { name }));
     expect(onDecide).toHaveBeenCalledWith("d", "x");
   });
 

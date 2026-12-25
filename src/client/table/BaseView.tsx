@@ -3,6 +3,7 @@ import type { CSSProperties, PointerEvent, ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { Card } from "../cards/Card.tsx";
 import { Tag } from "../cards/Tag.tsx";
+import { nameShowing } from "../words/names.ts";
 import { layoutOf, type Placement } from "./layout.ts";
 import { ZoomDialog, useReading } from "./Log.tsx";
 import { BASE_CARD_WIDTH } from "./sizing.ts";
@@ -20,6 +21,9 @@ const TAG_LIMIT = BASE_CARD_WIDTH / CELL;
 const TAG_GROWTH = 1.9;
 
 /** What a pending decision offers on this Base: cells to pick and a card not yet in it. */
+/** What the preview of a Build shows, drawn by the style sheet over the card. */
+const PLACING = "Placing";
+
 export interface Offer {
   /** One outline per cell; each is a button with this name. */
   readonly cells: readonly { readonly x: number; readonly y: number; readonly label: string }[];
@@ -334,8 +338,9 @@ export function BaseView({
             <button
               type="button"
               className={`${styles.box} ${styles.preview}`}
-              aria-label={preview.label}
+              aria-label={nameShowing(PLACING, preview.label)}
               data-offer-preview=""
+              data-shows={PLACING}
               data-turns={preview.q}
               data-grid-x={previewBox.x / CELL}
               data-grid-y={previewBox.y / CELL}

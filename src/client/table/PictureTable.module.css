@@ -24,17 +24,6 @@
   line-height: normal;
 }
 
-/* The Influences of the game lie above the log, when there are any. */
-.table:has(> .influences) {
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-  grid-template-areas:
-    "opponents opponents"
-    "board influences"
-    "board log"
-    "decision decision"
-    "hand hand";
-}
-
 .opponents {
   display: grid;
   grid-area: opponents;
@@ -114,22 +103,45 @@
   overflow-y: auto;
 }
 
-.influences {
-  grid-area: influences;
-  padding: 0 var(--spacing-3);
-}
-.influences ul {
+/* The log, and above it what wins and the Influences of the game when there are any. In one place
+   of the table, so that their height takes nothing from the decision. */
+.beside {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-1) var(--spacing-3);
+  min-width: 0;
+  min-height: 0;
+  grid-area: log;
+  flex-direction: column;
+  gap: inherit;
+}
+.beside > :last-child {
+  flex: 1;
+}
+.facts {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  padding: 0 var(--spacing-2);
+}
+/* Two columns of names. Each takes a press on at least 24 px of height. */
+.influences ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-1) var(--spacing-2);
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: calc(0.8rem * var(--text, 1));
+  line-height: 1.15;
 }
-/* A link as in the log, on the line its plain name had. */
+.influences li {
+  display: grid;
+  min-height: 1.5rem;
+  align-items: center;
+}
+/* A link as in the log. */
 .influences button {
-  position: relative;
+  height: 100%;
   padding: 0;
   border: 0;
   background: none;
@@ -140,12 +152,6 @@
 /* Clear of the underline of the name above. */
 .influences button:focus-visible {
   outline-offset: 1px;
-}
-/* The press reaches halfway into the gaps around the name, which cost no height. */
-.influences button::after {
-  position: absolute;
-  inset: calc(var(--spacing-1) / -2) calc(var(--spacing-3) / -2);
-  content: "";
 }
 
 .heading {
@@ -480,16 +486,6 @@
       "opponents hand hand log";
   }
 
-  .table:has(> .influences) {
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "opponents base supply you"
-      "opponents base supply influences"
-      "opponents base supply log"
-      "opponents decision supply log"
-      "opponents hand hand log";
-  }
-
   /* The Base and Supply are places of the table itself. */
   .board {
     display: contents;
@@ -554,14 +550,6 @@
       "opponents decision decision log"
       "opponents hand hand log";
   }
-  .table:has(> .influences) {
-    grid-template-areas:
-      "opponents base supply you"
-      "opponents base supply influences"
-      "opponents base supply log"
-      "opponents decision decision log"
-      "opponents hand hand log";
-  }
 }
 /* Under 1152 px the log gives the Base some of its width, and the cards come closer to its edges. */
 @media (min-width: 64rem) and (max-width: 71.99rem) {
@@ -589,7 +577,7 @@
   .opponents:has(> :nth-child(6)) {
     --dial-size: 3.5rem;
   }
-  .influences {
+  .facts {
     padding-inline: var(--log-inline);
     line-height: 1.15;
   }
@@ -790,18 +778,12 @@
   }
 }
 
-/* For a finger (`data-coarse`) the Influences are two columns of names, each 44 px high. */
+/* For a finger (`data-coarse`) each name of an Influence is 44 px high. */
 .table[data-coarse] .influences ul {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 var(--spacing-2);
+  row-gap: 0;
 }
-.table[data-coarse] .influences button {
-  width: 100%;
+.table[data-coarse] .influences li {
   min-height: 2.75rem;
-}
-.table[data-coarse] .influences button::after {
-  content: none;
 }
 /* A button in the rail that is lower than 44 px takes the press on the counters above it too, which
    answer nothing. The answers are drawn that high where the rail has the room for six of them. */

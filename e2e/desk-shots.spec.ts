@@ -218,6 +218,10 @@ for (const { width, height, touch = false } of WINDOWS) {
       await shoot("early");
       server.update(lateGame);
       await shoot("late");
+      await page.getByRole("button", { name: "Help", exact: true }).click();
+      await shoot("help");
+      await page.keyboard.press("Escape");
+      await page.mouse.move(1, 1);
       await page.getByRole("button", { name: "View Cy's Base" }).click();
       await shoot("opponent");
       server.update(waitingOn(lateGame, 2));
@@ -267,7 +271,9 @@ for (const { width, height, touch = false } of WINDOWS) {
       const opponents = page.getByRole("region", { name: "Opponents" });
       const choose = async (...names: string[]) => {
         for (const name of names)
-          await page.getByRole("button", { name: `${name}'s Station`, exact: true }).click();
+          await page
+            .getByRole("button", { name: new RegExp(`^(You: )?${name}'s Station`) })
+            .click();
         await page.mouse.move(1, 1);
         // Back to the top of the rail, as a player who has not scrolled it sees it.
         await opponents.evaluate((rail) => {

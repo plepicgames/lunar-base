@@ -1,10 +1,12 @@
 /* The picture table sets the custom properties read here where a panel is short
    of height; everywhere else the fallbacks apply. The brand's red and blue are
    too dark for a thin line on this ground, so both are lighter here. */
-.counters {
+.counters,
+.badge {
   --red: color-mix(in srgb, var(--achievement) 65%, white);
   --blue: color-mix(in srgb, var(--colonist) 70%, white);
-
+}
+.counters {
   position: relative;
   display: flex;
   min-width: 0;
@@ -109,9 +111,20 @@
 /* In the grid your Influences stand at the end of the last row, beside the Achievements. */
 .influences {
   grid-area: 3 / 3;
+  color: var(--influence);
 }
 .achievements:has(~ .influences) {
   grid-column-end: 3;
+}
+/* Four icons or more are smaller there, so that both counters stay on one line. */
+.achievements:has(~ .influences) .icons:has(> :nth-child(4)) {
+  --icon-size: calc(1rem * var(--text, 1));
+
+  gap: 1px;
+}
+/* The picture has an empty edge. */
+.influences > .badge {
+  margin-inline: -3px;
 }
 
 .counter {
@@ -141,12 +154,6 @@
   transform: scale(var(--dial-ring, 1));
 }
 
-.dialRing text {
-  fill: var(--paper);
-  font-size: 11px;
-  font-weight: 600;
-}
-
 .dialMarker {
   transform-origin: 40px 40px;
   transition: transform 250ms ease-out;
@@ -154,10 +161,20 @@
 
 .dialReadout {
   position: absolute;
+  top: 24%;
+  line-height: 1.2;
   color: var(--paper);
   font-size: var(--dial-text, calc(0.75rem * var(--text, 1)));
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+}
+
+/* In the gap at the foot of the ring, clear of the numbers in the middle. */
+.dial > .badge {
+  position: absolute;
+  bottom: -11%;
+  width: 46%;
+  height: 46%;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -176,12 +193,13 @@
   color: var(--red);
 }
 
-/* Four places that stay where they are, with room for two digits in each. */
+/* Four places that stay where they are, with room for two digits in each. The line is theirs: in a
+   wide panel a counter beside them would part the Achievements from your Influences. */
 .orbs {
   display: grid;
   width: 100%;
-  max-width: calc(11rem * var(--text, 1));
   flex: 1 0 100%;
+  padding-right: max(0px, 100% - 11rem * var(--text, 1));
   grid-area: 2 / 2 / auto / -1;
   grid-template-columns: repeat(4, minmax(max-content, 1fr));
   gap: 3px;
@@ -230,6 +248,18 @@
   filter: brightness(1.4) drop-shadow(0 0 0 currentcolor) drop-shadow(0 0 0 currentcolor)
     drop-shadow(0 0 0 currentcolor);
 }
+.badge[data-badge="credits"] {
+  color: var(--credit);
+}
+.badge[data-badge="colonists"] {
+  color: var(--blue);
+}
+.badge[data-badge="achievements"] {
+  color: var(--red);
+}
+.badge[data-badge="influences"] {
+  color: var(--influence);
+}
 
 .value {
   color: var(--paper);
@@ -255,6 +285,7 @@
   display: inline-flex;
   grid-area: 1 / 3;
   align-items: center;
+  justify-self: end;
   gap: var(--spacing-1);
   height: var(--hand-height, calc(var(--hand-width, 28px) * 2));
   border-radius: 3px;
