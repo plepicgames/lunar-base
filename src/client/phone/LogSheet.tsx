@@ -62,10 +62,12 @@ function LogBody({ view, lines, events, onRead }: LogProps) {
       {lines.slice(first).map((line, step) => {
         const at = first + step;
         const event = events[at];
+        const heading =
+          event?.type === "turn_started" ? turnHeading(event, view.players, view.you) : null;
         return (
           <li key={at}>
-            {event?.type === "turn_started" ? (
-              <h3>{turnHeading(event, view.players, view.you)}</h3>
+            {heading !== null ? (
+              <h3>{heading}</h3>
             ) : (
               <Line text={withNames(line, view.players)} event={event} onRead={onRead} />
             )}

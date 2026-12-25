@@ -2234,8 +2234,11 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   lines politely. A turn is one heading in place of the engine's sentence, "Turn
   21 · Ann (you)" (`turnHeading` in `src/client/words/log.ts`, which the phone
   table uses too); a watcher sees no "(you)". The log follows the newest line
-  until the reader scrolls up, and its top line fades out once it is scrolled. A
-  named card opens in the zoom view. The full stop or comma after its name lies
+  until the reader scrolls up; then the line they read stands still, also when the
+  divider below moves (`useLogPlace` in `table/log-place.ts`, without the
+  browser's scroll anchoring). A line cut by the top edge is hidden at the end of
+  the log and fades out while you scroll. A `turn_started` without a numeric turn
+  or seat keeps its sentence. A named card opens in the zoom view. The full stop or comma after its name lies
   inside the link, so it never stands alone on a line; the accessible name is the
   card's. A choice dialog or the
   result that arrives closes that card. A line is cut at its
@@ -2250,8 +2253,10 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   after the last choice of yours that the server accepted (`sinceChoice` of
   `useDeskChoice`). No event says that a choice was accepted: the hook keeps the
   length of the log when a choice is sent, and uses it once the game goes on from
-  that decision. A refused choice leaves the divider where it was, also one
-  refused as `stale_decision` after the next update. There is no divider before
+  that decision. A refused choice leaves the divider where it was. A refusal does
+  not name its decision, but `stale_decision` only comes after the update that
+  went on from it: it takes back the last choice that seemed accepted and never
+  the one on its way. A refusal and an update seen at once leave no divider. There is no divider before
   your first choice, for a watcher or in another game. A dropped connection or a
   replaced history takes it away until you choose again.
 - Every option is a real button with the engine's label, with player names, as

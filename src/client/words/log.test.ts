@@ -13,3 +13,10 @@ test.each([
 ])("the turn of seat %i as seat %s sees it is %s", (seat, you, heading) => {
   expect(turnHeading({ turn: 21, seat }, players, you)).toBe(heading);
 });
+
+test.each([{}, { turn: 3 }, { seat: 0 }, { turn: "3", seat: 0 }, { turn: 3, seat: null }])(
+  "a turn that says %j has no heading",
+  (event) => {
+    expect(turnHeading(event, players, 0)).toBeNull();
+  },
+);

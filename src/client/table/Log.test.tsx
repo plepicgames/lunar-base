@@ -244,3 +244,10 @@ test.each([
     held.map((name) => name.replace(/[.,]$/, "")),
   );
 });
+
+test("a turn that lacks its number or its seat keeps the sentence it came with", () => {
+  const event = { type: "turn_started", text: "Player 1 started a turn." } as ViewEvent;
+  render(<Log lines={[event.text]} events={[event]} players={[player(0)]} you={0} />);
+  expect(screen.getByRole("listitem").textContent).toBe("Ann started a turn.");
+  expect(screen.queryByRole("heading", { level: 4 })).toBeNull();
+});

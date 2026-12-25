@@ -46,6 +46,28 @@ const alone = (page: Page) =>
     return { faults, stops };
   });
 
+/** The letters at the top of the log that are cut by its edge and not hidden by the cover. */
+const cutAtTop = (page: Page) =>
+  logOf(page).evaluate((log) => {
+    const edge = log.getBoundingClientRect().top;
+    const cover = parseFloat(log.style.getPropertyValue("--cut") || "0");
+    const faults: string[] = [];
+    const walker = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const { top, bottom } of range.getClientRects()) {
+        const [from, to] = [top - edge, bottom - edge];
+        if (to <= 0 || from > 30) continue;
+        // The letters keep 3 px clear of the top of their line.
+        const whole = from >= Math.max(cover, 1) - 4;
+        const hidden = to <= cover + 1;
+        if (whole === hidden) faults.push(`${String(from)} to ${String(to)}, cover ${cover}`);
+      }
+    }
+    return faults;
+  });
+
 /** The late game with sentences that end at every width: `words` grow the line before a card. */
 function sentences(game: Moment): Moment {
   const cards = ["mod-oort-dome", "mod-underground-headquarters", "agt-kim-the-mech-pilot"];
@@ -80,6 +102,26 @@ for (const { width, height, touch = false } of WINDOWS) {
   });
 }
 
+for (const { width, height, touch = false } of WINDOWS) {
+  test.describe(`${String(width)}x${String(height)}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch });
+
+    test("no line at the top of the log is half hidden, whatever its height", async ({ page }) => {
+      const server = await openTable(page, await late());
+      const faults: string[] = [];
+      for (let less = 0; less < 24; less += 1) {
+        await logOf(page).evaluate((log, px) => {
+          log.style.marginBottom = `${String(px)}px`;
+        }, less);
+        server.update({ ...(await late()), events: [naming(0, "drew", "mod-oort-dome")] });
+        await page.waitForTimeout(60);
+        faults.push(...(await cutAtTop(page)));
+      }
+      expect(faults).toEqual([]);
+    });
+  });
+}
+
 test.describe("Since your last choice", () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -105,6 +147,7 @@ test.describe("Since your last choice", () => {
     await expect(divider(page)).toHaveCount(0);
   });
 
+  // Not every browser holds the place of a reader by itself.
   test("a reader of older lines stays at the same line", async ({ page }) => {
     const game = await late();
     const server = await openTable(page, game);
@@ -117,6 +160,7 @@ test.describe("Since your last choice", () => {
     const line = logOf(page).getByRole("listitem").nth(-2);
     await logOf(page).evaluate((log) => {
       log.style.height = "120px";
+      log.style.overflowAnchor = "none";
       log.scrollTop = log.scrollHeight - log.clientHeight - 30;
     });
     await page.waitForTimeout(100);

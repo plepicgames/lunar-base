@@ -8,6 +8,7 @@ import { useModalFocus } from "../cards/modal-focus.ts";
 import { ZoomView } from "../cards/Zoom.tsx";
 import { withNames } from "../words/decisions.ts";
 import { turnHeading } from "../words/log.ts";
+import { useLogPlace } from "./log-place.ts";
 import styles from "./Log.module.css";
 
 interface LogProps {
@@ -226,7 +227,7 @@ export function Log({
   over = null,
 }: LogProps) {
   const region = useRef<HTMLElement>(null);
-  const pinned = useRef(true);
+  const onScroll = useLogPlace(region, lines.length);
   const seenCount = useRef(events.length);
   const [look, setLook] = useState<
     | (Extract<ViewEvent, { type: "hand_seen" }> & {
@@ -235,11 +236,6 @@ export function Log({
     | null
   >(null);
   const [zoom, setZoom] = useReading(over);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each new line scrolls a pinned log to the bottom
-  useEffect(() => {
-    if (pinned.current && region.current) region.current.scrollTop = region.current.scrollHeight;
-  }, [lines.length]);
 
   useEffect(() => {
     for (const event of events.slice(seenCount.current)) {
@@ -260,23 +256,22 @@ export function Log({
         aria-label="Log"
         aria-live="polite"
         className={styles.log}
-        onScroll={(event) => {
-          const node = event.currentTarget;
-          pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight <= 24;
-        }}
+        onScroll={onScroll}
       >
         <h3 className={styles.heading}>Log</h3>
         <ul className={styles.list}>
           {lines.map((line, index) => {
             const event = index < events.length ? events[index] : undefined;
+            const turn = event?.type === "turn_started" ? event : null;
+            const heading = turn === null ? null : turnHeading(turn, players, you);
             return (
               <li key={index}>
                 {you !== null && index === sinceChoice && (
                   <div className={styles.since}>Since your last choice</div>
                 )}
-                {event?.type === "turn_started" ? (
-                  <h4 className={styles.turn} data-turn={event.turn}>
-                    {turnHeading(event, players, you)}
+                {heading !== null ? (
+                  <h4 className={styles.turn} data-turn={turn?.turn}>
+                    {heading}
                   </h4>
                 ) : (
                   <Sentence text={line} event={event} players={players} onZoom={setZoom} />

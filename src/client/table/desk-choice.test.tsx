@@ -398,16 +398,13 @@ describe.each(["/", "/?plain=1"])("Since your last choice, in the log at %s", (a
     expect(divided()).toEqual([4]);
   });
 
-  test.each(["bad_option", "stale_decision"] as const)(
-    "a choice refused as %s leaves it where it was",
-    (code) => {
-      const { show } = answered();
-      press();
-      show({ refusal: refuse(code) });
-      show({ view: theirs, log: lines(6), refusal: null });
-      expect(divided()).toEqual([2]);
-    },
-  );
+  test("a refused choice leaves it where it was", () => {
+    const { show } = answered();
+    press();
+    show({ refusal: refuse("bad_option") });
+    show({ view: theirs, log: lines(6), refusal: null });
+    expect(divided()).toEqual([2]);
+  });
 
   test("so does one refused as stale after the next decision came", () => {
     const { show } = answered();
@@ -415,9 +412,39 @@ describe.each(["/", "/?plain=1"])("Since your last choice, in the log at %s", (a
     show({ view: theirs, log: lines(6) });
     show({ refusal: refuse("stale_decision") });
     expect(divided()).toEqual([2]);
-    show({ refusal: null });
+  });
+
+  test("a stale refusal of the choice before does not touch the one on its way", () => {
+    const { show, calls } = answered();
+    press();
+    show({ view: ask("d3"), log: lines(6) });
+    expect(divided()).toEqual([4]);
+    key();
+    expect(calls().at(-1)).toBe("d3 a");
+    // The server had gone on from d2 by itself. An update always comes before a stale refusal, and
+    // none has come since d3 was answered, so this is d2's.
     show({ refusal: refuse("stale_decision") });
     expect(divided()).toEqual([2]);
+    show({ view: theirs, log: lines(8), refusal: null });
+    expect(divided()).toEqual([6]);
+  });
+
+  test("two choices refused as stale take back two", () => {
+    const { show } = answered();
+    press();
+    show({ view: ask("d3"), log: lines(6) });
+    key();
+    show({ view: theirs, log: lines(8) });
+    show({ refusal: refuse("stale_decision") });
+    show({ refusal: refuse("stale_decision") });
+    expect(divided()).toEqual([2]);
+  });
+
+  test("a refusal and an update seen at once leave none, for nobody can tell whose it is", () => {
+    const { show } = answered();
+    press();
+    show({ view: theirs, log: lines(6), refusal: refuse("stale_decision") });
+    expect(divided()).toEqual([]);
   });
 
   test("one that could not be sent leaves it too", () => {
@@ -441,7 +468,13 @@ describe.each(["/", "/?plain=1"])("Since your last choice, in the log at %s", (a
     expect(divided()).toEqual([200]);
   });
 
-  test("a shorter history, another game and a watcher have none", () => {
+  test("another game has none, however long its history", () => {
+    const { show } = answered();
+    show({ view: ask("d5"), game: "g2", log: lines(9) });
+    expect(divided()).toEqual([]);
+  });
+
+  test("a shorter history and a watcher have none", () => {
     const { show } = answered();
     show({ log: lines(3) });
     expect(divided()).toEqual([]);
@@ -453,8 +486,6 @@ describe.each(["/", "/?plain=1"])("Since your last choice, in the log at %s", (a
     show({ view: { ...theirs, you: null } });
     expect(divided()).toEqual([]);
     show({ view: theirs });
-    expect(divided()).toEqual([]);
-    show({ view: ask("d5"), game: "g2" });
     expect(divided()).toEqual([]);
   });
 });

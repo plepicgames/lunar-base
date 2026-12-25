@@ -5,10 +5,13 @@
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--space-900) 80%, transparent);
   overflow-y: auto;
+  /* `useLogPlace` holds the reader's line: not every browser does. */
+  overflow-anchor: none;
   /* A link that takes the focus stops below the fade. */
   scroll-padding-top: 1.25rem;
 }
-/* The top line of a scrolled log fades out, so it does not look cut off. It takes no room. */
+/* The top line of a scrolled log fades out, so it does not look cut off. At the end of the log the
+   rest of a cut line, `--cut` high, is hidden and the next line is clear. It takes no room. */
 .log::before {
   position: sticky;
   z-index: 1;
@@ -16,7 +19,10 @@
   display: block;
   height: 1.25rem;
   margin: calc(-1 * var(--spacing-3)) calc(-1 * var(--spacing-3)) calc(var(--spacing-3) - 1.25rem);
-  background: linear-gradient(var(--space-900) 20%, transparent);
+  background: linear-gradient(
+    var(--space-900) var(--cut, 20%),
+    transparent calc(var(--cut, 1.125rem) + 0.125rem)
+  );
   content: "";
   pointer-events: none;
 }
