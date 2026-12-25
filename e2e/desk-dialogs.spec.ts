@@ -153,11 +153,16 @@ test("in a low window the body scrolls under the heading, and Tab stays on the b
     .toMatchObject([{ option: "decline" }]);
 });
 
-for (const [kind, asked, answer] of [
-  ["choose one", chooseOne, "d910 0"],
-  ["now or later", defer, "d911 now"],
-  ["a defence", defence, "d912 i0"],
-  ["an order", order, "d913-inf-space-cowboy-capitalism,inf-runaway-bureaucracy 0"],
+for (const [kind, asked, answer, pressed] of [
+  ["choose one", chooseOne, "d910 0", []],
+  ["now or later", defer, "d911 now", []],
+  ["a defence", defence, "d912 i0", ['[data-card="i0"]', '[data-card="i1"]']],
+  [
+    "an order",
+    order,
+    "d913-inf-space-cowboy-capitalism,inf-runaway-bureaucracy 0",
+    ['[data-card="o0"]', '[data-card="o1"]'],
+  ],
 ] as const) {
   test(`${kind} is set aside, the table is read, and only an answer is sent`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -190,7 +195,12 @@ for (const [kind, asked, answer] of [
     await page.getByRole("button", { name: "View Cy's Base" }).click();
     await expect(page.getByRole("heading", { name: "Cy's Base" })).toBeVisible();
     await page.getByRole("button", { name: "Zoom in" }).click();
-    await region("Your hand").getByRole("button").last().click();
+    // Also the cards that name an answer: an Influence to defend with, an effect in Supply.
+    for (const card of pressed) {
+      await page.locator(`:is([aria-label="Your hand"], [aria-label="Supply"]) ${card}`).click();
+    }
+    await page.mouse.move(1, 1);
+    expect(sentBy(server)()).toEqual([]);
     await region("Influences in this game").getByRole("button").first().click();
     await expect(dialogOf(page)).toBeVisible();
 
@@ -234,6 +244,37 @@ test("a new choice and the result come over what you read while a choice is asid
   await expect(showOf(page)).toHaveCount(0);
   expect(sentBy(server)()).toEqual([]);
 });
+
+for (const place of ["Your hand", "Supply"])
+  test(`a card opened with Space from ${place} makes way for the choices and for a new one`, async ({
+    page,
+  }) => {
+    const game = await late();
+    const server = await openTable(page, order(game));
+    const card = page.getByRole("region", { name: place }).locator("[data-card]").first();
+    const read = async () => {
+      await page.keyboard.press("Escape");
+      await expect(showOf(page)).toBeFocused();
+      await card.focus();
+      await page.keyboard.press("Space");
+      await expect(dialogOf(page)).toHaveCount(1);
+      await expect(hideOf(page)).toHaveCount(0);
+    };
+    const alone = async () => {
+      await expect(dialogOf(page)).toHaveCount(1);
+      await expect(dialogOf(page)).toHaveAccessibleName("Order immediate effects");
+      await expect(dialogOf(page)).toBeFocused();
+    };
+    await read();
+    await showOf(page).click();
+    await alone();
+    await read();
+    server.update(order(game, MORE));
+    await alone();
+    await page.keyboard.press("Tab");
+    await expect(answersOf(page).first()).toBeFocused();
+    expect(sentBy(server)()).toEqual([]);
+  });
 
 test("one Escape closes only what lies on top: Help, then the choice under it", async ({
   page,

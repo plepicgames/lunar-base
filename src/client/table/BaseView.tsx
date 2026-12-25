@@ -2,10 +2,11 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent, ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { Card } from "../cards/Card.tsx";
+import { useReading } from "../cards/reading.ts";
 import { Tag } from "../cards/Tag.tsx";
 import { nameShowing } from "../words/names.ts";
 import { layoutOf, type Placement } from "./layout.ts";
-import { ZoomDialog, useReading } from "./Log.tsx";
+import { ZoomDialog } from "./Log.tsx";
 import { BASE_CARD_WIDTH } from "./sizing.ts";
 import styles from "./BaseView.module.css";
 
@@ -48,8 +49,6 @@ interface BaseViewProps {
   readonly heading?: ReactNode;
   /** Names the button that shows the side of the Station that is down, when the view carries it. */
   readonly lookLabel?: string;
-  /** What must be seen now, your decision or the result: it closes the card. See `useReading`. */
-  readonly over?: string | null;
 }
 
 /** A press on a control of the stage is a press, not the start of a drag of the Base. */
@@ -66,14 +65,13 @@ export function BaseView({
   targets,
   heading,
   lookLabel,
-  over = null,
 }: BaseViewProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState({ width: small ? 130 : 600, height: small ? 80 : 360 });
   const [zoom, setZoom] = useState<number | null>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [looking, setLooking] = useReading(over);
+  const [looking, setLooking] = useReading<string>();
   // Another Base, or a changed one, starts fitted. The controls stay, and the focus on them.
   const shape = JSON.stringify(base);
   const [drawn, setDrawn] = useState(shape);

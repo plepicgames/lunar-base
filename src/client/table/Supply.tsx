@@ -9,9 +9,10 @@ import type { GameView } from "../../protocol/messages.ts";
 import { Card, DECK_BACK, cardLabel } from "../cards/Card.tsx";
 import { ZoomCard } from "../cards/Zoom.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { useReading } from "../cards/reading.ts";
 import { supplyInfluenceText } from "../cards.ts";
 import type { CardOption } from "./card-options.ts";
-import { CloseButton, ZoomDialog, keepFocus, useReading } from "./Log.tsx";
+import { CloseButton, ZoomDialog, keepFocus } from "./Log.tsx";
 import { LARGE, LARGEST, useSize, type Sizes } from "./sizing.ts";
 import styles from "./Supply.module.css";
 
@@ -81,7 +82,7 @@ function PublicDiscard({
   readonly cards: GameView["discard"];
   readonly width: number;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useReading<"pile">();
   return (
     <>
       <ZoomCard
@@ -89,14 +90,14 @@ function PublicDiscard({
         width={width}
         pressLabel="View Discard pile"
         onPress={() => {
-          setOpen(true);
+          setOpen("pile");
         }}
       />
-      {open && (
+      {open !== null && (
         <DiscardDialog
           cards={cards}
           onClose={() => {
-            setOpen(false);
+            setOpen(null);
           }}
         />
       )}
@@ -232,11 +233,9 @@ interface SupplyProps {
   /** The cards that answer your decision. */
   readonly options: ReadonlyMap<string, CardOption>;
   readonly onPick: (card: string) => void;
-  /** What lies over the table or asks you something new: see `useReading`. */
-  readonly over: string | null;
 }
 
-export function Supply({ view, options, onPick, over }: SupplyProps) {
+export function Supply({ view, options, onPick }: SupplyProps) {
   const { card: width, columns } = useSize(SIZES, COLUMN, STRIP);
   // In two columns the piles share the place of one card.
   const pile = columns === 2 ? 24 : Math.min(56, Math.round(width * 0.7));
@@ -244,7 +243,7 @@ export function Supply({ view, options, onPick, over }: SupplyProps) {
   const content = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(ALL);
-  const [reading, setReading] = useReading(over);
+  const [reading, setReading] = useReading<string>();
 
   const look = () => {
     if (scroller.current === null || content.current === null || foot.current === null) return;

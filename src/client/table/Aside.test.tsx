@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
+import type { GameState } from "../connection.ts";
 import { view } from "../testing/view-fixture.ts";
 import { DESK_ARM_MS } from "./desk-choice.ts";
 import { Table } from "./Table.tsx";
@@ -15,8 +16,20 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** Past the moment in which a pointer presses nothing in a dialog shown again. */
+const wait = () => {
+  act(() => {
+    vi.advanceTimersByTime(DESK_ARM_MS + 1);
+  });
+};
+
 const KINDS = ["choose_one", "defer", "defence", "order"] as const;
-const calm = view({ influencesInGame: ["Welfare"] });
+const calm = view({
+  influencesInGame: ["Welfare"],
+  supply: [{ instance: "s1", cardId: "agt-spybot-py" }],
+  discardCount: 1,
+  discard: [{ instance: "x1", cardId: "mod-fusion-reactor" }],
+});
 const ask = (kind: string, id = "d1"): GameView => ({
   ...calm,
   pending: {
@@ -30,12 +43,36 @@ const ask = (kind: string, id = "d1"): GameView => ({
   },
 });
 
+/** Whatever opens to read, by the name of what is pressed, with the space bar if it says so. */
+const READERS = [
+  ["an Influence", "Welfare", false],
+  ["a card of the log", "Underground Headquarters", false],
+  ["the Discard pile", "View Discard pile", false],
+  ["a card of the hand", "Depot", true],
+  ["a card in Supply", "Spybot.py", true],
+] as const;
+const events = [
+  {
+    type: "module_built",
+    seat: 1,
+    card: { instance: "l1", cardId: "mod-underground-headquarters" },
+    text: "Player 2 built Underground Headquarters.",
+  },
+] as unknown as GameState["events"];
+
 /** The table with `first`, how to give it another view, and the choices it sent. */
 function mount(first: GameView) {
   const onDecide = vi.fn();
   const table = (gameView: GameView, game: string) => (
     <Table
-      game={{ game, seq: 1, view: gameView, events: [], log: [] }}
+      game={{
+        game,
+        seq: 1,
+        view: gameView,
+        events: [],
+        history: events,
+        log: events.map(({ text }) => text),
+      }}
       onDecide={onDecide}
       onLeave={vi.fn()}
     />
@@ -132,6 +169,11 @@ test.each([
   expect(dialog()).not.toBeNull();
 });
 
+const ended: GameView = {
+  ...calm,
+  result: { reason: "victory", winners: [1], scores: [0, 1] },
+};
+
 test("the result and a new game end it", () => {
   const { show } = mount(ask("order"));
   hide();
@@ -153,6 +195,58 @@ test("a card opened to read while it is aside makes way for a new choice only", 
   press("Welfare");
   show(ask("defence", "d2"));
   expect(screen.getByRole("dialog").textContent).toContain("Defend against Agent");
+});
+
+describe.each(READERS)("%s, opened while a choice is aside,", (_, name, space) => {
+  const read = () => {
+    if (space) fireEvent.keyDown(button(name), { key: " " });
+    else press(name);
+    expect(dialog()).not.toBeNull();
+  };
+
+  test.each([
+    [
+      "the same choice shown again",
+      () => {
+        press("Show choices");
+      },
+    ],
+    ["another choice in a dialog", undefined, ask("choose_one", "d2")],
+    ["a decision that the table answers", undefined, ask("draft", "d2")],
+    ["the result", undefined, ended],
+  ] as const)("makes way for %s", (__, act, next?: GameView) => {
+    const { show, sent } = mount(ask("defence"));
+    hide();
+    read();
+    // An update of the same decision leaves it.
+    show({ ...ask("defence"), deck: 3 });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    act?.();
+    if (next !== undefined) show(next);
+    const left = screen.queryAllByRole("dialog");
+    expect(left).toHaveLength(next?.pending?.kind === "draft" ? 0 : 1);
+    if (left.length > 0) expect(left[0].contains(document.activeElement)).toBe(true);
+    expect(left.map((open) => within(open).queryByRole("button", { name: "Close" }))).toEqual(
+      left.map(() => null),
+    );
+    expect(sent()).toEqual([]);
+  });
+});
+
+test("Help and Leave game stay open over a new choice, which waits under them", () => {
+  for (const [opens, title] of [
+    ["Help", "Rulebook help"],
+    ["Leave game", "Leave game?"],
+  ]) {
+    const { show } = mount(ask("defence"));
+    hide();
+    press(opens);
+    show(ask("defence", "d2"));
+    const over = screen.getByRole("dialog", { name: title });
+    expect(over.contains(document.activeElement)).toBe(true);
+    expect(screen.getAllByRole("dialog")).toHaveLength(2);
+    cleanup();
+  }
 });
 
 test("Escape closes Help over the dialog, and the next one sets the dialog aside", () => {
@@ -190,17 +284,44 @@ test("the second press of a double click on Show choices answers nothing", () =>
     fireEvent.pointerUp(button(name), { pointerId: 1 });
     fireEvent.click(button(name), { detail: 1 });
   };
-  act(() => {
-    vi.advanceTimersByTime(DESK_ARM_MS + 1);
-  });
+  wait();
   click("Show choices");
   click("First");
   click("Hide and look at the table");
   expect(sent()).toEqual([]);
   expect(dialog()).not.toBeNull();
-  act(() => {
-    vi.advanceTimersByTime(DESK_ARM_MS + 1);
-  });
+  wait();
   click("First");
   expect(sent()).toEqual(["d1 a"]);
+});
+
+// Safari's click does not say which pointer made it, and each finger has a new id.
+test.each(["pointerUp", "pointerCancel"] as const)(
+  "a touch that came too early, ended by %s, leaves the next ones their answer",
+  (ends) => {
+    const { sent } = mount(ask("choose_one"));
+    hide();
+    press("Show choices");
+    fireEvent.pointerDown(button("First"), { pointerId: 7 });
+    fireEvent[ends](button("First"), { pointerId: 7 });
+    if (ends === "pointerUp") fireEvent.click(button("First"), { detail: 1 });
+    wait();
+    expect(sent()).toEqual([]);
+    fireEvent.pointerDown(button("Second"), { pointerId: 8 });
+    fireEvent.pointerUp(button("Second"), { pointerId: 8 });
+    fireEvent.click(button("Second"), { detail: 1 });
+    expect(sent()).toEqual(["d1 b"]);
+  },
+);
+
+test("a touch that came too early and is lifted late answers nothing", () => {
+  const { sent } = mount(ask("choose_one"));
+  hide();
+  press("Show choices");
+  fireEvent.pointerDown(button("First"), { pointerId: 7 });
+  wait();
+  fireEvent.pointerUp(button("First"), { pointerId: 7 });
+  fireEvent.click(button("First"), { detail: 1 });
+  expect(sent()).toEqual([]);
+  expect(dialog()).not.toBeNull();
 });

@@ -5,6 +5,7 @@ import { cardName } from "../cards.ts";
 import type { GameState } from "../connection.ts";
 import { Card } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { useReading } from "../cards/reading.ts";
 import { ZoomView } from "../cards/Zoom.tsx";
 import { withNames } from "../words/decisions.ts";
 import { turnHeading } from "../words/log.ts";
@@ -20,8 +21,6 @@ interface LogProps {
   readonly you?: number | null;
   /** The place in `lines` of the first event after your last choice. */
   readonly sinceChoice?: number | null;
-  /** What lies over the table and must be seen: see `useReading`. */
-  readonly over?: string | null;
 }
 
 export type LogEvent = GameState["events"][number];
@@ -125,20 +124,6 @@ function Sentence({
 const RETURN_TO =
   '[data-focus-self], section[aria-label="Your decision"] button, section[aria-label="Your hand"] button';
 
-/**
- * The card that is open to read, or null, and its setter. When `over` changes, a choice dialog or
- * the result has come over the table: it takes the place of the card, which stays closed after it.
- */
-export function useReading(over: string | null) {
-  const [reading, setReading] = useState<string | null>(null);
-  const [seen, setSeen] = useState(over);
-  if (seen !== over) {
-    setSeen(over);
-    if (over !== null) setReading(null);
-  }
-  return [reading, setReading] as const;
-}
-
 /** For what lies under a dialog: a press beside a button leaves the focus, so Escape is heard. */
 export function keepFocus(event: MouseEvent): void {
   if (!(event.target instanceof Element) || event.target.closest("button") === null)
@@ -218,14 +203,7 @@ export function ZoomDialog({
 }
 
 /** The visible, seat-projected event history. */
-export function Log({
-  lines,
-  events,
-  players = [],
-  you = null,
-  sinceChoice = null,
-  over = null,
-}: LogProps) {
+export function Log({ lines, events, players = [], you = null, sinceChoice = null }: LogProps) {
   const region = useRef<HTMLElement>(null);
   const onScroll = useLogPlace(region, lines.length);
   const seenCount = useRef(events.length);
@@ -235,7 +213,7 @@ export function Log({
       })
     | null
   >(null);
-  const [zoom, setZoom] = useReading(over);
+  const [zoom, setZoom] = useReading<string>();
 
   useEffect(() => {
     for (const event of events.slice(seenCount.current)) {

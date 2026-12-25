@@ -1877,7 +1877,15 @@ decision. "Show choices" opens the dialog as it opened first, and for 250 ms a p
 presses nothing in it, so a double click answers nothing (`useArming`). `PictureTable` holds
 this (`aside`) for one decision only: an update of the same decision keeps
 it, and another decision, of the same kind too, waiting or the result ends it. The next
-dialog then opens by itself and closes a card that is open to read. A key
+dialog then opens by itself.
+
+Whatever is open to read makes way when something new asks for you: your next decision, also one that
+the table answers, the choices shown again, or the result. This holds for a card opened from the hand,
+Supply, a Base, the log or the Influences, by a press, a hover or the space bar, and for the Discard pile.
+There is one rule for all of them: `useReading` in `src/client/cards/reading.ts`, which reads what
+`PictureTable` gives in `AsksYou`. An update of the same decision closes nothing. Help and Leave
+game stay open, because the player opened them on purpose, and the new choice waits under them; so does
+another player's hand that you were shown. A key
 is for the dialog that lay on top when it was pressed, so an Escape that closes Help does not
 hide the choice under it (`useModalFocus`).
 

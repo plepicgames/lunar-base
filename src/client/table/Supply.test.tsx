@@ -4,6 +4,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
+import { AsksYou } from "../cards/reading.ts";
 import { view } from "../testing/view-fixture.ts";
 import type { CardOption } from "./card-options.ts";
 import { Supply } from "./Supply.tsx";
@@ -27,14 +28,16 @@ const CARDS = [
   ...Array.from({ length: 10 }, (_, at) => ({ instance: `m${String(at)}`, cardId: "mod-depot" })),
 ];
 
-function show(supply: GameView["supply"], over: string | null = null, onPick = vi.fn()) {
+function show(supply: GameView["supply"], asks: string | null = null, onPick = vi.fn()) {
   const options = new Map<string, CardOption>([
     ["s1", { decision: "d1", option: "o1", label: "Draft it", tag: { verb: "Draft" } }],
   ]);
   const table = (now: string | null) => (
-    <Supply view={view({ supply })} options={options} onPick={onPick} over={now} />
+    <AsksYou value={now}>
+      <Supply view={view({ supply })} options={options} onPick={onPick} />
+    </AsksYou>
   );
-  const { rerender } = render(table(over));
+  const { rerender } = render(table(asks));
   return {
     onPick,
     region: screen.getByRole("region", { name: "Supply" }),

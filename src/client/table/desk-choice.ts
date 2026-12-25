@@ -38,8 +38,44 @@ interface Press {
   readonly decision: string | null;
   /** It went down too early, or the connection dropped since: it answers nothing. */
   dead: boolean;
-  /** It went up again. Its click, if there is one, is still to come. */
-  up: boolean;
+}
+
+/** The presses by the id of their pointer, from the pointer going down to its click. */
+function trackPresses() {
+  /** `up` once the pointer went up again. Its click, if there is one, is still to come. */
+  const all = new Map<number, { readonly press: Press; up: boolean }>();
+  return {
+    down: (id: number, press: Press) => {
+      // What went up before gave no click, as after a drag.
+      for (const [other, { up }] of all) if (up) all.delete(other);
+      all.set(id, { press, up: false });
+    },
+    /** The presses that may have made this click, or null for the keyboard and assistive tools. */
+    click: ({ detail, nativeEvent }: MouseEvent): readonly Press[] | null => {
+      // Not every browser says which pointer clicked: then every press must be a good one.
+      const id = (nativeEvent as Partial<globalThis.PointerEvent>).pointerId;
+      const own = id === undefined ? undefined : all.get(id);
+      // Those click without a count and without a pointer.
+      if (detail === 0 && own === undefined) return null;
+      const from = own === undefined ? [...all.values()] : [own];
+      if (own !== undefined && id !== undefined) all.delete(id);
+      else for (const [other, { up }] of all) if (up) all.delete(other);
+      return from.map(({ press }) => press);
+    },
+    kill: () => {
+      for (const { press } of all.values()) press.dead = true;
+    },
+    /** For the element around the buttons. */
+    ends: {
+      onPointerUpCapture: ({ pointerId }: PointerEvent) => {
+        const found = all.get(pointerId);
+        if (found !== undefined) found.up = true;
+      },
+      onPointerCancelCapture: ({ pointerId }: PointerEvent) => {
+        all.delete(pointerId);
+      },
+    },
+  };
 }
 
 /**
@@ -51,8 +87,7 @@ interface Press {
 export function useArming<Root extends HTMLElement>(waits = true) {
   const ref = useRef<Root>(null);
   const ready = useRef(Infinity);
-  /** The pointers that went down too early. */
-  const early = useRef(new Set<number>());
+  const [presses] = useState(trackPresses);
   useLayoutEffect(() => {
     const root = ref.current;
     if (!waits) {
@@ -71,16 +106,14 @@ export function useArming<Root extends HTMLElement>(waits = true) {
   }, [waits]);
   return {
     ref,
+    ...presses.ends,
     onPointerDownCapture: ({ pointerId }: PointerEvent) => {
-      if (performance.now() < ready.current) early.current.add(pointerId);
-      else early.current.delete(pointerId);
+      presses.down(pointerId, { decision: null, dead: performance.now() < ready.current });
     },
     onClickCapture: (event: MouseEvent) => {
-      if (event.detail === 0) return;
-      // Not every browser says which pointer clicked: then every press must be a good one.
-      const id = (event.nativeEvent as Partial<globalThis.PointerEvent>).pointerId;
-      const bad = id === undefined ? early.current.size > 0 : early.current.has(id);
-      if (!bad && performance.now() >= ready.current) return;
+      const from = presses.click(event);
+      if (from === null) return;
+      if (performance.now() >= ready.current && !from.some(({ dead }) => dead)) return;
       event.preventDefault();
       event.stopPropagation();
     },
@@ -166,8 +199,7 @@ export function useDeskChoice(
   const ready = useRef(0);
   /** Takes `data-arming` away. A busy page may run it late, so it decides nothing. */
   const timer = useRef<number | undefined>(undefined);
-  /** The presses by the id of their pointer. */
-  const presses = useRef(new Map<number, Press>());
+  const [presses] = useState(trackPresses);
   /** The last key pressed was Enter, held down so long that it repeats. */
   const held = useRef(false);
   /** The click that is being handled may not send. */
@@ -178,7 +210,7 @@ export function useDeskChoice(
     if (interrupted) {
       // The choice may be lost with the connection, so the decision may be answered again.
       sent.current = null;
-      for (const press of presses.current.values()) press.dead = true;
+      presses.kill();
       return;
     }
     if (decision === null || answered.current === null || answered.current === decision) return;
@@ -190,7 +222,7 @@ export function useDeskChoice(
     timer.current = window.setTimeout(() => {
       ref.current?.removeAttribute("data-arming");
     }, DESK_ARM_MS + 1);
-  }, [decision, interrupted]);
+  }, [decision, interrupted, presses]);
   useEffect(
     () => () => {
       window.clearTimeout(timer.current);
@@ -220,36 +252,23 @@ export function useDeskChoice(
     sinceChoice: now.accepted.at(-1) ?? null,
     guard: {
       ref,
+      ...presses.ends,
       onPointerDownCapture: ({ pointerId }) => {
         held.current = false;
-        // What went up before gave no click, as after a drag.
-        for (const [id, { up }] of presses.current) if (up) presses.current.delete(id);
         const dead = interrupted || performance.now() < ready.current;
-        presses.current.set(pointerId, { decision, dead, up: false });
-      },
-      onPointerUpCapture: ({ pointerId }) => {
-        const press = presses.current.get(pointerId);
-        if (press !== undefined) press.up = true;
-      },
-      onPointerCancelCapture: ({ pointerId }) => {
-        presses.current.delete(pointerId);
+        presses.down(pointerId, { decision, dead });
       },
       onKeyDownCapture: (event) => {
         held.current = event.key === "Enter" && event.repeat;
       },
-      onClickCapture: ({ detail, nativeEvent }) => {
-        const all = presses.current;
-        // Not every browser says which pointer clicked: then every press must be a good one.
-        const id = (nativeEvent as Partial<globalThis.PointerEvent>).pointerId;
-        const own = id === undefined ? undefined : all.get(id);
-        const from = own === undefined ? [...all.values()] : [own];
-        const bad = from.some((press) => press.dead || press.decision !== decision);
-        // The keyboard and assistive tools click without a count and without a pointer.
-        const pointer = detail !== 0 || own !== undefined;
-        refused.current = pointer ? bad || performance.now() < ready.current : held.current;
+      onClickCapture: (event) => {
+        const from = presses.click(event);
+        refused.current =
+          from === null
+            ? held.current
+            : performance.now() < ready.current ||
+              from.some((press) => press.dead || press.decision !== decision);
         held.current = false;
-        if (own !== undefined && id !== undefined) all.delete(id);
-        else for (const [other, { up }] of all) if (pointer && up) all.delete(other);
       },
     },
   };

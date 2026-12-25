@@ -7,6 +7,7 @@
 import type { GameView } from "../../protocol/messages.ts";
 import { useRef, useState, type CSSProperties } from "react";
 import { influenceId } from "../cards.ts";
+import { AsksYou, useReading } from "../cards/reading.ts";
 import { BaseView } from "./BaseView.tsx";
 import { BUILD, BuildBar, useBuild, type Build } from "./build/Build.tsx";
 import { cardOptions, optionCard, strandedOptions, yourDecision } from "./card-options.ts";
@@ -29,7 +30,7 @@ import {
 } from "./flip/Flip.tsx";
 import { Goal } from "./Goal.tsx";
 import { Hand, type HandAction } from "./Hand.tsx";
-import { Log, ZoomDialog, useReading, type LogEvent } from "./Log.tsx";
+import { Log, ZoomDialog, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
 import {
   BASE,
@@ -235,15 +236,8 @@ function Decision({
 const NO_EVENTS: readonly LogEvent[] = [];
 
 /** The Influences of the game by name. A name opens its card to read, which answers nothing. */
-function InfluencesInGame({
-  names,
-  over,
-}: {
-  readonly names: readonly string[];
-  /** What lies over the table and must be seen: see `useReading`. */
-  readonly over: string | null;
-}) {
-  const [reading, setReading] = useReading(over);
+function InfluencesInGame({ names }: { readonly names: readonly string[] }) {
+  const [reading, setReading] = useReading<string>();
   return (
     <>
       <section aria-label="Influences in this game" className={styles.influences}>
@@ -416,17 +410,9 @@ export function PictureTable({
         },
       ]),
     );
-  /**
-   * What lies over the table and must be seen: a choice dialog's decision, the result, or null. A
-   * dialog that is shown again lies over it anew.
-   */
-  const over =
-    view.result !== null
-      ? "result"
-      : asked !== null && DIALOG_KINDS.has(asked.kind) && aside.is !== "hidden"
-        ? `${asked.id}${aside.is === "shown" ? " again" : ""}`
-        : null;
-  return (
+  const again = aside.is === "shown" ? " again" : "";
+  const asks = view.result !== null ? "result" : asked === null ? null : asked.id + again;
+  const table = (
     <section
       ref={root}
       aria-label="Table"
@@ -476,8 +462,6 @@ export function PictureTable({
           {shown === undefined ? null : (
             <>
               <BaseView
-                // Every new decision of yours, also one that the table under the card answers.
-                over={over ?? asked?.id ?? null}
                 base={shown.base}
                 widest={widest}
                 heading={
@@ -533,7 +517,7 @@ export function PictureTable({
             </>
           )}
         </section>
-        <Supply view={view} options={options} onPick={decide} over={over ?? asked?.id ?? null} />
+        <Supply view={view} options={options} onPick={decide} />
       </div>
       <section aria-label="Opponents" className={styles.opponents}>
         {!stacked && mineAnswers !== null && (
@@ -573,9 +557,7 @@ export function PictureTable({
       <div className={styles.beside}>
         <div className={styles.facts}>
           <Goal view={view} />
-          {view.influencesInGame.length > 0 && (
-            <InfluencesInGame names={view.influencesInGame} over={over} />
-          )}
+          {view.influencesInGame.length > 0 && <InfluencesInGame names={view.influencesInGame} />}
         </div>
         <Log
           lines={log}
@@ -583,9 +565,9 @@ export function PictureTable({
           players={view.players}
           you={view.you}
           sinceChoice={sinceChoice}
-          over={over}
         />
       </div>
     </section>
   );
+  return <AsksYou value={asks}>{table}</AsksYou>;
 }
