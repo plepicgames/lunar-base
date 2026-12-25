@@ -4,7 +4,7 @@
 // decision points at glows and is that option's button; a Module the Build
 // decision offers glows too and is the button that picks it.
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import type { CardTag } from "../cards/Tag.tsx";
 import { ZoomCard } from "../cards/Zoom.tsx";
@@ -75,7 +75,10 @@ export function Hand({ cards, actions, cardWidth = HAND_CARD_WIDTH, text = 1 }: 
 
   return (
     <section ref={region} aria-label="Your hand" className={styles.hand}>
-      <ul className={styles.fan} style={{ height: cardWidth * 2 }}>
+      <ul
+        className={styles.fan}
+        style={{ height: cardWidth * 2, "--hand-card": `${String(cardWidth)}px` } as CSSProperties}
+      >
         {cards.map((card, index) => {
           const action = actions.get(card.instance);
           return (

@@ -16,7 +16,7 @@ import {
   waitingOn,
   type Moment,
 } from "./phone/games.ts";
-import { baseCut, nineInSupply, wideBase } from "./phone/supply.ts";
+import { baseCut, nineInSupply, tenModules, wideBase } from "./phone/supply.ts";
 import type { GameView } from "../src/protocol/messages.ts";
 import { priceOf } from "../src/engine/index.ts";
 import { cardName } from "../src/client/cards.ts";
@@ -287,6 +287,11 @@ for (const { width, height, touch = false } of WINDOWS) {
         server.update(moment);
         await shoot(name);
       }
+      server.update(tenModules(await building()));
+      await page.locator('[data-card="b3"]').click({ position: { x: 10, y: 60 } });
+      await expect(page.locator('[data-card="b3"]')).toHaveAttribute("aria-pressed", "true");
+      await page.mouse.move(1, 1);
+      await shoot("ten-modules-picked");
       server.update(nineInSupply(await early()));
       await shoot("supply-nine");
       server.update(nineInSupply(lateGame, 4));

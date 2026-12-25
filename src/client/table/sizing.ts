@@ -41,10 +41,16 @@ export const HAND: Sizes<number> = [
   [LARGEST, 156],
   [LARGE, 126],
 ];
-export const HAND_CARD_WIDTH = 100;
+export const HAND_ORDINARY = 100;
+/** Where there is no `matchMedia` to ask. */
+export const HAND_CARD_WIDTH = 110;
 
 /** How much larger than 16 px the text of the table is. */
 export const TEXT: Sizes<number> = [
   [LARGEST, 1.25],
   [LARGE, 1.125],
 ];
+
+/** The widest a card of a fitted Base is drawn: a large window has room for more than the 135 px. */
+export const BASE: Sizes<number> = [[LARGE, 190]];
+export const BASE_CARD_WIDTH = 135;

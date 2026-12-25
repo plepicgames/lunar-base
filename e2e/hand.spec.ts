@@ -2,8 +2,8 @@ import type { Page } from "@playwright/test";
 import { cardName } from "../src/client/cards.ts";
 import { expect, test } from "./fixtures.ts";
 import { asking } from "./phone/decisions.ts";
-import { building, late, openTable, six, threeOrbs, type Moment } from "./phone/games.ts";
-import { baseCut, wideBase } from "./phone/supply.ts";
+import { building, early, late, openTable, six, threeOrbs, type Moment } from "./phone/games.ts";
+import { baseCut, tenModules, wideBase } from "./phone/supply.ts";
 
 // The sizes that follow the window (src/client/table/sizing.ts): a card of the hand, the text of the
 // table, and the Base, which gets what they leave. The tags of the hand hang over the cards.
@@ -63,7 +63,7 @@ const tagsOf = (page: Page) =>
       const ring = 3;
       const edge = next === undefined ? Infinity : next.getBoundingClientRect().left - ring;
       const words = [...tag.children]
-        .filter((part) => part.textContent.trim() !== "·")
+        .filter((part) => !["·", "✓"].includes(part.textContent.trim()))
         .map((part) => part.getBoundingClientRect());
       return {
         text: tag.textContent,
@@ -162,7 +162,6 @@ for (const { width, height, card, text, least, touch = false } of WINDOWS) {
       const status = page.getByRole("status").filter({ hasText: "Turn 1 of" });
       await expect(status).toBeVisible();
       const { points, lines } = await status.evaluate((line) => {
-        const { left } = line.getBoundingClientRect();
         const parts = [...line.querySelectorAll(":scope > span > span")].map((part) => ({
           box: part.getBoundingClientRect(),
           point: part.querySelector("i")?.getBoundingClientRect(),
@@ -173,7 +172,9 @@ for (const { width, height, card, text, least, touch = false } of WINDOWS) {
           points: parts.flatMap(({ box, point }, at) => {
             if (point === undefined) return [];
             const begins = parts[at - 1].box.top < box.top - 1;
-            return [{ begins, shows: point.right > left + 0.5 }];
+            // What is cut off by a clip takes no press either.
+            const [x, y] = [(point.left + point.right) / 2, (point.top + point.bottom) / 2];
+            return [{ begins, shows: document.elementFromPoint(x, y)?.tagName === "I" }];
           }),
         };
       });
@@ -183,6 +184,91 @@ for (const { width, height, card, text, least, touch = false } of WINDOWS) {
     });
   });
 }
+
+for (const { width, height } of [
+  { width: 820, height: 1180 },
+  { width: 1024, height: 768 },
+]) {
+  test(`a picked Module of ten keeps its tag on one line at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openTable(page, tenModules(await building()));
+    const picked = handOf(page).locator('[data-card="b3"]');
+    await picked.click({ position: { x: 10, y: 60 } });
+    await expect(picked).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.move(1, 1);
+    await expect.poll(async () => (await tagsOf(page))[3].over).toBeCloseTo(8, 0);
+    for (const tag of await tagsOf(page)) {
+      expect([tag.lines, tag.covers < 0.1], tag.text).toEqual([1, true]);
+      expect(tag.hidden, tag.text).toBeLessThanOrEqual(0.5);
+    }
+    // The check mark says it without the colour, on the part of the card that shows.
+    const check = await picked.locator("[data-check]").boundingBox();
+    const [own, next] = [
+      await picked.boundingBox(),
+      await handOf(page).locator('[data-card="b4"]').boundingBox(),
+    ];
+    if (check === null || own === null || next === null) throw new Error("no check mark");
+    expect(check.y).toBeGreaterThan(own.y + own.height / 2);
+    expect(check.y + check.height).toBeLessThanOrEqual(own.y + own.height);
+    expect(check.x + check.width).toBeLessThanOrEqual(next.x - 3);
+  });
+}
+
+test("a press on the part of a tag above its card plays the card", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openTable(page, ten(await late(), "agent"));
+  const tag = await handOf(page).locator('[data-card="t4"] [data-tag]').boundingBox();
+  if (tag === null) throw new Error("no tag");
+  const hit = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.getAttribute("data-card"),
+    [tag.x + tag.width / 2, tag.y + 2],
+  );
+  expect(hit).toBe("t4");
+});
+
+test("a card of the hand rises at once under reduced motion", async ({ page }) => {
+  await openTable(page, await late());
+  const takes = () =>
+    handOf(page)
+      .locator("[data-raises]")
+      .first()
+      .evaluate((slot) => getComputedStyle(slot).transitionDuration);
+  expect(await takes()).toBe("0.12s");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await takes()).toBe("0s");
+});
+
+// In a large window a Base of many cards may be drawn wider than 135 px, one of few may not.
+for (const { width, height, cell: least } of [
+  { width: 1920, height: 1080, cell: 157 },
+  { width: 2560, height: 1440, cell: 189 },
+]) {
+  test(`a late Base fills its area and an early one stays at 135 px at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const server = await openTable(page, await late());
+    await expect.poll(() => cell(page)).toBeGreaterThanOrEqual(least);
+    expect(await cell(page)).toBeLessThanOrEqual(190.5);
+    expect(await baseCut(page)).toBe(0);
+    server.update(await early());
+    await expect.poll(() => cell(page)).toBeCloseTo(135, 0);
+  });
+}
+
+test.describe("on a dense screen", () => {
+  test.use({ deviceScaleFactor: 2 });
+  test("a Base drawn large uses the large images", async ({ page }) => {
+    await page.setViewportSize({ width: 2560, height: 1440 });
+    await openTable(page, await late());
+    const image = page.locator('section[aria-label="Base"] [data-scale] img').first();
+    await expect
+      .poll(() => image.evaluate((img: HTMLImageElement) => img.currentSrc))
+      .toContain("/w591/");
+  });
+});
 
 // What the log showed with 16 px: whole sentences and turns, and how many take one line.
 for (const { width, height, whole, single } of [

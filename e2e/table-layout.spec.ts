@@ -649,7 +649,9 @@ async function measureTags(page: Page, region: string) {
       const own = card.getBoundingClientRect();
       const next = cards.at(at + 1)?.getBoundingClientRect().left ?? Infinity;
       const parts = [...tag.children]
-        .filter((part) => part.textContent !== " · ")
+        .filter(
+          (part) => part.textContent !== " · " && !part.matches("[data-hangs] > [data-check]"),
+        )
         .map((part) => ({ text: part.textContent, box: part.getBoundingClientRect() }))
         .filter(({ box }) => box.width > 0 && box.height > 0);
       const words = parts.map(({ box }) => box);

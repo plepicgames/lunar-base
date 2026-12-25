@@ -41,7 +41,8 @@ export function tagShape(
   room: number,
   hangs = false,
 ): TagShape {
-  const letters = (checked ? CHECK : 0) + VERBS[verb];
+  // A hanging tag has its check mark at the foot of the card.
+  const letters = (checked && !hangs ? CHECK : 0) + VERBS[verb];
   const digits = price === undefined ? 0 : String(price).length;
   const word = EDGE + letters;
   if (word + (digits === 0 ? 0 : SEPARATOR + DIGIT * digits) <= room) return "line";
@@ -70,7 +71,7 @@ export function Tag({ tag, checked = false, room, hangs = false }: TagProps) {
       data-hangs={hangs ? "" : undefined}
       data-checked={checked ? "" : undefined}
     >
-      {checked ? <span>✓ </span> : null}
+      {checked ? <span data-check="">✓ </span> : null}
       <span className={styles.verb}>{tag.verb}</span>
       {tag.price === undefined ? null : (
         <>

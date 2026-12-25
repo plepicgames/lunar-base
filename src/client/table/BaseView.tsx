@@ -5,12 +5,17 @@ import { Card } from "../cards/Card.tsx";
 import { Tag } from "../cards/Tag.tsx";
 import { layoutOf, type Placement } from "./layout.ts";
 import { ZoomDialog, useReading } from "./Log.tsx";
+import { BASE_CARD_WIDTH } from "./sizing.ts";
 import styles from "./BaseView.module.css";
 
 type Base = GameView["players"][number]["base"];
 const CELL = 90;
 /** The least room between the cards and the edge of the area: a marked card has a ring. */
 const PAD = 8;
+/** Up to three cards are never fitted wider than this, and each further card may be 14 px wider. */
+const FEW = { cards: 3, more: 14 } as const;
+/** A Base drawn larger than this does not enlarge its tags further. */
+const TAG_LIMIT = BASE_CARD_WIDTH / CELL;
 /** How much a tag may grow against a Base drawn small: the widest then still fits its card. */
 const TAG_GROWTH = 1.9;
 
@@ -29,6 +34,8 @@ export interface Offer {
 interface BaseViewProps {
   readonly base: Base;
   readonly small?: boolean;
+  /** The widest a card may be drawn to fit the Base: only one of many cards gets there. */
+  readonly widest?: number;
   /** Instances of cards to mark: a pending decision points at them. */
   readonly highlighted?: ReadonlySet<string>;
   readonly offer?: Offer;
@@ -49,6 +56,7 @@ function keepFromDrag(event: PointerEvent): void {
 export function BaseView({
   base,
   small = false,
+  widest = BASE_CARD_WIDTH,
   highlighted,
   offer,
   targets,
@@ -91,8 +99,10 @@ export function BaseView({
   const preview = offer?.preview ?? null;
   const previewBox = preview === null ? null : layoutOf(preview, CELL);
   const padding = small ? 3 : PAD;
+  // A Base of a card or two would look absurdly big in a large window.
+  const most = Math.min(widest, BASE_CARD_WIDTH + FEW.more * Math.max(0, cards.length - FEW.cards));
   const fit = Math.min(
-    1.5,
+    most / CELL,
     (size.width - padding * 2) / width,
     (size.height - padding * 2) / height,
   );
@@ -267,7 +277,11 @@ export function BaseView({
               left: `calc(50% + ${String(pan.x)}px)`,
               top: `calc(50% + ${String(pan.y)}px)`,
               transform: `translate(-50%, -50%) scale(${String(scale)})`,
-              "--tag-scale": Math.min(TAG_GROWTH, Math.max(1, 1 / scale)),
+              "--tag-scale": Math.min(
+                TAG_GROWTH,
+                Math.max(Math.min(1, TAG_LIMIT / scale), 1 / scale),
+              ),
+              "--label-scale": Math.min(1, TAG_LIMIT / scale),
             } as CSSProperties
           }
         >
@@ -292,7 +306,12 @@ export function BaseView({
                 }}
               >
                 <span className={styles.center}>
-                  <Card cardId={card.cardId} width={CELL} turns={(card as Placement).q} />
+                  <Card
+                    cardId={card.cardId}
+                    width={CELL}
+                    turns={(card as Placement).q}
+                    drawn={small ? undefined : CELL * scale}
+                  />
                 </span>
                 {!small && targets?.has(card.instance) && (
                   <button

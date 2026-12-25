@@ -95,6 +95,8 @@
   font-weight: 700;
   line-height: 1.25rem;
   pointer-events: none;
+  transform: scale(var(--label-scale));
+  transform-origin: 0 0;
 }
 .preview:focus-visible {
   outline: 2px solid var(--paper);

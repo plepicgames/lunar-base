@@ -14,6 +14,7 @@ type Pending = NonNullable<View["pending"]>;
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function mount(gameView: View) {
@@ -65,6 +66,13 @@ describe("Card decisions in the Supply", () => {
 });
 
 describe("Card decisions in the hand", () => {
+  test("a card is 110 px wide where nothing answers media queries", () => {
+    vi.stubGlobal("matchMedia", undefined);
+    mount(view({ players: [ann, bea], hand, supply }));
+    const list = within(screen.getByRole("region", { name: "Your hand" })).getByRole("list");
+    expect(list.style.height).toBe("220px");
+  });
+
   test("D5: only your hand cards are buttons, and none while another seat decides", () => {
     const pending: Pending = {
       id: "d5",
@@ -273,7 +281,8 @@ describe("Card tags", () => {
     expect(shapes({ verb: "Play", price: 12 })).toEqual(["line", "tight", "stack", "strip"]);
     expect(shapes({ verb: "Build", price: 12 })).toEqual(["line", "tight", "stack", "strip"]);
     expect(shapes({ verb: "Discard" })).toEqual(["line", "tight", "strip", "strip"]);
-    expect(shapes({ verb: "Build", price: 2 }, true)).toEqual(["tight", "stack", "strip", "strip"]);
+    // Its check mark lies at the foot of the card and takes no width.
+    expect(shapes({ verb: "Build", price: 12 }, true)).toEqual(["line", "tight", "stack", "strip"]);
   });
 
   test("in a crowded hand every card but the last, which nothing covers, has a strip", () => {

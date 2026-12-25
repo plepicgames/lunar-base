@@ -1696,7 +1696,7 @@ Beside the wordmark the footer holds the links "Report a problem" and
 
 | Part | Rule |
 | --- | --- |
-| `Card` (`src/client/cards/Card.tsx`) | Draws a catalogue id, or `back-deck`, at a pixel width with 0 to 3 quarter turns, from `/cards/w240/<id>.webp`. The card's name is the alternative text; the Deck back is "Deck back". Height is twice the width |
+| `Card` (`src/client/cards/Card.tsx`) | Draws a catalogue id, or `back-deck`, at a pixel width with 0 to 3 quarter turns, from `/cards/w240/<id>.webp`. On a large Base the browser may take the `w591` image (`srcset`, by the drawn width and the density of the screen). The card's name is the alternative text; the Deck back is "Deck back". Height is twice the width |
 | Corners | CSS rounds them: `--card-radius-ratio` (0.06) times the width. Measured once from the cutline: 3.0 mm on 50 mm |
 | `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. Hover for 500 ms with a mouse or pen, a touch held for 500 ms, or the space bar opens a dialog with the `w591` image, the name and the printed rules, defence and footer text from `cards.json` as real text. Escape closes it and returns focus to the card; moving away or ending the press closes it |
 | Data | The client imports `cards.json` for names and texts only (`src/client/cards.ts`) |
@@ -1904,7 +1904,7 @@ does and, where the engine names one, the price it pays:
 | Agent to play | "Play · 2", free "Play · 0" |
 | Card to Draft | "Draft"; once one of the cards has a price, every card says what it costs: "Draft · 3", "Draft · 0" |
 | Card to discard or to Resell | "Discard", "Resell"; a Resell earns a Credit, so it shows no number |
-| Module to Build | "Build · 1", picked "✓ Build · 1"; the verb alone if its placements differ in price |
+| Module to Build | "Build · 1"; picked, the check mark ✓ is at the foot of the card; the verb alone if its placements differ in price |
 | Module to Steal | "Steal" |
 | Card of your Base with a box of your main action | "Action"; the card is no button, the boxes are in the bar |
 
@@ -1920,13 +1920,16 @@ without a hover. On a card of the hand the tag hangs 8 px over the top edge, cle
 of the printed name, and there `tagShape` has one more shape between the first
 two: "tight", one line of 11 px type with a small space for the point. At
 820x1180 ten cards to discard need it. The room over the cards is that of a
-risen card, which rises 8 px. On a Supply card the tag is at the foot, clear of the
+risen card, which rises 8 px; under reduced motion it rises at once. A press on
+the part above the card reaches the card's button. The check mark of a picked card
+takes no width from the tag. On a Supply card the tag is at the foot, clear of the
 printed name; on one 44 px wide a price makes it one line of 11 px type, as wide
 as the card. A raised card of the hand shows its tag as one line; the card
 with the keyboard focus lies over a hovered one, and a picked Module rises for
 the keyboard only, so it does not cover the tag beside it. The zoom view says
 the verb and the price under the card's name, because it can cover the card.
-On a Base drawn small the tag grows against the scale, at most 1.9 times.
+On a Base drawn small the tag grows against the scale, at most 1.9 times; on one
+drawn wider than 135 px a card it grows no further.
 
 #### No choice by accident
 
@@ -2102,7 +2105,9 @@ and the size of the table's text; Supply uses the same function.
 | at least 1760 px wide, 1000 px high | 126 px | 18 px |
 | at least 2240 px wide, 1250 px high | 156 px | 20 px |
 
-In the last two a wider card would make the Base of six players smaller. The
+Without `matchMedia` a hand card is 110 px wide. In the last two windows the Base is
+fitted with cells of at most 190 px instead of 135: a Base of up to three cards
+keeps 135, and each further card allows 14 px more. In them a wider hand card would make the Base of six players smaller. The
 text grows by `--text` on the table: every size in it is multiplied by that. A
 dialog that opens from the table keeps its own sizes. The side columns grow with
 the text and the lines of the log lie closer, so at 1920x1080 and 2560x1440 the

@@ -23,8 +23,26 @@
    begins 14 px under the edge of the smallest card. */
 .tag[data-hangs] {
   top: -8px;
+  pointer-events: auto;
   font-size: calc(0.75rem * var(--text, 1));
   line-height: calc(1.25rem * var(--text, 1));
+}
+
+/* The picked card of the hand has its check mark at its foot, where it covers no name and takes no
+   width from the verb and the price. */
+.tag[data-hangs] > [data-check] {
+  position: absolute;
+  top: calc(2 * var(--hand-card) + 8px - 1.75rem);
+  left: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--influence);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  text-align: center;
+  white-space: normal;
 }
 
 /* Ten cards in a narrow window: one line in smaller type, with a small space for the point. */

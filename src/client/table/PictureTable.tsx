@@ -29,7 +29,15 @@ import {
 import { Hand, type HandAction } from "./Hand.tsx";
 import { Log, ZoomDialog, useReading, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
-import { HAND, HAND_CARD_WIDTH, TEXT, useSize } from "./sizing.ts";
+import {
+  BASE,
+  BASE_CARD_WIDTH,
+  HAND,
+  HAND_CARD_WIDTH,
+  HAND_ORDINARY,
+  TEXT,
+  useSize,
+} from "./sizing.ts";
 import { Supply } from "./Supply.tsx";
 import { ofKind, waitingLine, withNames } from "../words/decisions.ts";
 import styles from "./PictureTable.module.css";
@@ -249,8 +257,9 @@ export function PictureTable({
   onDecide,
 }: PictureTableProps) {
   const root = useRef<HTMLElement>(null);
-  const handCardWidth = useSize(HAND, HAND_CARD_WIDTH, HAND_CARD_WIDTH);
+  const handCardWidth = useSize(HAND, HAND_ORDINARY, HAND_CARD_WIDTH);
   const text = useSize(TEXT, 1, 1);
+  const widest = useSize(BASE, BASE_CARD_WIDTH, BASE_CARD_WIDTH);
   useCardMotion(root, events);
   const [focus, setFocus] = useState<{ decision: string | undefined; seat: number | null }>({
     decision: undefined,
@@ -406,6 +415,7 @@ export function PictureTable({
                 // Every new decision of yours, also one that the table under the card answers.
                 over={over ?? asked?.id ?? null}
                 base={shown.base}
+                widest={widest}
                 heading={
                   <>
                     <div className={styles.whose}>

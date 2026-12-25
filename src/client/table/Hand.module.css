@@ -34,3 +34,9 @@
 .slot:has(:focus-visible) {
   z-index: 3;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .slot {
+    transition: none;
+  }
+}
