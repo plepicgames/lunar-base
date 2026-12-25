@@ -622,3 +622,44 @@ describe("Two players with one name", () => {
     expect(dialog.getByText(/Bot 3 \(seat 3\) wins/)).toBeTruthy();
   });
 });
+
+test("a watcher who looks at another Base follows the decider again after that decision", () => {
+  const players = ["Ann", "Bea", "Cy"].map((name, seat) => player(seat, { name }));
+  const watching = (seat: number, kind: string, events: number) => {
+    const text = "Player 1 drew a card.";
+    const game: GameState = {
+      game: "g1",
+      seq: 1,
+      view: view({ you: null, hand: [], players, pending: { seat, kind } }),
+      events: [],
+      history: Array.from({ length: events }, () => ({
+        type: "turn_started" as const,
+        seat: 0,
+        turn: 1,
+        text,
+      })),
+      log: [],
+    };
+    return createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() });
+  };
+  const { rerender } = render(watching(0, "agent", 1));
+  const shown = () => {
+    const base = screen.getByRole("region", { name: "Base" });
+    return within(base).getByRole("heading").textContent;
+  };
+  const lookAtCy = () => {
+    fireEvent.click(screen.getByRole("button", { name: "View Cy's Base" }));
+    expect(shown()).toBe("Cy's Base");
+  };
+  expect(shown()).toBe("Ann's Base");
+  lookAtCy();
+  // The decision is still open: only somebody's connection changed.
+  rerender(watching(0, "agent", 1));
+  expect(shown()).toBe("Cy's Base");
+  // Ann decides again, and it is the same kind.
+  rerender(watching(0, "agent", 2));
+  expect(shown()).toBe("Ann's Base");
+  lookAtCy();
+  rerender(watching(1, "agent", 3));
+  expect(shown()).toBe("Bea's Base");
+});

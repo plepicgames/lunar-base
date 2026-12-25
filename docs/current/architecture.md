@@ -1828,7 +1828,9 @@ zoom and fit controls. Your Base is in focus by default; selecting an
 opponent's preview shows theirs on a grey surface under a chip "Viewing Cy's
 Base", and Your Base returns to yours; the heading is as high for either, so
 the cards do not move. A watcher sees the Base of the player who decides, else
-of the one whose turn it is, until they choose another. When the Base shown
+of the one whose turn it is. Another one that they choose stays while the open
+decision does: the next event, or a decision of another player or kind, brings back
+the decider's. When the Base shown
 changes, it starts fitted; its controls stay, with the focus on them. The browser tab reads
 "Your decision · Lunar Base" while you can answer on a desktop table, and gets
 its own title back when you cannot (`useTitle` in `Table.tsx`). The decision
@@ -1889,7 +1891,7 @@ in the other buttons of the decision bar a long name wraps. The buttons on the
 panels, and the one that sends the Stations you chose, keep it on one line and shorten
 it where there is no room (`src/client/table/NamedText.tsx`), each name on its own, so that every player in the
 sentence can be recognised without a title, which a touch screen does not show:
-"Flip Bea Moonw…'s + Flo Moonw…'s Stations". Of names that begin alike the letters
+"Flip Bea Moonw…'s + Flo Moonw…'s Stations". What follows a cut name on its line is drawn right behind the "…" (`useNoGaps`). Of names that begin alike the letters
 that tell them apart stay (`src/client/words/short-names.ts`). The accessible name is
 the whole label, and so is the title on a panel. Under 64rem wide a panel's button has a fixed height and
 three lines. In a rail of four or more, in a window up to 850 px high, or up to 1,100 px

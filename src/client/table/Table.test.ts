@@ -587,7 +587,7 @@ describe("Whose turn", () => {
     expect(within(base).getByTestId("base-viewport").dataset.fitted).toBe("true");
   });
 
-  test("a watcher sees the Base of the player who decides, until they choose one", () => {
+  test("a watcher sees the Base of the player who decides, or one they chose while that decision is open", () => {
     const watched = (pending: View["pending"]) => threeSeats({ you: null, hand: [], pending });
     const { rerender } = render(table(watched({ seat: 2, kind: "defence" })));
     const base = screen.getByRole("region", { name: "Base" });
@@ -599,8 +599,11 @@ describe("Whose turn", () => {
     rerender(table(watched(null)));
     expect(shown()).toBe("Ann's Base");
     fireEvent.click(screen.getByRole("button", { name: "View Bea's Base" }));
-    rerender(table(watched({ seat: 2, kind: "draft" })));
     expect(shown()).toBe("Bea's Base");
+    rerender(table(watched(null)));
+    expect(shown()).toBe("Bea's Base");
+    rerender(table(watched({ seat: 2, kind: "draft" })));
+    expect(shown()).toBe("Cy's Base");
   });
 });
 

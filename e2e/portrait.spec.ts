@@ -164,6 +164,51 @@ for (const [width, height] of [
     }
   });
 
+test("no gap stands behind the end of a shortened name, also in another window", async ({
+  page,
+}) => {
+  const game = await six();
+  const server = await openTable(page, longNames(flip(game, 1)));
+  /** The pixels between the "…" of each name that is cut and the "'s" that follows it. */
+  const gaps = () =>
+    page.locator("section button[title] [data-short-name]").evaluateAll((names) =>
+      names.flatMap((name) => {
+        const part = name.firstElementChild;
+        const letters = part?.firstChild;
+        const after = name.nextElementSibling;
+        if (part === null || letters == null || after === null) throw new Error("no name");
+        if (part.scrollWidth <= part.clientWidth) return [];
+        const pen = document.createElement("canvas").getContext("2d");
+        if (pen === null) throw new Error("no canvas");
+        const { fontWeight, fontSize, fontFamily } = getComputedStyle(part);
+        pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+        const dots = pen.measureText("…").width;
+        const { right } = part.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(part);
+        for (let end = letters.textContent?.length ?? 0; end > 0; end -= 1) {
+          range.setEnd(letters, end);
+          const shown = range.getBoundingClientRect().right + dots;
+          if (shown <= right) return [Math.abs(after.getBoundingClientRect().left - shown)];
+        }
+        throw new Error("no letter shows");
+      }),
+    );
+  for (const [width, height] of [
+    [1180, 820],
+    [1024, 768],
+    [1280, 720],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const asked of [flip(game, 1), target(game)]) {
+      server.update(longNames(asked));
+      await expect(page.locator("section button[title]")).toHaveCount(6);
+      await expect.poll(async () => (await gaps()).length).toBeGreaterThan(0);
+      await expect.poll(async () => Math.max(...(await gaps()))).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test("a rule that the column did not show can be pressed after the tablet is turned upright", async ({
   page,
 }) => {
