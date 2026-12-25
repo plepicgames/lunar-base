@@ -1792,9 +1792,10 @@ Both tables show a seated player a "Leave game" button
 none. On the picture table in a window 48rem wide or more it sits at the
 right of the footer band, where it covers no table region
 (`e2e/table-layout.spec.ts`); on the plain table and in a narrower window it
-sits beside Help. From 64rem wide the picture table has your counters under
+sits beside Help. There the picture table has a player's counters under
 its top right corner, so Help is in the footer band too, left of Leave game;
-a watcher sees Help alone there. The same test holds that neither button
+a watcher sees Help alone there. Under 64rem wide the links of the footer lie at its
+left, clear of these buttons and of "Show result" and "Back to lobby". The same test holds that neither button
 covers a table region or the other. Leave game opens a confirmation dialog
 with "Stay", which has the
 focus and is what Escape does, and "Leave game". Only the latter sends
@@ -1881,9 +1882,10 @@ Two players may share a name, a person and a non-human player for example. The
 desktop tables and their result then show the seat behind it, "Bot 2 (seat 3)",
 everywhere: `distinctNames` changes the view once, in `Table.tsx`. The counters
 never cut a name that ends in its seat. A long name wraps in a button and in
-the log and is never cut there. Under 64rem wide a rail with players to choose
-from is at most half the window high, and 360 px at 820x1180, and scrolls, so
-the decision and the hand stay on the page.
+the log and is never cut there. Only under 64rem wide, where a button has a fixed
+height, a target ends after three lines of 14 px, which hold two names of 20 letters;
+names of 20 of the widest letters end in an ellipsis. The button's title and its
+accessible name are the whole label.
 
 Your hand (`src/client/table/Hand.tsx`) is a fan: the cards share the
 width of the region, overlapping only as much as the hand needs, and the
@@ -2016,14 +2018,10 @@ high. That holds two lines of text beside a row of buttons, and a button of 44
 px on a tablet. It is 72 px, two rows, from 64rem to 80rem wide, up to 90rem in
 a window under 700 or over 800 px high, where Supply lies beside the bar, and
 under 48rem, because a Build needs two rows there. Only a long list of options makes the bar higher, up to a third of the
-window, and then the Base gives it the room. There is one exception: under
-1,024 px wide the opponents' panels lie above the Base and grow when they carry
-a choice (a target, a Flip, a Module to steal, a Station to exchange), so the
-Base moves then, although the bar does not. Your own decision has an edge of 4 px at the left, a stronger ground and
+window, and then the Base gives it the room. Your own decision has an edge of 4 px at the left, a stronger ground and
 a bold first sentence (`data-yours`); while you wait the bar is quiet, and the
 words begin at the same place. `e2e/decision-bar.spec.ts` holds the height and the
-size of the late game's Base at eight windows, and the place of the Base but for
-that exception.
+size of the late game's Base at eight windows, and the place of the Base.
 
 Every player's progress stays on screen: when the rail is short of height it
 draws each player denser (three in the rail in a window up to 800 px high, four
@@ -2043,11 +2041,13 @@ and 1280x720 up. The rail scrolls inside itself only when even that does not
 fit, as when names are long.
 
 Under 1,024 px wide the table keeps the stacked arrangement: the opponents,
-their counters in the grid, in a row on top, five or six in two rows of three,
-their names clear of Help (the Base shrinks before the board cuts it); Supply
-and Base (one scrolling column) beside the Influences of the game and the log,
-the decision bar, then your hand with your counters, at most 14rem wide, at its
-right. The lobby, waiting, result and plain-table screens keep a width of
+their counters in the grid, on top, three in a row; Supply and Base (one scrolling
+column) beside the Influences of the game and the log, the decision bar, then your
+hand with your counters, 16rem wide, at its right. The foot of each opponent's panel
+is 60 px high at all times: it holds the control that shows the Base, and beside
+it, at 44 px, the button of a target, of a Flip or of a Station to exchange. Your own
+button has its place under your counters, not among the opponents. So a
+choice on the panels moves neither them nor the Base. The lobby, waiting, result and plain-table screens keep a width of
 72rem; the plain table and the result scroll as an ordinary page.
 
 `e2e/table-layout.spec.ts` holds the three columns at 1280x720 and 1024x768 and
@@ -2087,7 +2087,8 @@ the tab order, because a card that gets the focus comes into view.
 The rules of the Influences that hold while they lie in Supply come after the
 cards, two lines each. A press on them opens the card to read and answers
 nothing. A rule that does not fit whole is not drawn, and the line counts it:
-"2 rules ↓". In the strip the text lies under its card.
+"2 rules ↓". In the strip nine cards and the piles lie in one row; the rules lie
+between them while there is room, and else on lines of their own under the cards.
 `e2e/supply.spec.ts` holds this, the least size of a Base of six players and of
 one nine cells by three, and where the flight of a drafted and a drawn card
 begins: a card that was scrolled out of view flies from the edge of the column.

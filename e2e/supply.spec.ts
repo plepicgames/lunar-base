@@ -378,7 +378,7 @@ test("Tab goes through Supply as it is seen: the cards, the rules, the piles", a
   ]);
 });
 
-test("at 820x1180 Supply stays a strip above the Base, with the rules under their card", async ({
+test("at 820x1180 Supply stays a strip above the Base: nine cards and the piles in one row, the rules under it", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
@@ -388,8 +388,16 @@ test("at 820x1180 Supply stays a strip above the Base, with the rules under thei
   if (supply === null || base === null) throw new Error("no Supply or no Base");
   expect(supply.y + supply.height).toBeLessThanOrEqual(base.y);
   await expect(supplyOf(page).getByRole("heading")).toHaveCount(0);
-  await expect(supplyOf(page).getByRole("button", { name: /^Read / })).toHaveCount(0);
-  await expect(supplyOf(page).getByText(/^Stealing Modules is FORBIDDEN$/)).toBeVisible();
+  const tops = await supplyOf(page)
+    .locator('[data-supply="card"], [data-supply="piles"]')
+    .evaluateAll((parts) => parts.map((part) => Math.round(part.getBoundingClientRect().top)));
+  expect(tops).toHaveLength(10);
+  expect(new Set(tops).size).toBe(1);
+  const rules = supplyOf(page).getByRole("button", { name: /^Read / });
+  await expect(rules).toHaveCount(2);
+  expect(supply.height).toBeLessThanOrEqual(160);
+  await rules.last().click();
+  await expect(page.getByRole("dialog", { name: "Moonstone Cops" })).toBeVisible();
 });
 
 test("a drafted card flies from its place in the column to your hand, a drawn one from the Deck", async ({

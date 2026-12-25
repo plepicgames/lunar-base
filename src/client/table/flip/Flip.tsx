@@ -173,9 +173,10 @@ export function PanelButton({
       className={`${table.option} ${styles.station}`}
       aria-label={label}
       aria-describedby={yours ? whose : undefined}
+      title={label}
       onClick={onPress}
     >
-      <span>
+      <span className={styles.what}>
         {yours && owners.length > 0 && <span id={whose}>You: </span>}
         {owners.length === 0 ? label : `${flips} ${owners.length === 1 ? "Station" : "Stations"}`}
         {yours && owners.length === 0 && <span id={whose}> (you)</span>}
@@ -222,9 +223,10 @@ export function StationButton({
       aria-describedby={seat === view.you ? `${whose} ${side}` : side}
       aria-pressed={alone === undefined ? on : undefined}
       disabled={alone === undefined && !on && chosen.size >= flip.most}
+      title={name}
       onClick={press}
     >
-      <span>
+      <span className={styles.what}>
         {name}
         {seat === view.you && <span id={whose}> (you)</span>}
       </span>

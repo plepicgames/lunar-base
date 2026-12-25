@@ -281,7 +281,6 @@ export function Supply({ view, options, onPick, over }: SupplyProps) {
 
   const cards = view.supply.map((card) => {
     const option = options.get(card.instance);
-    const text = supplyInfluenceText(card.cardId);
     return (
       <div key={card.instance} className={styles.card} data-supply="card" data-tags="low">
         <ZoomCard
@@ -298,7 +297,6 @@ export function Supply({ view, options, onPick, over }: SupplyProps) {
                 }
           }
         />
-        {columns !== null || text === null ? null : <p className={styles.effect}>{text}</p>}
       </div>
     );
   });
@@ -349,7 +347,7 @@ export function Supply({ view, options, onPick, over }: SupplyProps) {
         >
           <div ref={content} className={styles.content}>
             <div className={styles.cards}>{cards}</div>
-            {columns === null || rules.length === 0 ? null : (
+            {rules.length === 0 ? null : (
               <ul className={styles.rules}>
                 {rules.map(({ instance, cardId, text }) => (
                   <li key={instance} data-supply="rules">

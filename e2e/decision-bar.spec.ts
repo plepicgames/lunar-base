@@ -30,11 +30,8 @@ const WINDOWS = [
   { width: 1920, height: 1080, bar: 56, base: [1145, 690], station: [134, 268] },
   { width: 2560, height: 1440, bar: 56, base: [1528, 990], station: [134, 268] },
   { width: 1180, height: 820, bar: 72, base: [608, 506], station: [95, 191], touch: true },
-  { width: 820, height: 1180, bar: 56, base: [496, 548], station: [74, 149], touch: true },
+  { width: 820, height: 1180, bar: 56, base: [538, 594], station: [85, 171], touch: true },
 ];
-
-/** The kinds that a player's panel answers or marks. */
-const ON_PANELS = new Set(["target", "flip", "steal_module", "exchange_station"]);
 
 /** The first sentence of the bar for each kind: it is there once the bar shows that decision. */
 const ASKS: Readonly<Record<string, string>> = {
@@ -110,8 +107,6 @@ for (const { width, height, bar, base, station, touch = false } of WINDOWS) {
         expect.soft(now.bar.height, `the bar: ${what}`).toBeCloseTo(bar, 0);
         expect.soft([now.cut, now.scrolls, ...now.page], what).toEqual([0, 0, 0, 0]);
         expect.soft(Math.abs(now.bar.y - first.bar.y), what).toBeLessThanOrEqual(1);
-        // Stacked, the players lie above the Base, and their panels grow by the choice they carry.
-        if (width < 1024 && ON_PANELS.has(what)) return;
         expect.soft(Math.abs(now.base.y - first.base.y), what).toBeLessThanOrEqual(1);
         expect.soft(Math.abs(now.base.height - first.base.height), what).toBeLessThanOrEqual(1);
       };

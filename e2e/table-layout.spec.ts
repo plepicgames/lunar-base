@@ -231,7 +231,8 @@ for (const [seats, width, height] of [
     });
     await showTable(page, seats, 6, "", { players, ...flipOf(seats, 1) });
     const rail = page.getByRole("region", { name: "Opponents" });
-    const buttons = rail.getByRole("button", { name: /^Flip / });
+    // Under 1024 px wide your own lies under your counters.
+    const buttons = page.getByRole("button", { name: /^Flip / });
     await expect(buttons).toHaveCount(seats);
     // Nothing was scrolled: the last Station can be pressed as the page opens.
     for (const button of await buttons.all()) {
@@ -264,7 +265,7 @@ for (const [width, height] of [
     const { view: asked } = target(await six());
     await showTable(page, 6, 6, "", asked);
     const rail = page.getByRole("region", { name: "Opponents" });
-    const buttons = rail.getByRole("button", { name: /^Target / });
+    const buttons = page.getByRole("button", { name: /^Target / });
     await expect(buttons).toHaveCount(6);
     await expect(buttons.nth(1)).toHaveText("Flip Ann's + Cy's Stations");
     for (const button of await buttons.all()) {
@@ -308,10 +309,10 @@ test("six targets leave the Base its size at 820x1180", async ({ page }) => {
   const { view: asked } = target(await six());
   await showTable(page, 6, 6, "", asked);
   const box = (name: string) => page.getByRole("region", { name, exact: true }).boundingBox();
-  await expect.poll(async () => (await box("Opponents"))?.height).toBeLessThanOrEqual(324);
-  expect((await box("Base"))?.height).toBeGreaterThanOrEqual(307);
+  await expect.poll(async () => (await box("Opponents"))?.height).toBeLessThanOrEqual(341);
+  expect((await box("Base"))?.height).toBeGreaterThanOrEqual(426);
   const card = await page.getByTestId("base-card").first().boundingBox();
-  expect(Math.round(card?.width ?? 0)).toBeGreaterThanOrEqual(32);
+  expect(Math.round(card?.width ?? 0)).toBeGreaterThanOrEqual(52);
 });
 
 for (const [width, height, name] of [
@@ -1194,7 +1195,12 @@ for (const [seats, you] of [
       );
       const covered = [...read].filter((part) => {
         const box = part.getBoundingClientRect();
-        return box.right > corner.left && box.top < corner.bottom;
+        return (
+          box.right > corner.left &&
+          box.left < corner.right &&
+          box.top < corner.bottom &&
+          box.bottom > corner.top
+        );
       });
       const tops = [...region.children].map((panel) => panel.getBoundingClientRect().top);
       return {
@@ -1205,7 +1211,7 @@ for (const [seats, you] of [
     });
     expect(found.covered).toEqual([]);
     expect(found.height).toBeLessThanOrEqual(360);
-    expect(found.rows).toEqual(rail > 4 ? [3, rail - 3] : [rail]);
+    expect(found.rows).toEqual(rail > 3 ? [3, rail - 3] : [rail]);
   });
 }
 
@@ -1369,7 +1375,7 @@ for (const [names, rename] of [
     ["target", target],
     ["Flip", (game: Moment) => flip(game, 1)],
   ] as const) {
-    // Nine is what a turn deals six players: Supply and the piles take two rows.
+    // Nine is what a turn deals six players: they lie in one row with the piles.
     for (const cards of [5, 9]) {
       test(`a ${kind} on six panels with ${names} cuts no card of the Base over ${String(cards)} in Supply at 820x1180`, async ({
         page,
@@ -1387,7 +1393,7 @@ for (const [names, rename] of [
         await showTable(page, 6, 6, "", { ...asked, players, supply });
         await expect.poll(() => cutCards(page)).toEqual({ cards: true, cut: 0 });
         const card = await page.getByTestId("base-card").first().boundingBox();
-        expect(card?.width).toBeGreaterThanOrEqual(cards === 5 ? 24 : 13);
+        expect(card?.width).toBeGreaterThanOrEqual(52);
       });
     }
   }

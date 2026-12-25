@@ -35,6 +35,7 @@ import {
   HAND,
   HAND_CARD_WIDTH,
   HAND_ORDINARY,
+  STACKED,
   TEXT,
   useSize,
 } from "./sizing.ts";
@@ -339,6 +340,8 @@ export function PictureTable({
   };
   const answers = flip === null ? "player" : "station";
   const mineAnswers = me === undefined ? null : answerOn(me);
+  // Stacked, your own button has its place under your counters, not among the opponents.
+  const stacked = useSize(STACKED, false, false);
   const decide = (card: string) => {
     const option = options.get(card);
     if (option !== undefined) onDecide(option.decision, option.option);
@@ -404,6 +407,7 @@ export function PictureTable({
                   : undefined
               }
             />
+            {stacked && mineAnswers}
           </div>
         )}
       </div>
@@ -475,7 +479,7 @@ export function PictureTable({
         <InfluencesInGame names={view.influencesInGame} over={over} />
       )}
       <section aria-label="Opponents" className={styles.opponents}>
-        {me !== undefined && mineAnswers !== null && (
+        {!stacked && mineAnswers !== null && (
           <div className={styles.opponent} data-targeted="" data-answers={answers}>
             {mineAnswers}
           </div>

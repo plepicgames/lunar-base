@@ -322,60 +322,106 @@
   }
 }
 
-/* Stacked, six players with long names to choose from would push the decision
-   and the hand off the page: the rail stops at half the window and scrolls. It
-   stops sooner where the Base would be cut under two rows of Supply: 51.25rem are
-   the other regions with the Base at its lowest. The padding is the room of a targeted player's outline. */
+/* Stacked, the opponents lie above the Base, three in a row. Each panel keeps a foot of one height:
+   the small Base alone, or beside a button when the player can be chosen. So no choice moves the
+   Base. The padding is the room of a targeted player's outline. */
 @media (max-width: 63.99rem) {
-  .opponents:has(> [data-targeted]) {
-    max-height: min(50vh, max(22.5rem, 100vh - 51.25rem));
-    padding: 0.375rem;
-    overflow-y: auto;
+  .table {
+    --foot: 3.75rem;
+
+    gap: var(--spacing-2);
+    padding: var(--spacing-2);
   }
 
-  /* Above the table the panels are wide and low: the Orbs lie beside the dial, and the height
-     goes to the Base. */
   .opponents {
+    --badge-size: 1.25rem;
+    --counters-gap: var(--spacing-1);
+    --counters-row: grid;
+    --counters-wrap: nowrap;
+    --dial-ring: 1.08;
+    --dial-size: 2.5rem;
+    --dial-text: 0.6875rem;
+    --hand-height: 1.375rem;
+    --hand-width: 1.25rem;
+    --orb-disc: 0.875rem;
+    --orbs-size: 0.75rem;
+    --preview-height: var(--foot);
+
+    max-height: 50vh;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-2);
+    padding: var(--spacing-1);
+    overflow-y: auto;
+  }
+  .opponent > :first-child {
+    flex-grow: 1;
+  }
+  .opponent[data-answers],
+  .you {
+    --station-inline: 0.25rem;
+    --station-line: 1.05;
+    --station-padding: 0rem;
+    --station-side: 0.8125rem;
+    --station-size: 0.875rem;
+    --station-lines: 3;
+  }
+  .opponent[data-targeted] {
+    outline-offset: 1px;
+  }
+  .opponent[data-answers] > .preview,
+  .opponent[data-answers] > .option {
+    height: var(--foot);
+  }
+
+  /* The Base shrinks before the board cuts it. */
+  .board {
+    gap: var(--spacing-2);
+  }
+  .base {
+    flex-shrink: 1;
+    padding: var(--spacing-1);
+  }
+
+  /* Beside the hand your counters are as wide as the log. Your own button has its place under them. */
+  .mine {
+    align-items: stretch;
+    gap: var(--spacing-2);
+  }
+  .mine > :first-child {
+    align-self: flex-end;
+  }
+  .you {
+    --badge-size: 1.25rem;
+    --counters-gap: var(--spacing-1);
     --counters-row: grid;
     --dial-ring: 1.08;
     --dial-size: 2.5rem;
     --dial-text: 0.6875rem;
-    --hand-height: 1.5rem;
+    --hand-height: 1.375rem;
     --hand-width: 1.25rem;
     --orb-disc: 0.875rem;
     --orbs-size: 0.75rem;
-  }
 
-  /* Five or six are two rows of three, with less air. */
-  .opponents:has(> :nth-child(5)) {
-    --badge-size: 1.25rem;
-    --counters-gap: var(--spacing-1);
-    --counters-wrap: nowrap;
-    --hand-height: 1.375rem;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    width: 16rem;
+    flex: none;
+    flex-direction: column;
+    gap: var(--spacing-1);
   }
-
-  /* There the button of a target is small too: the height goes to the Base. */
-  .opponents:has(> :nth-child(5)) > .opponent[data-answers="player"] {
-    --station-inline: 0.4375rem;
-    --station-padding: 0.1875rem;
-    --station-size: 0.875rem;
+  .you > :first-child {
+    flex: 1;
   }
+  .you > .option {
+    height: var(--foot);
+    flex: none;
+  }
+}
 
-  /* The name at the right end of the first row stays clear of Help. */
-  .opponents:has(> :nth-child(5)) > :nth-child(3),
-  .opponents > :last-child:nth-child(-n + 4) {
+/* Under 768 px wide Help is over the corner of the opponents: the name there stays clear of it. */
+@media (max-width: 47.99rem) {
+  .opponents > :nth-child(3),
+  .opponents > :last-child:nth-child(-n + 3) {
     --heading-end: 4rem;
-  }
-
-  /* The Base shrinks before the board cuts it. */
-  .base {
-    flex-shrink: 1;
-  }
-
-  /* Beside the hand your counters keep the width of a rail: the fan gets the rest. */
-  .you {
-    max-width: 14rem;
   }
 }
 
