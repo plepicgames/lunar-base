@@ -2578,7 +2578,10 @@ failure. `npm run check` runs `scripts/check.sh`, which runs the gate with
 cache. If that Chromium is missing the browser step fails with a message
 that names it; the tests never download a browser. Install it with
 `npx playwright install chromium`. Run one check at a time: the browser
-tests own port 4791. The CI job of the browser tests stops at 15 minutes; a
+tests own port 4791. In `.github/workflows/validate.yml` they run in three
+parts at once (`--shard`, split by file), each with one worker and a limit of
+15 minutes; the job `browser`, which the ruleset of `main` asks for, passes
+only when every part passed. `.github/workflows/release.yml` runs them whole. A
 probe of a wait belongs on the page's held clock (`openHeld` in
 `e2e/phone/games.ts`), not on real time. The specs of the phone table against
 the stand-in server run as the Playwright project `quick`, whose Chromium draws

@@ -82,9 +82,16 @@ jobs:
           tar -xzf "$archive" gitleaks
           ./gitleaks git --redact --verbose
 
-  browser:
+  # The browser tests in three parts at once, split by file. Each part runs on
+  # a machine of its own with one worker, as `npx playwright test` does whole.
+  browser-tests:
+    name: browser tests ${{ matrix.shard }}/3
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Check out repository
         # actions/checkout v7.0.1
@@ -124,10 +131,28 @@ jobs:
           set -euo pipefail
           npx playwright install --with-deps chromium
 
-      - name: Run the browser tests
+      - name: Run this part of the browser tests
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
-          npx playwright test
+          npx playwright test --shard="${SHARD}/3"
+
+  # The one check that the ruleset of `main` asks for. It passes only when
+  # every part passed: a part that failed, was cancelled or did not run fails it.
+  browser:
+    needs: [browser-tests]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Check that every part passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+          echo "Browser tests: $RESULTS"
+          [ "$RESULTS" = success ]
 
   # A pull request that breaks the image would otherwise fail only in
   # `release.yml`, after the merge. Builds without a registry login and pushes
