@@ -37,23 +37,37 @@ test.describe("on a phone", () => {
     await expect(hand.first()).toContainText("Runaway Bureaucracy");
   });
 
-  for (const [width, height] of [
-    [360, 640],
-    [390, 844],
-    [844, 390],
+  for (const [seats, width, height] of [
+    [6, 360, 640],
+    [6, 390, 844],
+    [6, 844, 390],
+    [6, 720, 340],
+    [6, 640, 360],
+    [6, 568, 320],
+    [5, 568, 320],
+    [4, 568, 320],
   ] as const) {
-    test(`six tabs carry a sign with each number at ${String(width)}x${String(height)}`, async ({
+    test(`${String(seats)} tabs mark each number by more than its colour at ${String(width)}x${String(height)}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height });
       const game = await six();
-      const [first, ...rest] = game.view.players;
-      const widest = { ...first, credits: 24, colonists: 12 };
-      await openTable(page, { ...game, view: { ...game.view, players: [widest, ...rest] } });
+      const achievements = [...new Set(game.view.players.flatMap((one) => one.achievements))];
+      const players = game.view.players.slice(0, seats).map((one) => ({
+        ...one,
+        credits: 24,
+        colonists: 12,
+        achievements: achievements.slice(0, 4),
+      }));
+      expect(players[0].achievements).toHaveLength(4);
+      await openTable(page, {
+        ...game,
+        view: { ...game.view, players, pending: { seat: 1, kind: "main_action" } },
+      });
       const tabs = page.getByRole("tab");
-      await expect(tabs).toHaveCount(6);
+      await expect(tabs).toHaveCount(seats);
       await expect(tabs.first()).toHaveAccessibleName(
-        "Ann you 24 Credits, 12 colonists, 2 achievements",
+        "Ann you 24 Credits, 12 colonists, 4 achievements",
       );
       const drawn = await tabs.evaluateAll((all) =>
         all.map((tab) => {
@@ -62,15 +76,17 @@ test.describe("on a phone", () => {
           const boxes = counters.map((counter) => counter.getBoundingClientRect());
           return {
             height: box.height,
-            signs: counters.filter((one) => (one.querySelector("svg")?.clientWidth ?? 0) > 0)
-              .length,
-            badges: counters.filter((one) => (one.querySelector("img")?.clientWidth ?? 0) > 0)
-              .length,
+            // The badge or its sign, whichever the width has room for, and never both.
+            marks: counters.map(
+              (counter) =>
+                [...counter.querySelectorAll("svg, img")].filter((one) => one.clientWidth > 0)
+                  .length,
+            ),
             inside: boxes.every(
               ({ left, right, bottom }) =>
                 left >= box.left && right <= box.right && bottom <= box.bottom,
             ),
-            apart: boxes.every((one, at) => at === 0 || one.left >= boxes[at - 1].right),
+            apart: boxes.every((one, at) => at === 0 || one.left >= boxes[at - 1].right + 1),
           };
         }),
       );
@@ -78,12 +94,26 @@ test.describe("on a phone", () => {
       expect(drawn).toEqual(
         drawn.map((_, at) => ({
           height: at === 0 ? shown : other,
-          signs: 3,
-          badges: 0,
+          marks: [1, 1, 1],
           inside: true,
           apart: true,
         })),
       );
+      // What lies under or beside the tabs keeps clear of them and of each other.
+      const parts = [
+        page.getByRole("tablist"),
+        page.getByRole("region", { name: "Decision" }),
+        page.getByRole("list", { name: "Your hand" }),
+        page.getByRole("navigation", { name: "Table" }),
+      ];
+      const boxes = await Promise.all(parts.map((part) => part.boundingBox()));
+      for (const [at, below] of boxes.entries()) {
+        const above = boxes[at - 1];
+        if (below === null) throw new Error("not drawn");
+        expect(below.y + below.height).toBeLessThanOrEqual(height);
+        if (above == null || above.x + above.width <= below.x) continue;
+        expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
+      }
     });
   }
 

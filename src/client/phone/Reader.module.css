@@ -109,6 +109,11 @@
   scrollbar-width: none;
 }
 
+/* Within its edge: it is as wide as the screen. */
+.slides:focus-visible {
+  outline-offset: -3px;
+}
+
 .slides::-webkit-scrollbar {
   display: none;
 }
@@ -313,9 +318,6 @@
   }
   .reader[data-text] .figure {
     display: block;
-  }
-  .textButton {
-    display: none;
   }
 }
 

@@ -194,10 +194,8 @@
   list-style: none;
 }
 
-/* The picture stands over the name and comes after it in the markup, as the button's name says it. */
 .gridCard {
-  display: flex;
-  flex-direction: column-reverse;
+  display: block;
   width: 100%;
   padding: 0;
   border: 0;

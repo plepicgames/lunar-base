@@ -31,6 +31,9 @@ function holdsItsWords(button: HTMLElement) {
   if (name !== null) expect(holds(name, drawn.textContent), name).toBe(true);
 }
 
+/** A status drawn beside the label, which the name says in words after it. */
+const besideIt = (button: HTMLElement) => button.querySelector('[aria-hidden="true"]')?.textContent;
+
 test("the seat tabs are named by what they draw, with the words for each number", () => {
   const tabs = {
     view: view({
@@ -61,8 +64,13 @@ describe("the names hold the drawn words", () => {
     render(
       <NavBar view={view({ supply: cards, discardCount: 1 })} covered={false} onOpen={vi.fn()} />,
     );
-    for (const name of ["Supply, 2 cards", "Discard, 1 card", "Log", "More"])
-      holdsItsWords(screen.getByRole("button", { name }));
+    for (const [name, sign] of [
+      ["Supply, 2 cards", "2"],
+      ["Discard, 1 card", "1"],
+      ["Log", "≡"],
+      ["More", "⋯"],
+    ])
+      expect(besideIt(screen.getByRole("button", { name }))).toBe(sign);
   });
 
   test("a card to pick in the hand, and in the Supply", () => {
@@ -70,7 +78,8 @@ describe("the names hold the drawn words", () => {
     render(<SupplyBody view={view({ supply: cards })} onRead={vi.fn()} picks={picks} />);
     const drawn = screen.getAllByRole("button", { name: "Investor, Pick: answers your decision" });
     expect(drawn).toHaveLength(2);
-    for (const button of screen.getAllByRole("button")) holdsItsWords(button);
+    for (const button of drawn) expect(besideIt(button)).toBe("Pick");
+    expect(screen.getAllByRole("button", { name: "Oort Dome" })).toHaveLength(2);
   });
 
   test("the Discard under the Supply", () => {
