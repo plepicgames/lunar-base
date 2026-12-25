@@ -4,6 +4,7 @@ import type { GameView } from "../src/protocol/messages.ts";
 import { buildView } from "../src/client/testing/build-fixture.ts";
 import { player, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
+import { naming } from "./phone/choices.ts";
 
 // The table with the keyboard only, and its seven regions at the two sizes the
 // brief names and two larger ones. The spec answers the socket itself, so it can script a whole
@@ -62,6 +63,8 @@ async function script(
   page: Page,
   first: GameView,
   answers: Partial<Record<string, GameView | { view: GameView; events: object[] }>> = {},
+  /** What happened before `first`, for the log. */
+  history: readonly object[] = [],
 ): Promise<{ id: string; option: string }[]> {
   const sent: { id: string; option: string }[] = [];
   let seq = 1;
@@ -95,7 +98,7 @@ async function script(
         }),
       );
       socket.send(
-        JSON.stringify({ type: "game.update", game: "g1", seq, view: first, events: [] }),
+        JSON.stringify({ type: "game.update", game: "g1", seq, view: first, events: history }),
       );
     });
   });
@@ -168,7 +171,7 @@ test("a whole turn with the keyboard only: choose a box, Build with a place, con
 
   await tabTo(page, "Place Depot at 1,0");
   await page.keyboard.press("Enter");
-  await expect(base.getByRole("button", { name: "Turn Depot" })).toBeFocused();
+  await expect(base.getByRole("button", { name: "Placing: Turn Depot" })).toBeFocused();
   // Turn 1 of 3 is upright; two presses reach the third turn.
   await page.keyboard.press("r");
   await page.keyboard.press("r");
@@ -187,18 +190,27 @@ test("Tab goes from the decision to hand, Base, Supply, opponents, Influences an
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await script(page, { ...mainActionView(), influencesInGame: ["Welfare", "Quarantine"] });
+  const first = { ...mainActionView(), influencesInGame: ["Welfare", "Quarantine"] };
+  // A line of the log whose card is a link.
+  await script(page, first, {}, [naming(0, "drew", "mod-oort-dome")]);
   await enter(page, "Terran Outpost: Build");
 
-  const seen: string[] = [];
+  await expect(
+    page.getByRole("region", { name: "Log" }).getByRole("button", { name: "Oort Dome" }),
+  ).toBeVisible();
+
+  // Once round the page from the first control of the decision, by buttons only: a region that
+  // scrolls may be a stop of its own.
+  await tabTo(page, "Terran Outpost: Draft");
+  const seen = ["Your decision"];
   for (let press = 0; press < 80; press += 1) {
     await page.keyboard.press("Tab");
+    if (await page.evaluate(() => document.activeElement?.tagName !== "BUTTON")) continue;
     const region = await regionOfFocus(page);
+    if (region === "Your decision" && seen.length > 1) break;
     if (region !== null && seen.at(-1) !== region) seen.push(region);
   }
-  // Each region is entered once, in this order; a scrollable region the
-  // browser makes focusable itself can only repeat a name, never reorder them.
-  const order = [
+  expect(seen).toEqual([
     "Your decision",
     "Your hand",
     "Base",
@@ -207,11 +219,58 @@ test("Tab goes from the decision to hand, Base, Supply, opponents, Influences an
     // With the log, over which they are drawn.
     "Influences in this game",
     "Log",
-  ];
-  const first = [...new Set(seen)];
-  expect(first).toEqual(order.filter((name) => first.includes(name)));
-  expect(first.slice(0, 3)).toEqual(["Your decision", "Your hand", "Base"]);
-  expect(first).toContain("Influences in this game");
+  ]);
+});
+
+/** Presses Tab in Help from Close until the focus is back there, and says where it stopped. */
+async function roundHelp(page: Page): Promise<string[]> {
+  const help = page.getByRole("dialog", { name: "Rulebook help" });
+  await expect(help.getByRole("button", { name: "Close" })).toBeFocused();
+  const stops: string[] = [];
+  do {
+    stops.push(
+      await page.evaluate(() => {
+        const at = document.activeElement;
+        return at?.getAttribute("aria-label") ?? at?.textContent ?? "";
+      }),
+    );
+    await page.keyboard.press("Tab");
+  } while (
+    stops.length < 10 &&
+    !(await help
+      .getByRole("button", { name: "Close" })
+      .evaluate((close) => close === document.activeElement))
+  );
+  return stops;
+}
+
+test("Tab in Help stops at the rulings on the desktop, where they scroll on their own", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await script(page, mainActionView());
+  await enter(page, "Terran Outpost: Build");
+  await page.getByRole("button", { name: "Help", exact: true }).click();
+  expect(await roundHelp(page)).toEqual(["Close", "Next", "Lunar Base rulings"]);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("Tab in Help goes from Next back to Close", async ({ page }) => {
+    await script(page, mainActionView());
+    await page.goto("./");
+    await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+    await page.getByRole("button", { name: "Enter the lobby" }).tap();
+    await page.getByRole("button", { name: "More" }).tap();
+    // A control of a sheet that just opened waits, so that a second tap does not reach it.
+    const help = page.getByRole("dialog", { name: "Rulebook help" });
+    await expect(async () => {
+      await page.getByRole("button", { name: "Rules help" }).tap({ timeout: 1000 });
+      await expect(help).toBeVisible({ timeout: 500 });
+    }).toPass();
+    expect(await roundHelp(page)).toEqual(["Close", "Next"]);
+  });
 });
 
 test("a choice dialog keeps the focus inside while it is open", async ({ page }) => {

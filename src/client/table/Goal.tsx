@@ -3,7 +3,7 @@
 
 import { Fragment } from "react";
 import type { GameView } from "../../protocol/messages.ts";
-import { COUNTERS, INFLUENCES_WIN, TO_WIN } from "../words/goal.ts";
+import { AT_TURN_END, COUNTERS, FOUR_INFLUENCES, TO_WIN } from "../words/goal.ts";
 import { Badge } from "./Counters.tsx";
 import styles from "./Goal.module.css";
 
@@ -23,7 +23,16 @@ export function Goal({ view }: { readonly view: GameView }) {
           {AFTER[at]}
         </Fragment>
       ))}
-      {view.config.influences && `, ${INFLUENCES_WIN}`}
+      {view.config.influences && (
+        <>
+          , or{" "}
+          <span className={styles.way}>
+            <Badge of="influences" />
+            {FOUR_INFLUENCES}
+          </span>{" "}
+          {AT_TURN_END}
+        </>
+      )}
     </p>
   );
 }

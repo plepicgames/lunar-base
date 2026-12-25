@@ -1322,6 +1322,59 @@ for (const seats of [2, 3, 4, 5, 6]) {
   });
 }
 
+for (const icons of [1, 2, 3, 4, 5]) {
+  test(`your Influences with their badge fit beside ${String(icons)} achievements at the eight windows`, async ({
+    page,
+  }) => {
+    const config = { seats: 4, influences: true, kickstarter: false };
+    const players = FIVE_ICONS.players
+      .slice(0, 4)
+      .map((one) => ({ ...one, achievements: one.achievements.slice(0, icons) }));
+    await showTable(page, 4, 6, "", { ...FIVE_ICONS, config, players });
+    const panel = page.getByRole("group", { name: "Ann (you)" });
+    await expect(panel.locator('[data-badge="influences"]')).toBeVisible();
+    for (const [width, height, five = 1] of [
+      // Five need a target of six. They took two lines before the badge too.
+      [1024, 768, 2],
+      [1280, 720],
+      [1366, 768],
+      [1440, 900],
+      [1920, 1080],
+      [2560, 1440],
+      [1180, 820],
+      [820, 1180],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const size = `${String(width)}x${String(height)}`;
+      const found = await panel.evaluate((mine) => {
+        const box = (selector: string) => {
+          const part = mine.querySelector(selector);
+          if (part === null) throw new Error(selector);
+          return part.getBoundingClientRect();
+        };
+        const [won, held] = ['[aria-label^="Achievements "]', '[aria-label^="Influences "]'].map(
+          box,
+        );
+        const tops = [...mine.querySelectorAll('img[alt^="Achievement "]')].map(
+          (icon) => icon.getBoundingClientRect().top,
+        );
+        return {
+          lines: new Set(tops).size,
+          sameRow: won.top < held.bottom && held.top < won.bottom,
+          apart: held.left - won.right >= 0,
+          inside: held.right <= mine.getBoundingClientRect().right,
+        };
+      });
+      expect(found, size).toEqual({
+        lines: icons === 5 ? five : 1,
+        sameRow: true,
+        apart: true,
+        inside: true,
+      });
+    }
+  });
+}
+
 for (const [seats, you, width] of [
   [6, 0, 820],
   // Four opponents share one row from 768 px.

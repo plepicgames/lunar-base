@@ -111,9 +111,20 @@
 /* In the grid your Influences stand at the end of the last row, beside the Achievements. */
 .influences {
   grid-area: 3 / 3;
+  color: var(--influence);
 }
 .achievements:has(~ .influences) {
   grid-column-end: 3;
+}
+/* Four icons or more are smaller there, so that both counters stay on one line. */
+.achievements:has(~ .influences) .icons:has(> :nth-child(4)) {
+  --icon-size: calc(1rem * var(--text, 1));
+
+  gap: 1px;
+}
+/* The picture has an empty edge. */
+.influences > .badge {
+  margin-inline: -3px;
 }
 
 .counter {
@@ -182,12 +193,13 @@
   color: var(--red);
 }
 
-/* Four places that stay where they are, with room for two digits in each. */
+/* Four places that stay where they are, with room for two digits in each. The line is theirs: in a
+   wide panel a counter beside them would part the Achievements from your Influences. */
 .orbs {
   display: grid;
   width: 100%;
-  max-width: calc(11rem * var(--text, 1));
   flex: 1 0 100%;
+  padding-right: max(0px, 100% - 11rem * var(--text, 1));
   grid-area: 2 / 2 / auto / -1;
   grid-template-columns: repeat(4, minmax(max-content, 1fr));
   gap: 3px;
@@ -245,6 +257,9 @@
 .badge[data-badge="achievements"] {
   color: var(--red);
 }
+.badge[data-badge="influences"] {
+  color: var(--influence);
+}
 
 .value {
   color: var(--paper);
@@ -270,6 +285,7 @@
   display: inline-flex;
   grid-area: 1 / 3;
   align-items: center;
+  justify-self: end;
   gap: var(--spacing-1);
   height: var(--hand-height, calc(var(--hand-width, 28px) * 2));
   border-radius: 3px;

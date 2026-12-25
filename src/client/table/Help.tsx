@@ -22,11 +22,18 @@ interface HelpDialogProps {
   readonly onClose: () => void;
   /** A selector for where the focus goes on close when its origin is gone. */
   readonly returnTo?: string;
+  /** The rulings scroll on their own beside the pages, so the keyboard must reach them. */
+  readonly rulingsScroll?: boolean;
   /** What stands first, over the rulebook pages. */
   readonly children?: ReactNode;
 }
 
-export function HelpDialog({ onClose, returnTo, children }: HelpDialogProps) {
+export function HelpDialog({
+  onClose,
+  returnTo,
+  rulingsScroll = false,
+  children,
+}: HelpDialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [index, setIndex] = useState(0);
@@ -92,8 +99,11 @@ export function HelpDialog({ onClose, returnTo, children }: HelpDialogProps) {
               </button>
             </nav>
           </section>
-          {/* It scrolls beside the page, so the keyboard must reach it. */}
-          <aside className={styles.readings} aria-label="Lunar Base rulings" tabIndex={0}>
+          <aside
+            className={styles.readings}
+            aria-label="Lunar Base rulings"
+            tabIndex={rulingsScroll ? 0 : undefined}
+          >
             <h3>How this game reads the rules</h3>
             <p>These choices fill gaps in the printed rulebook.</p>
             <ul>
@@ -140,6 +150,7 @@ export function Help({ view }: { readonly view: GameView }) {
       </button>
       {open && (
         <HelpDialog
+          rulingsScroll
           // A choice or the result can take the place of the dialog that Help was opened over. The
           // result takes the focus itself, and comes before its own buttons.
           returnTo='[data-focus-self], [role="dialog"][aria-modal="true"] button'

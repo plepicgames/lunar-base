@@ -1820,7 +1820,8 @@ disc of the colour with its letter (R, B, Y, W for wild) and the count, zeros
 too, read out as "Orbs. Red 4, blue 5, yellow 2, wild 1". The counters draw the
 brand's red and blue lighter, so that text has a contrast of at least 4.5 to 1
 and lines, discs and the outlines of the badges 3 to 1. The owner's Influence
-count comes last when enabled. It draws no Influence count or hand card for an
+count comes last when enabled, with its badge; beside it four Achievement icons or more
+are drawn 16 px instead of 20, so that both stay on one line. It draws no Influence count or hand card for an
 opponent. The player the game waits for (`pending.seat`, not the one whose turn
 it is) has a gold edge and a gold pointer at the name, your own panel too, and
 the description "Deciding"; the pointer's place is kept in every panel, on the
@@ -1996,7 +1997,7 @@ with nothing chosen.
 | --- | --- | --- |
 | 1. Module | Each Module the options name glows in your hand; the picked one is `aria-pressed` and glows in the selection colour. Its tag says the price | Card button "Build · 1: Build Depot" |
 | 2. Place | One dashed outline per cell that a placement of that Module covers on your Base, row by row. The Base is fitted around every placement of the Module, and comes back into focus if an opponent's was shown | Outline button "Place Depot at 1,0" |
-| 3. Turn | The Module lies on the place as the first of those placements says. The other places stay as outlines; one of them lies over the other cell of the preview, and a press on it picks that place | Preview button "Turn Depot" and the bar's Turn button, disabled when the place has one placement; a press on either or R takes the next placement that covers the place and comes round. It may move the Module to another top cell; the place stays |
+| 3. Turn | The Module lies on the place as the first of those placements says. The other places stay as outlines; one of them lies over the other cell of the preview, and a press on it picks that place | Preview button "Placing: Turn Depot" and the bar's Turn button, disabled when the place has one placement; a press on either or R takes the next placement that covers the place and comes round. It may move the Module to another top cell; the place stays |
 | 4. Confirm | The bar reads "Depot · Price 1 Credit · forms yellow and red Orbs · Turn 2 of 3" (`words/build.ts`, which the phone shares) from the previewed option's `price` and `orbs`; "of 3" counts the placements that cover the place | Button "Confirm", whose accessible name is "Confirm: " and the engine's label; it sends that option |
 
 | Point | Decision |
@@ -2166,10 +2167,11 @@ keeps its bars, and measures the piles beside three columns of Supply at 1366x76
 the game, says what wins: "To win: 20 Credits, 10 colonists or 5 achievements, or
 4 Influences in your hand at the end of your turn" (`src/client/table/Goal.tsx`).
 The numbers are the view's `targets`, and the last part stands there only with the
-Influence option. It is always in view, for a watcher too. Each number has the
-badge and the word of its counter, so the sentence is also the legend of the
+Influence option. It is always in view, for a watcher too. Each of the four numbers
+has the badge and the word of its counter, your Influences too, so the sentence is also the legend of the
 counters. Help begins with the same sentence and one on how a game ends, over the
-rulebook pages. The words are in `src/client/words/goal.ts`, which the phone
+rulebook pages. There Tab stops at the rulings too, which scroll on their own beside the
+pages; in the phone's Help it does not. The words are in `src/client/words/goal.ts`, which the phone
 table's More shares. The goal, the Influences and the log share one place of the
 grid (`.beside`): the log gives the height, and the Base and the decision give none.
 
@@ -2284,7 +2286,8 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   Stations", or "Flip 3 Stations", on one line whatever the names, so that the bar
   keeps its height. Its accessible name adds the engine's label
   where that differs. Choosing a Station moves no panel. Until then it says "Choose two Stations",
-  "Choose one more Station" after the first, or "Choose Stations". With
+  "Choose one more Station" after the first, or "Choose Stations", and the sentence
+  before it counts along: "Choose one more Station to Flip.", "Two Stations chosen to Flip." With
   as many chosen as an option can Flip, the other Stations are disabled. An
   option without a list of seats of this game is a button of its own in the
   bar. The words are in `src/client/words/stations.ts`, which the phone table

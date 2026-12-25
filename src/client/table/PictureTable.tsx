@@ -140,7 +140,7 @@ function Decision({ view, history, build, away, flip, onDecide, selectedStations
     const [ask, where] =
       flip === null
         ? instruction(pending.kind, inBar.length < pending.options.length)
-        : flipAsks(flip);
+        : flipAsks(flip, selectedStations);
     const lead = (
       <span data-decision-kind={pending.kind}>
         <strong>{ask}</strong>

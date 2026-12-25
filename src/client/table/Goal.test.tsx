@@ -32,16 +32,22 @@ test("with the Influence option it says the fourth way too", () => {
   );
 });
 
-test("each number of the goal has the badge of its counter, the Credits dial too", () => {
-  mount();
+test("each of the four numbers of the goal has the badge of its counter, the Credits dial too", () => {
+  mount({ config: influences });
   const badges = (element: Element | null) =>
     [...(element?.querySelectorAll("[data-badge]") ?? [])].map((badge) =>
       badge.getAttribute("src"),
     );
   const goal = badges(document.querySelector("[data-goal]"));
-  expect(goal).toHaveLength(3);
+  expect(goal).toHaveLength(4);
   const mine = screen.getByRole("group", { name: "Ann (you)" });
   expect(badges(mine)).toEqual(goal);
+  // A badge stands before its own number, in the sentence and on the counter.
+  const beside = [...document.querySelectorAll("[data-goal] [data-badge]")].map(
+    (badge) => badge.parentElement?.textContent,
+  );
+  expect(beside).toEqual(["20 Credits", "10 colonists", "5 achievements", "4 Influences"]);
+  expect(badges(within(mine).getByRole("group", { name: "Influences 0 of 4" }))).toEqual([goal[3]]);
   expect(badges(within(mine).getByRole("group", { name: "Credits 3 of 20" }))).toEqual([goal[0]]);
 });
 
@@ -68,4 +74,10 @@ test("Help begins with the same goal, before the rulebook pages", () => {
   const first = within(help).getAllByRole("region")[0];
   expect(first.getAttribute("aria-label")).toBe("How to win");
   expect(goalIn(first)).toBe(table);
+});
+
+test("without the Influence option there is no fourth badge", () => {
+  mount();
+  expect(document.querySelectorAll("[data-goal] [data-badge]")).toHaveLength(3);
+  expect(document.querySelector('[data-badge="influences"]')).toBeNull();
 });

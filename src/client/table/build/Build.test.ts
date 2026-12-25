@@ -71,7 +71,7 @@ describe("Build: Module, place, turn, Confirm", () => {
 
     fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     fireEvent.click(base().getByRole("button", { name: "Place Depot at 1,0" }));
-    fireEvent.click(base().getByRole("button", { name: "Turn Depot" }));
+    fireEvent.click(base().getByRole("button", { name: "Placing: Turn Depot" }));
     // Nothing is sent before Confirm.
     expect(socket.messages).toHaveLength(sent);
 
@@ -151,7 +151,7 @@ describe("Build: Module, place, turn, Confirm", () => {
   test("the Module is previewed at the place, turned as the option says; the other places stay", () => {
     mount();
     pick("Depot", "1,0");
-    const preview = base().getByRole("button", { name: "Turn Depot" });
+    const preview = base().getByRole("button", { name: "Placing: Turn Depot" });
     expect(within(preview).getByRole("img", { name: "Depot" })).toBeTruthy();
     expect([preview.dataset.gridX, preview.dataset.gridY, preview.dataset.turns]).toEqual([
       "1",
@@ -165,7 +165,7 @@ describe("Build: Module, place, turn, Confirm", () => {
     const turns = [];
     for (let press = 0; press < 3; press += 1) {
       fireEvent.click(preview);
-      turns.push(base().getByRole("button", { name: "Turn Depot" }).dataset.turns);
+      turns.push(base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns);
     }
     expect(turns).toEqual(["2", "3", "0"]);
   });
@@ -174,11 +174,11 @@ describe("Build: Module, place, turn, Confirm", () => {
     mount();
     pick("Depot", "1,0");
     key("r");
-    expect(base().getByRole("button", { name: "Turn Depot" }).dataset.turns).toBe("2");
+    expect(base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns).toBe("2");
     key("R");
-    expect(base().getByRole("button", { name: "Turn Depot" }).dataset.turns).toBe("3");
+    expect(base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns).toBe("3");
     key("r", { ctrlKey: true });
-    expect(base().getByRole("button", { name: "Turn Depot" }).dataset.turns).toBe("3");
+    expect(base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns).toBe("3");
   });
 
   test("picking a Module brings your Base back into focus", () => {
@@ -232,7 +232,7 @@ describe("Build: the bar before Confirm", () => {
 });
 
 describe("Build: the controls of the bar", () => {
-  const lies = () => base().getByRole("button", { name: "Turn Depot" }).dataset.turns;
+  const lies = () => base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns;
 
   test("each step has its own controls, and Do not Build is always the last", () => {
     mount();
@@ -261,7 +261,7 @@ describe("Build: the controls of the bar", () => {
     expect(byButton.map(([turns]) => turns)).toEqual(["2", "3", "0"]);
     expect(sequence(() => key("r"))).toEqual(byButton);
     expect(
-      sequence(() => fireEvent.click(base().getByRole("button", { name: "Turn Depot" }))),
+      sequence(() => fireEvent.click(base().getByRole("button", { name: "Placing: Turn Depot" }))),
     ).toEqual(byButton);
     expect(onDecide).not.toHaveBeenCalled();
   });
@@ -362,7 +362,7 @@ describe("Build: another player's Base on the table", () => {
 });
 
 describe("Build: a place is any cell a placement covers", () => {
-  const preview = () => base().getByRole("button", { name: "Turn Lunar Capital" });
+  const preview = () => base().getByRole("button", { name: "Placing: Turn Lunar Capital" });
   const lies = () => {
     const { gridX, gridY, gridWidth, turns } = preview().dataset;
     return [gridX, gridY, gridWidth, turns];
@@ -432,7 +432,7 @@ describe("Build: Skip and Escape", () => {
     pick("Depot", "1,0");
 
     key("Escape");
-    expect(base().queryByRole("button", { name: "Turn Depot" })).toBeNull();
+    expect(base().queryByRole("button", { name: "Placing: Turn Depot" })).toBeNull();
     expect(places()).toHaveLength(8);
     // Focus is on the place that was left, so the keyboard goes on from there.
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Place Depot at 1,0");
@@ -469,7 +469,7 @@ describe("Build: Skip and Escape", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
     key("Escape");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(base().getByRole("button", { name: "Turn Depot" })).toBeTruthy();
+    expect(base().getByRole("button", { name: "Placing: Turn Depot" })).toBeTruthy();
   });
 
   test("a new decision starts with nothing chosen", () => {
@@ -484,7 +484,7 @@ describe("Build: Skip and Escape", () => {
     pick("Depot", "1,0");
     rerender(createElement(Table, props("d9")));
     expect(places()).toHaveLength(0);
-    expect(base().queryByRole("button", { name: "Turn Depot" })).toBeNull();
+    expect(base().queryByRole("button", { name: "Placing: Turn Depot" })).toBeNull();
   });
 
   test("another game whose decision has the same id starts with nothing chosen", () => {
@@ -541,12 +541,12 @@ describe("Build with the keyboard", () => {
 
     tabTo("Place Depot at 1,0");
     enter();
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Turn Depot");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Placing: Turn Depot");
 
     key("r");
-    expect(base().getByRole("button", { name: "Turn Depot" }).dataset.turns).toBe("2");
+    expect(base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns).toBe("2");
     // The turned Module keeps the focus.
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Turn Depot");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Placing: Turn Depot");
 
     tabTo(/^Confirm: /);
     enter();
@@ -560,7 +560,7 @@ describe("Build with the keyboard", () => {
     tabTo("Place Depot at 1,0");
     enter();
     enter();
-    expect(base().getByRole("button", { name: "Turn Depot" }).dataset.turns).toBe("2");
+    expect(base().getByRole("button", { name: "Placing: Turn Depot" }).dataset.turns).toBe("2");
   });
 
   test("Tab reaches Skip without a Module picked", () => {

@@ -444,6 +444,7 @@ describe("Flip decisions", () => {
     press("Bea's Station");
     expect(barButtons()[0].disabled).toBe(true);
     expect(barButtons()[0].textContent).toBe("Choose one more Station");
+    expect(asks()).toBe("Choose one more Station to Flip.");
     press("Cal's Station");
     // Both places are taken: only the two chosen can be pressed, to give one back.
     expect(
@@ -451,7 +452,9 @@ describe("Flip decisions", () => {
     ).toEqual([true, false, false, true]);
     expect(barButtons()[0].disabled).toBe(false);
     expect(barButtons()[0].textContent).toBe("Flip Bea’s and Cal’s Stations");
+    expect(asks()).toBe("Two Stations chosen to Flip.");
     press("Bea's Station");
+    expect(asks()).toBe("Choose one more Station to Flip.");
     expect(barButtons()[0].disabled).toBe(true);
     press("Ann's Station");
     expect(onDecide).not.toHaveBeenCalled();

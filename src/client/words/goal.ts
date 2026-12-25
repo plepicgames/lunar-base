@@ -7,7 +7,12 @@ export const COUNTERS = [
   ["achievements", "achievements", "scientific-achievement"],
 ] as const;
 
+/** The Influences in your own hand: counted for nobody else, and only with the option. */
+export const INFLUENCES = ["influences", "Influences", "influence"] as const;
+
 export const TO_WIN = "To win:";
 
-/** The fourth way, with the Influence option only (R11.4). */
-export const INFLUENCES_WIN = "or 4 Influences in your hand at the end of your turn";
+/** The fourth way, with the Influence option only (R11.4): its number, which has a badge, and when it counts. */
+export const FOUR_INFLUENCES = "4 Influences";
+export const AT_TURN_END = "in your hand at the end of your turn";
+export const INFLUENCES_WIN = `or ${FOUR_INFLUENCES} ${AT_TURN_END}`;

@@ -9,7 +9,7 @@ import { useId } from "react";
 import { assetUrl } from "../base.ts";
 import { Card, DECK_BACK } from "../cards/Card.tsx";
 import { endsInSeat } from "../words/decisions.ts";
-import { COUNTERS } from "../words/goal.ts";
+import { COUNTERS, INFLUENCES } from "../words/goal.ts";
 import styles from "./Counters.module.css";
 
 type Player = GameView["players"][number];
@@ -28,11 +28,12 @@ interface CountersProps {
 /** What a group of numbers is called, for a screen reader and, over it, for a mouse. */
 const called = (text: string) => ({ role: "group", "aria-label": text, title: text }) as const;
 
-type Counted = (typeof COUNTERS)[number][0];
+const BADGES = [...COUNTERS, INFLUENCES] as const;
+type Counted = (typeof BADGES)[number][0];
 
 /** The badge of one way to win, in the counter's own colour: beside its number, on the dial, in the goal. */
 export function Badge({ of }: { readonly of: Counted }) {
-  const file = COUNTERS.find(([counter]) => counter === of)?.[2] ?? of;
+  const file = BADGES.find(([counter]) => counter === of)?.[2] ?? of;
   return (
     <img
       className={styles.badge}
@@ -188,6 +189,7 @@ export function Counters({
             {...called(`Influences ${String(influenceCount)} of 4`)}
             className={`${styles.counter} ${styles.influences}`}
           >
+            <Badge of="influences" />
             <span className={styles.value}>{influenceCount}/4</span>
           </span>
         )}

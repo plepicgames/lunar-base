@@ -70,12 +70,20 @@ const setOf = ({ sets }: Flip, chosen: ReadonlySet<number>) =>
   sets.find(({ seats }) => seats.length === chosen.size && seats.every((seat) => chosen.has(seat)));
 
 /** The bar's words: what is asked, and what there is to know about it. */
-export function flipAsks(flip: Flip): readonly [ask: string, more?: string] {
+export function flipAsks(
+  flip: Flip,
+  chosen: ReadonlySet<number>,
+): readonly [ask: string, more?: string] {
   if (flip.sets.length === 0) return ["Choose which Stations to Flip."];
   if (sendsAtOnce(flip)) {
     return ["Choose a Station to Flip.", "Use the highlighted player panels."];
   }
-  if (flip.fewest === 2 && flip.most === 2) return ["Choose two Stations to Flip."];
+  if (flip.fewest === 2 && flip.most === 2) {
+    if (chosen.size === 0) return ["Choose two Stations to Flip."];
+    return [
+      chosen.size === 1 ? "Choose one more Station to Flip." : "Two Stations chosen to Flip.",
+    ];
+  }
   const ask = "Choose Stations to Flip.";
   return flip.fewest === 0 ? [ask, "You may choose none."] : [ask];
 }
