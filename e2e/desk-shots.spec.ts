@@ -16,6 +16,7 @@ import {
   waitingOn,
   type Moment,
 } from "./phone/games.ts";
+import { baseCut, nineInSupply, wideBase } from "./phone/supply.ts";
 import type { GameView } from "../src/protocol/messages.ts";
 import { priceOf } from "../src/engine/index.ts";
 import { cardName } from "../src/client/cards.ts";
@@ -143,25 +144,17 @@ const measure = (page: Page) =>
         ? null
         : [found.x, found.y, found.width, found.height].map(Math.round);
     };
-    const board = document.querySelector('section[aria-label="Base"]')?.parentElement;
-    const cut = (edge: "top" | "bottom") =>
-      [...document.querySelectorAll('section[aria-label="Base"] [data-testid="base-card"]')].filter(
-        (card) => {
-          const over =
-            card.getBoundingClientRect()[edge] - (board?.getBoundingClientRect()[edge] ?? 0);
-          return edge === "top" ? over < -1 : over > 1;
-        },
-      ).length;
     const rail = document.querySelector('section[aria-label="Opponents"]');
     const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;
     return {
       pageOverflow: [scrollWidth - clientWidth, scrollHeight - clientHeight],
       base: box('section[aria-label="Base"]'),
       baseCard: box('[data-testid="base-card"]'),
-      // How many cards of the Base reach out of the board, and by how much the rail scrolls.
-      baseCut: cut("top") + cut("bottom"),
+      // By how much the rail scrolls.
       railScrolls: rail === null ? 0 : rail.scrollHeight - rail.clientHeight,
       decision: box('section[aria-label="Your decision"], section[aria-label="Decision"]'),
+      supply: box('section[aria-label="Supply"]'),
+      supplyCard: box('section[aria-label="Supply"] [data-card]'),
       hand: box('section[aria-label="Your hand"]'),
       opponents: box('section[aria-label="Opponents"]'),
       influences: box('section[aria-label="Influences in this game"]'),
@@ -174,19 +167,28 @@ test.beforeAll(() => {
   mkdirSync(FOLDER, { recursive: true });
 });
 
+// A window of 1366x768 at 125 %, which has no layout of its own.
+test("the desktop table at 1093x614", async ({ page }) => {
+  await page.setViewportSize({ width: 1093, height: 614 });
+  await openTable(page, await late());
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${FOLDER}/late-1093x614.png` });
+});
+
 for (const { width, height, touch = false } of WINDOWS) {
   const size = `${String(width)}x${String(height)}`;
   test.describe(size, () => {
     test.use({ viewport: { width, height }, hasTouch: touch });
 
     test(`the desktop table at ${size}`, async ({ page }) => {
-      const measures: Record<string, Awaited<ReturnType<typeof measure>>> = {};
+      const measures: Record<string, Awaited<ReturnType<typeof measure>> & { baseCut: number }> =
+        {};
       const shoot = async (name: string) => {
         // The cards move to their places for up to half a second.
         await page.waitForTimeout(600);
         await page.waitForFunction(() => [...document.images].every((image) => image.complete));
         await page.screenshot({ path: `${FOLDER}/${name}-${size}.png` });
-        measures[name] = await measure(page);
+        measures[name] = { ...(await measure(page)), baseCut: await baseCut(page) };
       };
       const lateGame = await late();
       const server = await openTable(page, await early());
@@ -285,12 +287,30 @@ for (const { width, height, touch = false } of WINDOWS) {
         server.update(moment);
         await shoot(name);
       }
+      server.update(nineInSupply(await early()));
+      await shoot("supply-nine");
+      server.update(nineInSupply(lateGame, 4));
+      await shoot("supply-thirteen");
+      // The strip does not scroll.
+      const lastRule = page
+        .locator('section[aria-label="Supply"] [data-supply="rules"] button')
+        .last();
+      if ((await lastRule.count()) > 0) {
+        await lastRule.focus();
+        await shoot("supply-thirteen-end");
+      }
+      server.update(wideBase(lateGame));
+      await shoot("wide-base");
       server.update(pricedDraft(await early()));
       await shoot("priced-draft");
       await page.getByRole("button", { name: "View Discard pile" }).click();
       await page.mouse.move(1, 1);
       await shoot("discard-pile");
-      await page.getByRole("button", { name: "Close" }).click();
+      await page.locator('[role="dialog"] [data-zoom-card]').first().focus();
+      await page.keyboard.press("Space");
+      await shoot("discard-reader");
+      // It closes the reader and the pile.
+      await page.keyboard.press("Escape");
       const influences = page.getByRole("region", { name: "Influences in this game" });
       await influences.getByRole("button", { name: "Welfare" }).click();
       await shoot("read-influence");

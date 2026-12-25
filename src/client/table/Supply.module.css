@@ -1,0 +1,269 @@
+/* The strip above the Base, in a window under 1024 px wide. */
+.supply {
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--spacing-3);
+}
+.window,
+.scroller,
+.content,
+.cards {
+  display: contents;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  max-width: 12rem;
+}
+
+.effect {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+
+.piles {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+  margin-left: auto;
+}
+.piles > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+/* The column beside the Base. Its cards keep a frame of 4 px, the room of a glowing card's ring. */
+.supply[data-columns] {
+  --supply-gap: 0.25rem;
+
+  position: relative;
+  order: 0;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  width: calc(var(--supply-columns) * (var(--supply-card) + var(--supply-gap)) + var(--supply-gap));
+  flex-flow: column nowrap;
+  align-items: stretch;
+  gap: 0;
+}
+.heading {
+  margin: 0;
+  padding-inline: var(--spacing-1);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1rem;
+}
+.supply[data-columns] .window {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+/* Only the cards and the rules scroll. `--covered` is what the piles take of the foot: the last of
+   them, and one that gets the focus, come clear of it. */
+.supply[data-columns] .scroller {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding-bottom: var(--covered);
+  overflow: hidden auto;
+  scroll-padding-block: 1.5rem max(1.5rem, var(--covered));
+  scrollbar-width: none;
+}
+.supply[data-columns] .content {
+  display: block;
+}
+.supply[data-columns] .cards {
+  display: grid;
+  grid-auto-rows: calc(2 * var(--supply-card));
+  gap: var(--supply-gap);
+  padding: var(--spacing-1);
+}
+.supply[data-columns] .card {
+  max-width: none;
+}
+/* The piles stand still at the foot of the column, under the part that scrolls. */
+.supply[data-columns="3"] {
+  --supply-columns: 3;
+}
+.supply[data-columns="3"] .cards {
+  grid-template-columns: repeat(3, var(--supply-card));
+}
+.supply[data-columns="3"] .piles {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  justify-items: center;
+  margin: 0;
+}
+.supply[data-columns] .piles > span {
+  gap: 0;
+}
+/* Only the captions: a card of a pile opens to read inside the pile, in type of its own. */
+.supply[data-columns] .caption {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
+/* Two cards wide the ninth card leaves a place beside it, which the piles share: there the pictures
+   are the upper half of a card. More cards and the rules scroll on under the piles. */
+.supply[data-columns="2"] {
+  --supply-columns: 2;
+}
+.supply[data-columns="2"] .cards {
+  grid-template-columns: repeat(2, var(--supply-card));
+  grid-template-rows: repeat(5, calc(2 * var(--supply-card)));
+}
+.supply[data-columns="2"] .cards::before {
+  grid-area: 5 / 2;
+  content: "";
+}
+.supply[data-columns="2"] .piles {
+  --row: calc(2 * var(--supply-card) + var(--supply-gap));
+
+  position: absolute;
+  top: calc(1rem + var(--supply-gap) + 4 * var(--row));
+  right: var(--supply-gap);
+  width: var(--supply-card);
+  height: calc(2 * var(--supply-card));
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0;
+  margin: 0;
+}
+.supply[data-columns="2"] .piles > span {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 0.8125rem 1.8rem;
+  align-items: center;
+  width: 100%;
+}
+.supply[data-columns="2"] .piles > span > :first-child {
+  grid-area: 2 / 1;
+}
+.supply[data-columns="2"] .piles[data-over] {
+  background: var(--space-900);
+}
+/* The thumbnail of a pile and its trigger, and not what opens from them, which lies inside too. */
+.supply[data-columns="2"] .piles > span > [data-rotation],
+.supply[data-columns="2"] .piles > span > :first-child > button > [data-rotation] {
+  height: 1.8rem;
+}
+.supply[data-columns="2"] .piles > span > [data-rotation] > img,
+.supply[data-columns="2"] .piles > span > :first-child > button > [data-rotation] > img {
+  object-position: top;
+}
+/* The press takes the name and the number too. */
+.supply[data-columns="2"] .piles > span > :first-child > button {
+  position: relative;
+  display: block;
+}
+.supply[data-columns="2"] .piles > span > :first-child > button::after {
+  position: absolute;
+  inset: -0.8125rem -1.25rem 0 0;
+  content: "";
+}
+.supply[data-columns="2"] .pileName {
+  font-size: 0.6875rem;
+  line-height: 0.8125rem;
+  grid-area: 1 / 1 / auto / span 2;
+}
+.supply[data-columns="2"] .pileCount {
+  grid-area: 2 / 2;
+  font-size: 0.8125rem;
+  line-height: 1;
+}
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin: 0;
+  padding: 0 var(--spacing-1);
+  list-style: none;
+}
+.rules button {
+  display: -webkit-box;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--paper);
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-align: start;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* A part of a rule says nothing: the sign counts it, and it shows once it is whole. */
+.rules > [data-cut] {
+  opacity: 0;
+  pointer-events: none;
+}
+.rules strong {
+  color: var(--action);
+  text-decoration: underline;
+}
+
+/* How many cards are out of view past this edge: a press brings the next ones. */
+.more {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  left: 0;
+  height: 1.25rem;
+  padding: 0;
+  border: 1px solid var(--action);
+  border-radius: var(--radius-sm);
+  background: var(--space-900);
+  color: var(--paper);
+  font-size: 0.75rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.more[data-edge="below"] {
+  bottom: 0;
+}
+.more[data-edge="above"] {
+  top: 0;
+}
+.more[data-offered] {
+  background: var(--action);
+  color: var(--space-900);
+  font-weight: 700;
+}
+
+.discardBackdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 75%);
+}
+.discardDialog {
+  max-width: min(90vw, 50rem);
+  max-height: 85vh;
+  padding: var(--spacing-4);
+  border: 1px solid var(--action);
+  border-radius: var(--radius-sm);
+  background: var(--space-900);
+  overflow: auto;
+}
+.discardCards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+}

@@ -1,0 +1,80 @@
+// The Supply column in the window sizes where it has three columns, two, or is a strip. The browser
+// tests hold what is in view; here is what each size draws and what a press does.
+
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import type { GameView } from "../../protocol/messages.ts";
+import { view } from "../testing/view-fixture.ts";
+import type { CardOption } from "./card-options.ts";
+import { Supply } from "./Supply.tsx";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+/** Every media query that holds a word of `matching` is true. */
+function windowOf(matching: string | null) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: matching !== null && query.includes(matching),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
+const CARDS = [
+  { instance: "s1", cardId: "ks-inf-moonstone-cops" },
+  ...Array.from({ length: 10 }, (_, at) => ({ instance: `m${String(at)}`, cardId: "mod-depot" })),
+];
+
+function show(supply: GameView["supply"], over: string | null = null, onPick = vi.fn()) {
+  const options = new Map<string, CardOption>([
+    ["s1", { decision: "d1", option: "o1", label: "Draft it", tag: { verb: "Draft" } }],
+  ]);
+  const table = (now: string | null) => (
+    <Supply view={view({ supply })} options={options} onPick={onPick} over={now} />
+  );
+  const { rerender } = render(table(over));
+  return {
+    onPick,
+    region: screen.getByRole("region", { name: "Supply" }),
+    ask: (now: string) => {
+      rerender(table(now));
+    },
+  };
+}
+
+test("a strip has the rules under their card and no heading", () => {
+  windowOf("max-width: 63.99rem");
+  const { region } = show(CARDS);
+  expect(region.dataset["columns"]).toBeUndefined();
+  expect(within(region).queryByRole("heading")).toBeNull();
+  expect(within(region).getByText("Stealing Modules is FORBIDDEN").closest("button")).toBeNull();
+});
+
+test.each([
+  ["max-width: 79.99rem", "2"],
+  [null, "3"],
+])("with %s Supply is a column of %s cards", (query, columns) => {
+  windowOf(query);
+  const { region } = show(CARDS);
+  expect(region.dataset["columns"]).toBe(columns);
+  expect(within(region).getByRole("heading", { name: "Supply" })).toBeTruthy();
+  // The piles stand below the part that scrolls.
+  const parts = [...region.querySelectorAll<HTMLElement>("[data-supply]")].map(
+    (part) => part.dataset["supply"],
+  );
+  expect(parts).toEqual([...Array<string>(11).fill("card"), "rules", "piles"]);
+});
+
+test("a press on the rules opens the card and answers nothing; a new decision closes it", () => {
+  windowOf(null);
+  const { region, onPick, ask } = show(CARDS, "d1");
+  fireEvent.click(within(region).getByRole("button", { name: /^Read Moonstone Cops: Stealing/ }));
+  expect(screen.getByRole("dialog", { name: "Moonstone Cops" })).toBeTruthy();
+  expect(onPick).not.toHaveBeenCalled();
+  ask("d2");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(within(region).getByRole("button", { name: "Draft it" }));
+  expect(onPick).toHaveBeenCalledExactlyOnceWith("s1");
+});

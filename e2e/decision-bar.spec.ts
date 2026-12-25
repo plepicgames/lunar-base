@@ -17,15 +17,19 @@ import {
 // The decision bar keeps one height through the ordinary moments of a turn, so the Base above it
 // stands still. Only a long list of options may make it higher.
 
-/** The ordinary bar in each window, and the late game's Base and Station, which get no smaller. */
+/**
+ * The ordinary bar in each window, the least size of the late game's Base, and that of its Station.
+ * A short side under 75, 69, 81, 70, 115, 135 or 61 px would be smaller than before Supply was a
+ * column; these hold what the column gained, less 1 px.
+ */
 const WINDOWS = [
-  { width: 1024, height: 768, bar: 72, base: [552, 367], station: [75, 151] },
-  { width: 1280, height: 720, bar: 48, base: [808, 343], station: [69, 139] },
-  { width: 1366, height: 768, bar: 48, base: [894, 391], station: [81, 163] },
-  { width: 1440, height: 900, bar: 56, base: [960, 363], station: [70, 141] },
-  { width: 1920, height: 1080, bar: 56, base: [1440, 543], station: [115, 231] },
-  { width: 2560, height: 1440, bar: 56, base: [2080, 903], station: [135, 270] },
-  { width: 1180, height: 820, bar: 56, base: [700, 327], station: [61, 123], touch: true },
+  { width: 1024, height: 768, bar: 72, base: [484, 470], station: [75, 151] },
+  { width: 1280, height: 720, bar: 48, base: [660, 446], station: [96, 193] },
+  { width: 1366, height: 768, bar: 48, base: [746, 494], station: [108, 217] },
+  { width: 1440, height: 900, bar: 56, base: [742, 518], station: [114, 229] },
+  { width: 1920, height: 1080, bar: 56, base: [1162, 698], station: [134, 268] },
+  { width: 2560, height: 1440, bar: 56, base: [1724, 1058], station: [134, 268] },
+  { width: 1180, height: 820, bar: 72, base: [596, 422], station: [90, 180], touch: true },
   { width: 820, height: 1180, bar: 56, base: [496, 409], station: [73, 145], touch: true },
 ];
 
@@ -63,7 +67,7 @@ const measure = (page: Page) =>
     };
     const bar = one('section[aria-label="Your decision"], section[aria-label="Decision"]');
     const edges = bar.getBoundingClientRect();
-    const board = one('section[aria-label="Base"]').parentElement;
+    const board = one('section[aria-label="Base"]');
     const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;
     return {
       bar: box(bar),
@@ -75,7 +79,7 @@ const measure = (page: Page) =>
         return left < edges.left || right > edges.right || top < edges.top || bottom > edges.bottom;
       }).length,
       scrolls: bar.scrollHeight - bar.clientHeight + bar.scrollWidth - bar.clientWidth,
-      boardScrolls: board === null ? 0 : board.scrollHeight - board.clientHeight,
+      boardScrolls: board.scrollHeight - board.clientHeight,
       page: [scrollWidth - clientWidth, scrollHeight - clientHeight],
     };
   });
@@ -183,9 +187,9 @@ for (const { width, height, bar, base, station, touch = false } of WINDOWS) {
       const [confirm, skip] = [await box(/^Confirm: /), await box("Do not Build")];
       const gap = skip.x - confirm.x - confirm.width;
       expect(gap).toBeGreaterThanOrEqual(16);
-      expect(gap).toBeLessThanOrEqual(width >= 1366 ? 24 : 240);
+      expect(gap).toBeLessThanOrEqual(width >= 1280 ? 24 : 240);
       // The row ends 52rem from the left edge of the bar, however wide the window is.
-      if (width >= 1440) expect(skip.x + skip.width - first.bar.x).toBeCloseTo(832, 0);
+      if (first.bar.width >= 832) expect(skip.x + skip.width - first.bar.x).toBeCloseTo(832, 0);
       if (width >= 1366) {
         const status = await page.getByRole("status").boundingBox();
         expect(status?.y).toBeLessThan(confirm.y + confirm.height);

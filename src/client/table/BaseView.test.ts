@@ -101,8 +101,8 @@ describe("Base view", () => {
     expect(area.dataset.fitted).toBe("true");
     const stage = area.firstElementChild as HTMLElement;
     const scale = Number(area.dataset.scale);
-    expect(Number.parseFloat(stage.style.width) * scale).toBeLessThanOrEqual(600 - 36);
-    expect(Number.parseFloat(stage.style.height) * scale).toBeLessThanOrEqual(360 - 36);
+    expect(Number.parseFloat(stage.style.width) * scale).toBeLessThanOrEqual(600 - 16);
+    expect(Number.parseFloat(stage.style.height) * scale).toBeLessThanOrEqual(360 - 16);
     fireEvent.keyDown(area, { key: "ArrowRight" });
     expect(stage.style.left).toContain("30px");
     const wheel = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: -1 });

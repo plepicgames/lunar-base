@@ -15,39 +15,29 @@ const GAP = 8;
 
 /**
  * In a window of 800 px or less in height the hand is drawn smaller, so that
- * Supply, Base, decision and hand lie one above the other without overlapping
- * at 1280 x 720 and 1024 x 768. Supply is a small strip: the room goes to the
- * Base. Only a window at least 1440 px wide and more than 850 px high has
- * the room for Supply cards half as big again, with nine of them and the two
- * piles still in one row. The zoom view shows the full card.
+ * the Base above it keeps its size at 1280 x 720 and 1024 x 768. The zoom view
+ * shows the full card.
  */
 const SHORT_WINDOW = "(max-height: 800px)";
-const ROOMY_WINDOW = "(min-width: 1440px) and (min-height: 851px)";
-const SUPPLY_CARD_WIDTH = 44;
-const COMPACT_WIDTHS = { hand: 64, supply: SUPPLY_CARD_WIDTH } as const;
-const FULL_WIDTHS = { hand: HAND_CARD_WIDTH, supply: SUPPLY_CARD_WIDTH } as const;
-const ROOMY_WIDTHS = { hand: HAND_CARD_WIDTH, supply: 66 } as const;
-
-type CardWidths = { readonly hand: number; readonly supply: number };
+const SHORT_WIDTH = 64;
 
 function subscribeWindow(onChange: () => void): () => void {
   if (typeof window.matchMedia !== "function") return () => undefined;
-  const queries = [SHORT_WINDOW, ROOMY_WINDOW].map((query) => window.matchMedia(query));
-  for (const query of queries) query.addEventListener("change", onChange);
+  const query = window.matchMedia(SHORT_WINDOW);
+  query.addEventListener("change", onChange);
   return () => {
-    for (const query of queries) query.removeEventListener("change", onChange);
+    query.removeEventListener("change", onChange);
   };
 }
 
-function cardWidths(): CardWidths {
-  if (typeof window.matchMedia !== "function") return FULL_WIDTHS;
-  if (window.matchMedia(SHORT_WINDOW).matches) return COMPACT_WIDTHS;
-  return window.matchMedia(ROOMY_WINDOW).matches ? ROOMY_WIDTHS : FULL_WIDTHS;
+function handCardWidth(): number {
+  if (typeof window.matchMedia !== "function") return HAND_CARD_WIDTH;
+  return window.matchMedia(SHORT_WINDOW).matches ? SHORT_WIDTH : HAND_CARD_WIDTH;
 }
 
-/** The width of a card in the hand and in Supply for this window. */
-export function useCardWidths(): CardWidths {
-  return useSyncExternalStore(subscribeWindow, cardWidths, () => FULL_WIDTHS);
+/** The width of a card in the hand for this window. */
+export function useHandCardWidth(): number {
+  return useSyncExternalStore(subscribeWindow, handCardWidth, () => HAND_CARD_WIDTH);
 }
 
 /** The distance between the left edges of neighbours so `count` cards fit `width`. */

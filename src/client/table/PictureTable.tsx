@@ -5,11 +5,8 @@
 // log.
 
 import type { GameView } from "../../protocol/messages.ts";
-import { useId, useRef, useState } from "react";
-import { Card, DECK_BACK } from "../cards/Card.tsx";
-import { influenceId, supplyInfluenceText } from "../cards.ts";
-import { ZoomCard } from "../cards/Zoom.tsx";
-import { useModalFocus } from "../cards/modal-focus.ts";
+import { useRef, useState } from "react";
+import { influenceId } from "../cards.ts";
 import { BaseView } from "./BaseView.tsx";
 import { BUILD, BuildBar, useBuild, type Build } from "./build/Build.tsx";
 import { cardOptions, optionCard, strandedOptions, yourDecision } from "./card-options.ts";
@@ -29,9 +26,10 @@ import {
   flipOf,
   type Flip,
 } from "./flip/Flip.tsx";
-import { Hand, useCardWidths, type HandAction } from "./Hand.tsx";
-import { CloseButton, Log, ZoomDialog, keepFocus, useReading, type LogEvent } from "./Log.tsx";
+import { Hand, useHandCardWidth, type HandAction } from "./Hand.tsx";
+import { Log, ZoomDialog, useReading, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
+import { Supply } from "./Supply.tsx";
 import { ofKind, waitingLine, withNames } from "../words/decisions.ts";
 import styles from "./PictureTable.module.css";
 
@@ -190,71 +188,6 @@ function Decision({ view, history, build, away, flip, onDecide, selectedStations
 
 const NO_EVENTS: readonly LogEvent[] = [];
 
-function DiscardDialog({
-  cards,
-  onClose,
-}: {
-  readonly cards: GameView["discard"];
-  readonly onClose: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const title = useId();
-  useModalFocus(ref);
-  return (
-    <div className={styles.discardBackdrop} onMouseDown={keepFocus}>
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={title}
-        className={styles.discardDialog}
-        tabIndex={-1}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
-        }}
-      >
-        <h2 id={title}>Discard pile</h2>
-        <CloseButton onClose={onClose} />
-        <div className={styles.discardCards}>
-          {cards.map((card) => (
-            <ZoomCard key={card.instance} cardId={card.cardId} width={90} />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PublicDiscard({
-  cards,
-  width,
-}: {
-  readonly cards: GameView["discard"];
-  readonly width: number;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <ZoomCard
-        cardId={cards.at(-1)?.cardId ?? DECK_BACK}
-        width={width}
-        pressLabel="View Discard pile"
-        onPress={() => {
-          setOpen(true);
-        }}
-      />
-      {open && (
-        <DiscardDialog
-          cards={cards}
-          onClose={() => {
-            setOpen(false);
-          }}
-        />
-      )}
-    </>
-  );
-}
-
 /** The Influences of the game by name. A name opens its card to read, which answers nothing. */
 function InfluencesInGame({
   names,
@@ -315,7 +248,7 @@ export function PictureTable({
   onDecide,
 }: PictureTableProps) {
   const root = useRef<HTMLElement>(null);
-  const widths = useCardWidths();
+  const handCardWidth = useHandCardWidth();
   useCardMotion(root, events);
   const [focus, setFocus] = useState<{ decision: string | undefined; seat: number | null }>({
     decision: undefined,
@@ -438,7 +371,7 @@ export function PictureTable({
         selectedStations={selectedStations}
       />
       <div className={styles.mine}>
-        <Hand cards={view.hand} actions={handActions} cardWidth={widths.hand} />
+        <Hand cards={view.hand} actions={handActions} cardWidth={handCardWidth} />
         {me === undefined ? null : (
           <div className={styles.you}>
             <Counters
@@ -461,28 +394,31 @@ export function PictureTable({
         <section aria-label="Base" className={styles.base} data-other={viewing ? "" : undefined}>
           {shown === undefined ? null : (
             <>
-              <div className={styles.baseHeading}>
-                <div className={styles.whose}>
-                  {viewing && <span>Viewing</span>}
-                  <h3 className={styles.heading}>
-                    {shown.seat === view.you ? "Your Base" : `${shown.name}'s Base`}
-                  </h3>
-                </div>
-                {viewing && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFocus({ decision: asked?.id, seat: view.you });
-                    }}
-                  >
-                    <span aria-hidden="true">← </span>Your Base
-                  </button>
-                )}
-              </div>
               <BaseView
                 // Every new decision of yours, also one that the table under the card answers.
                 over={over ?? asked?.id ?? null}
                 base={shown.base}
+                heading={
+                  <>
+                    <div className={styles.whose}>
+                      {viewing && <span>Viewing</span>}
+                      <h3 className={styles.heading}>
+                        {shown.seat === view.you ? "Your Base" : `${shown.name}'s Base`}
+                      </h3>
+                    </div>
+                    {viewing && (
+                      <button
+                        type="button"
+                        className={styles.away}
+                        onClick={() => {
+                          setFocus({ decision: asked?.id, seat: view.you });
+                        }}
+                      >
+                        <span aria-hidden="true">← </span>Your Base
+                      </button>
+                    )}
+                  </>
+                }
                 highlighted={
                   shown.seat === view.you || candidateSeats.has(shown.seat)
                     ? highlighted
@@ -515,49 +451,7 @@ export function PictureTable({
             </>
           )}
         </section>
-        <section aria-label="Supply" className={styles.supply}>
-          {view.supply.map((card) => (
-            <div key={card.instance} className={styles.supplyCard} data-tags="low">
-              <ZoomCard
-                cardId={card.cardId}
-                instance={card.instance}
-                width={widths.supply}
-                actionLabel={options.get(card.instance)?.label}
-                actionTag={options.get(card.instance)?.tag}
-                onPress={
-                  options.has(card.instance)
-                    ? () => {
-                        decide(card.instance);
-                      }
-                    : undefined
-                }
-              />
-              {supplyInfluenceText(card.cardId) === null ? null : (
-                <p className={styles.influenceEffect}>{supplyInfluenceText(card.cardId)}</p>
-              )}
-            </div>
-          ))}
-          <div className={styles.piles}>
-            <span data-pile="deck" aria-label={`Deck ${String(view.deck)} cards`}>
-              <ZoomCard
-                cardId={view.deckTop?.cardId ?? DECK_BACK}
-                width={Math.min(56, Math.round(widths.supply * 0.7))}
-              />
-              <span>Deck {view.deck}</span>
-            </span>
-            <span data-pile="discard" aria-label={`Discard ${String(view.discardCount)} cards`}>
-              {view.discard.length > 0 ? (
-                <PublicDiscard
-                  cards={view.discard}
-                  width={Math.min(56, Math.round(widths.supply * 0.7))}
-                />
-              ) : (
-                <Card cardId={DECK_BACK} width={Math.min(56, Math.round(widths.supply * 0.7))} />
-              )}
-              <span>Discard {view.discardCount}</span>
-            </span>
-          </div>
-        </section>
+        <Supply view={view} options={options} onPick={decide} over={over ?? asked?.id ?? null} />
       </div>
       {view.influencesInGame.length > 0 && (
         <InfluencesInGame names={view.influencesInGame} over={over} />

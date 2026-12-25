@@ -544,15 +544,19 @@ for (const { width, height } of SIZES) {
         }
       }
 
-      // Nothing in the board is cut off: it holds its content without a scrollbar.
+      // Nothing of the Base or Supply is cut off: they hold their content without a scrollbar.
       expect(
         await page.evaluate(() => {
-          const board = document.querySelector('section[aria-label="Base"]')?.parentElement;
-          return board === null || board === undefined
-            ? 0
-            : board.scrollHeight - board.clientHeight;
+          const found = ["Base", "Supply"].map((name) =>
+            document.querySelector(`section[aria-label="${name}"]`),
+          );
+          return Math.max(
+            ...found.map((region) =>
+              region === null ? Infinity : region.scrollHeight - region.clientHeight,
+            ),
+          );
         }),
-        "the board holds the Base and Supply",
+        "the Base and Supply hold their content",
       ).toBeLessThanOrEqual(1);
 
       // The decision bar and every control in it lie inside the window.

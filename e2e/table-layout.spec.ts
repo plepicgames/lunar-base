@@ -449,8 +449,7 @@ async function measure(page: Page) {
       const { top, bottom, left, right, width, height } = element.getBoundingClientRect();
       return { top, bottom, left, right, width, height, area: width * height };
     };
-    const board = region("Base").parentElement;
-    if (board === null) throw new Error("no board");
+    const board = region("Base");
     return {
       opponents: box(region("Opponents")),
       supply: box(region("Supply")),
@@ -476,8 +475,8 @@ const WIDE = [
   { width: 1920, height: 1080 },
 ];
 
-// From 1024 px wide: opponents in a rail on the left, Supply, Base, decision
-// and hand in the centre, your counters above the Log on the right.
+// From 1024 px wide: opponents in a rail on the left, the Base with Supply beside it, the decision
+// and the hand in the centre, your counters above the Log on the right.
 for (const { width, height } of [WIDE[0], { width: 1024, height: 768 }]) {
   test(`the picture table has three columns at ${String(width)}x${String(height)}`, async ({
     page,
@@ -490,7 +489,9 @@ for (const { width, height } of [WIDE[0], { width: 1024, height: 768 }]) {
       expect(found.opponents.right).toBeLessThanOrEqual(centre.left + 0.5);
       expect(centre.right).toBeLessThanOrEqual(Math.min(found.you.left, found.log.left) + 0.5);
     }
-    expect(found.supply.bottom).toBeLessThanOrEqual(found.base.top + 0.5);
+    expect(found.base.right).toBeLessThanOrEqual(found.supply.left + 0.5);
+    expect(found.supply.top).toBeCloseTo(found.base.top, 0);
+    expect(found.supply.bottom).toBeLessThanOrEqual(found.hand.top + 0.5);
     expect(found.base.bottom).toBeLessThanOrEqual(found.decision.top + 0.5);
     expect(found.decision.bottom).toBeLessThanOrEqual(found.hand.top + 0.5);
     expect(found.you.bottom).toBeLessThanOrEqual(found.log.top + 0.5);
@@ -522,7 +523,8 @@ test("your counters lie above the Log and the hand row holds only cards", async 
   expect(found.you.right).toBeLessThanOrEqual(found.log.right + 0.5);
   expect(found.you.bottom).toBeLessThanOrEqual(found.log.top + 0.5);
   expect(Math.abs(found.hand.left - found.base.left)).toBeLessThanOrEqual(1);
-  expect(Math.abs(found.hand.right - found.base.right)).toBeLessThanOrEqual(1);
+  // The hand spans the Base and Supply.
+  expect(Math.abs(found.hand.right - found.supply.right)).toBeLessThanOrEqual(1);
   expect(found.groupsInHand).toBe(0);
 });
 
@@ -563,7 +565,7 @@ for (const { width, height } of WIDE.slice(1)) {
   });
 }
 
-/** The first Supply card's size, the two piles' widths, and how many rows cards and piles take. */
+/** The first Supply card's size and the two piles' widths. */
 async function measureSupply(page: Page) {
   return await page.evaluate(() => {
     const supply = document.querySelector('section[aria-label="Supply"]');
@@ -578,61 +580,34 @@ async function measureSupply(page: Page) {
     return {
       card: { width, height },
       piles: piles.map((pile) => pile.getBoundingClientRect().width),
-      rows: new Set([...cards, ...piles].map((element) => element.getBoundingClientRect().top))
-        .size,
     };
   });
 }
 
-// Supply is a small strip, and half as big again where the window has the
-// room: at least 1440 px wide and more than 850 px high.
-test("a Supply card is 66x132 px at 1440x900 and 1920x1080", async ({ page }) => {
-  await page.setViewportSize(WIDE[0]);
-  await showTable(page, 4, 0);
-  for (const size of WIDE.slice(1)) {
-    await page.setViewportSize(size);
-    await expect
-      .poll(async () => (await measureSupply(page)).card, { message: String(size.width) })
-      .toEqual({ width: 66, height: 132 });
-  }
-});
-
-for (const { width, height } of [
-  WIDE[0],
-  { width: 1024, height: 768 },
-  { width: 1440, height: 800 },
-  { width: 1440, height: 850 },
-  { width: 1439, height: 900 },
-  { width: 1024, height: 900 },
-  { width: 1000, height: 900 },
+// Supply is a strip under 1024 px wide and a column from there on; its cards grow with the window.
+for (const { width, height, card, pile } of [
+  { width: 1000, height: 900, card: 44, pile: 31 },
+  { width: 1024, height: 768, card: 44, pile: 24 },
+  { width: 1024, height: 900, card: 44, pile: 24 },
+  { width: 1279, height: 720, card: 44, pile: 24 },
+  { width: 1280, height: 720, card: 44, pile: 31 },
+  { width: 1440, height: 850, card: 44, pile: 31 },
+  { width: 1439, height: 900, card: 44, pile: 31 },
+  { width: 1440, height: 900, card: 66, pile: 46 },
+  { width: 1759, height: 1080, card: 66, pile: 46 },
+  { width: 1920, height: 1080, card: 86, pile: 56 },
+  { width: 2560, height: 1440, card: 112, pile: 56 },
 ]) {
-  test(`a Supply card stays 44x88 px at ${String(width)}x${String(height)}`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await showTable(page, 4, 0);
-    expect((await measureSupply(page)).card).toEqual({ width: 44, height: 88 });
-  });
-}
-
-test("the Deck and Discard pile are 31 px wide at 1280x720 and 46 px at 1440x900", async ({
-  page,
-}) => {
-  await page.setViewportSize(WIDE[0]);
-  await showTable(page, 4, 0);
-  expect((await measureSupply(page)).piles).toEqual([31, 31]);
-  await page.setViewportSize(WIDE[1]);
-  await expect.poll(async () => (await measureSupply(page)).piles).toEqual([46, 46]);
-});
-
-for (const { width, height } of WIDE.slice(1)) {
-  test(`nine Supply cards and the piles are one row at ${String(width)}x${String(height)}`, async ({
+  test(`a Supply card is ${String(card)} px and a pile ${String(pile)} px wide at ${String(width)}x${String(height)}`, async ({
     page,
   }) => {
+    // From another size, so that the change of the window is seen too.
+    await page.setViewportSize({ width: 1100, height: 600 });
+    await showTable(page, 4, 0);
     await page.setViewportSize({ width, height });
-    await showTable(page, 6, 0);
-    const found = await measure(page);
-    expect((await measureSupply(page)).rows).toBe(1);
-    expect(found.boardRange).toBeLessThanOrEqual(1);
-    expect(found.base.bottom).toBeLessThanOrEqual(found.decision.top + 0.5);
+    await expect
+      .poll(async () => await measureSupply(page))
+      .toEqual({ card: { width: card, height: 2 * card }, piles: [pile, pile] });
   });
 }
 
@@ -775,10 +750,9 @@ for (const { width, height, crowded } of [
       expect(tag.y >= help.y + help.height || tag.y + tag.height <= help.y).toBe(true);
       // The risen card and its zoom view lie above the buttons that zoom the Base.
       const zIndex = (selector: string) =>
-        page.locator(selector).evaluate((element) => Number(getComputedStyle(element).zIndex));
-      expect(await zIndex('[data-instance="h0"]')).toBeGreaterThan(
-        await zIndex(':has(> [aria-label="Fit Base"])'),
-      );
+        page.locator(selector).evaluate((element) => getComputedStyle(element).zIndex);
+      expect(await zIndex('[data-instance="h0"]')).toBe("2");
+      expect(await zIndex(':has(> [aria-label="Fit Base"])')).toBe("auto");
     });
 
     test("a picked Module leaves the price of its neighbour in view", async ({ page }) => {
@@ -1578,8 +1552,8 @@ for (const [width, height] of [
     for (const button of buttons) await expect(button).toBeInViewport({ ratio: 1 });
 
     const board = await page.evaluate(() => {
-      const element = document.querySelector('section[aria-label="Base"]')?.parentElement;
-      if (element === null || element === undefined) throw new Error("no board");
+      const element = document.querySelector('section[aria-label="Base"] [data-scale]');
+      if (element === null) throw new Error("no Base");
       return { height: element.clientHeight, page: document.documentElement.scrollHeight };
     });
     // The board keeps the viewport the generic one-row bar leaves it (91px here),
@@ -1595,7 +1569,7 @@ for (const { width, height, bar } of [
   // The two rows of a Build need 72 px here, and every decision has that height.
   { width: 1024, height: 720, bar: 72 },
   { width: 1024, height: 768, bar: 72 },
-  { width: 1180, height: 820, bar: 56 },
+  { width: 1180, height: 820, bar: 72 },
   { width: 1280, height: 720, bar: 48 },
 ]) {
   for (const [kind, card] of [

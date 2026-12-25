@@ -36,8 +36,8 @@ async function showBuild(page: Page, view = buildView()): Promise<Record<string,
 
 async function boardHeight(page: Page) {
   return await page.evaluate(() => {
-    const element = document.querySelector('section[aria-label="Base"]')?.parentElement;
-    if (element === null || element === undefined) throw new Error("no board");
+    const element = document.querySelector('section[aria-label="Base"] [data-scale]');
+    if (element === null) throw new Error("no Base");
     return {
       height: element.clientHeight,
       page: document.documentElement.scrollHeight,
@@ -177,10 +177,11 @@ const barBoxes = (page: Page) =>
 for (const [width, height, most] of [
   [1024, 768, 72],
   [1152, 768, 72],
-  [1180, 820, 56],
-  [1248, 768, 72],
-  [1249, 768, 48],
+  [1180, 820, 72],
+  [1279, 768, 72],
   [1280, 720, 48],
+  [1280, 900, 72],
+  [1439, 900, 72],
   [1366, 768, 48],
   [1440, 900, 56],
   [2560, 1440, 56],

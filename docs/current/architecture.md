@@ -1984,7 +1984,7 @@ with nothing chosen.
 | Another Base on the table | With a Module picked the bar says "Return to your Base to finish building.", and Turn, R and Confirm do nothing until "Your Base" brings the preview back. The choice is kept, and "Do not Build" still answers |
 | Keyboard | Tab, Enter and R are enough. Picking a Module moves focus to its first place, the first row by row; picking a place moves it to the preview; stepping back returns it to the place or the Module that was left. R with Ctrl, Alt or Meta is left to the browser |
 | Nothing computed | The client reads the places, turns, price and Orb colours from the options. Each placement is reached from both of its cells and from no other. The client adds no option, checks no placement and works out no price or Orb; the second cell of a placement is the only thing it derives |
-| Bar height | The ordinary height of the decision bar at every step, so the Base does not move while a Module is placed. The status, on up to two lines, lies beside the buttons, in smaller text under 85rem wide and on up to three lines on a tablet. The row ends at 52rem, so "Do not Build" stays 16 px from Confirm in a wide window. When the engine offers other options that name no placement, the buttons wrap under the status and the bar is higher. Where the centre column is too narrow (the bar of 72 px below), the status keeps two lines over the buttons. `e2e/build.spec.ts` holds the bar's height at every step in ten windows, with the longest status a Build can have, and plays the path with the mouse and with the keyboard |
+| Bar height | The ordinary height of the decision bar at every step, so the Base does not move while a Module is placed. The status, on up to two lines, lies beside the buttons, in smaller text under 100rem wide, where it may take three lines. The row ends at 52rem, so "Do not Build" stays 16 px from Confirm in a wide window. When the engine offers other options that name no placement, the buttons wrap under the status and the bar is higher. Where the centre column is too narrow (the bar of 72 px below), the status keeps two lines over the buttons. `e2e/build.spec.ts` holds the bar's height at every step in eleven windows, with the longest status a Build can have, and plays the path with the mouse and with the keyboard |
 | `BaseView` | Takes an `offer`: cells to outline, a card to preview and the placements to fit. It knows nothing of Build |
 | Plain table | Unchanged: one button per option |
 
@@ -1994,19 +1994,21 @@ the Base, where a player builds, is the largest region:
 
 - Left, a rail 13rem wide: the opponents, one below the other, each with its
   counters, its decision buttons and the control that shows its Base.
-- Centre, the width that is left: Supply, the Base, the decision bar and your
-  hand, top to bottom. Supply, the bar and the hand keep their size. The Base
-  takes the height that is left and shrinks before anything scrolls, so the
-  whole Base is on screen.
-- Right, 14rem wide: your own counters, the Influences of the game when there
+- Centre, the width that is left: the Base with Supply as a column at its
+  right, the decision bar under the Base, and your hand under both. Supply, the
+  bar and the hand keep their size. The Base takes the room that is left and
+  shrinks before anything scrolls, so the whole Base is on screen, and nothing
+  that comes to Supply changes its size. In a window at least 80rem wide and
+  700 to 800 px high the bar spans the Base and Supply.
+- Right, 14rem wide, 12rem under 72rem: your own counters, the Influences of the game when there
   are any, and the log, which scrolls inside its column.
 
 The decision bar has one height for waiting and for every ordinary decision, so
 the Base stands still between them: 56 px, and 48 px in a window up to 800 px
 high. That holds two lines of text beside a row of buttons, and a button of 44
-px on a tablet. It is 72 px, two rows, from 64rem to 72rem wide, up to 78rem in
-a window up to 800 px high, and under 48rem, because a Build needs two rows
-there. Only a long list of options makes the bar higher, up to a third of the
+px on a tablet. It is 72 px, two rows, from 64rem to 80rem wide, up to 90rem in
+a window under 700 or over 800 px high, where Supply lies beside the bar, and
+under 48rem, because a Build needs two rows there. Only a long list of options makes the bar higher, up to a third of the
 window, and then the Base gives it the room. There is one exception: under
 1,024 px wide the opponents' panels lie above the Base and grow when they carry
 a choice (a target, a Flip, a Module to steal, a Station to exchange), so the
@@ -2052,13 +2054,38 @@ with five achievements and two-digit Orbs, is whole, clear of the others and in
 view without scrolling in 14 windows from 820x1180 to 2560x1440, the two rows
 of three at 820x1180, the contrast of the counters, and that a choice on six
 panels there cuts no card of the Base. It also holds the size of a Supply card
-and of the two piles on both sides of each boundary, and that nine Supply cards
-and the piles are one row at 1440x900 and 1920x1080.
+and of the two piles on both sides of each boundary.
 
-A Supply card is 44 px wide: Supply is a small strip and the two piles lie
-in its row. In a window at least 1440 px wide and more than 850 px high it is
-66 px wide, and nine cards and the two piles are still one row. The Deck and
-the Discard pile are 0.7 of a Supply card: 31 or 46 px wide. In a window 800
+**Supply** (`src/client/table/Supply.tsx`). Under 1,024 px wide it is a strip
+above the Base, its cards 44 px wide and the two piles at the end of the row.
+From there on it is a column of three cards side by side, or of two in a window
+under 80rem wide and at least 700 px high. `SIZES` picks the width of a card:
+
+| Window at least | Supply card | Deck and Discard |
+| --- | --- | --- |
+| 1024 px wide | 44 px | 31 px, or 24 px in two columns |
+| 1440 px wide, 851 px high | 66 px | 46 px |
+| 1760 px wide, 1000 px high | 86 px | 56 px |
+| 2240 px wide, 1250 px high | 112 px | 56 px |
+
+The cards lie left to right, then down, and nine of them are in view at the seven
+landscape windows. The Deck and the Discard pile stay in sight and in place: at
+the foot of the column, or in two columns in the place beside the ninth card,
+where they show the upper half of a card. Only the cards and the rules scroll,
+in two columns also under the piles; `--covered` lets the last of them, and what
+gets the focus, come clear of the piles. A line at the edge says what is out of
+view: "3 more ↓", or "3 more · Draft ↓" when one of those cards answers your
+decision, in the action colour too. A press on it scrolls. The line is not in
+the tab order, because a card that gets the focus comes into view.
+The rules of the Influences that hold while they lie in Supply come after the
+cards, two lines each. A press on them opens the card to read and answers
+nothing. A rule that does not fit whole is not drawn, and the line counts it:
+"2 rules ↓". In the strip the text lies under its card.
+`e2e/supply.spec.ts` holds this, the least size of a Base of six players and of
+one nine cells by three, and where the flight of a drafted and a drawn card
+begins: a card that was scrolled out of view flies from the edge of the column.
+
+In a window 800
 px high or less the hand is drawn smaller (64 px wide, not 110), the gaps
 shrink and the Base may be 5rem high. At 1280x720, 1024x768, 1440x900 and
 1920x1080, with up to six seats and nine Supply cards, the seven regions
@@ -2099,18 +2126,19 @@ follows both and stays active above them.
 
 ```
 +-------------+----------------------------------+---------------+
-| Opponents,  | Supply (3 + N cards)             | Your counters |
-| stacked:    |                Deck n  Discard n | 12/20, 6/10,  |
-| name,       +----------------------------------+ 3/5, 1/4      |
-| Credits     |                                  +---------------+
-| n/20,       |  The Base in focus: yours, or an | Influences in |
-| colonists   |  opponent's when you click it.   | this game     |
-| n/10,       |  Pan and zoom.                   +---------------+
-| hand size,  |                                  | Log           |
-| achievements+----------------------------------+               |
-| n/5, Orbs, a| What is asked of you now, with   |               |
-| small       | its buttons                      |               |
-| Base        | Your hand, overlapping           |               |
+| Opponents,  | Your Base   + - Fit | Supply     | Your counters |
+| stacked:    |                     | (3 + N     | 12/20, 6/10,  |
+| name,       |  The Base in focus: | cards)     | 3/5, 1/4      |
+| Credits     |  yours, or an       |            +---------------+
+| n/20,       |  opponent's when    |            | Influences in |
+| colonists   |  you click it.      |            | this game     |
+| n/10,       |  Pan and zoom.      | Deck n     +---------------+
+| hand size,  |                     | Discard n  | Log           |
+| achievements+---------------------+            |               |
+| n/5, Orbs, a| What is asked of    | Rules of   |               |
+| small       | you now             | Influences |               |
+| Base        +---------------------+------------+               |
+|             | Your hand, overlapping           |               |
 +-------------+----------------------------------+---------------+
 ```
 
@@ -2120,13 +2148,14 @@ follows both and stays active above them.
 `layoutOf` follows R5.3: the top cell is `(x,y)`; the bottom lies below, left,
 above or right as `q` turns from 0 to 3. The viewport fits on first display
 and after its Base changes. Drag or arrow keys pan; wheel, + and - zoom; Fit
-centres every card again. The same view draws a small, static preview under
+centres every card again. Whose Base it is, the zoom buttons and Fit lie in one
+row above the viewport, so they cover no card. The same view draws a small, static preview under
 each opponent's counters. Selecting that preview focuses the opponent's Base;
 Your Base returns to the viewer's Base.
 
 A Station lies with one side up, and R2.4 lets its owner know the other. While
 the Terran Outpost side is up and the view carries `base.station.named`, the
-full-size view puts a button on the Station, named "Look at the other side of
+full-size view has an "Other side" button in the row above the cards, named "Look at the other side of
 your Station", or "Look at the other side of Bea's Station" on another
 player's Base. It opens the zoom view of the named side as a modal dialog with
 a Close button. The grid still draws the side that is up, and Orbs, colonists
@@ -2149,9 +2178,7 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
 - The Deck shows `deckTop` when public, otherwise a back. The Discard pile
   shows its last public card and opens the complete public pile in a dialog;
   when the list is hidden it shows a back. Public pile cards use the same zoom
-  view as other cards. A hidden pile closes its dialog. The two piles share
-  Supply's row, drawn smaller than its cards, so they do not push the Base
-  down. Both counts come from the view in picture and plain tables.
+  view as other cards. A hidden pile closes its dialog. Both counts come from the view in picture and plain tables.
 - Kafka (D14) marks each other Station as a button in the opponents rail;
   pressing it sends the option id. An Exchange redraws each Base from the
   next view. A priced Draft uses the option's label on its card button.
@@ -2179,8 +2206,8 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   shares. Steal
   Module (D11) marks candidate Bases, focuses the first one, and puts each
   candidate Module's named option button on its card.
-- Cards are small on the table (the hand about 110 px wide, Supply 44 px, 66
-  px in a large window). Hover, long press or the space bar opens the `w591`
+- Cards are small on the table (the hand about 110 px wide, Supply 44 px, up
+  to 112 px in a large window). Hover, long press or the space bar opens the `w591`
   image, with the card's name and rules text from `cards.json` as real text
   beside it.
 - Progress toward the three public victory conditions (Credits, colonists,
