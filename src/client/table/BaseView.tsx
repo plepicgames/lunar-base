@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, PointerEvent } from "react";
+import type { CSSProperties, PointerEvent, ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { Card } from "../cards/Card.tsx";
 import { Tag } from "../cards/Tag.tsx";
@@ -9,7 +9,8 @@ import styles from "./BaseView.module.css";
 
 type Base = GameView["players"][number]["base"];
 const CELL = 90;
-const PAD = 18;
+/** The least room between the cards and the edge of the area: a marked card has a ring. */
+const PAD = 8;
 /** How much a tag may grow against a Base drawn small: the widest then still fits its card. */
 const TAG_GROWTH = 1.9;
 
@@ -32,6 +33,8 @@ interface BaseViewProps {
   readonly highlighted?: ReadonlySet<string>;
   readonly offer?: Offer;
   readonly targets?: ReadonlyMap<string, { label: string; onPress: () => void }>;
+  /** Whose Base this is: it lies in one row with the buttons, so that they cover no card. */
+  readonly heading?: ReactNode;
   /** Names the button that shows the side of the Station that is down, when the view carries it. */
   readonly lookLabel?: string;
   /** What must be seen now, your decision or the result: it closes the card. See `useReading`. */
@@ -49,6 +52,7 @@ export function BaseView({
   highlighted,
   offer,
   targets,
+  heading,
   lookLabel,
   over = null,
 }: BaseViewProps) {
@@ -140,35 +144,49 @@ export function BaseView({
   return (
     <div className={`${styles.view} ${small ? styles.small : ""}`}>
       {!small && (
-        <div className={styles.controls}>
-          <button
-            type="button"
-            aria-label="Zoom in"
-            onClick={() => {
-              changeZoom(1.25);
-            }}
-          >
-            +
-          </button>
-          <button
-            type="button"
-            aria-label="Zoom out"
-            onClick={() => {
-              changeZoom(0.8);
-            }}
-          >
-            −
-          </button>
-          <button
-            type="button"
-            aria-label="Fit Base"
-            onClick={() => {
-              setZoom(null);
-              setPan({ x: 0, y: 0 });
-            }}
-          >
-            Fit
-          </button>
+        <div className={styles.head}>
+          {heading}
+          <div className={styles.controls}>
+            <button
+              type="button"
+              aria-label="Zoom in"
+              onClick={() => {
+                changeZoom(1.25);
+              }}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              aria-label="Zoom out"
+              onClick={() => {
+                changeZoom(0.8);
+              }}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              aria-label="Fit Base"
+              onClick={() => {
+                setZoom(null);
+                setPan({ x: 0, y: 0 });
+              }}
+            >
+              Fit
+            </button>
+            {lookLabel !== undefined && other !== null && (
+              <button
+                type="button"
+                aria-label={lookLabel}
+                onClick={() => {
+                  setLooking(other);
+                }}
+              >
+                Other side
+              </button>
+            )}
+          </div>
         </div>
       )}
       <div
@@ -290,22 +308,6 @@ export function BaseView({
                     room={box.width}
                   />
                 )}
-                {!small &&
-                  lookLabel !== undefined &&
-                  other !== null &&
-                  card.instance === station.instance && (
-                    <button
-                      type="button"
-                      className={styles.look}
-                      aria-label={lookLabel}
-                      onPointerDown={keepFromDrag}
-                      onClick={() => {
-                        setLooking(other);
-                      }}
-                    >
-                      Other side
-                    </button>
-                  )}
               </div>
             );
           })}

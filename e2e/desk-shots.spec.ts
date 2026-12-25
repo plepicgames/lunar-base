@@ -16,6 +16,7 @@ import {
   waitingOn,
   type Moment,
 } from "./phone/games.ts";
+import { nineInSupply, wideBase } from "./phone/supply.ts";
 import type { GameView } from "../src/protocol/messages.ts";
 import { priceOf } from "../src/engine/index.ts";
 import { cardName } from "../src/client/cards.ts";
@@ -143,7 +144,7 @@ const measure = (page: Page) =>
         ? null
         : [found.x, found.y, found.width, found.height].map(Math.round);
     };
-    const board = document.querySelector('section[aria-label="Base"]')?.parentElement;
+    const board = document.querySelector('section[aria-label="Base"]');
     const cut = (edge: "top" | "bottom") =>
       [...document.querySelectorAll('section[aria-label="Base"] [data-testid="base-card"]')].filter(
         (card) => {
@@ -162,6 +163,8 @@ const measure = (page: Page) =>
       baseCut: cut("top") + cut("bottom"),
       railScrolls: rail === null ? 0 : rail.scrollHeight - rail.clientHeight,
       decision: box('section[aria-label="Your decision"], section[aria-label="Decision"]'),
+      supply: box('section[aria-label="Supply"]'),
+      supplyCard: box('section[aria-label="Supply"] [data-card]'),
       hand: box('section[aria-label="Your hand"]'),
       opponents: box('section[aria-label="Opponents"]'),
       influences: box('section[aria-label="Influences in this game"]'),
@@ -172,6 +175,14 @@ const measure = (page: Page) =>
 test.describe.configure({ mode: "parallel" });
 test.beforeAll(() => {
   mkdirSync(FOLDER, { recursive: true });
+});
+
+// A window of 1366x768 at 125 %, which has no layout of its own.
+test("the desktop table at 1093x614", async ({ page }) => {
+  await page.setViewportSize({ width: 1093, height: 614 });
+  await openTable(page, await late());
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${FOLDER}/late-1093x614.png` });
 });
 
 for (const { width, height, touch = false } of WINDOWS) {
@@ -285,6 +296,12 @@ for (const { width, height, touch = false } of WINDOWS) {
         server.update(moment);
         await shoot(name);
       }
+      server.update(nineInSupply(await early()));
+      await shoot("supply-nine");
+      server.update(nineInSupply(lateGame, 4));
+      await shoot("supply-thirteen");
+      server.update(wideBase(lateGame));
+      await shoot("wide-base");
       server.update(pricedDraft(await early()));
       await shoot("priced-draft");
       await page.getByRole("button", { name: "View Discard pile" }).click();

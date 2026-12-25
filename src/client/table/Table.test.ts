@@ -262,8 +262,9 @@ describe("Supply, Deck and Discard pile", () => {
     const supply = screen.getByRole("region", { name: "Supply" });
     expect(within(supply).getAllByRole("button")).toHaveLength(5);
     expect(within(supply).getAllByRole("img", { name: "Depot" })).toHaveLength(4);
-    expect(within(supply).getByText("Deck 31")).toBeTruthy();
-    expect(within(supply).getByText("Discard 2")).toBeTruthy();
+    // In a window 1024 px wide the number of a pile stands apart from its name.
+    expect(within(supply).getByLabelText("Deck 31 cards").textContent).toBe("Deck 31");
+    expect(within(supply).getByLabelText("Discard 2 cards").textContent).toBe("Discard 2");
   });
 });
 

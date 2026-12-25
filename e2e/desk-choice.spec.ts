@@ -150,6 +150,8 @@ for (const { name, touch, viewport } of [
 }
 
 test("a card on its way from the Deck takes no press from what it flies over", async ({ page }) => {
+  // Here the Discard pile lies under the Deck, on the way to your hand.
+  await page.setViewportSize({ width: 1024, height: 768 });
   const server = await openHeld(page, await late());
   // The page's clock stands still, so the drawn cards stay where their way begins.
   await show(page, server, await ask("discard", "d901"));

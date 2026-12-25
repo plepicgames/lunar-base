@@ -23,7 +23,7 @@
 
 /* A picked card rises for the keyboard only: under the mouse that picked it, it
    would go on covering the tag of the card beside it. A risen card holds its zoom
-   view, so it lies above the zoom buttons of the Base. */
+   view, so it lies above the decision and Supply. */
 .slot:hover:not(:has([aria-pressed="true"])),
 .slot:has(:focus-visible) {
   z-index: 2;
