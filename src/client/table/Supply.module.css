@@ -203,10 +203,10 @@
 [data-coarse] .supply:not([data-columns]) .piles > span {
   min-width: 2.75rem;
 }
-[data-coarse] .supply:not([data-columns]) .piles > span > :first-child > button {
+[data-coarse] .supply:not([data-columns="2"]) .piles > span > :first-child > button {
   position: relative;
 }
-[data-coarse] .supply:not([data-columns]) .piles > span > :first-child > button::after {
+[data-coarse] .supply:not([data-columns="2"]) .piles > span > :first-child > button::after {
   position: absolute;
   inset: 0 calc((100% - 2.75rem) / 2) -1rem;
   content: "";

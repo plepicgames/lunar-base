@@ -2024,8 +2024,8 @@ the Base, where a player builds, is the largest region:
 
 The decision bar has one height for waiting and for every ordinary decision, so
 the Base stands still between them: 56 px, and 48 px in a window up to 800 px
-high. That holds two lines of text beside a row of buttons, and a button of 44
-px on a tablet. It is 72 px, two rows, from 64rem to 80rem wide, up to 90rem in
+high. That holds two lines of text beside a row of buttons, which are 44 px high
+for a finger, and 40 px in the bar of 48 px. It is 72 px, two rows, from 64rem to 80rem wide, up to 90rem in
 a window under 700 or over 800 px high, where Supply lies beside the bar, and
 under 48rem, because a Build needs two rows there. Only a long list of options makes the bar higher, up to a third of the
 window, and then the Base gives it the room. Your own decision has an edge of 4 px at the left, a stronger ground and
@@ -2140,20 +2140,23 @@ table has `data-coarse`, and the style sheets also use it for the buttons beside
 the table. These controls then take a press on at least 44x44 px, and no two of
 these areas overlap: the buttons over the Base, Help, Leave game and what stands
 there after the game, the Deck and the Discard pile, the small Bases, the
-answers on the panels, the names of the Influences and the buttons of the
-dialogs. With a mouse nothing changes.
+answers on the panels, the names of the Influences, the buttons of the decision
+bar but in a bar of 48 px, and those of the dialogs. With a mouse nothing changes.
 
 | Control | How |
 | --- | --- |
 | Over the Base, in the footer, a pile | Drawn about as before. The press reaches into the air around the button, never onto another control or a card |
 | Influences in this game | Two columns of names, each 44 px high; a long name takes two lines. The log gives the height |
-| Answer on a panel | At least 44 px high in a window over 800 px high, with a small Base 44 px wide beside it. For that the rail is 237 px wide under 1760 px, your column 13.5rem from 72rem, and the Base has 2 px of padding at its sides |
+| Answer on a panel | Drawn at least 44 px high in a window over 800 px high, and 34 px from 720 px; your own, which has no counters above it, always 44 px. The small Base beside an answer is 44 px wide. For that the rail is 237 px wide under 1760 px and the Base has 2 px of padding at its sides; your column is 13.5rem wide from 72rem, and under 72rem the gaps between the columns are 4 px |
+| Decision bar | 44 px high, or 40 px in the bar of 48 px. The buttons of a Build in the bar of two rows are drawn 32 px high, and the press reaches over the end of the status and the padding of the bar to 44 px. No bar gets higher |
 | Lower button in the rail | The press reaches over the counters above it, which answer nothing. So six small Bases for a watcher, and the answers in a lower window, stay in view |
 
-The buttons of the decision bar, the rules and the "3 more ↓" line in Supply, and
+The rules and the "3 more ↓" line in Supply, and
 the links in the log and the footer keep the size they have with a mouse.
 `e2e/desk-touch.spec.ts` measures the areas at 1180x820 and 820x1180, with six
 players also for a target, a Flip and an exchange, and holds the size of the Base.
+It does the same for the answers at 1024x768 and at 1180x750, a tablet whose browser
+keeps its bars, and measures the piles beside three columns of Supply at 1366x768.
 
 **Tab order.** The document order is the tab order: the decision bar, your
 hand and counters, the Base, Supply, the names of the Influences in the game,

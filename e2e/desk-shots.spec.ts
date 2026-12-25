@@ -175,6 +175,29 @@ test("the desktop table at 1093x614", async ({ page }) => {
   await page.screenshot({ path: `${FOLDER}/late-1093x614.png` });
 });
 
+// An iPad of 1180x820 whose browser keeps its bars.
+test.describe("1180x750", () => {
+  test.use({ viewport: { width: 1180, height: 750 }, hasTouch: true });
+
+  test("the desktop table at 1180x750", async ({ page }) => {
+    const game = await six();
+    const server = await openTable(page, await late());
+    for (const [name, moment] of [
+      ["late", await late()],
+      ["build-1-pick", await building()],
+      ["six-target", target(game)],
+      ["six-target-long-names", longNames(target(game))],
+      ["flip-one", flip(game, 1)],
+      ["flip-one-long-names", longNames(flip(game, 1))],
+    ] as const) {
+      server.update(moment);
+      await page.waitForTimeout(600);
+      await page.waitForFunction(() => [...document.images].every((image) => image.complete));
+      await page.screenshot({ path: `${FOLDER}/${name}-1180x750.png` });
+    }
+  });
+});
+
 for (const { width, height, touch = false } of WINDOWS) {
   const size = `${String(width)}x${String(height)}`;
   test.describe(size, () => {

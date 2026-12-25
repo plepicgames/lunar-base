@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { chooseOne, defence, exchange, flip, look, target } from "./phone/choices.ts";
 import {
+  building,
   early,
   ended,
   late,
@@ -58,6 +59,8 @@ const headOf = (page: Page) =>
 const footerOf = (page: Page) =>
   page.getByRole("button", { name: /^(Help|Leave game|Show result|Back to lobby)$/ });
 
+const barOf = (page: Page) => region(page, "Your decision").getByRole("button");
+
 const scrolls = (page: Page) =>
   page.evaluate(() => {
     const rail = document.querySelector('section[aria-label="Opponents"]');
@@ -80,6 +83,12 @@ for (const { width, height } of [
       const server = await openTable(page, await early());
       await expectForFinger(headOf(page), 4, "Base");
       await expectForFinger(region(page, "Influences in this game").getByRole("button"), 8, "list");
+      const names = region(page, "Influences in this game").getByRole("button");
+      const places = await Promise.all((await names.all()).map((name) => name.boundingBox()));
+      expect(new Set(places.map((box) => box?.x)).size, "columns of names").toBe(2);
+      expect(new Set(places.map((box) => box?.y)).size, "rows of names").toBe(4);
+      for (const box of places) expect(box?.height).toBeCloseTo(44, 0);
+      await expectForFinger(barOf(page), 3, "Main Action");
       await expectForFinger(page.locator("[data-pile] > span > button"), 2, "piles");
       await expectForFinger(region(page, "Opponents").getByRole("button"), 3, "previews");
       await expectForFinger(footerOf(page), 2, "footer");
@@ -174,6 +183,28 @@ for (const { width, height } of [
       await expectForFinger(dialog.getByRole("button", { name: "Close" }), 1, "a hand");
     });
 
+    test("every button of a Build takes a press on 44 px, and its bar keeps its height", async ({
+      page,
+    }) => {
+      await openTable(page, await building());
+      const high = async () => (await region(page, "Your decision").boundingBox())?.height;
+      const bar = await high();
+      expect(bar).toBeCloseTo(width === 820 ? 56 : 72, 0);
+      await page.locator('section[aria-label="Your hand"] [data-decision-option]').first().click();
+      await expectForFinger(barOf(page), 2, "places");
+      await page
+        .getByRole("button", { name: /^Place / })
+        .first()
+        .click();
+      await expect(page.getByRole("button", { name: /^Confirm: / })).toBeVisible();
+      await expectForFinger(barOf(page), 4, "preview");
+      expect(await high()).toBe(bar);
+      const cut = await region(page, "Your decision").evaluate(
+        (node) => node.scrollHeight - node.clientHeight,
+      );
+      expect(cut).toBe(0);
+    });
+
     test("a tap beside a drawn button presses it", async ({ page }) => {
       await openTable(page, await early());
       const help = await page.getByRole("button", { name: "Help" }).boundingBox();
@@ -183,23 +214,47 @@ for (const { width, height } of [
     });
   });
 
-test.describe("a low tablet of 1024x768", () => {
-  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+// The second is an iPad of 1180x820 whose browser keeps its bars.
+for (const [width, height] of [
+  [1024, 768],
+  [1180, 750],
+])
+  test.describe(`a low tablet of ${String(width)}x${String(height)}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true });
 
-  test("all six answers stay in view", async ({ page }) => {
-    const game = await six();
-    const server = await openTable(page, longNames(target(game)));
-    for (const [asked, first] of [
-      [target(game), "Choose a player."],
-      [flip(game, 1), "Choose a Station to Flip."],
-    ] as const) {
-      server.update(longNames(asked));
-      await expect(region(page, "Your decision")).toContainText(first);
-      const answers = page.locator("section button[title]");
-      await expect(answers).toHaveCount(6);
-      for (const answer of await answers.all()) await expect(answer).toBeInViewport({ ratio: 1 });
-      expect(await scrolls(page)).toEqual([0, 0, 0]);
-    }
+    test("all six answers stay in view on 44 px, and the late Base keeps its size", async ({
+      page,
+    }) => {
+      const game = await six();
+      const server = await openTable(page, await late());
+      // The least cell that the plan allows at 1024 px.
+      await expect
+        .poll(async () => (await page.getByTestId("base-card").first().boundingBox())?.width ?? 0)
+        .toBeGreaterThanOrEqual(75);
+      expect(await baseCut(page)).toBe(0);
+      for (const named of [(moment: Moment) => moment, longNames])
+        for (const [asked, answers, first] of [
+          [target(game), 6, "Choose a player."],
+          [flip(game, 1), 6, "Choose a Station to Flip."],
+          [exchange(game), 5, "Exchange Stations."],
+        ] as const) {
+          server.update(named(asked));
+          await expect(region(page, "Your decision")).toContainText(first);
+          await expectForFinger(page.locator("section button[title]"), answers, first);
+          await expectForFinger(page.getByRole("button", { name: /^View .* Base$/ }), 5, first);
+          expect(await scrolls(page), first).toEqual([0, 0, 0]);
+          expect(await baseCut(page), first).toBe(0);
+        }
+    });
+  });
+
+test.describe("a wide low window of 1366x768", () => {
+  test.use({ viewport: { width: 1366, height: 768 }, hasTouch: true });
+
+  test("the piles under three columns of Supply take a press on 44 px", async ({ page }) => {
+    await openTable(page, await early());
+    await expect(region(page, "Supply")).toHaveAttribute("data-columns", "3");
+    await expectForFinger(page.locator("[data-pile] > span > button"), 2, "piles");
   });
 });
 
