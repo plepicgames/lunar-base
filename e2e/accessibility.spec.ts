@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { RunOptions } from "axe-core";
 import type { LobbyGame } from "../src/protocol/messages.ts";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
-import { everyKind } from "./phone/decisions.ts";
+import { everyKind, type Asking } from "./phone/decisions.ts";
 import {
   building,
   early,
@@ -68,9 +68,27 @@ const SAYS: Readonly<Record<string, RegExp>> = {
   steal_module: /Steal a Module/,
   exchange_station: /Exchange Stations/,
 };
-/** The kinds that open a dialog by themselves, and those that do so on a phone only. */
-const DIALOGS = new Set(["choose_one", "defer", "defence", "order"]);
-const SHEETS = new Set(["target", "flip", "exchange_station"]);
+/** The dialog that a kind opens by itself, on the phone and on the desktop. */
+const ASKS: Readonly<Record<string, { phone: string; desk?: string }>> = {
+  choose_one: { phone: "Choose one", desk: "Choose one: Beruang Engineers" },
+  defer: { phone: "Now or later", desk: "Resolve the text now or later: Oort Dome" },
+  defence: { phone: "Defend?", desk: "Defend against Agent" },
+  order: { phone: "Choose the order", desk: "Order immediate effects" },
+  target: { phone: "Choose a player" },
+  flip: { phone: "Flip Stations" },
+  exchange_station: { phone: "Exchange Stations" },
+};
+/** What the phone's prompt opens for a decision that is answered on the table, and its title. */
+const OPENS: Readonly<Record<string, readonly [button: string, title: string]>> = {
+  main_action: ["Choose…", "Choose a main action"],
+  build: ["List…", "Build"],
+  steal_module: ["List…", "Steal a Module"],
+  draft: ["Open Supply", "Supply · pick a card to Draft"],
+  resell: ["Open Supply", "Supply · pick a card to Resell"],
+};
+
+/** The names of the open dialogs, the lowest first. */
+type Open = readonly (string | RegExp)[];
 
 /**
  * The page is drawn as it stays: images loaded, nothing moves, and no button waits, as pale as a
@@ -122,9 +140,18 @@ class Tour {
     return this.page.getByRole("heading", { name });
   }
 
-  /** Reads the screen as it is now, with whatever lies over it. */
-  private async read(screen: string) {
+  /** Exactly the dialogs named `open` are open. */
+  private async shows(open: Open) {
+    await expect(this.dialogs).toHaveCount(open.length);
+    for (const [at, name] of open.entries())
+      await expect(this.dialogs.nth(at)).toHaveAccessibleName(name);
+  }
+
+  /** Reads the screen as it is now, with the dialogs named `open` over it and no other. */
+  private async read(screen: string, open: Open = []) {
+    await this.shows(open);
     await atRest(this.page);
+    await this.shows(open);
     const { violations } = await this.page.evaluate(
       (rules) => (window as unknown as { axe: Axe }).axe.run(document, rules),
       RULES,
@@ -139,24 +166,22 @@ class Tour {
   }
 
   /** Shows `moment` on a table of its own: the lobby between two closes what was open. */
-  private async table(moment: Moment, says: RegExp, open = 0) {
+  private async table(moment: Moment, says: RegExp) {
     this.server.lobby([]);
     await expect(this.heading("Create a game")).toBeVisible();
     this.server.update(moment);
     const asked = this.page.getByRole("region", { name: /decision$/i }).first();
     await expect(asked).toContainText(says);
-    await expect(this.dialogs).toHaveCount(open);
   }
 
-  /** Reads the dialog that `opener` opens over `under` others, and closes it. */
-  private async readOver(screen: string, opener: () => Promise<void>, under = 0) {
+  /** Reads the last of the dialogs `open`, which `opener` opens over the others, and closes it. */
+  private async readOver(screen: string, opener: Locator, open: Open, key = "Enter") {
     // A button that waits takes no press.
     await atRest(this.page);
-    await opener();
-    await expect(this.dialogs).toHaveCount(under + 1);
-    await this.read(screen);
+    await opener.press(key);
+    await this.read(screen, open);
     await this.page.keyboard.press("Escape");
-    await expect(this.dialogs).toHaveCount(under);
+    await this.shows(open.slice(0, -1));
   }
 
   async outside() {
@@ -182,25 +207,64 @@ class Tour {
     await this.read("waiting for a player");
   }
 
-  async decisions(game: Moment, ofSix: Moment) {
-    const sheet = Number(this.phone);
-    for (const { kind, moment } of everyKind(game)) {
-      await this.table(moment, SAYS[kind], DIALOGS.has(kind) ? 1 : SHEETS.has(kind) ? sheet : 0);
-      await this.read(`decision ${kind}`);
+  /** On the phone a decision is answered in a sheet or the reader, never on the table itself. */
+  private async answers({ kind, label }: Asking) {
+    // A CommitButton that takes a press: the button that sends this answer.
+    // The phone says whose Module it is by the name.
+    const says = label.replace(/ at \S+ from Player 2$/, " from Bea");
+    const send = this.button(says).and(this.page.locator("[data-armed]"));
+    const card = label.replace(/^\w+ |, pay.*$/g, "");
+    const inReader = async (cards: Locator, under: Open) => {
+      await atRest(this.page);
+      await cards.getByRole("button", { name: card }).press("Enter");
+      await expect(send.last()).toBeVisible();
+      await this.read(`${label}, in the reader`, [...under, card]);
+      await this.page.keyboard.press("Escape");
+    };
+    if (kind === "agent" || kind === "discard") {
+      await inReader(this.page.getByRole("list", { name: "Your hand" }), []);
+      return;
     }
-    await this.table(choices.order(game), SAYS.order, 1);
-    await this.read("order of two Influences");
-    await this.table(choices.defence(game), SAYS.defence, 1);
-    await this.read("defence against an Agent");
-    await this.table(choices.target(ofSix), SAYS.target, sheet);
-    await this.read("target of six");
-    await this.table(choices.flip(ofSix, 2), SAYS.flip, sheet);
-    for (const name of [/Bea's Station|Flip Bea/, /Cy's Station|Flip Cy/])
-      await this.page
-        .getByRole(this.phone ? "switch" : "button", { name })
-        .first()
-        .click();
-    await this.read("Flip of two, chosen");
+    if (!(kind in OPENS)) return;
+    const [opener, title] = OPENS[kind];
+    await atRest(this.page);
+    await this.button(opener).press("Enter");
+    const inSupply = kind === "draft" || kind === "resell";
+    if (!inSupply) await expect(send).toBeVisible();
+    await this.read(`decision ${kind}, its sheet`, [title]);
+    if (inSupply) await inReader(this.page.getByRole("list", { name: "Supply" }), [title]);
+  }
+
+  async decisions(game: Moment, ofSix: Moment) {
+    for (const asking of everyKind(game)) {
+      const { kind, moment } = asking;
+      await this.table(moment, SAYS[kind]);
+      const title = ASKS[kind]?.[this.phone ? "phone" : "desk"];
+      await this.read(`decision ${kind}`, title === undefined ? [] : [title]);
+      if (this.phone) await this.answers(asking);
+    }
+    await this.table(choices.order(game), SAYS.order);
+    const order = this.phone ? "Choose the order" : "Order immediate effects";
+    await this.read("order of two Influences", [order]);
+    await this.table(choices.defence(game), SAYS.defence);
+    await this.read("defence against an Agent", ["Bea played Double Agent"]);
+    await this.table(choices.target(ofSix), SAYS.target);
+    await this.read("target of six", this.phone ? ["Choose a player"] : []);
+    await this.flip(ofSix);
+  }
+
+  private async flip(ofSix: Moment) {
+    await this.table(choices.flip(ofSix, 2), SAYS.flip);
+    const [role, state] = this.phone
+      ? (["switch", "aria-checked"] as const)
+      : (["button", "aria-pressed"] as const);
+    const stations = [/^Flip Bea:|^Bea's Station:/, /^Flip Cy:|^Cy's Station:/].map((name) =>
+      this.page.getByRole(role, { name }),
+    );
+    for (const station of stations) await station.click();
+    for (const station of stations) await expect(station).toHaveAttribute(state, "true");
+    await expect(this.button(/flip Bea’s and Cy’s Stations/i)).toBeEnabled();
+    await this.read("Flip of two, chosen", this.phone ? ["Flip Stations"] : []);
   }
 
   async build() {
@@ -214,6 +278,7 @@ class Tour {
     await expect(place).toBeVisible();
     await this.read("Build, the places");
     await place.click();
+    await expect(this.page.locator("[data-offer-preview]")).toBeVisible();
     await expect(this.button(/^Confirm/)).toBeEnabled();
     await this.read("Build, the preview");
   }
@@ -221,38 +286,55 @@ class Tour {
   async over(game: Moment) {
     await this.table(game, SAYS.main_action);
     const card = this.page.getByLabel("Your hand").getByRole("button").first();
-    await this.readOver("a card", () => (this.phone ? card.press("Enter") : card.press("Space")));
+    const under = this.phone ? ["Game"] : [];
+    if (this.phone) {
+      await atRest(this.page);
+      await card.press("Enter");
+      await this.read("a card", ["Runaway Bureaucracy"]);
+      await this.readText("Runaway Bureaucracy");
+      await this.readOver("Supply", this.button(/^Supply/), [/^Supply · 5$/]);
+      await this.readOver("the Discard", this.button(/^Discard/), [/^Discard · 15$/]);
+      await this.readOver("the Log", this.button("Log"), ["Log"]);
+      await this.button("More").press("Enter");
+      await this.read("More", under);
+    } else {
+      await this.readOver("a card", card, ["Runaway Bureaucracy"], "Space");
+      await this.readOver("the Discard", this.button("View Discard pile"), ["Discard pile"]);
+    }
     const influence = this.page
       .getByRole("region", { name: "Influences in this game" })
       .getByRole("button")
       .first();
-    if (this.phone) {
-      for (const sheet of [/^Supply/, /^Discard/, "Log"])
-        await this.readOver(`the sheet ${String(sheet)}`, () => this.button(sheet).press("Enter"));
-      await this.button("More").press("Enter");
-      await this.read("the sheet More");
-    } else {
-      await this.readOver("the Discard", () => this.button("View Discard pile").press("Enter"));
-    }
-    const under = Number(this.phone);
-    await this.readOver("an Influence", () => influence.press("Enter"), under);
-    await this.readOver("Leave game?", () => this.button("Leave game").press("Enter"), under);
-    await this.readOver("Help", () => this.button(/^(Rules help|Help)$/).press("Enter"), under);
+    const name = (await influence.textContent()) ?? "";
+    await this.readOver("an Influence", influence, [...under, name]);
+    await this.readOver("Leave game?", this.button("Leave game"), [...under, "Leave game?"]);
+    const help = this.button(/^(Rules help|Help)$/);
+    await this.readOver("Help", help, [...under, "Rulebook help"]);
+  }
+
+  /** Reads the text of the card in the phone's open reader, then closes the reader. */
+  private async readText(card: string) {
+    await this.button("Text").press("Enter");
+    await expect(this.button("Text")).toHaveAttribute("aria-pressed", "true");
+    const text = this.page.getByRole("dialog").getByRole("article").first();
+    await expect(text).toBeVisible();
+    await this.read("a card as text", [card]);
+    await this.page.keyboard.press("Escape");
+    await this.shows([]);
   }
 
   async seenHand(game: Moment) {
     await this.table(game, SAYS.main_action);
     this.server.update(choices.look(game));
-    await expect(this.dialogs).toHaveCount(this.phone ? 1 : 2);
-    await this.read("a hand you looked at");
+    const open = this.phone ? ["Bea’s hand · 3"] : ["Choose one: Spybot.py", "Bea's hand"];
+    await this.read("a hand you looked at", open);
   }
 
   async result(game: Moment) {
-    await this.table(ended(game), /The game is over/, 1);
+    await this.table(ended(game), /The game is over/);
     await expect(this.heading("Bea wins")).toBeVisible();
-    await this.read("the result");
+    await this.read("the result", [this.phone ? "Bea wins" : "Game result"]);
     await this.button("Explore the table").press("Enter");
-    await expect(this.dialogs).toHaveCount(0);
     await this.read("the table after the result");
   }
 }
