@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { cardName } from "../src/client/cards.ts";
 import { expect, test } from "./fixtures.ts";
 import { asking, everyKind } from "./phone/decisions.ts";
 import { flip, target } from "./phone/choices.ts";
@@ -222,8 +223,38 @@ for (const { width, height, bar, base, station, touch = false } of WINDOWS) {
       }
     });
 
+    test(`the first decision of a game has the ordinary bar at ${size}`, async ({ page }) => {
+      const game = await early();
+      const server = await openTable(page, waitingOn(game, 2));
+      await expect(page.getByText("Cy is choosing a main action.")).toBeVisible();
+      const waiting = await measure(page);
+      server.update(game);
+      const buttons = page.getByRole("region", { name: "Your decision" }).getByRole("button");
+      await expect(buttons).toHaveText(["Draft", "Build", "Resell x2, Draw"]);
+      const now = await measure(page);
+      expect(now.bar.height).toBeCloseTo(bar, 0);
+      expect([now.cut, now.scrolls, ...now.page]).toEqual([0, 0, 0, 0]);
+      expect(Math.abs(now.bar.y - waiting.bar.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(now.base.y - waiting.base.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(now.base.height - waiting.base.height)).toBeLessThanOrEqual(1);
+    });
+
     test(`a long list of options is whole at ${size}`, async ({ page }) => {
-      await openTable(page, await early());
+      const game = await early();
+      const { pending } = game.view;
+      if (pending === null || !("options" in pending)) throw new Error("no main action");
+      const [module] = game.view.players[0].base.modules;
+      const boxes = ["Build, Draw, Discard", "Draw x2"].map((label, box) => ({
+        id: `${module.instance}:${String(box)}`,
+        label: `${cardName(module.cardId)}: ${label}`,
+        card: module.instance,
+        box,
+      }));
+      await openTable(page, asking(game, "main_action", [...pending.options, ...boxes]));
+      // Two cards offer a box, so each group says its card.
+      const region = page.getByRole("region", { name: "Your decision" });
+      for (const name of ["Terran Outpost", cardName(module.cardId)])
+        await expect(region.getByText(name, { exact: true })).toBeVisible();
       const now = await measure(page);
       expect(now.bar.height).toBeGreaterThanOrEqual(bar - 0.5);
       expect([now.cut, now.scrolls, ...now.page]).toEqual([0, 0, 0, 0]);

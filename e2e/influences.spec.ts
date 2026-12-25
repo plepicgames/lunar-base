@@ -45,7 +45,10 @@ for (const kickstarter of [false, true]) {
         if (defence) button = named(dialog ?? bar, "Do not defend");
         else if (kind === "build") button = named(bar, "Do not Build");
         else if (kind === "main_action")
-          button = named(bar, "Terran Outpost: Resell x2, Draw") ?? enabled(bar);
+          button =
+            bar.querySelector<HTMLButtonElement>(
+              'button[aria-label="Terran Outpost: Resell x2, Draw"]:enabled',
+            ) ?? enabled(bar);
         else if (kind === "flip")
           button =
             enabled(bar) ??

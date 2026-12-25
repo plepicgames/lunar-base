@@ -65,11 +65,38 @@ describe("D2 Main Action box", () => {
     expect(within(station).getByRole("img", { name: "Terran Outpost" })).toBeTruthy();
     const reactor = within(bar).getByRole("group", { name: "Fusion Reactor" });
     expect(within(reactor).getAllByRole("button")).toHaveLength(1);
+    // Two cards offer a box: each group shows its card once, and a button shows the box alone.
+    expect(within(station).getByText("Terran Outpost")).toBeTruthy();
+    expect(within(reactor).getByText("Fusion Reactor")).toBeTruthy();
+    expect(
+      within(bar)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Draft", "Build", "Resell x2, Draw", "Build, Draw, Discard"]);
 
     fireEvent.click(
       within(reactor).getByRole("button", { name: "Fusion Reactor: Build, Draw, Discard" }),
     );
     expect(onDecide).toHaveBeenCalledWith("d2", "m-fr:0");
+  });
+
+  test("one card alone is shown by its image, and a button keeps its whole name", () => {
+    const options = mainAction.options.slice(0, 3);
+    mount(withPending({ ...mainAction, options }));
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    expect(within(bar).queryByText(/Terran Outpost/)).toBeNull();
+    expect(within(bar).getByRole("img", { name: "Terran Outpost" })).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "Terran Outpost: Draft" }).textContent).toBe(
+      "Draft",
+    );
+  });
+
+  test("a label in other words is shown whole", () => {
+    const options = [{ id: "a", label: "Do something else", card: "station-0" }];
+    mount(withPending({ ...mainAction, options }));
+    expect(screen.getByRole("button", { name: "Do something else" }).textContent).toBe(
+      "Do something else",
+    );
   });
 
   test("highlights exactly the cards of your Base that have a box", () => {

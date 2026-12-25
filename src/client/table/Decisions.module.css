@@ -20,6 +20,13 @@
   gap: var(--spacing-2);
 }
 
+/* Which card a group is of, where there are two. */
+.card {
+  min-width: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
 .choices {
   display: flex;
   flex-direction: column;
