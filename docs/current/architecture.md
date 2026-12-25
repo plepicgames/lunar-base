@@ -1652,7 +1652,7 @@ to be remembered from the rulebook.
 | Counters for Credits, colonists, achievements, Influences and card-type marks | Card type tabs, achievement icons |
 | Small icons | Web icons |
 | Layout models | Fanned hand with one raised, glowing card; a Base of cards joined at their Orbs, as the brand artwork shows them |
-| Credit counter | A compact value ring like the printed counter, with one tick per value, numbered start, midpoint and target, a rotating marker and real current and target text |
+| Credit counter | A compact value ring like the printed counter, with one tick per value, a rotating marker, real current and target text, and the Credits badge in the gap at its foot, so that nobody takes it for a clock |
 | Publisher credit in the footer | Plepic wordmark, at least 160 px wide |
 | Help overlay | Rulebook pages 4 and 21 to 26 |
 
@@ -1812,7 +1812,9 @@ below. Opponents and you share `Counters` (`src/client/table/Counters.tsx`):
 name, human or non-human, "● away" while the connection is lost, Credits and
 colonists as `n/target` from `view.targets`, then hand size on a Deck back, the
 Orbs, and achievements as `n/target` with their icons. "connected" is in the
-text for a screen reader and is not drawn. Credits use the dial. The Orbs are
+text for a screen reader and is not drawn. Credits use the dial, with their badge
+in it. Every counter tells a mouse its name as a title, the words a screen reader
+hears: "Credits 4 of 20", "Cards in hand: 5". The Orbs are
 `player.base.orbs` of the view, nothing added up: four fixed places, each a
 disc of the colour with its letter (R, B, Y, W for wild) and the count, zeros
 too, read out as "Orbs. Red 4, blue 5, yellow 2, wild 1". The counters draw the
@@ -2021,7 +2023,7 @@ the Base, where a player builds, is the largest region:
   shrinks before anything scrolls, so the whole Base is on screen, and nothing
   that comes to Supply changes its size. In a window at least 80rem wide and
   700 to 800 px high the bar spans the Base and Supply.
-- Right, 14rem wide, 12rem under 72rem and wider where the text is larger: your own counters, the Influences of the game when there
+- Right, 14rem wide, 12rem under 72rem and wider where the text is larger: your own counters, what wins, the Influences of the game when there
   are any, and the log, which scrolls inside its column.
 
 The decision bar has one height for waiting and for every ordinary decision, so
@@ -2055,7 +2057,7 @@ fit, as when names are long.
 
 Under 1,024 px wide the table keeps the stacked arrangement: the opponents,
 their counters in the grid, on top, three in a row, or four from 768 px when there are four; Supply and Base (one scrolling
-column) beside the Influences of the game and the log, the decision bar, then your
+column) beside what wins, the Influences of the game and the log, the decision bar, then your
 hand with your counters, 16rem wide, at its right. The foot of each opponent's panel
 is 60 px high at all times: it holds the control that shows the Base, and beside
 it, as high, the button of a target, of a Flip or of a Station to exchange. Your own
@@ -2148,7 +2150,7 @@ bar but in a bar of 48 px, and those of the dialogs. With a mouse nothing change
 | Control | How |
 | --- | --- |
 | Over the Base, in the footer, a pile | Drawn about as before. The press reaches into the air around the button, never onto another control or a card |
-| Influences in this game | Two columns of names, each 44 px high; a long name takes two lines. The log gives the height |
+| Influences in this game | Each name 44 px high instead of at least 24 px. The log gives the height |
 | Answer on a panel | Drawn at least 44 px high in a window over 800 px high, and 34 px from 720 px; your own, which has no counters above it, always 44 px. The small Base beside an answer is 44 px wide. For that the rail is 237 px wide under 1760 px and the Base has 2 px of padding at its sides; your column is 13.5rem wide from 72rem, and under 72rem the gaps between the columns are 4 px |
 | Decision bar | 44 px high, or 40 px in the bar of 48 px. In the bar of two rows, 72 px, they are drawn 40 px high, those of a Build 32 px, and the press reaches over the end of the sentence and the padding of the bar to 44 px. No bar gets higher |
 | Lower button in the rail | The press reaches over the counters above it, which answer nothing. So six small Bases for a watcher, and the answers in a lower window, stay in view |
@@ -2160,9 +2162,20 @@ players also for a target, a Flip and an exchange, and holds the size of the Bas
 It does the same for the answers at 1024x768 and at 1180x750, a tablet whose browser
 keeps its bars, and measures the piles beside three columns of Supply at 1366x768.
 
+**The goal.** One sentence at the top of the right column, over the Influences of
+the game, says what wins: "To win: 20 Credits, 10 colonists or 5 achievements, or
+4 Influences in your hand at the end of your turn" (`src/client/table/Goal.tsx`).
+The numbers are the view's `targets`, and the last part stands there only with the
+Influence option. It is always in view, for a watcher too. Each number has the
+badge and the word of its counter, so the sentence is also the legend of the
+counters. Help begins with the same sentence and one on how a game ends, over the
+rulebook pages. The words are in `src/client/words/goal.ts`, which the phone
+table's More shares. The goal, the Influences and the log share one place of the
+grid (`.beside`): the log gives the height, and the Base and the decision give none.
+
 **Tab order.** The document order is the tab order: the decision bar, your
-hand and counters, the Base, Supply, the names of the Influences in the game,
-the opponents, the log. The grid places the regions, so the order does not change what is seen: your counters follow
+hand and counters, the Base, Supply, the opponents, the names of the Influences in
+the game, the log. The grid places the regions, so the order does not change what is seen: your counters follow
 your hand in the order and are drawn in the right column. Every option can be
 reached: an option that no card, Station or Module carries (its card is in no
 hand or Supply, its target or the Station to exchange has no seat) is a button
@@ -2235,7 +2248,8 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
 - The view decides everything. The client renders `view` and offers the
   `options` of the pending decision; it holds no rules. A thing is
   clickable exactly when an option points at it.
-- The table lists `influencesInGame` after the game starts, above the log.
+- The table lists `influencesInGame` after the game starts, above the log, in two
+  columns. A name is at least 24 px high, and a long one takes two lines.
   Each name is a button that opens its card with the printed text, also during
   a decision and at the final table. Reading answers nothing: the table under
   the card takes no press. A choice dialog or the result that arrives closes

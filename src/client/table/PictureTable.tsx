@@ -26,6 +26,7 @@ import {
   flipOf,
   type Flip,
 } from "./flip/Flip.tsx";
+import { Goal } from "./Goal.tsx";
 import { Hand, type HandAction } from "./Hand.tsx";
 import { Log, ZoomDialog, useReading, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
@@ -485,9 +486,6 @@ export function PictureTable({
         </section>
         <Supply view={view} options={options} onPick={decide} over={over ?? asked?.id ?? null} />
       </div>
-      {view.influencesInGame.length > 0 && (
-        <InfluencesInGame names={view.influencesInGame} over={over} />
-      )}
       <section aria-label="Opponents" className={styles.opponents}>
         {!stacked && mineAnswers !== null && (
           <div className={styles.opponent} data-targeted="" data-answers={answers}>
@@ -523,14 +521,22 @@ export function PictureTable({
           );
         })}
       </section>
-      <Log
-        lines={log}
-        events={history}
-        players={view.players}
-        you={view.you}
-        sinceChoice={sinceChoice}
-        over={over}
-      />
+      <div className={styles.beside}>
+        <div className={styles.facts}>
+          <Goal view={view} />
+          {view.influencesInGame.length > 0 && (
+            <InfluencesInGame names={view.influencesInGame} over={over} />
+          )}
+        </div>
+        <Log
+          lines={log}
+          events={history}
+          players={view.players}
+          you={view.you}
+          sinceChoice={sinceChoice}
+          over={over}
+        />
+      </div>
     </section>
   );
 }

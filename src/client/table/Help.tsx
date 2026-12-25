@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { Goal } from "./Goal.tsx";
 import styles from "./Help.module.css";
 
 const pages = [4, 21, 22, 23, 24, 25, 26] as const;
@@ -19,9 +22,11 @@ interface HelpDialogProps {
   readonly onClose: () => void;
   /** A selector for where the focus goes on close when its origin is gone. */
   readonly returnTo?: string;
+  /** What stands first, over the rulebook pages. */
+  readonly children?: ReactNode;
 }
 
-export function HelpDialog({ onClose, returnTo }: HelpDialogProps) {
+export function HelpDialog({ onClose, returnTo, children }: HelpDialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [index, setIndex] = useState(0);
@@ -56,6 +61,7 @@ export function HelpDialog({ onClose, returnTo }: HelpDialogProps) {
             Close
           </button>
         </header>
+        {children}
         <div className={styles.content}>
           <section className={styles.pages} aria-label="Rulebook pages">
             <img
@@ -86,7 +92,8 @@ export function HelpDialog({ onClose, returnTo }: HelpDialogProps) {
               </button>
             </nav>
           </section>
-          <aside className={styles.readings} aria-label="Lunar Base rulings">
+          {/* It scrolls beside the page, so the keyboard must reach it. */}
+          <aside className={styles.readings} aria-label="Lunar Base rulings" tabIndex={0}>
             <h3>How this game reads the rules</h3>
             <p>These choices fill gaps in the printed rulebook.</p>
             <ul>
@@ -101,7 +108,7 @@ export function HelpDialog({ onClose, returnTo }: HelpDialogProps) {
   );
 }
 
-export function Help() {
+export function Help({ view }: { readonly view: GameView }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -139,7 +146,16 @@ export function Help() {
           onClose={() => {
             setOpen(false);
           }}
-        />
+        >
+          <section className={styles.goal} aria-label="How to win">
+            <Goal view={view} />
+            <p>
+              The game ends as soon as somebody gets there. The achievements must all be different.
+              When several players get there together, the one who has reached the most of these
+              goals wins, and a tie is shared.
+            </p>
+          </section>
+        </HelpDialog>
       )}
     </>
   );

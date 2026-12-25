@@ -271,8 +271,9 @@ test.describe("on a dense screen", () => {
 });
 
 // What the log showed with 16 px: whole sentences and turns, and how many take one line.
+// At 1920x1080 two of the 17 gave way to the goal of the game and to Influence names of 24 px.
 for (const { width, height, whole, single } of [
-  { width: 1920, height: 1080, whole: 17, single: 61 },
+  { width: 1920, height: 1080, whole: 15, single: 61 },
   { width: 2560, height: 1440, whole: 28, single: 61 },
 ]) {
   test(`the larger text costs the log no line at ${String(width)}x${String(height)}`, async ({

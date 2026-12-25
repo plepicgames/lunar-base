@@ -1131,7 +1131,7 @@ async function measureRail(
       const orbs = [...section.querySelectorAll("[data-orb]")];
       const cut = [...orbs, ...section.querySelectorAll('[role="group"], [role="group"] img')]
         // The Deck back is cut on purpose: its number is not.
-        .filter((part) => part.closest('[aria-label^="Hand "]') === null)
+        .filter((part) => part.closest('[aria-label^="Cards in hand"]') === null)
         .filter((part) => {
           const box = part.getBoundingClientRect();
           const inside = box.left >= left && box.right <= right && box.bottom <= bottom;
@@ -1146,11 +1146,11 @@ async function measureRail(
           const { width, height } = part.getBoundingClientRect();
           return width > 4 && height > 4 && part.checkVisibility({ visibilityProperty: true });
         });
-      const number = section.querySelector('[aria-label^="Hand "] > span:last-child');
+      const number = section.querySelector('[aria-label^="Cards in hand"] > span:last-child');
       if (number === null) throw new Error("no hand");
       const digits = document.createRange();
       digits.selectNodeContents(number);
-      const hand = section.querySelector('[aria-label^="Hand "]')?.getBoundingClientRect();
+      const hand = section.querySelector('[aria-label^="Cards in hand"]')?.getBoundingClientRect();
       const text = digits.getBoundingClientRect();
       const handShown =
         hand !== undefined &&
@@ -1256,7 +1256,11 @@ for (const [width, height] of [
     const names = page.getByRole("region", { name: "Influences in this game" }).getByRole("button");
     await expect(names).toHaveCount(8);
     // Each can be pressed where it is drawn: a click fails when something covers it.
-    for (const name of await names.all()) await name.click({ trial: true });
+    for (const name of await names.all()) {
+      await name.click({ trial: true });
+      // WCAG 2.5.8 asks this much of a target that is no part of a sentence.
+      expect((await name.boundingBox())?.height).toBeGreaterThanOrEqual(24);
+    }
     const heights = await page.evaluate(() => {
       const log = document.querySelector('section[aria-label="Log"]');
       const list = document.querySelector('section[aria-label="Influences in this game"] ul');
@@ -1414,7 +1418,7 @@ test("the counters can be read: text at 4.5 to 1 and lines and discs at 3 to 1",
       for (const node of section.querySelectorAll("span, b, text")) {
         const own = [...node.childNodes].some(({ nodeType }) => nodeType === Node.TEXT_NODE);
         // The number of the hand lies on the picture of a Deck back.
-        if (!own || node.closest('[data-heard], [aria-label^="Hand "]') !== null) continue;
+        if (!own || node.closest('[data-heard], [aria-label^="Cards in hand"]') !== null) continue;
         const style = getComputedStyle(node);
         const ink = node instanceof SVGElement ? style.fill : style.color;
         const ground = under(node);

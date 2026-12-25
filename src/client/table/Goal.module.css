@@ -1,0 +1,18 @@
+/* One sentence. A number, its badge and its word stay on one line. */
+.goal {
+  --badge-size: 1.25em;
+
+  margin: 0;
+  font-size: calc(0.8125rem * var(--text, 1));
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.way {
+  white-space: nowrap;
+}
+.way > img {
+  display: inline-block;
+  /* The picture has an empty edge. */
+  margin-inline: -0.2em 0.05em;
+  vertical-align: -0.25em;
+}

@@ -99,7 +99,7 @@ function DesktopTable({
           <Leave onLeave={onLeave} below={!plain} interrupted={interrupted} />
         )
       )}
-      <Help />
+      <Help view={view} />
     </div>
   );
 }

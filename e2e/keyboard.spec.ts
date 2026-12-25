@@ -183,7 +183,7 @@ test("a whole turn with the keyboard only: choose a box, Build with a place, con
   ]);
 });
 
-test("Tab goes from the decision to hand, Base, Supply, Influences, opponents and log", async ({
+test("Tab goes from the decision to hand, Base, Supply, opponents, Influences and log", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -203,8 +203,9 @@ test("Tab goes from the decision to hand, Base, Supply, Influences, opponents an
     "Your hand",
     "Base",
     "Supply",
-    "Influences in this game",
     "Opponents",
+    // With the log, over which they are drawn.
+    "Influences in this game",
     "Log",
   ];
   const first = [...new Set(seen)];

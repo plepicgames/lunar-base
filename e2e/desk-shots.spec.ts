@@ -218,6 +218,10 @@ for (const { width, height, touch = false } of WINDOWS) {
       await shoot("early");
       server.update(lateGame);
       await shoot("late");
+      await page.getByRole("button", { name: "Help", exact: true }).click();
+      await shoot("help");
+      await page.keyboard.press("Escape");
+      await page.mouse.move(1, 1);
       await page.getByRole("button", { name: "View Cy's Base" }).click();
       await shoot("opponent");
       server.update(waitingOn(lateGame, 2));

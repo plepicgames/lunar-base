@@ -1,10 +1,12 @@
 /* The picture table sets the custom properties read here where a panel is short
    of height; everywhere else the fallbacks apply. The brand's red and blue are
    too dark for a thin line on this ground, so both are lighter here. */
-.counters {
+.counters,
+.badge {
   --red: color-mix(in srgb, var(--achievement) 65%, white);
   --blue: color-mix(in srgb, var(--colonist) 70%, white);
-
+}
+.counters {
   position: relative;
   display: flex;
   min-width: 0;
@@ -141,12 +143,6 @@
   transform: scale(var(--dial-ring, 1));
 }
 
-.dialRing text {
-  fill: var(--paper);
-  font-size: 11px;
-  font-weight: 600;
-}
-
 .dialMarker {
   transform-origin: 40px 40px;
   transition: transform 250ms ease-out;
@@ -154,10 +150,20 @@
 
 .dialReadout {
   position: absolute;
+  top: 24%;
+  line-height: 1.2;
   color: var(--paper);
   font-size: var(--dial-text, calc(0.75rem * var(--text, 1)));
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+}
+
+/* In the gap at the foot of the ring, clear of the numbers in the middle. */
+.dial > .badge {
+  position: absolute;
+  bottom: -11%;
+  width: 46%;
+  height: 46%;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -229,6 +235,15 @@
      the counter's lighter colour lie under them and make them whole. */
   filter: brightness(1.4) drop-shadow(0 0 0 currentcolor) drop-shadow(0 0 0 currentcolor)
     drop-shadow(0 0 0 currentcolor);
+}
+.badge[data-badge="credits"] {
+  color: var(--credit);
+}
+.badge[data-badge="colonists"] {
+  color: var(--blue);
+}
+.badge[data-badge="achievements"] {
+  color: var(--red);
 }
 
 .value {
