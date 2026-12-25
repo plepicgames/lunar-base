@@ -28,30 +28,43 @@ words and pure functions are shared, the layouts are not.
 
 ## Rows
 
-Each row is one pull request on top of the one before. A row is evaluated
+Each row is one or more pull requests, each on top of the one before. A row is evaluated
 before it is built, built, and reviewed. Milestones are reviewed by looking at
 the pictures of all eight windows.
 
-- [ ] **0. Plan and pictures.** This file, `npm run shots:desk`.
-- [ ] **1. Words.** The log, the buttons and the dialogs name players by name,
+- [x] **0. Plan and pictures.** This file, `npm run shots:desk`.
+- [x] **1. Words.** The log, the buttons and the dialogs name players by name,
   not "Player 2". The decision bar says what is asked in a sentence with a
   hint, and what another player is doing, not `main_action`.
-- [ ] **2. What a click does.** The tag on a card that answers says the verb and
+- [x] **2. What a click does.** The tag on a card that answers says the verb and
   the price, not "Pick". The Build bar has a Turn button, plain words and a
   short Confirm, and "Do not Build" stands apart. Flip says which Stations.
-- [ ] **3. Numbers and cards to read.** Orb totals for every player. The
+- [x] **3. Numbers and cards to read.** Orb totals for every player. The
   Influences in the game open their card. The counters' colours are readable.
-- [ ] **Milestone A.** Rows 1 to 3.
-- [ ] **4. Whose turn.** Your decision looks different from waiting; the player
+- [x] **Milestone A.** Rows 1 to 3.
+- [x] **4. Whose turn.** Your decision looks different from waiting; the player
   who decides is marked; the browser tab says so. The decision bar keeps one
   height, so the Base stands still. Another player's Base is plainly not yours.
-- [ ] **5. No accident, no lost result.** A second click does not answer the
+- [x] **5. No accident, no lost result.** A second click does not answer the
   decision that follows. The result opens at its headline and is compact.
-- [ ] **6. Follow the game.** The Order and Defence dialogs show the cards and
+- [x] **6. Follow the game.** The Order and Defence dialogs show the cards and
   who played. The log names the player of a turn, marks what is new since your
   last choice, and leaves no full stop alone on a line.
-- [ ] **Milestone B.** Rows 4 to 6.
-- [ ] **7. Every window.** The Base gets more room in a low window. In a large
-  window the hand, Supply, side panels and text grow with it. A touch tablet
-  gets targets of 44 px.
-- [ ] **Milestone C.** The whole, then the test environment.
+- [x] **Milestone B.** Rows 4 to 6.
+- [x] **7a1. Supply beside the Base.** In landscape, from 1024 px wide, Supply is
+  a column at the right of the Base with the piles in it, and the Base has the
+  height that is won. In portrait it stays a strip over the cards. The buttons of
+  the Base are in its heading row.
+- [x] **7a2. Hand and text.** The window sets the size of the cards in the hand
+  and in Supply, and larger windows have larger text. The tags hang over the top
+  edge of a card. A hand of about 20 cards is accepted as it is.
+- [x] **7b. Portrait tablet and rail.** Three opponents, or four, are in one row on
+  an upright tablet, and no choice on a player moves the Base. Six long names,
+  their targets and both sides of a Station fit in the rail. The small Bases take
+  its spare height.
+- [x] **7c. Touch.** With a finger the controls around the cards take a press on 44
+  px, and the bar of 48 px has buttons of 40 px. Cards, card names in the log, the
+  rules in Supply and the links of the footer keep their size. The late Base keeps
+  its size too, also on a low tablet of 1024x768 or 1180x750.
+- [ ] **Milestone C.** The whole, then the test environment. The whole is reviewed
+  and ready; the test environment and a real iPad are left.
