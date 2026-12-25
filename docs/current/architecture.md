@@ -2581,7 +2581,7 @@ that names it; the tests never download a browser. Install it with
 tests own port 4791. In `.github/workflows/validate.yml` they run in three
 parts at once (`--shard`, split by file), each with one worker and a limit of
 15 minutes; the job `browser`, which the ruleset of `main` asks for, passes
-only when every part passed. `.github/workflows/release.yml` runs them whole. A
+only when every part has said that it passed. `.github/workflows/release.yml` runs them whole. A
 probe of a wait belongs on the page's held clock (`openHeld` in
 `e2e/phone/games.ts`), not on real time. The specs of the phone table against
 the stand-in server run as the Playwright project `quick`, whose Chromium draws

@@ -92,6 +92,11 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
+    # Each part fills its own; the other parts leave it alone.
+    outputs:
+      passed_1: ${{ steps.passed.outputs.passed_1 }}
+      passed_2: ${{ steps.passed.outputs.passed_2 }}
+      passed_3: ${{ steps.passed.outputs.passed_3 }}
     steps:
       - name: Check out repository
         # actions/checkout v7.0.1
@@ -138,8 +143,19 @@ jobs:
           set -euo pipefail
           npx playwright test --shard="${SHARD}/3"
 
+      - name: Say that this part passed
+        id: passed
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          echo "passed_${SHARD}=yes" >>"$GITHUB_OUTPUT"
+
   # The one check that the ruleset of `main` asks for. It passes only when
-  # every part passed: a part that failed, was cancelled or did not run fails it.
+  # every part passed: a part that failed, was cancelled or did not run fails
+  # it. The result of a matrix is one word for all its parts, and it can be
+  # `success` although a part was cancelled before it got a runner. So each
+  # part must also have said itself that it passed.
   browser:
     needs: [browser-tests]
     if: always()
@@ -148,11 +164,15 @@ jobs:
     steps:
       - name: Check that every part passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          RESULT: ${{ needs.browser-tests.result }}
+          PASSED_1: ${{ needs.browser-tests.outputs.passed_1 }}
+          PASSED_2: ${{ needs.browser-tests.outputs.passed_2 }}
+          PASSED_3: ${{ needs.browser-tests.outputs.passed_3 }}
         run: |
           set -euo pipefail
-          echo "Browser tests: $RESULTS"
-          [ "$RESULTS" = success ]
+          echo "All parts: $RESULT"
+          echo "Passed: 1 ${PASSED_1:-no}, 2 ${PASSED_2:-no}, 3 ${PASSED_3:-no}"
+          [ "$RESULT $PASSED_1 $PASSED_2 $PASSED_3" = 'success yes yes yes' ]
 
   # A pull request that breaks the image would otherwise fail only in
   # `release.yml`, after the merge. Builds without a registry login and pushes
