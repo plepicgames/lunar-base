@@ -36,7 +36,10 @@ function answerLater(): { previous: string; selected: boolean } | null {
   let selected = false;
   let choice: HTMLButtonElement | undefined | null;
   if (kind === "main_action") {
-    choice = named(bar, "Terran Outpost: Resell x2, Draw") ?? barButtons[0];
+    choice =
+      bar.querySelector<HTMLButtonElement>(
+        'button[aria-label="Terran Outpost: Resell x2, Draw"]',
+      ) ?? barButtons[0];
   } else if (kind === "build") {
     choice = named(bar, "Do not Build");
   } else if (kind === "flip") {

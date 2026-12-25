@@ -48,7 +48,7 @@ function DesktopTable({
   plain,
 }: Required<TableProps> & { readonly plain: boolean }) {
   const [showResult, setShowResult] = useState(true);
-  const { decide, guard } = useDeskChoice(game, onDecide, interrupted, refusal);
+  const { decide, guard, sinceChoice } = useDeskChoice(game, onDecide, interrupted, refusal);
   const Chosen = plain ? PlainTable : PictureTable;
   const history = game.history ?? game.events;
   // The desktop tables and their result show two players of one name apart.
@@ -57,7 +57,14 @@ function DesktopTable({
   return (
     // Every control that sends lies in it, dialogs too. It has no box of its own.
     <div style={{ display: "contents" }} {...guard}>
-      <Chosen view={view} log={game.log} history={history} events={game.events} onDecide={decide} />
+      <Chosen
+        view={view}
+        log={game.log}
+        history={history}
+        events={game.events}
+        sinceChoice={sinceChoice}
+        onDecide={decide}
+      />
       {ended ? (
         showResult ? (
           <ResultDialog

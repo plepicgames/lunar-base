@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
 import { buildView } from "../testing/build-fixture.ts";
 import { player, view } from "../testing/view-fixture.ts";
+import type { GameState } from "../connection.ts";
 import { DESK_ARM_MS } from "./desk-choice.ts";
 import { Table } from "./Table.tsx";
 
@@ -35,13 +36,24 @@ interface Props {
   game?: string;
   interrupted?: boolean;
   refusal?: ErrorMessage | null;
+  /** The sentences of the log, one an event. */
+  log?: readonly string[];
 }
 
 function mount(first: GameView, onDecide = vi.fn()) {
   let props: Props = { view: first };
+  const events = () =>
+    (props.log ?? []).map((text) => ({ type: "card_drawn", seat: 1, text })) as GameState["events"];
   const table = () => (
     <Table
-      game={{ game: props.game ?? "g1", seq: 1, view: props.view, events: [], log: [] }}
+      game={{
+        game: props.game ?? "g1",
+        seq: 1,
+        view: props.view,
+        events: [],
+        history: events(),
+        log: props.log ?? [],
+      }}
       onDecide={onDecide}
       onLeave={vi.fn()}
       interrupted={props.interrupted}
@@ -331,5 +343,149 @@ describe("What sends nothing", () => {
     expect(calls()).toEqual(["d1 a", "d2 1"]);
     show({ view: { ...ask("d3"), you: null } });
     expect(screen.queryByRole("button", { name: "First" })).toBeNull();
+  });
+});
+
+describe.each(["/", "/?plain=1"])("Since your last choice, in the log at %s", (address) => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", address);
+  });
+  const lines = (count: number) => Array.from({ length: count }, (_, at) => `Event ${String(at)}.`);
+  /** The events with the divider above them. */
+  const divided = () =>
+    screen
+      .queryAllByText("Since your last choice")
+      .map((divider) => Number(/\d+/.exec(divider.closest("li")?.textContent ?? "")?.[0]));
+  /** Ann answered d1 when the log had two events, and d2 follows with two more. */
+  const answered = () => {
+    const table = mount(ask("d1"));
+    table.show({ log: lines(2) });
+    expect(divided()).toEqual([]);
+    press();
+    table.show({ view: ask("d2"), log: lines(4) });
+    wait(DESK_ARM_MS);
+    expect(divided()).toEqual([2]);
+    return table;
+  };
+
+  test("it begins at an accepted choice, and stays there until the next one", () => {
+    const { show } = answered();
+    show({ view: theirs, log: lines(6) });
+    expect(divided()).toEqual([2]);
+    show({ view: ask("d3"), log: lines(7) });
+    press();
+    // On its way: the server has not said yes.
+    show({ view: { ...ask("d3"), deck: 3 } });
+    expect(divided()).toEqual([2]);
+    show({ view: theirs, log: lines(8) });
+    expect(divided()).toEqual([7]);
+  });
+
+  test("a choice without an event shows it at the event that comes later", () => {
+    const { show } = answered();
+    press();
+    show({ view: theirs });
+    expect(divided()).toEqual([]);
+    show({ log: lines(5) });
+    expect(divided()).toEqual([4]);
+  });
+
+  test("the choice that ends the game counts", () => {
+    const { show } = answered();
+    press();
+    const result = { reason: "victory" as const, winners: [1], scores: [0, 4] };
+    show({ view: view({ result }), log: lines(5) });
+    expect(divided()).toEqual([4]);
+  });
+
+  test("a refused choice leaves it where it was", () => {
+    const { show } = answered();
+    press();
+    show({ refusal: refuse("bad_option") });
+    show({ view: theirs, log: lines(6), refusal: null });
+    expect(divided()).toEqual([2]);
+  });
+
+  test("so does one refused as stale after the next decision came", () => {
+    const { show } = answered();
+    press();
+    show({ view: theirs, log: lines(6) });
+    show({ refusal: refuse("stale_decision") });
+    expect(divided()).toEqual([2]);
+  });
+
+  test("a stale refusal of the choice before does not touch the one on its way", () => {
+    const { show, calls } = answered();
+    press();
+    show({ view: ask("d3"), log: lines(6) });
+    expect(divided()).toEqual([4]);
+    key();
+    expect(calls().at(-1)).toBe("d3 a");
+    // The server had gone on from d2 by itself. An update always comes before a stale refusal, and
+    // none has come since d3 was answered, so this is d2's.
+    show({ refusal: refuse("stale_decision") });
+    expect(divided()).toEqual([2]);
+    show({ view: theirs, log: lines(8), refusal: null });
+    expect(divided()).toEqual([6]);
+  });
+
+  test("two choices refused as stale take back two", () => {
+    const { show } = answered();
+    press();
+    show({ view: ask("d3"), log: lines(6) });
+    key();
+    show({ view: theirs, log: lines(8) });
+    show({ refusal: refuse("stale_decision") });
+    show({ refusal: refuse("stale_decision") });
+    expect(divided()).toEqual([2]);
+  });
+
+  test("a refusal and an update seen at once leave none, for nobody can tell whose it is", () => {
+    const { show } = answered();
+    press();
+    show({ view: theirs, log: lines(6), refusal: refuse("stale_decision") });
+    expect(divided()).toEqual([]);
+  });
+
+  test("one that could not be sent leaves it too", () => {
+    const { show } = mount(ask("d1"), vi.fn().mockReturnValue(false));
+    show({ log: lines(2) });
+    press();
+    show({ view: theirs, log: lines(4) });
+    expect(divided()).toEqual([]);
+  });
+
+  test("a lost connection takes it away, with the choice that was on its way", () => {
+    const { show } = answered();
+    press();
+    show({ interrupted: true });
+    expect(divided()).toEqual([]);
+    show({ interrupted: false, view: ask("d3"), log: lines(200) });
+    expect(divided()).toEqual([]);
+    wait(DESK_ARM_MS);
+    press();
+    show({ view: theirs, log: lines(201) });
+    expect(divided()).toEqual([200]);
+  });
+
+  test("another game has none, however long its history", () => {
+    const { show } = answered();
+    show({ view: ask("d5"), game: "g2", log: lines(9) });
+    expect(divided()).toEqual([]);
+  });
+
+  test("a shorter history and a watcher have none", () => {
+    const { show } = answered();
+    show({ log: lines(3) });
+    expect(divided()).toEqual([]);
+    show({ log: lines(9) });
+    expect(divided()).toEqual([]);
+    press();
+    show({ view: theirs, log: lines(10) });
+    expect(divided()).toEqual([9]);
+    show({ view: { ...theirs, you: null } });
+    expect(divided()).toEqual([]);
+    show({ view: theirs });
+    expect(divided()).toEqual([]);
   });
 });

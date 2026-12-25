@@ -1759,8 +1759,8 @@ with player names;
 a press sends `game.decide` with the game, decision and option ids, through the
 guard of [No choice by accident](#no-choice-by-accident). Another
 seat's decision shows as a line naming that player and the kind. The log
-keeps one sentence per event for every update since the client joined the
-game (`GameState.log`). The Result screen (`src/client/screens/Result.tsx`)
+keeps one line per event for every update since the client joined the
+game (`GameState.log`), as on the picture table. The Result screen (`src/client/screens/Result.tsx`)
 names the winner or winners at its top and shows a row a player, the winners
 first and then the others, each in seat order: "Winner", the engine's score
 and the three public conditions against the view's `targets`, "Credits 6/20",
@@ -1837,7 +1837,7 @@ keeps the generic bar:
 
 | Decision | Interaction |
 | --- | --- |
-| D2 `main_action` | Every card of the Base that has a box is highlighted. The bar lists the boxes in one group per card, named by the card and with its small image. A button sends its option |
+| D2 `main_action` | Every card of the Base that has a box is highlighted. The bar lists the boxes in one group per card, named by the card and with its small image. A button shows the box alone, "Draft"; its accessible name is the whole label, "Terran Outpost: Draft". Where two cards offer a box, each group also shows its card's name. A button sends its option |
 | D3 `choose_one` | A dialog over the table shows the card named by the options' `card` and one button per printed option. With no `card` it shows the buttons alone |
 | D6 `build` | Module, place, turn, Confirm: [Build](#build-interaction) below |
 | D7 `defer` | The same dialog shows the built Module and the two buttons, resolve now or after the current card |
@@ -2231,8 +2231,16 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   ends the running motion and removes every inline style it set before it
   measures.
 - The table log keeps seat-projected events in arrival order and announces new
-  lines politely. It separates turns, follows the newest line until the reader
-  scrolls up, and opens a named card in the zoom view. A choice dialog or the
+  lines politely. A turn is one heading in place of the engine's sentence, "Turn
+  21 · Ann (you)" (`turnHeading` in `src/client/words/log.ts`, which the phone
+  table uses too); a watcher sees no "(you)". The log follows the newest line
+  until the reader scrolls up; then the line they read stands still, also when the
+  divider below moves (`useLogPlace` in `table/log-place.ts`, without the
+  browser's scroll anchoring). A line cut by the top edge is hidden at the end of
+  the log and fades out while you scroll. A `turn_started` without a numeric turn
+  or seat keeps its sentence. A named card opens in the zoom view. The full stop or comma after its name lies
+  inside the link, so it never stands alone on a line; the accessible name is the
+  card's. A choice dialog or the
   result that arrives closes that card. A line is cut at its
   card names before the player names go in, so a player named "Depot" is never
   a link to that card. A private `hand_seen`
@@ -2241,6 +2249,16 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   It stays open over a choice that arrives with it, because it is shown once.
   Closing the dialog leaves its sentence in the log. A public `hand_seen`
   event has no card list or dialog.
+- A divider in the log, "Since your last choice", lies before the first event
+  after the last choice of yours that the server accepted (`sinceChoice` of
+  `useDeskChoice`). No event says that a choice was accepted: the hook keeps the
+  length of the log when a choice is sent, and uses it once the game goes on from
+  that decision. A refused choice leaves the divider where it was. A refusal does
+  not name its decision, but `stale_decision` only comes after the update that
+  went on from it: it takes back the last choice that seemed accepted and never
+  the one on its way. A refusal and an update seen at once leave no divider. There is no divider before
+  your first choice, for a watcher or in another game. A dropped connection or a
+  replaced history takes it away until you choose again.
 - Every option is a real button with the engine's label, with player names, as
   its accessible name. The game can be played with the keyboard, and tests find controls
   by role and name. Colour is never the only sign: Orb colours are named

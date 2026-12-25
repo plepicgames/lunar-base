@@ -193,3 +193,32 @@ export function richBuild(moment: Moment): Moment {
   );
   return asking(moment, "build", [{ id: "skip", label: "Do not Build" }, ...options], "d902");
 }
+
+/** An event that names `cards`, in the engine's words. */
+export const naming = (seat: number, does: string, ...cardIds: string[]): ViewEvent => ({
+  type: "influences_revealed",
+  seat,
+  cards: cardIds.map((cardId, at) => ({ instance: `n${String(at)}`, cardId })),
+  text: `Player ${String(seat + 1)} ${does} ${cardIds.map((id) => cardName(id)).join(", ")}.`,
+});
+
+/** The update after a choice of yours: what you did, a turn of Bea's, and your next turn. */
+export function sinceChoice({ view }: Moment, id = "d930"): Moment {
+  if (view.pending === null) throw new Error("no decision");
+  const number = view.turn.number + 1;
+  const turn = (seat: number, at: number): ViewEvent => ({
+    type: "turn_started",
+    seat,
+    turn: number + at,
+    text: `Player ${String(seat + 1)} started turn ${String(number + at)}.`,
+  });
+  return {
+    view: { ...view, turn: { ...view.turn, number: number + 1 }, pending: { ...view.pending, id } },
+    events: [
+      naming(0, "drafted", "mod-oort-dome"),
+      turn(1, 0),
+      naming(1, "drafted", "mod-underground-headquarters"),
+      turn(0, 1),
+    ],
+  };
+}

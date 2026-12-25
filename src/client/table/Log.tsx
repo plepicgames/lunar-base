@@ -7,6 +7,8 @@ import { Card } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { ZoomView } from "../cards/Zoom.tsx";
 import { withNames } from "../words/decisions.ts";
+import { turnHeading } from "../words/log.ts";
+import { useLogPlace } from "./log-place.ts";
 import styles from "./Log.module.css";
 
 interface LogProps {
@@ -14,6 +16,10 @@ interface LogProps {
   /** The seat-projected events, in the same order as lines. */
   readonly events: readonly ViewEvent[];
   readonly players?: GameView["players"];
+  /** Your seat, or null when you only watch. */
+  readonly you?: number | null;
+  /** The place in `lines` of the first event after your last choice. */
+  readonly sinceChoice?: number | null;
   /** What lies over the table and must be seen: see `useReading`. */
   readonly over?: string | null;
 }
@@ -63,9 +69,23 @@ export function splitNames(
   return parts;
 }
 
+/** A sentence cut as by `splitNames`, with the stop or comma after a name taken to its card. */
+function partsOf(text: string, event: ViewEvent | undefined) {
+  const parts = splitNames(text, cardsOf(event));
+  const stopAfter = (at: number) => {
+    const next = parts.at(at);
+    return typeof next === "string" && /^[.,]/.test(next) ? next[0] : "";
+  };
+  return parts.map((part, at) => {
+    if (typeof part !== "string") return { ...part, stop: stopAfter(at + 1) };
+    return at > 0 && typeof parts[at - 1] !== "string" ? part.slice(stopAfter(at).length) : part;
+  });
+}
+
 /**
  * One line: its cards are links and its players have names. The engine's own words are cut at the
- * cards first, so a player named "Depot" is never a link.
+ * cards first, so a player named "Depot" is never a link. A link is a box that text wraps around,
+ * so the stop after it lies inside it: alone it could fall on the next line.
  */
 function Sentence({
   text,
@@ -80,7 +100,7 @@ function Sentence({
 }) {
   return (
     <>
-      {splitNames(text, cardsOf(event)).map((part, key) =>
+      {partsOf(text, event).map((part, key) =>
         typeof part === "string" ? (
           withNames(part, players)
         ) : (
@@ -88,11 +108,13 @@ function Sentence({
             className={styles.cardLink}
             type="button"
             key={key}
+            aria-label={part.name}
             onClick={() => {
               onZoom(part.card.cardId);
             }}
           >
-            {part.name}
+            <span>{part.name}</span>
+            {part.stop}
           </button>
         ),
       )}
@@ -196,9 +218,16 @@ export function ZoomDialog({
 }
 
 /** The visible, seat-projected event history. */
-export function Log({ lines, events, players = [], over = null }: LogProps) {
+export function Log({
+  lines,
+  events,
+  players = [],
+  you = null,
+  sinceChoice = null,
+  over = null,
+}: LogProps) {
   const region = useRef<HTMLElement>(null);
-  const pinned = useRef(true);
+  const onScroll = useLogPlace(region, lines.length);
   const seenCount = useRef(events.length);
   const [look, setLook] = useState<
     | (Extract<ViewEvent, { type: "hand_seen" }> & {
@@ -207,11 +236,6 @@ export function Log({ lines, events, players = [], over = null }: LogProps) {
     | null
   >(null);
   const [zoom, setZoom] = useReading(over);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each new line scrolls a pinned log to the bottom
-  useEffect(() => {
-    if (pinned.current && region.current) region.current.scrollTop = region.current.scrollHeight;
-  }, [lines.length]);
 
   useEffect(() => {
     for (const event of events.slice(seenCount.current)) {
@@ -232,21 +256,26 @@ export function Log({ lines, events, players = [], over = null }: LogProps) {
         aria-label="Log"
         aria-live="polite"
         className={styles.log}
-        onScroll={(event) => {
-          const node = event.currentTarget;
-          pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight <= 24;
-        }}
+        onScroll={onScroll}
       >
         <h3 className={styles.heading}>Log</h3>
         <ul className={styles.list}>
           {lines.map((line, index) => {
             const event = index < events.length ? events[index] : undefined;
+            const turn = event?.type === "turn_started" ? event : null;
+            const heading = turn === null ? null : turnHeading(turn, players, you);
             return (
               <li key={index}>
-                {event?.type === "turn_started" && (
-                  <div className={styles.turn}>Turn {event.turn}</div>
+                {you !== null && index === sinceChoice && (
+                  <div className={styles.since}>Since your last choice</div>
                 )}
-                <Sentence text={line} event={event} players={players} onZoom={setZoom} />
+                {heading !== null ? (
+                  <h4 className={styles.turn} data-turn={turn?.turn}>
+                    {heading}
+                  </h4>
+                ) : (
+                  <Sentence text={line} event={event} players={players} onZoom={setZoom} />
+                )}
               </li>
             );
           })}

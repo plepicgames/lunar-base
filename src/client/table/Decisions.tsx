@@ -5,7 +5,7 @@
 
 import { useEffect, useId, useRef } from "react";
 import type { GameView } from "../../protocol/messages.ts";
-import { cardTexts } from "../cards.ts";
+import { cardName, cardTexts } from "../cards.ts";
 import { Card, cardLabel } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { withNames } from "../words/decisions.ts";
@@ -43,7 +43,16 @@ export function boxCards(pending: Asked): ReadonlySet<string> {
   return new Set(cards);
 }
 
-/** D2: one group per card, in the order the engine lists them, with its image. */
+/** The engine's "Terran Outpost: Draft" without the card, which the group says. */
+function boxText(label: string, cardId: string | null): string {
+  const card = cardId === null ? "" : `${cardName(cardId)}: `;
+  return label.startsWith(card) ? label.slice(card.length) : label;
+}
+
+/**
+ * D2: one group per card, in the order the engine lists them, with its image. A button shows the box
+ * and is named by the whole label. The card's name is written once, where two cards offer a box.
+ */
 export function MainActionBoxes({ view, pending, onDecide }: Props) {
   const groups = new Map<string | null, Option[]>();
   for (const option of pending.options) {
@@ -54,19 +63,23 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
     <ul className={styles.groups}>
       {[...groups].map(([instance, options]) => {
         const cardId = instance === null ? null : cardIdOf(view, instance);
-        const buttons = options.map((option) => (
-          <li key={option.id}>
-            <button
-              type="button"
-              className={styles.option}
-              onClick={() => {
-                onDecide(pending.id, option.id);
-              }}
-            >
-              {withNames(option.label, view.players)}
-            </button>
-          </li>
-        ));
+        const buttons = options.map((option) => {
+          const label = withNames(option.label, view.players);
+          return (
+            <li key={option.id}>
+              <button
+                type="button"
+                className={styles.option}
+                aria-label={label}
+                onClick={() => {
+                  onDecide(pending.id, option.id);
+                }}
+              >
+                {boxText(label, cardId)}
+              </button>
+            </li>
+          );
+        });
         return (
           <li key={instance ?? "none"}>
             {cardId === null ? (
@@ -74,6 +87,7 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
             ) : (
               <div role="group" aria-label={cardLabel(cardId)} className={styles.group}>
                 <Card cardId={cardId} width={20} />
+                {groups.size > 1 && <span className={styles.card}>{cardName(cardId)}</span>}
                 <ul className={styles.boxes}>{buttons}</ul>
               </div>
             )}

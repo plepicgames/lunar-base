@@ -42,6 +42,8 @@ interface PictureTableProps {
   readonly history?: readonly LogEvent[];
   /** The events of the latest update only: they decide which cards move. */
   readonly events?: readonly LogEvent[];
+  /** The place in `log` of the first event after your last choice. */
+  readonly sinceChoice?: number | null;
   readonly onDecide: (decision: string, option: string) => void;
 }
 
@@ -309,6 +311,7 @@ export function PictureTable({
   log,
   history = [],
   events = NO_EVENTS,
+  sinceChoice = null,
   onDecide,
 }: PictureTableProps) {
   const root = useRef<HTMLElement>(null);
@@ -594,7 +597,14 @@ export function PictureTable({
           );
         })}
       </section>
-      <Log lines={log} events={history} players={view.players} over={over} />
+      <Log
+        lines={log}
+        events={history}
+        players={view.players}
+        you={view.you}
+        sinceChoice={sinceChoice}
+        over={over}
+      />
     </section>
   );
 }

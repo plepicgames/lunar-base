@@ -230,17 +230,27 @@ function finish(
   );
   const shared = winners.length > 1;
   const met = [{ credits: 21 }, { colonists: 11, credits: 10 }];
-  const players = view.players.map((player) =>
-    shared && winners.includes(player.seat)
-      ? { ...player, ...met[winners.indexOf(player.seat)] }
-      : player,
-  );
+  const players = view.players.map((player) => {
+    if (!winners.includes(player.seat)) return player;
+    // Four Influences win at the end of a player's own turn, out of their hand (R11.4).
+    if (!shared) return { ...player, handSize: cards.length };
+    return { ...player, ...met[winners.indexOf(player.seat)] };
+  });
+  const turn = shared
+    ? view.turn
+    : { ...view.turn, number: view.turn.number + 1, seat: winners[0] };
   const scores = scoresOf(players);
   const result = { reason: "victory" as const, winners: [...winners], scores };
   const last: ViewEvent[] = [
     ...(shared
       ? []
       : [
+          {
+            type: "turn_started" as const,
+            seat: turn.seat,
+            turn: turn.number,
+            text: `Player ${String(turn.seat + 1)} started turn ${String(turn.number)}.`,
+          },
           {
             type: "influences_revealed" as const,
             seat: winners[0],
@@ -254,7 +264,10 @@ function finish(
       text: `The game ended with ${winners.map((seat) => `Player ${String(seat + 1)}`).join(" and ")} winning.`,
     },
   ];
-  return { view: { ...view, players, pending: null, result }, events: [...events, ...last] };
+  return {
+    view: { ...view, players, turn, pending: null, result },
+    events: [...events, ...last],
+  };
 }
 
 /**
@@ -297,10 +310,10 @@ export const longNames = ({ view, events }: Moment): Moment => ({
   events,
 });
 
-/** The same moment with the first two players alone. */
+/** The same moment with the first two players alone, and with what the others did left out. */
 export const twoPlayers = ({ view, events }: Moment): Moment => ({
   view: { ...view, players: view.players.slice(0, 2), config: { ...view.config, seats: 2 } },
-  events,
+  events: events.filter(({ text }) => !/\bPlayer [3-6]\b/.test(text)),
 });
 
 /** The same moment while another player decides. */
