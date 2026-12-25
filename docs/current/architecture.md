@@ -1912,9 +1912,11 @@ button (`PanelButton` in `flip/Flip.tsx`), because the button lies on Ann's
 panel; the whole label follows in its accessible name. Your own panel in the rail is the
 button alone, which begins with "You:", or ends with "(you)" where the target Flips
 nothing.
-Two players may share a name, a person and a non-human player for example. The
-desktop tables and their result then show the seat behind it, "Bot 2 (seat 3)",
-everywhere: `distinctNames` changes the view once, in `Table.tsx`. The counters
+Two players may share a name, a person and a non-human player for example. Every
+table and its result then show the seat behind it, "Bot 2 (seat 3)",
+everywhere: `distinctNames` changes the view once, in `Table.tsx`, before the phone or the desktop table is chosen.
+On the phone `PlayerName` cuts the name before it and never the seat; in a tab with at most 95 px of
+room only a screen reader gets the word: "Bot 2 (3)". The desktop's counters
 never cut a name that ends in its seat. In the log, in the choice dialogs and
 in the other buttons of the decision bar a long name wraps. The buttons on the
 panels, and the one that sends the Stations you chose, keep it on one line and shorten

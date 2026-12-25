@@ -6,7 +6,7 @@
 import type { GameView } from "../../protocol/messages.ts";
 import { COUNTERS, INFLUENCES_WIN, TO_WIN } from "../words/goal.ts";
 import { Achievements, Badge } from "./Players.tsx";
-import { you } from "./StationSwitches.tsx";
+import { You } from "./StationSwitches.tsx";
 import styles from "./More.module.css";
 
 type Player = GameView["players"][number];
@@ -40,7 +40,9 @@ export function Standings({ view, final = false }: StandingsProps) {
         return (
           <li key={player.seat} className={styles.player} data-won={won ? "" : undefined}>
             <p className={styles.name}>
-              <b>{you(view, player)}</b>
+              <b>
+                <You view={view} player={player} />
+              </b>
               {!final && !player.connected && player.kind === "human" && <span>away</span>}
               {won && <span className={styles.winner}>Winner</span>}
               {final && result !== null && (

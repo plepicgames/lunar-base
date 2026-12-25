@@ -7,10 +7,37 @@
 import type { KeyboardEvent } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
+import { splitSeat } from "../words/decisions.ts";
 import styles from "./phone.module.css";
 
 type Player = GameView["players"][number];
 export const STAGE_ID = "phone-stage-panel";
+
+/**
+ * A name and what follows it, on one line. Where there is no room the seat that tells two players
+ * of one name apart stays: what follows gives way first, then the name.
+ */
+export function PlayerName({
+  name,
+  after = "",
+}: {
+  readonly name: string;
+  readonly after?: string;
+}) {
+  const [own, seat] = splitSeat(name);
+  if (seat === null) return name + after;
+  return (
+    <span className={styles.seated}>
+      <span className={styles.ellipsis}>{own}</span>
+      <span data-name-seat="">
+        {" ("}
+        <span className={styles.seatWord}>seat </span>
+        {seat})
+      </span>
+      {after !== "" && <span className={styles.ellipsis}>{after}</span>}
+    </span>
+  );
+}
 
 export function Badge({ name }: { readonly name: string }) {
   return <img className={styles.badge} src={assetUrl(`brand/badges/${name}.webp`)} alt="" />;
@@ -148,7 +175,9 @@ export function SeatTabs({ view, order, shown, candidates, onShow }: SeatTabsPro
             }}
           >
             <span className={styles.tabName}>
-              <span className={styles.ellipsis}>{player.name}</span>
+              <span className={styles.ellipsis}>
+                <PlayerName name={player.name} />
+              </span>
               {you && <small> you</small>}
             </span>{" "}
             <span className={styles.tabCounters}>
@@ -183,7 +212,9 @@ export function StageHeader({
   return (
     <header className={styles.stageHead}>
       <div className={styles.headLine}>
-        <h2 className={styles.ellipsis}>{mine ? "Your Base" : `${player.name}’s Base`}</h2>
+        <h2 className={styles.ellipsis}>
+          {mine ? "Your Base" : <PlayerName name={player.name} after="’s Base" />}
+        </h2>
         <span className={styles.counters}>
           <span
             role="img"

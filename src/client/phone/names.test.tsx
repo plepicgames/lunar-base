@@ -1,8 +1,10 @@
 // What a screen reader hears, against what the phone table draws: a person who speaks to the
 // phone says the words they see, so a control's name holds its drawn words in their order.
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { GameState } from "../connection.ts";
+import { Table } from "../table/Table.tsx";
 import { player, view } from "../testing/view-fixture.ts";
 import { Piles, SupplyBody } from "./CardGrid.tsx";
 import { HandDock } from "./HandDock.tsx";
@@ -10,7 +12,10 @@ import { NavBar } from "./NavBar.tsx";
 import { SeatTabs, StageHeader } from "./Players.tsx";
 import { StationSwitches } from "./StationSwitches.tsx";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/");
+});
 vi.stubGlobal(
   "ResizeObserver",
   class {
@@ -110,4 +115,56 @@ test("each number and Orb of the stage's header is one image with a name", () =>
   expect(header.getByRole("img", { name: "Credits 6 of 20" })).toBeDefined();
   expect(header.getByRole("img", { name: "Colonists 0 of 10" })).toBeDefined();
   expect(header.getAllByRole("img", { name: "Red Orbs 0" }).length).toBeGreaterThan(0);
+});
+
+describe("two players with one name", () => {
+  const players = [player(0), player(1, { name: "Bot 3" }), player(2, { name: "bot 3" })];
+  const log = ["Player 2 drew a card.", "Player 3 drew a card."];
+  const open = (over: Parameters<typeof view>[0]) => {
+    window.history.replaceState(null, "", "/?shell=phone");
+    const onDecide = vi.fn();
+    const game: GameState = {
+      game: "g1",
+      seq: 1,
+      view: view({ players, ...over }),
+      events: [],
+      log,
+    };
+    render(<Table game={game} onDecide={onDecide} onLeave={vi.fn()} />);
+    return onDecide;
+  };
+
+  test("the tabs, the options and the log tell them apart by seat", () => {
+    const options = [1, 2].map((seat) => ({
+      id: String(seat),
+      label: `Steal from Player ${String(seat + 1)}`,
+      target: seat,
+    }));
+    open({ pending: { id: "steal", seat: 0, kind: "target", options } });
+    const tabs = screen.getAllByRole("tab", { hidden: true }).map((tab) => tab.textContent);
+    expect(tabs[0]).toMatch(/^Ann you /);
+    expect(tabs[1]).toMatch(/^Bot 3 \(seat 2\) /);
+    expect(tabs[2]).toMatch(/^bot 3 \(seat 3\) /);
+    const sends = [...screen.getByRole("dialog").querySelectorAll("[data-commit]")];
+    expect(sends.map((button) => button.textContent)).toEqual([
+      "Steal from Bot 3 (seat 2)",
+      "Steal from bot 3 (seat 3)",
+    ]);
+  });
+
+  test("the Log sheet does", () => {
+    open({});
+    fireEvent.click(screen.getByRole("button", { name: "Log" }));
+    const lines = within(screen.getByRole("list", { name: "Log" })).getAllByRole("listitem");
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "Bot 3 (seat 2) drew a card.",
+      "bot 3 (seat 3) drew a card.",
+    ]);
+  });
+
+  test("the result names the winner by seat", () => {
+    open({ result: { reason: "victory", winners: [2], scores: [1, 2, 6] } });
+    const dialog = screen.getByRole("dialog", { name: "bot 3 (seat 3) wins" });
+    expect(within(dialog).getAllByRole("listitem")[0].textContent).toContain("bot 3 (seat 3)");
+  });
 });

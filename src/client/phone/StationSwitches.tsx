@@ -10,6 +10,7 @@ import { flipping, stationBack } from "../words/stations.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import { mostStations, setOf, toggled, type Body, type StationSet } from "./decision-body.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
+import { PlayerName } from "./Players.tsx";
 import styles from "./DecisionSheet.module.css";
 import sheet from "./Sheet.module.css";
 
@@ -22,6 +23,11 @@ type Player = GameView["players"][number];
 
 export const you = (view: GameView, player: Player) =>
   player.seat === view.you ? `${player.name} (you)` : player.name;
+
+/** The same, drawn where a long name is cut. */
+export function You({ view, player }: { readonly view: GameView; readonly player: Player }) {
+  return <PlayerName name={player.name} after={player.seat === view.you ? " (you)" : ""} />;
+}
 
 /** The visible side of a player's Station, small. */
 export function StationFace({ player }: { readonly player: Player }) {
@@ -73,7 +79,10 @@ export function StationSwitches({
                 <StationFace player={player} />
                 <span className={styles.who}>
                   <span className={styles.owner}>
-                    <b>{you(view, player)}</b> <i className={styles.knob} aria-hidden="true" />
+                    <b>
+                      <You view={view} player={player} />
+                    </b>{" "}
+                    <i className={styles.knob} aria-hidden="true" />
                   </span>
                   <span className={styles.side}>{cardName(station.cardId)}</span>{" "}
                   <span className={styles.side}>to {other}</span>

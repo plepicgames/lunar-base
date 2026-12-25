@@ -52,10 +52,15 @@ export function waitingLine(kind: string, name: string): string {
 }
 
 /** The seat that `distinctNames` puts behind a name. */
-const SEAT = / \(seat \d+\)$/;
+const SEAT = / \(seat (\d+)\)$/;
 
 /** Whether a name ends in a seat, which must not be cut off. */
 export const endsInSeat = (name: string): boolean => SEAT.test(name);
+
+/** A name without its seat, and the seat's number: "Bot 2" and "3", or null when it has none. */
+export function splitSeat(name: string): readonly [own: string, seat: string | null] {
+  return [name.replace(SEAT, ""), SEAT.exec(name)?.[1] ?? null];
+}
 
 /**
  * The view with every name used once. A person may have the name of a "Bot 2", so players who share

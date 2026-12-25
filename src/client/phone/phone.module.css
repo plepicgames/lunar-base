@@ -83,6 +83,25 @@
   white-space: nowrap;
 }
 
+/* A name with its seat (`PlayerName`): only the seat is never cut. */
+.seated {
+  display: flex;
+  white-space: pre;
+}
+
+.seated > * {
+  flex: none;
+}
+
+.seated > .ellipsis {
+  flex: 0 1 auto;
+  white-space: pre;
+}
+
+.seated > .ellipsis:last-child {
+  flex-shrink: 1000;
+}
+
 /* Read by a screen reader and not drawn. It stays in its line: a box of its own would put a
    space before the comma it begins with. */
 .heard {
@@ -243,6 +262,10 @@
 }
 
 @container (max-width: 95px) {
+  /* "Bot 3 (3)": the word would leave no letter of the name. */
+  .tabName .seatWord {
+    font-size: 0;
+  }
   .tabs[data-wide] .tabCounters {
     margin-top: 1px;
     line-height: 14px;
