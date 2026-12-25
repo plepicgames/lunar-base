@@ -3,10 +3,10 @@
 // chosen. Where every option Flips one Station, the panel's button sends it and the bar has none.
 
 import type { GameView } from "../../../protocol/messages.ts";
-import { useId } from "react";
 import { cardName } from "../../cards.ts";
 import type { yourDecision } from "../card-options.ts";
 import { withNames } from "../../words/decisions.ts";
+import { nameShowing } from "../../words/names.ts";
 import { flipping, stationBack } from "../../words/stations.ts";
 import table from "../PictureTable.module.css";
 import { NamedText } from "../NamedText.tsx";
@@ -92,9 +92,10 @@ function SendStations({ view, flip, chosen, onDecide }: FlipProps) {
   const set = setOf(flip, chosen);
   if (set === undefined) {
     const two = flip.fewest === 2 && flip.most === 2;
+    const ask = chosen.size === 1 ? "Choose one more Station" : "Choose two Stations";
     return (
       <button type="button" className={`${table.option} ${styles.send}`} disabled>
-        {two ? "Choose two Stations" : "Choose Stations"}
+        {two ? ask : "Choose Stations"}
       </button>
     );
   }
@@ -107,8 +108,7 @@ function SendStations({ view, flip, chosen, onDecide }: FlipProps) {
     <button
       type="button"
       className={`${table.option} ${styles.send}`}
-      // The engine's label follows the words that show, unless only the apostrophe differs.
-      aria-label={says.replaceAll("’", "'") === label ? says : `${says}: ${label}`}
+      aria-label={nameShowing(says, label)}
       onClick={() => {
         onDecide(flip.decision, set.option.id);
       }}
@@ -154,7 +154,7 @@ export function FlipButtons(props: FlipProps) {
 /**
  * An option on the panel of the player it is about: a target, or a Station to exchange. A target
  * that Flips Stations shows whose, "Flip Ann's + Cy's Stations", because the panel says who the
- * target is; the accessible name is the engine's label. Your own panel has nothing but the button,
+ * target is; the accessible name adds the engine's label. Your own panel has nothing but the button,
  * which says that it is yours.
  */
 export function PanelButton({
@@ -173,23 +173,22 @@ export function PanelButton({
     (seat) => `Player ${String(seat + 1)}'s`,
   );
   const flips = `Flip ${owners.join(" + ")} ${owners.length === 1 ? "Station" : "Stations"}`;
-  const whose = useId();
+  const plain = owners.length === 0;
+  const before = yours && !plain ? "You: " : "";
+  const after = yours && plain ? " (you)" : "";
   return (
     <button
       type="button"
       className={`${table.option} ${styles.station}`}
-      aria-label={label}
-      aria-describedby={yours ? whose : undefined}
+      aria-label={
+        plain ? label + after : nameShowing(before + withNames(flips, view.players), label)
+      }
       title={label}
       onClick={onPress}
     >
       <span className={styles.what}>
-        <NamedText
-          text={owners.length === 0 ? option.label : flips}
-          players={view.players}
-          before={yours && owners.length > 0 ? <span id={whose}>You: </span> : null}
-        />
-        {yours && owners.length === 0 && <span id={whose}> (you)</span>}
+        <NamedText text={plain ? option.label : flips} players={view.players} before={before} />
+        {after}
       </span>
     </button>
   );
@@ -207,8 +206,6 @@ export function StationButton({
   readonly player: Player;
   readonly onChoose: (seats: ReadonlySet<number>) => void;
 }) {
-  const side = useId();
-  const whose = useId();
   const { seat } = player;
   const { station } = player.base;
   const back = stationBack(station);
@@ -225,32 +222,24 @@ export function StationButton({
     onChoose(next);
   };
   const name = withNames(label, view.players);
+  const you = seat === view.you ? "You: " : "";
+  const front = cardName(station.cardId);
+  const turned = back === null ? "hidden side" : cardName(back);
   return (
     <button
       type="button"
       className={`${table.option} ${styles.station}`}
-      aria-label={name}
-      aria-describedby={seat === view.you ? `${whose} ${side}` : side}
+      aria-label={`${you}${name}: ${front} → ${turned}`}
       aria-pressed={alone === undefined ? on : undefined}
       disabled={alone === undefined && !on && chosen.size >= flip.most}
       title={name}
       onClick={press}
     >
       <span className={styles.what}>
-        <NamedText
-          text={label}
-          players={view.players}
-          before={seat === view.you ? <span id={whose}>You: </span> : null}
-        />
-      </span>
-      <span id={side} className={styles.side}>
-        <span>
-          {cardName(station.cardId)}{" "}
-          <span role="img" aria-label="turns to">
-            →
-          </span>
-        </span>{" "}
-        <span>{back === null ? "hidden side" : cardName(back)}</span>
+        <NamedText text={label} players={view.players} before={you} />
+      </span>{" "}
+      <span className={styles.side}>
+        <span>{front} →</span> <span>{turned}</span>
       </span>
     </button>
   );

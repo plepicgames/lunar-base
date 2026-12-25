@@ -168,6 +168,7 @@ test("a Flip by the keyboard: a chosen Station shows it and moves nothing, and t
   expect(after.backgroundColor).not.toBe(before.backgroundColor);
   expect(after.borderTopStyle).toBe("double");
   expect(after.box).toEqual(before.box);
+  await expect(send).toHaveText("Choose one more Station");
   await expect(send).toBeDisabled();
   await page.getByRole("button", { name: "Flo's Station" }).focus();
   await page.keyboard.press("Space");
@@ -239,8 +240,8 @@ for (const [seats, width, height] of [
     });
     await showTable(page, seats, 6, "", { players, ...flipOf(seats, 1) });
     const rail = page.getByRole("region", { name: "Opponents" });
-    // Under 1024 px wide your own lies under your counters.
-    const buttons = page.getByRole("button", { name: /^Flip / });
+    // Under 1024 px wide your own lies under your counters. Its name begins with "You: ".
+    const buttons = page.getByRole("button", { name: /^(You: )?Flip .+ → / });
     await expect(buttons).toHaveCount(seats);
     // Nothing was scrolled: the last Station can be pressed as the page opens.
     for (const button of await buttons.all()) {
@@ -273,7 +274,7 @@ for (const [width, height] of [
     const { view: asked } = target(await six());
     await showTable(page, 6, 6, "", asked);
     const rail = page.getByRole("region", { name: "Opponents" });
-    const buttons = page.getByRole("button", { name: /^Target / });
+    const buttons = page.getByRole("button", { name: /: Target / });
     await expect(buttons).toHaveCount(6);
     await expect(buttons.nth(1)).toHaveText("Flip Ann's + Cy's Stations");
     for (const button of await buttons.all()) {
@@ -443,7 +444,7 @@ for (const [width, height] of [
       const players = asked.players.map((one, seat) => ({ ...one, name: names[seat] }));
       await showTable(page, 6, 6, "", { ...asked, players });
       const rail = page.getByRole("region", { name: "Opponents" });
-      const buttons = rail.getByRole("button", { name: /^Target / });
+      const buttons = rail.getByRole("button", { name: /: Target / });
       await expect(buttons).toHaveCount(6);
       for (const button of await buttons.all()) {
         await expect(button).toBeInViewport({ ratio: 1 });

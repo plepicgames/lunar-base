@@ -40,8 +40,11 @@ const places = () => base().queryAllByRole("button", { name: /^Place / });
 const names = (buttons: HTMLElement[]) =>
   buttons.map((button) => button.getAttribute("aria-label"));
 
+/** The button of a Module in the hand begins with the tag that shows, "Build · 1". */
+const moduleNamed = (module: string) => new RegExp(`^(Build · \\d+: )?Build ${module}$`);
+
 function pick(module: string, place: string): void {
-  fireEvent.click(hand().getByRole("button", { name: `Build ${module}` }));
+  fireEvent.click(hand().getByRole("button", { name: moduleNamed(module) }));
   fireEvent.click(base().getByRole("button", { name: `Place ${module} at ${place}` }));
 }
 
@@ -66,7 +69,7 @@ describe("Build: Module, place, turn, Confirm", () => {
     });
     const sent = socket.messages.length;
 
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     fireEvent.click(base().getByRole("button", { name: "Place Depot at 1,0" }));
     fireEvent.click(base().getByRole("button", { name: "Turn Depot" }));
     // Nothing is sent before Confirm.
@@ -85,8 +88,8 @@ describe("Build: Module, place, turn, Confirm", () => {
   test("only the Modules the options name can be picked; no place shows before one is", () => {
     mount();
     expect(names(hand().getAllByRole("button"))).toEqual([
-      "Build Depot",
-      "Build Fusion Reactor",
+      "Build · 1: Build Depot",
+      "Build · 2: Build Fusion Reactor",
       null,
     ]);
     expect(places()).toHaveLength(0);
@@ -101,20 +104,20 @@ describe("Build: Module, place, turn, Confirm", () => {
         .getAllByRole("button")
         .map((button) => button.querySelector("[data-tag]")?.textContent);
     expect(tags()).toEqual(["Build · 1", "Build · 2", undefined]);
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     expect(tags()).toEqual(["✓ Build · 1", "Build · 2", undefined]);
   });
 
   test("a Module whose placements differ in price says none", () => {
     const options = [buildOption("c-1", 1, 0, 0, 1, []), buildOption("c-1", 2, 0, 0, 3, [])];
     mount(buildView({ pending: { id: "d6", seat: 0, kind: "build", options } }));
-    const depot = hand().getByRole("button", { name: "Build Depot" });
+    const depot = hand().getByRole("button", { name: moduleNamed("Depot") });
     expect(depot.querySelector("[data-tag]")?.textContent).toBe("Build");
   });
 
   test("a picked Module is marked and outlines every cell a placement of it covers", () => {
     mount();
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     expect(names(places())).toEqual([
       "Place Depot at 1,-1",
       "Place Depot at 2,-1",
@@ -125,20 +128,24 @@ describe("Build: Module, place, turn, Confirm", () => {
       "Place Depot at -1,1",
       "Place Depot at 1,1",
     ]);
-    expect(hand().getByRole("button", { name: "Build Depot" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
+    expect(
+      hand()
+        .getByRole("button", { name: moduleNamed("Depot") })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
 
-    fireEvent.click(hand().getByRole("button", { name: "Build Fusion Reactor" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Fusion Reactor") }));
     expect(names(places())).toEqual([
       "Place Fusion Reactor at -1,-1",
       "Place Fusion Reactor at -1,0",
       "Place Fusion Reactor at 0,2",
       "Place Fusion Reactor at 0,3",
     ]);
-    expect(hand().getByRole("button", { name: "Build Depot" }).getAttribute("aria-pressed")).toBe(
-      "false",
-    );
+    expect(
+      hand()
+        .getByRole("button", { name: moduleNamed("Depot") })
+        .getAttribute("aria-pressed"),
+    ).toBe("false");
   });
 
   test("the Module is previewed at the place, turned as the option says; the other places stay", () => {
@@ -177,14 +184,14 @@ describe("Build: Module, place, turn, Confirm", () => {
   test("picking a Module brings your Base back into focus", () => {
     mount();
     fireEvent.click(screen.getByRole("button", { name: "View Bea's Base" }));
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     expect(base().getByRole("heading").textContent).toBe("Your Base");
     expect(places()).toHaveLength(8);
   });
 
   test("an opponent's Base shows no place", () => {
     mount();
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     fireEvent.click(screen.getByRole("button", { name: "View Bea's Base" }));
     expect(places()).toHaveLength(0);
   });
@@ -200,7 +207,7 @@ describe("Build: the bar before Confirm", () => {
   test("shows the price and names the Orb colours of the previewed option", () => {
     const onDecide = mount();
     expect(status()).toBe("Build. Pick a Module in your hand.");
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     expect(status()).toBe("Depot. Pick a place on your Base.");
     expect(bar().textContent).not.toContain("Price");
 
@@ -230,7 +237,7 @@ describe("Build: the controls of the bar", () => {
   test("each step has its own controls, and Do not Build is always the last", () => {
     mount();
     expect(controls()).toEqual(["Do not Build"]);
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     expect(controls()).toEqual(["Back", "Do not Build"]);
     fireEvent.click(base().getByRole("button", { name: "Place Depot at 1,0" }));
     expect(controls()).toEqual(["Back", "Turn ⟳", "Confirm", "Do not Build"]);
@@ -340,7 +347,7 @@ describe("Build: another player's Base on the table", () => {
     mount();
     look();
     expect(status()).toBe("Build. Pick a Module in your hand.");
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     look();
     expect(status()).toBe(away);
   });
@@ -415,7 +422,7 @@ describe("Build: Skip and Escape", () => {
 
   test("Do not Build with a Module picked and no place yet sends one skip", () => {
     const onDecide = mount();
-    fireEvent.click(hand().getByRole("button", { name: "Build Depot" }));
+    fireEvent.click(hand().getByRole("button", { name: moduleNamed("Depot") }));
     fireEvent.click(inBar("Do not Build"));
     expect(onDecide).toHaveBeenCalledExactlyOnceWith("d6", "skip");
   });
@@ -433,7 +440,7 @@ describe("Build: Skip and Escape", () => {
     key("Escape");
     expect(places()).toHaveLength(0);
     expect(bar().textContent).toContain("Pick a Module in your hand");
-    const depot = hand().getByRole("button", { name: "Build Depot" });
+    const depot = hand().getByRole("button", { name: moduleNamed("Depot") });
     expect(depot.getAttribute("aria-pressed")).toBe("false");
     expect(document.activeElement).toBe(depot);
 
@@ -527,7 +534,7 @@ function enter(): void {
 describe("Build with the keyboard", () => {
   test("Tab, Enter and R alone pick the Module, the place and the turn and confirm", () => {
     const onDecide = mount();
-    tabTo("Build Depot");
+    tabTo(moduleNamed("Depot"));
     enter();
     // Focus moves to the first place, so Tab goes on through the places.
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Place Depot at 1,-1");
@@ -548,7 +555,7 @@ describe("Build with the keyboard", () => {
 
   test("Enter on the previewed Module turns it too", () => {
     mount();
-    tabTo("Build Depot");
+    tabTo(moduleNamed("Depot"));
     enter();
     tabTo("Place Depot at 1,0");
     enter();

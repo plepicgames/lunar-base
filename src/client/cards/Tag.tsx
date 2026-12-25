@@ -52,6 +52,10 @@ export function tagShape(
   return word <= room ? "stack" : "strip";
 }
 
+/** The words of a tag on one line: "Play · 2". */
+export const tagText = ({ verb, price }: CardTag): string =>
+  price === undefined ? verb : `${verb} · ${String(price)}`;
+
 interface TagProps {
   readonly tag: CardTag;
   /** The card is picked and stays picked. */

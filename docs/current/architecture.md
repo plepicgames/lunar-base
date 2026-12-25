@@ -1880,7 +1880,7 @@ Stations and players in the rail, the Modules to steal and the choice dialogs,
 "Target Ann: Flip Bea's Station, Cy's Station"; the option ids do not change.
 A target that Flips Stations shows only "Flip Bea's + Cy's Stations" on its
 button (`PanelButton` in `flip/Flip.tsx`), because the button lies on Ann's
-panel; the whole label is its accessible name. Your own panel in the rail is the
+panel; the whole label follows in its accessible name. Your own panel in the rail is the
 button alone, which begins with "You:", or ends with "(you)" where the target Flips
 nothing.
 Two players may share a name, a person and a non-human player for example. The
@@ -1892,8 +1892,8 @@ panels, and the one that sends the Stations you chose, keep it on one line and s
 it where there is no room (`src/client/table/NamedText.tsx`), each name on its own, so that every player in the
 sentence can be recognised without a title, which a touch screen does not show:
 "Flip Bea Moonw…'s + Flo Moonw…'s Stations". What follows a cut name on its line is drawn right behind the "…" (`useNoGaps`). Of names that begin alike the letters
-that tell them apart stay (`src/client/words/short-names.ts`). The accessible name is
-the whole label, and so is the title on a panel. Under 64rem wide a panel's button has a fixed height and
+that tell them apart stay (`src/client/words/short-names.ts`). The accessible name
+has every name whole, and the title on a panel is the whole label. Under 64rem wide a panel's button has a fixed height and
 three lines. In a rail of four or more, in a window up to 850 px high, or up to 1,100 px
 with five or more, a target has two lines, and the name of a Station to Flip one,
 because the panel says whose it is; with the larger text a target has three.
@@ -1903,7 +1903,7 @@ width of the region, overlapping only as much as the hand needs, and the
 hovered or focused card rises. For D1, D4, D5 and D8 (kinds `agent`,
 `draft`, `discard`, `resell`) an option's `card` is an instance id. The card
 with that instance, in your hand or the Supply, glows in the action colour
-and is a button whose accessible name is the option's label; pressing it
+and is a button named by the option's label; pressing it
 sends that option. Such an option is not in the decision bar. Options with
 no card (`go_on`) stay in the bar, and so does every option of D2, whose
 `card` names a box and not a card to pick. Every other card is a zoom
@@ -1926,7 +1926,7 @@ from the label; without one the tag is the verb alone. The one zero the client
 adds is on a Module or an Agent in a Draft where another card has a price: they
 are free by rule, and only an Influence can cost there (R12.6). The tag is drawn over
 the card, changes no size and is hidden from assistive technology, which has
-the button's name. `tagShape` picks its shape from the width of the card that
+the button's name: that begins with the tag where the label lacks its words. `tagShape` picks its shape from the width of the card that
 no neighbour covers: one line, the price under the verb (a narrow card), or a
 strip down the card's left edge (a crowded hand). So the price can be read
 without a hover. On a card of the hand the tag hangs 8 px over the top edge, clear
@@ -1992,7 +1992,7 @@ with nothing chosen.
 
 | Step | What shows | Control and its name |
 | --- | --- | --- |
-| 1. Module | Each Module the options name glows in your hand; the picked one is `aria-pressed` and glows in the selection colour. Its tag says the price | Card button "Build Depot" |
+| 1. Module | Each Module the options name glows in your hand; the picked one is `aria-pressed` and glows in the selection colour. Its tag says the price | Card button "Build · 1: Build Depot" |
 | 2. Place | One dashed outline per cell that a placement of that Module covers on your Base, row by row. The Base is fitted around every placement of the Module, and comes back into focus if an opponent's was shown | Outline button "Place Depot at 1,0" |
 | 3. Turn | The Module lies on the place as the first of those placements says. The other places stay as outlines; one of them lies over the other cell of the preview, and a press on it picks that place | Preview button "Turn Depot" and the bar's Turn button, disabled when the place has one placement; a press on either or R takes the next placement that covers the place and comes round. It may move the Module to another top cell; the place stays |
 | 4. Confirm | The bar reads "Depot · Price 1 Credit · forms yellow and red Orbs · Turn 2 of 3" (`words/build.ts`, which the phone shares) from the previewed option's `price` and `orbs`; "of 3" counts the placements that cover the place | Button "Confirm", whose accessible name is "Confirm: " and the engine's label; it sends that option |
@@ -2257,8 +2257,8 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   Stations, Modules or players. Defence (D12) is a dialog over the table.
 - Target decisions (D9) mark only the players named by options, including
   your own seat when offered: first in the rail, or under your counters below
-  64rem. Their buttons say the consequence and name each player in it; the option's
-  whole label is the accessible name.
+  64rem. Their buttons say the consequence and name each player in it; the accessible
+  name goes on with the option's whole label.
   Flip (D10, `src/client/table/flip/Flip.tsx`) offers a Station button for
   each seat named by an option. It says whose Station it is, with "You:" before
   yours, and under that what it turns to: "Selene Labs → Terran Outpost", or
@@ -2269,7 +2269,8 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   chosen. It then says what it Flips: "Flip Bea’s and Cy’s Stations", "Flip no
   Stations", or "Flip 3 Stations", on one line whatever the names, so that the bar
   keeps its height. Its accessible name adds the engine's label
-  where that differs. Choosing a Station moves no panel. Until then it says "Choose two Stations", or "Choose Stations". With
+  where that differs. Choosing a Station moves no panel. Until then it says "Choose two Stations",
+  "Choose one more Station" after the first, or "Choose Stations". With
   as many chosen as an option can Flip, the other Stations are disabled. An
   option without a list of seats of this game is a button of its own in the
   bar. The words are in `src/client/words/stations.ts`, which the phone table
@@ -2356,8 +2357,11 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   the one on its way. A refusal and an update seen at once leave no divider. There is no divider before
   your first choice, for a watcher or in another game. A dropped connection or a
   replaced history takes it away until you choose again.
-- Every option is a real button with the engine's label, with player names, as
-  its accessible name. The game can be played with the keyboard, and tests find controls
+- Every option is a real button whose accessible name holds the engine's label, with
+  player names. Where the button shows other words than the label has, the name begins with
+  those, so that a player who speaks to the browser can say what they see: "Flip
+  Bea's + Cy's Stations: Target Ann: Flip Bea's Station, Cy's Station" (`nameShowing` in
+  `src/client/words/names.ts`). A Station to Flip is named by all that its button shows. The game can be played with the keyboard, and tests find controls
   by role and name. Colour is never the only sign: Orb colours are named
   in labels and in the Build bar's text; a card that answers the decision
   carries a tag with the verb and the price ("Play · 2"; "✓ Build · 1" once

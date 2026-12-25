@@ -111,7 +111,7 @@ describe("Card decisions in the hand", () => {
     const goOn = mount(view({ players: [ann, bea], hand, supply, pending }));
     const mine = screen.getByRole("region", { name: "Your hand" });
     expect(mine.querySelectorAll("[data-decision-option]")).toHaveLength(1);
-    expect(within(mine).getByRole("button", { name: "Play Second, pay 2" })).toBeTruthy();
+    expect(within(mine).getByRole("button", { name: "Play · 2: Play Second, pay 2" })).toBeTruthy();
     expect(within(mine).queryByRole("button", { name: "Go on to the Main Action" })).toBeNull();
 
     const bar = screen.getByRole("region", { name: "Your decision" });
@@ -122,7 +122,7 @@ describe("Card decisions in the hand", () => {
     // A decision is answered once, so the other answer needs a table of its own.
     cleanup();
     const play = mount(view({ players: [ann, bea], hand, supply, pending }));
-    fireEvent.click(screen.getByRole("button", { name: "Play Second, pay 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Play · 2: Play Second, pay 2" }));
     expect(play).toHaveBeenCalledExactlyOnceWith("d1", "h-2");
   });
 
@@ -173,10 +173,10 @@ describe("Card tags", () => {
       ["h-3", null],
       ["h-4", "Play"],
     ]);
-    // The tag is not part of the button's name, and two equal cards keep their own option.
-    const paid = screen.getByRole("button", { name: "Play Depot, pay 2" });
+    // The button's name begins with what the tag shows, and two equal cards keep their own option.
+    const paid = screen.getByRole("button", { name: "Play · 2: Play Depot, pay 2" });
     expect(paid.querySelector("[data-tag]")?.getAttribute("aria-hidden")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Play Depot, pay 0" }));
+    fireEvent.click(screen.getByRole("button", { name: "Play · 0: Play Depot, pay 0" }));
     expect(onDecide).toHaveBeenCalledExactlyOnceWith("d1", "h-2");
   });
 
