@@ -1,9 +1,10 @@
 .log {
   grid-area: log;
   min-height: 0;
-  padding: var(--spacing-3);
+  padding: var(--spacing-3) var(--log-inline, var(--spacing-3));
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--space-900) 80%, transparent);
+  line-height: var(--log-line, normal);
   overflow-y: auto;
   /* `useLogPlace` holds the reader's line: not every browser does. */
   overflow-anchor: none;
@@ -18,7 +19,8 @@
   top: calc(-1 * var(--spacing-3));
   display: block;
   height: 1.25rem;
-  margin: calc(-1 * var(--spacing-3)) calc(-1 * var(--spacing-3)) calc(var(--spacing-3) - 1.25rem);
+  margin: calc(-1 * var(--spacing-3)) calc(-1 * var(--log-inline, var(--spacing-3)))
+    calc(var(--spacing-3) - 1.25rem);
   background: linear-gradient(
     var(--space-900) var(--cut, 20%),
     transparent calc(var(--cut, 1.125rem) + 0.125rem)
@@ -28,7 +30,7 @@
 }
 .heading {
   margin: 0 0 var(--spacing-1);
-  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--text, 1));
   font-weight: 600;
 }
 .list {
@@ -39,7 +41,7 @@
 /* A name may be one word as long as the log is wide. */
 .list li {
   overflow-wrap: anywhere;
-  margin-bottom: var(--spacing-2);
+  margin-bottom: var(--log-air, var(--spacing-2));
 }
 .turn {
   border-top: 1px solid var(--action);
@@ -61,7 +63,7 @@
   gap: var(--spacing-2);
   margin-block: var(--spacing-2);
   color: color-mix(in srgb, var(--paper) 80%, var(--space-900));
-  font-size: 0.8rem;
+  font-size: calc(0.8rem * var(--text, 1));
 }
 .since::before,
 .since::after {

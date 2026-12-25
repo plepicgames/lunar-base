@@ -69,14 +69,14 @@
   white-space: normal;
 }
 .heading[data-name-seat] > .kind {
-  font-size: var(--twin-kind, 0.8125rem);
+  font-size: var(--twin-kind, calc(0.8125rem * var(--text, 1)));
 }
 
 .kind,
 .disconnected {
   flex: none;
   color: color-mix(in srgb, var(--paper) 85%, var(--space-900));
-  font-size: 0.8125rem;
+  font-size: calc(0.8125rem * var(--text, 1));
   white-space: nowrap;
 }
 
@@ -125,8 +125,8 @@
   position: relative;
   display: inline-grid;
   grid-area: 1 / 1 / 3;
-  width: var(--dial-size, 3.5rem);
-  height: var(--dial-size, 3.5rem);
+  width: var(--dial-size, calc(3.5rem * var(--text, 1)));
+  height: var(--dial-size, calc(3.5rem * var(--text, 1)));
   flex: none;
   place-items: center;
   color: var(--credit);
@@ -155,7 +155,7 @@
 .dialReadout {
   position: absolute;
   color: var(--paper);
-  font-size: var(--dial-text, 0.75rem);
+  font-size: var(--dial-text, calc(0.75rem * var(--text, 1)));
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
@@ -180,12 +180,12 @@
 .orbs {
   display: grid;
   width: 100%;
-  max-width: 11rem;
+  max-width: calc(11rem * var(--text, 1));
   flex: 1 0 100%;
   grid-area: 2 / 2 / auto / -1;
   grid-template-columns: repeat(4, minmax(max-content, 1fr));
   gap: 3px;
-  font-size: var(--orbs-size, 0.875rem);
+  font-size: var(--orbs-size, calc(0.875rem * var(--text, 1)));
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
@@ -200,12 +200,12 @@
 /* The letter says the colour as well, dark on a disc of the colour. */
 .orb > b {
   display: inline-grid;
-  width: var(--orb-disc, 1.125rem);
-  height: var(--orb-disc, 1.125rem);
+  width: var(--orb-disc, calc(1.125rem * var(--text, 1)));
+  height: var(--orb-disc, calc(1.125rem * var(--text, 1)));
   border-radius: 50%;
   background: var(--paper);
   color: var(--space-900);
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--text, 1));
   font-weight: 700;
   place-items: center;
 }
@@ -221,8 +221,8 @@
 
 .badge {
   display: block;
-  width: var(--badge-size, 1.5rem);
-  height: var(--badge-size, 1.5rem);
+  width: var(--badge-size, calc(1.5rem * var(--text, 1)));
+  height: var(--badge-size, calc(1.5rem * var(--text, 1)));
   object-fit: contain;
 
   /* Its lines are thinner than a pixel, in the brand's red and blue. Three shadows without blur in
@@ -245,8 +245,8 @@
 
 .icon {
   display: block;
-  width: var(--icon-size, 1.25rem);
-  height: var(--icon-size, 1.25rem);
+  width: var(--icon-size, calc(1.25rem * var(--text, 1)));
+  height: var(--icon-size, calc(1.25rem * var(--text, 1)));
   object-fit: contain;
 }
 

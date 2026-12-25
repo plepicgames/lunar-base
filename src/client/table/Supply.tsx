@@ -3,7 +3,7 @@
 // and a line at the edge says how many are out of view. In a narrower window it is a strip above
 // the Base.
 
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { Card, DECK_BACK, cardLabel } from "../cards/Card.tsx";
@@ -12,6 +12,7 @@ import { useModalFocus } from "../cards/modal-focus.ts";
 import { supplyInfluenceText } from "../cards.ts";
 import type { CardOption } from "./card-options.ts";
 import { CloseButton, ZoomDialog, keepFocus, useReading } from "./Log.tsx";
+import { LARGE, LARGEST, useSize, type Sizes } from "./sizing.ts";
 import styles from "./Supply.module.css";
 
 interface SupplySize {
@@ -22,33 +23,19 @@ interface SupplySize {
 }
 
 /**
- * The first window that matches decides. Two cards wide leaves a narrow window's width to the Base,
+ * Two cards wide leaves a narrow window's width to the Base,
  * and five rows of them need its height. The cards grow where three rows, the piles and the rules
  * of two Influences still fit.
  */
-const SIZES: readonly (readonly [query: string, size: SupplySize])[] = [
+const SIZES: Sizes<SupplySize> = [
   ["(max-width: 63.99rem)", { card: 44, columns: null }],
   ["(max-width: 79.99rem) and (min-height: 700px)", { card: 44, columns: 2 }],
-  ["(min-width: 2240px) and (min-height: 1250px)", { card: 112, columns: 3 }],
-  ["(min-width: 1760px) and (min-height: 1000px)", { card: 86, columns: 3 }],
+  [LARGEST, { card: 112, columns: 3 }],
+  [LARGE, { card: 86, columns: 3 }],
   ["(min-width: 1440px) and (min-height: 851px)", { card: 66, columns: 3 }],
 ];
 const COLUMN: SupplySize = { card: 44, columns: 3 };
 const STRIP: SupplySize = { card: 44, columns: null };
-
-function subscribeWindow(onChange: () => void): () => void {
-  if (typeof window.matchMedia !== "function") return () => undefined;
-  const lists = SIZES.map(([query]) => window.matchMedia(query));
-  for (const list of lists) list.addEventListener("change", onChange);
-  return () => {
-    for (const list of lists) list.removeEventListener("change", onChange);
-  };
-}
-
-function supplySize(): SupplySize {
-  if (typeof window.matchMedia !== "function") return STRIP;
-  return SIZES.find(([query]) => window.matchMedia(query).matches)?.[1] ?? COLUMN;
-}
 
 function DiscardDialog({
   cards,
@@ -248,7 +235,7 @@ interface SupplyProps {
 }
 
 export function Supply({ view, options, onPick, over }: SupplyProps) {
-  const { card: width, columns } = useSyncExternalStore(subscribeWindow, supplySize, () => STRIP);
+  const { card: width, columns } = useSize(SIZES, COLUMN, STRIP);
   // In two columns the piles share the place of one card.
   const pile = columns === 2 ? 24 : Math.min(56, Math.round(width * 0.7));
   const scroller = useRef<HTMLDivElement>(null);

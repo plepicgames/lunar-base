@@ -209,13 +209,21 @@ export function BuildBar({ build, away, onDecide }: BuildBarProps) {
   } else {
     // The turns are the placements that cover the place, not the quarters of one cell.
     status = (
-      <>
-        {lead} · <strong>Price {credits(option.price)}</strong> ·{" "}
-        <strong>{formed(option.orbs)}</strong> ·{" "}
+      <span className={styles.parts}>
+        <span>{lead}</span>
         <span>
+          <i> · </i>
+          <strong>Price {credits(option.price)}</strong>
+        </span>
+        <span>
+          <i> · </i>
+          <strong>{formed(option.orbs)}</strong>
+        </span>
+        <span>
+          <i> · </i>
           Turn {turns.indexOf(option) + 1} of {turns.length}
         </span>
-      </>
+      </span>
     );
   }
   const plain = plainOptions(pending.options);
@@ -233,9 +241,7 @@ export function BuildBar({ build, away, onDecide }: BuildBarProps) {
   );
   return (
     <>
-      <p role="status" className={styles.status}>
-        {status}
-      </p>
+      <p role="status">{status}</p>
       <ul className={styles.buttons} data-others={others.length > 0 ? "" : undefined}>
         {name === null ? null : (
           <li>

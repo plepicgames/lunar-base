@@ -43,8 +43,27 @@
   border-color: color-mix(in srgb, var(--paper) 45%, transparent);
 }
 
-/* A price or a list of Orbs is not broken over two lines. A sentence that stands alone may be. */
-.status > strong:not(:only-child),
-.status > span {
+/* The parts of a status wrap whole. Each brings the point before it, and at the start of a line that
+   point is cut off with the margin, so no line begins or ends with one. */
+.parts {
+  --point: 0.8em;
+
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: calc(-1 * var(--point));
+  clip-path: inset(0 0 0 var(--point));
+}
+.parts > span {
+  min-width: 0;
+  padding-left: var(--point);
+}
+.parts > span:not(:first-child) {
   white-space: nowrap;
+}
+.parts i {
+  display: inline-block;
+  width: var(--point);
+  margin-left: calc(-1 * var(--point));
+  font-style: normal;
+  text-align: center;
 }

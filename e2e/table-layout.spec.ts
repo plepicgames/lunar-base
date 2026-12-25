@@ -641,6 +641,8 @@ async function measureTags(page: Page, region: string) {
     ];
     // The ring of a glowing neighbour is 3 px wide.
     const ring = 3;
+    // In the hand a tag hangs over the card.
+    const hangs = name === "Your hand" ? 8.5 : 0;
     return cards.map((card, at) => {
       const tag = card.querySelector("[data-tag]");
       if (tag === null) throw new Error("no tag");
@@ -659,7 +661,7 @@ async function measureTags(page: Page, region: string) {
         shape: tag.getAttribute("data-tag"),
         covered: Math.max(0, ...words.map(({ right }) => Math.ceil(right - shows - 0.5))),
         outside: words.some(({ left, top, bottom }) => {
-          return left < own.left || top < own.top || bottom > own.bottom;
+          return left < own.left || top < own.top - hangs || bottom > own.bottom;
         }),
         // The price stands beside the verb, not under it.
         beside: words.every(({ top }) => Math.abs(top - words[0].top) < 1),
@@ -670,11 +672,11 @@ async function measureTags(page: Page, region: string) {
   }, region);
 }
 
-for (const { width, height, crowded } of [
-  { width: 1024, height: 768, crowded: "line" },
-  { width: 1280, height: 720, crowded: "line" },
-  { width: 1180, height: 820, crowded: "line" },
-  { width: 820, height: 1180, crowded: "stack" },
+for (const { width, height, narrow } of [
+  { width: 1024, height: 768, narrow: "line" },
+  { width: 1280, height: 720, narrow: "line" },
+  { width: 1180, height: 820, narrow: "line" },
+  { width: 820, height: 1180, narrow: "tight" },
 ]) {
   test.describe(`tags at ${String(width)}x${String(height)}`, () => {
     test.use({ viewport: { width, height }, hasTouch: true });
@@ -697,9 +699,11 @@ for (const { width, height, crowded } of [
       expect(tags.map(({ text }) => text)).toEqual(hand.map((_, at) => `Play · ${String(at + 3)}`));
       expect(tags.map(({ drawn }) => drawn)).toEqual(hand.map((_, at) => ["Play", String(at + 3)]));
       expect(tags.map(({ covered }) => covered)).toEqual(hand.map(() => 0));
-      expect(tags.some(({ outside, type }) => outside || type < 12)).toBe(false);
-      expect(tags[0].shape).toBe(crowded);
-      expect(tags[8].shape).toBe(crowded);
+      expect(tags.some(({ outside, type }) => outside || type < 11)).toBe(false);
+      expect(tags.filter(({ shape, type }) => shape === "line" && type < 12)).toEqual([]);
+      expect(tags[0].shape).toBe("line");
+      // Two digits: "Play · 11".
+      expect(tags[8].shape).toBe(narrow);
 
       // The pointer rests on the right end of the second card while the keyboard is on the first.
       const next = page.locator('[data-card="h1"]');
@@ -803,8 +807,8 @@ for (const { width, height, crowded } of [
       for (const { drawn, covered, outside } of tags) {
         expect([drawn, covered, outside]).toEqual([["Discard"], 0, false]);
       }
-      // The narrowest hand has no room for the word across: it runs down the card's edge.
-      expect(tags[0].shape).toBe(width === 820 ? "strip" : "line");
+      // In the narrowest hand the word is in smaller type.
+      expect(tags[0].shape).toBe(narrow);
       await page.getByRole("button", { name: "Discard h0" }).focus();
       await page.keyboard.press("Shift");
       const raised = page.locator('[data-card="h0"] [data-tag]');
@@ -1128,7 +1132,7 @@ for (const seats of [2, 3, 4, 5, 6]) {
       [1280, 720],
       [1366, 768],
       [1180, 820],
-      // On both sides of each height at which a rail of four or five players gets denser.
+      // On both sides of a height at which a rail of four or five players gets denser.
       [1440, 850],
       [1440, 851],
       [1440, 900],
@@ -1137,6 +1141,11 @@ for (const seats of [2, 3, 4, 5, 6]) {
       [1440, 981],
       [1920, 1080],
       [1920, 1161],
+      // The same with the larger text.
+      [1920, 1311],
+      [1920, 1440],
+      [2560, 1310],
+      [2560, 1311],
       [2560, 1440],
       [820, 1180],
     ]) {

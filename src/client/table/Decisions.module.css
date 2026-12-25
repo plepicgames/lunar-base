@@ -23,7 +23,7 @@
 /* Which card a group is of, where there are two. */
 .card {
   min-width: 0;
-  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--text, 1));
   overflow-wrap: anywhere;
 }
 

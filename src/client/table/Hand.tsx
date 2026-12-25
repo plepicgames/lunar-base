@@ -4,41 +4,14 @@
 // decision points at glows and is that option's button; a Module the Build
 // decision offers glows too and is the button that picks it.
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import type { CardTag } from "../cards/Tag.tsx";
 import { ZoomCard } from "../cards/Zoom.tsx";
+import { HAND_CARD_WIDTH } from "./sizing.ts";
 import styles from "./Hand.module.css";
 
-export const HAND_CARD_WIDTH = 110;
 const GAP = 8;
-
-/**
- * In a window of 800 px or less in height the hand is drawn smaller, so that
- * the Base above it keeps its size at 1280 x 720 and 1024 x 768. The zoom view
- * shows the full card.
- */
-const SHORT_WINDOW = "(max-height: 800px)";
-const SHORT_WIDTH = 64;
-
-function subscribeWindow(onChange: () => void): () => void {
-  if (typeof window.matchMedia !== "function") return () => undefined;
-  const query = window.matchMedia(SHORT_WINDOW);
-  query.addEventListener("change", onChange);
-  return () => {
-    query.removeEventListener("change", onChange);
-  };
-}
-
-function handCardWidth(): number {
-  if (typeof window.matchMedia !== "function") return HAND_CARD_WIDTH;
-  return window.matchMedia(SHORT_WINDOW).matches ? SHORT_WIDTH : HAND_CARD_WIDTH;
-}
-
-/** The width of a card in the hand for this window. */
-export function useHandCardWidth(): number {
-  return useSyncExternalStore(subscribeWindow, handCardWidth, () => HAND_CARD_WIDTH);
-}
 
 /** The distance between the left edges of neighbours so `count` cards fit `width`. */
 export function fanStep(count: number, width: number, cardWidth: number): number {
@@ -50,7 +23,7 @@ export function fanStep(count: number, width: number, cardWidth: number): number
 /** The ring of a glowing card, which lies on the neighbour it overlaps. */
 const RING = 3;
 
-/** The width of card `index` that its right neighbour leaves uncovered. */
+/** The width of card `index`, and of the tag over it, that its right neighbour leaves uncovered. */
 function roomOf(index: number, count: number, step: number, cardWidth: number): number {
   return index === count - 1 || step >= cardWidth ? cardWidth : step - RING;
 }
@@ -72,9 +45,11 @@ interface HandProps {
   readonly actions: ReadonlyMap<string, HandAction>;
   /** The width of a card; the fan is twice as tall. */
   readonly cardWidth?: number;
+  /** How much larger than 16 px the table's text is: the tags grow with it. */
+  readonly text?: number;
 }
 
-export function Hand({ cards, actions, cardWidth = HAND_CARD_WIDTH }: HandProps) {
+export function Hand({ cards, actions, cardWidth = HAND_CARD_WIDTH, text = 1 }: HandProps) {
   const region = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(0);
 
@@ -117,7 +92,7 @@ export function Hand({ cards, actions, cardWidth = HAND_CARD_WIDTH }: HandProps)
                 width={cardWidth}
                 actionLabel={action?.label}
                 actionTag={action?.tag}
-                room={roomOf(index, cards.length, step, cardWidth)}
+                room={roomOf(index, cards.length, step, cardWidth) / text}
                 pressed={action?.pressed}
                 onPress={action?.onPress}
               />

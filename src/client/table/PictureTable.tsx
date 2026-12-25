@@ -5,7 +5,7 @@
 // log.
 
 import type { GameView } from "../../protocol/messages.ts";
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { influenceId } from "../cards.ts";
 import { BaseView } from "./BaseView.tsx";
 import { BUILD, BuildBar, useBuild, type Build } from "./build/Build.tsx";
@@ -26,9 +26,10 @@ import {
   flipOf,
   type Flip,
 } from "./flip/Flip.tsx";
-import { Hand, useHandCardWidth, type HandAction } from "./Hand.tsx";
+import { Hand, type HandAction } from "./Hand.tsx";
 import { Log, ZoomDialog, useReading, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
+import { HAND, HAND_CARD_WIDTH, TEXT, useSize } from "./sizing.ts";
 import { Supply } from "./Supply.tsx";
 import { ofKind, waitingLine, withNames } from "../words/decisions.ts";
 import styles from "./PictureTable.module.css";
@@ -248,7 +249,8 @@ export function PictureTable({
   onDecide,
 }: PictureTableProps) {
   const root = useRef<HTMLElement>(null);
-  const handCardWidth = useHandCardWidth();
+  const handCardWidth = useSize(HAND, HAND_CARD_WIDTH, HAND_CARD_WIDTH);
+  const text = useSize(TEXT, 1, 1);
   useCardMotion(root, events);
   const [focus, setFocus] = useState<{ decision: string | undefined; seat: number | null }>({
     decision: undefined,
@@ -360,7 +362,13 @@ export function PictureTable({
         ? asked.id
         : null;
   return (
-    <section ref={root} aria-label="Table" className={styles.table} data-layout="picture">
+    <section
+      ref={root}
+      aria-label="Table"
+      className={styles.table}
+      data-layout="picture"
+      style={{ "--text": text } as CSSProperties}
+    >
       <Decision
         view={view}
         history={history}
@@ -371,7 +379,7 @@ export function PictureTable({
         selectedStations={selectedStations}
       />
       <div className={styles.mine}>
-        <Hand cards={view.hand} actions={handActions} cardWidth={handCardWidth} />
+        <Hand cards={view.hand} actions={handActions} cardWidth={handCardWidth} text={text} />
         {me === undefined ? null : (
           <div className={styles.you}>
             <Counters

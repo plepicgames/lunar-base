@@ -4,7 +4,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { GameState } from "../connection.ts";
 import { tagShape } from "../cards/Tag.tsx";
 import { player, view } from "../testing/view-fixture.ts";
-import { fanStep, HAND_CARD_WIDTH } from "./Hand.tsx";
+import { fanStep } from "./Hand.tsx";
+import { HAND_CARD_WIDTH } from "./sizing.ts";
 import { Table } from "./Table.tsx";
 
 type View = ReturnType<typeof view>;
@@ -264,6 +265,15 @@ describe("Card tags", () => {
       "strip",
       "strip",
     ]);
+  });
+
+  test("a tag that hangs over a card of the hand has a shorter line before it takes two", () => {
+    const shapes = (tag: Parameters<typeof tagShape>[0], checked = false) =>
+      [54, 46, 40, 18].map((room) => tagShape(tag, checked, room, true));
+    expect(shapes({ verb: "Play", price: 12 })).toEqual(["line", "tight", "stack", "strip"]);
+    expect(shapes({ verb: "Build", price: 12 })).toEqual(["line", "tight", "stack", "strip"]);
+    expect(shapes({ verb: "Discard" })).toEqual(["line", "tight", "strip", "strip"]);
+    expect(shapes({ verb: "Build", price: 2 }, true)).toEqual(["tight", "stack", "strip", "strip"]);
   });
 
   test("in a crowded hand every card but the last, which nothing covers, has a strip", () => {
