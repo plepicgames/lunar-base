@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { chooseOne, defence, exchange, flip, look, target } from "./phone/choices.ts";
+import { asking } from "./phone/decisions.ts";
 import {
   building,
   early,
@@ -203,6 +204,20 @@ for (const { width, height } of [
         (node) => node.scrollHeight - node.clientHeight,
       );
       expect(cut).toBe(0);
+    });
+
+    test("the way on beside the Agents takes a press on 44 px under its sentence", async ({
+      page,
+    }) => {
+      const game = await late();
+      const cards = game.view.hand.map(({ instance }) => ({
+        id: instance,
+        card: instance,
+        label: "Play it",
+      }));
+      const goOn = { id: "go_on", label: "Go on to the Main Action" };
+      await openTable(page, asking(game, "agent", [...cards, goOn]));
+      await expectForFinger(barOf(page), 1, "go on");
     });
 
     test("a tap beside a drawn button presses it", async ({ page }) => {

@@ -833,8 +833,8 @@
 .table[data-coarse] .opponent > .option:only-child {
   min-height: 2.75rem;
 }
-/* The buttons of the decision bar are as high as a bar of one row allows. Those of a Build have the
-   second row of a higher bar: there the press reaches over the end of the status and the padding. */
+/* The buttons of the decision bar are as high as a bar of one row allows. In a higher bar they may
+   have the second row: there the press reaches over the end of the sentence and the padding. */
 .table[data-coarse] .decision > ul button {
   min-height: min(2.75rem, var(--bar) - 0.5rem);
 }
@@ -914,13 +914,19 @@
   .decision[data-kind="build"] button {
     padding-block: var(--spacing-1);
   }
-  .table[data-coarse] .decision[data-kind="build"] > ul:not([data-others]) button {
+  .table[data-coarse] .decision > ul button {
     position: relative;
+    min-height: 2.5rem;
+  }
+  .table[data-coarse] .decision > ul button::after {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
+  .table[data-coarse] .decision[data-kind="build"] > ul:not([data-others]) button {
     min-height: 0;
   }
   .table[data-coarse] .decision[data-kind="build"] > ul:not([data-others]) button::after {
-    position: absolute;
     inset: calc(-0.5rem - 2px) 0 calc(-0.25rem - 2px);
-    content: "";
   }
 }
