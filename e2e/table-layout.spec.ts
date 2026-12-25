@@ -401,7 +401,7 @@ for (const { width, height } of [
       .poll(() => decisions.map(({ option }) => option))
       .toEqual(["0", "1", "2", "3", "4", "5"]);
     const log = page.getByRole("region", { name: "Log" });
-    await expect(log).toContainText(`${names[5]} started turn 6.`);
+    await expect(log).toContainText(`Turn 6 · ${names[5]}`);
     for (const region of [log, page.getByRole("region", { name: "Opponents" })]) {
       expect(await region.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
     }

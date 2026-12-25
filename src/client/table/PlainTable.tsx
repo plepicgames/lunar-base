@@ -15,6 +15,8 @@ interface PlainTableProps {
   /** One sentence per event, oldest first. */
   readonly log: readonly string[];
   readonly history?: readonly LogEvent[];
+  /** The place in `log` of the first event after your last choice. */
+  readonly sinceChoice?: number | null;
   readonly onDecide: (decision: string, option: string) => void;
 }
 
@@ -104,7 +106,13 @@ function Decision({ view, onDecide }: Pick<PlainTableProps, "view" | "onDecide">
   );
 }
 
-export function PlainTable({ view, log, history = [], onDecide }: PlainTableProps) {
+export function PlainTable({
+  view,
+  log,
+  history = [],
+  sinceChoice = null,
+  onDecide,
+}: PlainTableProps) {
   const active = view.players.find((player) => player.seat === view.turn.seat);
   return (
     <section aria-label="Table">
@@ -130,6 +138,8 @@ export function PlainTable({ view, log, history = [], onDecide }: PlainTableProp
         lines={log}
         events={history}
         players={view.players}
+        you={view.you}
+        sinceChoice={sinceChoice}
         over={view.result === null ? null : "result"}
       />
     </section>

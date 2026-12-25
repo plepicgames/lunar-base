@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { asking, everyKind } from "./phone/decisions.ts";
-import { defence, flip, order, target } from "./phone/choices.ts";
+import { defence, flip, order, sinceChoice, target } from "./phone/choices.ts";
 import {
   building,
   early,
@@ -330,6 +330,15 @@ for (const { width, height, touch = false } of WINDOWS) {
           await shoot(`kind-${kind}`);
         }
       }
+      // The log after a choice: what the others did, then your turn again.
+      server.update(lateGame);
+      await page
+        .getByRole("region", { name: "Your decision" })
+        .getByRole("button", { name: "Shackleton: Draft" })
+        .click();
+      server.update(sinceChoice(lateGame));
+      await page.mouse.move(1, 1);
+      await shoot("log-since");
       const cards = [...lateGame.view.supply, ...lateGame.view.hand].slice(0, 10);
       const text = "Player 1 looked at Player 2's hand.";
       const look = { type: "hand_seen" as const, looker: 0, opponent: 1, cards, text };

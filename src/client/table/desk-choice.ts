@@ -3,7 +3,7 @@
 // one appears a pointer cannot answer it, because the second press of a double click would land on
 // it. Only sending is guarded: reading a card, turning a Module or choosing a Station is not.
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, PointerEvent, RefObject } from "react";
 import type { ErrorMessage } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
@@ -19,6 +19,8 @@ export type OnDecide = (decision: string, option: string) => boolean | void;
 export interface DeskChoice {
   /** Sends `option` of `decision` unless the rules above forbid it. */
   readonly decide: (decision: string, option: string) => void;
+  /** The place in `game.log` of the first event after your last accepted choice, or null. */
+  readonly sinceChoice: number | null;
   /** For the element around every control that sends. It has `data-arming` while pointers wait. */
   readonly guard: {
     readonly ref: RefObject<HTMLDivElement | null>;
@@ -79,6 +81,52 @@ export function useArming<Root extends HTMLElement>() {
   };
 }
 
+/** Where the log stood at your choices. */
+interface Marks {
+  /** The choice that is on its way, and how many events the log had when you made it. */
+  readonly sent: { readonly decision: string; readonly at: number } | null;
+  /** The same number for the last choice that the game went on from, and for the one before it. */
+  readonly since: number | null;
+  readonly before: number | null;
+  /** What was seen last: how long the log was, and the refusal. */
+  readonly lines: number;
+  readonly refusal: ErrorMessage | null;
+}
+
+/**
+ * The marks after an update. No event says that a choice was accepted. It was when the game goes on
+ * from its decision and no refusal came. When the connection drops or the history is replaced, no
+ * place in the log is certain any more.
+ */
+function follow(
+  marks: Marks,
+  game: GameState,
+  decision: string | null,
+  interrupted: boolean,
+  refusal: ErrorMessage | null,
+): Marks {
+  const lines = game.log.length;
+  let { sent, since, before } = marks;
+  if (interrupted || game.view.you === null || lines < marks.lines) {
+    sent = since = before = null;
+  } else if (refusal !== null && refusal !== marks.refusal) {
+    // A stale choice may be refused after the update that seemed to accept it.
+    if (sent === null && refusal.code === "stale_decision") since = before;
+    sent = null;
+  } else if (sent !== null && sent.decision !== decision) {
+    before = since;
+    since = sent.at;
+    sent = null;
+  }
+  const same =
+    sent === marks.sent &&
+    since === marks.since &&
+    before === marks.before &&
+    lines === marks.lines &&
+    refusal === marks.refusal;
+  return same ? marks : { sent, since, before, lines, refusal };
+}
+
 export function useDeskChoice(
   game: GameState,
   onDecide: OnDecide,
@@ -87,6 +135,16 @@ export function useDeskChoice(
 ): DeskChoice {
   const asked = game.view.result === null ? yourDecision(game.view) : null;
   const decision = asked?.id ?? null;
+  const [marks, setMarks] = useState<Marks>({
+    sent: null,
+    since: null,
+    before: null,
+    lines: game.log.length,
+    refusal,
+  });
+  // While drawing, so the divider comes with the first event after it and not a moment later.
+  const now = follow(marks, game, decision, interrupted, refusal);
+  if (now !== marks) setMarks(now);
   const ref = useRef<HTMLDivElement>(null);
   /** The decision that was answered and may not be answered again. */
   const sent = useRef<string | null>(null);
@@ -140,10 +198,14 @@ export function useDeskChoice(
       const before = answered.current;
       sent.current = id;
       answered.current = id;
-      if (onDecide(id, option) !== false) return;
+      if (onDecide(id, option) !== false) {
+        setMarks((last) => ({ ...last, sent: { decision: id, at: game.log.length } }));
+        return;
+      }
       sent.current = null;
       answered.current = before;
     },
+    sinceChoice: now.since,
     guard: {
       ref,
       onPointerDownCapture: ({ pointerId }) => {
