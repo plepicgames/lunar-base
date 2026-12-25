@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { defence, order } from "./phone/choices.ts";
-import { late, longNames, openTable, type Moment } from "./phone/games.ts";
+import { chooseOne, defence, defer, order } from "./phone/choices.ts";
+import { ended, late, longNames, openTable, type FakeServer, type Moment } from "./phone/games.ts";
 
 // The dialogs of an order and of a defence show the cards they are about, and every button of
 // them can be reached, at every window of docs/working/desktop-from-phone/plan.md.
@@ -24,7 +24,19 @@ const INSET = 16;
 
 const MORE = ["inf-runaway-bureaucracy", "inf-terran-embargo"];
 
+const HIDE = "Hide and look at the table";
+
 const dialogOf = (page: Page) => page.getByRole("dialog");
+/** The buttons that send: all but the one that sets the choice aside. */
+const answersOf = (page: Page) => dialogOf(page).getByRole("button").filter({ hasNotText: HIDE });
+const hideOf = (page: Page) => page.getByRole("button", { name: HIDE });
+const showOf = (page: Page) => page.getByRole("button", { name: "Show choices" });
+
+/** Every choice sent so far. Messages arrive in order: an earlier one stands before a later one. */
+const sentBy = (server: FakeServer) => () =>
+  (server.sent as readonly { type: string; decision?: string; option?: string }[])
+    .filter(({ type }) => type === "game.decide")
+    .map(({ decision = "", option = "" }) => `${decision} ${option}`);
 
 /** What is wrong with the open dialog, and by how much its body scrolls. */
 const look = (page: Page) =>
@@ -69,7 +81,7 @@ for (const { width, height, touch = false } of WINDOWS) {
         server.update(moment);
         await expect(dialogOf(page).getByRole("heading", { level: 2 })).toHaveText(title);
       };
-      const buttons = dialogOf(page).getByRole("button");
+      const buttons = answersOf(page);
       await expect(dialogOf(page).getByRole("img")).toHaveCount(2);
       expect(await look(page)).toEqual({ faults: [], scrolls: 0 });
       await reachable(page);
@@ -106,12 +118,7 @@ for (const [name, asked, first] of [
     await page.keyboard.press("Tab");
     await expect(dialogOf(page).getByRole("button").first()).toBeFocused();
     await page.keyboard.press("Enter");
-    // Messages arrive in order: an earlier choice would stand before this one.
-    const sent = () =>
-      (server.sent as readonly { type: string; decision?: string; option?: string }[])
-        .filter(({ type }) => type === "game.decide")
-        .map(({ decision = "", option = "" }) => `${decision} ${option}`);
-    await expect.poll(sent).toEqual([first]);
+    await expect.poll(sentBy(server)).toEqual([first]);
   });
 }
 
@@ -125,17 +132,121 @@ test("in a low window the body scrolls under the heading, and Tab stays on the b
   expect(scrolls).toBeGreaterThan(0);
   await reachable(page);
 
-  // The card and its text are to look at: only the choices are stops.
+  // The way to the table stands still under what scrolls.
+  await answersOf(page).first().scrollIntoViewIfNeeded();
+  await expect(hideOf(page)).toBeInViewport({ ratio: 1 });
+
+  // The card and its text are to look at: only the buttons are stops.
   const buttons = dialogOf(page).getByRole("button");
   await buttons.first().focus();
-  for (const at of [1, 2, 3, 4, 0]) {
+  for (const at of [1, 2, 3, 4, 5, 0]) {
     await page.keyboard.press("Tab");
     await expect(buttons.nth(at)).toBeFocused();
   }
   await page.keyboard.press("Shift+Tab");
-  await expect(buttons.last()).toBeFocused();
+  await expect(hideOf(page)).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(answersOf(page).last()).toBeFocused();
   await page.keyboard.press("Enter");
   await expect
     .poll(() => server.sent.filter(({ type }) => type === "game.decide"))
     .toMatchObject([{ option: "decline" }]);
+});
+
+for (const [kind, asked, answer] of [
+  ["choose one", chooseOne, "d910 0"],
+  ["now or later", defer, "d911 now"],
+  ["a defence", defence, "d912 i0"],
+  ["an order", order, "d913-inf-space-cowboy-capitalism,inf-runaway-bureaucracy 0"],
+] as const) {
+  test(`${kind} is set aside, the table is read, and only an answer is sent`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const game = await late();
+    const server = await openTable(page, asked(game));
+    const region = (name: string) => page.getByRole("region", { name, exact: true });
+    const bar = region("Your decision");
+    const { height } = (await bar.boundingBox()) ?? {};
+
+    // A click beside the dialog does nothing, and Escape still hides it.
+    await page.mouse.click(5, 5);
+    await expect(hideOf(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialogOf(page)).toHaveCount(0);
+    await expect(showOf(page)).toBeFocused();
+    await expect(bar.getByRole("button")).toHaveCount(1);
+    expect((await bar.boundingBox())?.height).toBe(height);
+
+    // From there Tab goes on into the hand.
+    await page.keyboard.press("Tab");
+    await expect(region("Your hand").getByRole("button").first()).toBeFocused();
+
+    // Whatever opens to read closes again, and the choice stays aside.
+    for (const opens of ["View Discard pile", "Help", "Leave game"]) {
+      await page.getByRole("button", { name: opens, exact: true }).click();
+      await expect(dialogOf(page)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialogOf(page)).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: "View Cy's Base" }).click();
+    await expect(page.getByRole("heading", { name: "Cy's Base" })).toBeVisible();
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await region("Your hand").getByRole("button").last().click();
+    await region("Influences in this game").getByRole("button").first().click();
+    await expect(dialogOf(page)).toBeVisible();
+
+    // The same decision again leaves the reader; Escape then closes the reader alone.
+    server.update(asked(game));
+    await dialogOf(page).getByRole("button", { name: "Close" }).click();
+    await expect(showOf(page)).toBeVisible();
+
+    await showOf(page).press("Enter");
+    await expect(hideOf(page)).toBeVisible();
+    await expect(page.locator("[data-arming]")).toHaveCount(0);
+    await hideOf(page).click();
+    // A double click opens it, and its second press answers nothing.
+    await showOf(page).dblclick();
+    await expect(hideOf(page)).toBeVisible();
+    await expect(page.locator("[data-arming]")).toHaveCount(0);
+    expect(sentBy(server)()).toEqual([]);
+    await answersOf(page).first().click();
+    await expect.poll(sentBy(server)).toEqual([answer]);
+  });
+}
+
+test("a new choice and the result come over what you read while a choice is aside", async ({
+  page,
+}) => {
+  const game = await late();
+  const server = await openTable(page, order(game));
+  const read = page.getByRole("region", { name: "Influences in this game" }).getByRole("button");
+  await hideOf(page).click();
+  await read.first().click();
+  // Of the same kind.
+  server.update(order(game, MORE));
+  await expect(dialogOf(page)).toHaveCount(1);
+  await expect(dialogOf(page)).toHaveAccessibleName("Order immediate effects");
+  await expect(dialogOf(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await read.first().click();
+  server.update(ended(game));
+  await expect(dialogOf(page)).toHaveCount(1);
+  await expect(dialogOf(page)).toHaveAccessibleName("Game result");
+  await expect(showOf(page)).toHaveCount(0);
+  expect(sentBy(server)()).toEqual([]);
+});
+
+test("one Escape closes only what lies on top: Help, then the choice under it", async ({
+  page,
+}) => {
+  const game = await late();
+  const server = await openTable(page, game);
+  await page.getByRole("button", { name: "Help", exact: true }).click();
+  server.update(chooseOne(game));
+  await expect(dialogOf(page)).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(dialogOf(page)).toHaveCount(1);
+  await expect(answersOf(page).first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(showOf(page)).toBeFocused();
 });

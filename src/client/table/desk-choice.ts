@@ -45,15 +45,20 @@ interface Press {
 /**
  * For a dialog that opens by itself, maybe under the second press of a double click: a pointer
  * presses nothing in it for its first moment, nor with a press that began then. The keyboard and
- * assistive technology have no wait. It has `data-arming` meanwhile.
+ * assistive technology have no wait. It has `data-arming` meanwhile. With `waits` false it is open at
+ * once.
  */
-export function useArming<Root extends HTMLElement>() {
+export function useArming<Root extends HTMLElement>(waits = true) {
   const ref = useRef<Root>(null);
   const ready = useRef(Infinity);
   /** The pointers that went down too early. */
   const early = useRef(new Set<number>());
   useLayoutEffect(() => {
     const root = ref.current;
+    if (!waits) {
+      ready.current = 0;
+      return;
+    }
     ready.current = performance.now() + DESK_ARM_MS;
     root?.setAttribute("data-arming", "");
     const timer = window.setTimeout(() => {
@@ -61,8 +66,9 @@ export function useArming<Root extends HTMLElement>() {
     }, DESK_ARM_MS + 1);
     return () => {
       window.clearTimeout(timer);
+      root?.removeAttribute("data-arming");
     };
-  }, []);
+  }, [waits]);
   return {
     ref,
     onPointerDownCapture: ({ pointerId }: PointerEvent) => {

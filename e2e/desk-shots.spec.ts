@@ -135,6 +135,23 @@ function pricedDraft({ view, events }: Moment): Moment {
   );
 }
 
+/** The same choice as another decision: one that was set aside stays aside. */
+function anew({ view, events }: Moment, id: string): Moment {
+  const { pending } = view;
+  return { view: { ...view, pending: pending === null ? null : { ...pending, id } }, events };
+}
+
+/** Bea's Spybot.py looks at your hand: unlike Double Agent's Flip, its action has you as target. */
+function spied(moment: Moment): Moment {
+  const { view, events } = defence(moment);
+  const { pending } = view;
+  if (pending === null || !("options" in pending)) throw new Error("no defence");
+  const action = { op: "look_at_opponent_hand" };
+  const options = pending.options.map((option) => ({ ...option, action }));
+  const play = [{ instance: "p1", cardId: "agt-spybot-py" }];
+  return { view: { ...view, play, pending: { ...pending, id: "d921", options } }, events };
+}
+
 /** What a picture cannot be compared by: sizes in CSS pixels, and what does not fit. */
 const measure = (page: Page) =>
   page.evaluate(() => {
@@ -376,11 +393,16 @@ for (const { width, height, touch = false } of WINDOWS) {
       const dialogs: readonly (readonly [string, Moment])[] = [
         ["kind-order", order(lateGame)],
         ["kind-defence", defence(lateGame)],
-        ["defence-four", longNames(defence(lateGame, FOUR))],
+        ["defence-four", anew(longNames(defence(lateGame, FOUR)), "d920")],
+        ["defence-target", spied(lateGame)],
       ];
       for (const [name, moment] of dialogs) {
         server.update(moment);
         await shoot(name);
+        if (!name.startsWith("kind-")) continue;
+        await page.getByRole("button", { name: "Hide and look at the table" }).click();
+        await page.mouse.move(1, 1);
+        await shoot(`${name}-aside`);
       }
       if (KINDS_AT.has(width)) {
         for (const { kind, moment } of everyKind(lateGame)) {

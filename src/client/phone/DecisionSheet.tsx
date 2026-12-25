@@ -20,7 +20,7 @@ import { useOwnBox } from "./press.ts";
 import type { SheetParts } from "./Sheet.tsx";
 import { ConfirmStations, StationFace, StationSwitches, you } from "./StationSwitches.tsx";
 import { whereIs, type Group } from "./ui.ts";
-import { ofKind } from "../words/decisions.ts";
+import { HIDE_CHOICES, ofKind } from "../words/decisions.ts";
 import styles from "./DecisionSheet.module.css";
 import sheet from "./Sheet.module.css";
 
@@ -101,7 +101,7 @@ const isLoose = ({ title }: { readonly title: string | null }) => title === null
 function Hide({ onPress }: { readonly onPress: () => void }) {
   return (
     <button type="button" className={styles.way} {...useOwnBox(onPress)}>
-      Hide and look at the table
+      {HIDE_CHOICES}
     </button>
   );
 }

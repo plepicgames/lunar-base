@@ -8,10 +8,11 @@ import type { GameView } from "../../protocol/messages.ts";
 import { cardName, cardTexts } from "../cards.ts";
 import { Card, cardLabel } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { withNames } from "../words/decisions.ts";
+import { HIDE_CHOICES, withNames } from "../words/decisions.ts";
 import { DEFENCE_NOTE, declineLast, defenceTitle } from "../words/defence.ts";
 import { cardIdOf } from "./card-options.ts";
 import styles from "./Decisions.module.css";
+import { useArming } from "./desk-choice.ts";
 import type { LogEvent } from "./Log.tsx";
 
 type Pending = NonNullable<GameView["pending"]>;
@@ -103,6 +104,13 @@ interface ChoiceProps extends Props {
   readonly history?: readonly LogEvent[];
 }
 
+interface DialogProps extends ChoiceProps {
+  /** Sets the decision aside. Escape does the same. */
+  readonly onHide: () => void;
+  /** Opened by "Show choices": the second press of a double click must answer nothing. */
+  readonly reopened: boolean;
+}
+
 type Asks = Pick<Props, "view" | "pending">;
 
 /** The card that the options name: the one a D3 or D7 is about. */
@@ -188,6 +196,31 @@ function Effects({ history = [], ...props }: ChoiceProps) {
   );
 }
 
+/**
+ * The actions that affect the one player who was chosen for them (`affectedBy` of the engine). A
+ * Flip or a Discard of each opponent also reaches players whom nobody targeted: Double Agent Flips
+ * the neighbours of its target.
+ */
+const TARGETS_YOU: ReadonlySet<unknown> = new Set([
+  "steal_credits",
+  "steal_module",
+  "opponent_resells",
+  "target_discards",
+  "that_opponent_discards",
+  "look_at_opponent_hand",
+]);
+
+/** The engine says which action a defence is against, and asks only a player whom it affects. */
+function targetsYou({ options }: Asked): boolean {
+  return options.some(
+    ({ action }) =>
+      typeof action === "object" &&
+      action !== null &&
+      "op" in action &&
+      TARGETS_YOU.has(action["op"]),
+  );
+}
+
 /** D12: the Agent in play with its printed actions, and "Do not defend" apart from the rest. */
 function Defence(props: Props) {
   const { view, pending } = props;
@@ -201,6 +234,11 @@ function Defence(props: Props) {
         </span>
       )}
       <div className={styles.text}>
+        {targetsYou(pending) && (
+          <p>
+            <strong>You are a target.</strong>
+          </p>
+        )}
         <p>{actions ?? "An Agent action is about to affect you or your Base."}</p>
         <p>{DEFENCE_NOTE}</p>
         <ul className={styles.choices}>
@@ -239,13 +277,14 @@ const READ_FIRST: ReadonlySet<string> = new Set(["defence", "order"]);
  * D3, D7, D12 and D13: a dialog over the table. Focus stays inside. Give it the decision's kind as
  * its key: where the focus goes in is fixed when it opens.
  */
-export function ChoiceDialog({ history, ...props }: ChoiceProps) {
+export function ChoiceDialog({ history, onHide, reopened, ...props }: DialogProps) {
   const { pending } = props;
   const ref = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const wide = READ_FIRST.has(pending.kind);
-  useModalFocus(ref, { initialFocus: wide ? "root" : "first" });
+  const arming = useArming<HTMLDivElement>(reopened);
+  useModalFocus(ref, { initialFocus: wide ? "root" : "first", onEscape: onHide });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new decision is read from its top and moves the focus to where it goes in
   useEffect(() => {
@@ -255,7 +294,7 @@ export function ChoiceDialog({ history, ...props }: ChoiceProps) {
   }, [pending.id]);
 
   return (
-    <div className={styles.backdrop}>
+    <div className={styles.backdrop} {...arming}>
       <div
         ref={ref}
         role="dialog"
@@ -279,7 +318,46 @@ export function ChoiceDialog({ history, ...props }: ChoiceProps) {
         ) : (
           <OneCard {...props} />
         )}
+        <button type="button" className={styles.hide} onClick={onHide}>
+          {HIDE_CHOICES}
+        </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * In the bar while the dialog is set aside: it opens the dialog again. It takes the focus, and gives
+ * it back to the control that had it before the dialog, so that the dialog returns it there.
+ */
+export function ShowChoices({
+  className,
+  onShow,
+}: {
+  readonly className: string;
+  readonly onShow: () => void;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const from = useRef<HTMLElement | null>(null);
+  // The dialog that has just closed gave the focus back before this runs.
+  useEffect(() => {
+    const at = document.activeElement;
+    if (at === ref.current) return;
+    from.current = at instanceof HTMLElement ? at : null;
+    ref.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={className}
+      aria-haspopup="dialog"
+      onClick={() => {
+        from.current?.focus({ preventScroll: true });
+        onShow();
+      }}
+    >
+      Show choices
+    </button>
   );
 }

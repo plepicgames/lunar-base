@@ -42,6 +42,13 @@ function mount(gameView: GameView) {
   return onDecide;
 }
 
+/** The buttons of a dialog that send. The last one sets the choice aside and sends nothing. */
+function answersOf(dialog: HTMLElement): HTMLElement[] {
+  const buttons = within(dialog).getAllByRole("button");
+  expect(buttons.pop()?.textContent).toBe("Hide and look at the table");
+  return buttons;
+}
+
 const mainAction: Pending = {
   id: "d2",
   seat: 0,
@@ -138,7 +145,7 @@ describe("D3 do one", () => {
     const onDecide = mount(withPending(choose));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("img", { name: "Fusion Reactor" })).toBeTruthy();
-    expect(within(dialog).getAllByRole("button")).toHaveLength(2);
+    expect(answersOf(dialog)).toHaveLength(2);
     expect(dialog.contains(document.activeElement)).toBe(true);
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Discard" }));
@@ -168,7 +175,7 @@ describe("D3 do one", () => {
     );
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).queryByRole("img")).toBeNull();
-    expect(within(dialog).getAllByRole("button")).toHaveLength(1);
+    expect(answersOf(dialog)).toHaveLength(1);
   });
 
   test("another seat's choice has no dialog", () => {
@@ -192,7 +199,7 @@ describe("D7 resolve now or later", () => {
     const now = mount(withPending(defer));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("img", { name: "Depot" })).toBeTruthy();
-    const buttons = within(dialog).getAllByRole("button");
+    const buttons = answersOf(dialog);
     expect(buttons.map((button) => button.textContent)).toEqual([
       "Resolve the text of Depot now",
       "Resolve the text of Depot after the current card",
