@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { GameView } from "../src/protocol/messages.ts";
-import { flip, target } from "./phone/choices.ts";
-import { six, type Moment } from "./phone/games.ts";
+import { exchange, flip, target } from "./phone/choices.ts";
+import { late, longNames, six, type Moment } from "./phone/games.ts";
 import { buildPending, player, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
 
@@ -276,6 +276,81 @@ for (const [width, height] of [
   });
 }
 
+// Names of 20 letters: a label takes the lines that the rail has for it.
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 720],
+  [1366, 768],
+  [1440, 900],
+  [1920, 1080],
+  [2560, 1440],
+  [1180, 820],
+]) {
+  test(`six names of 20 letters: every choice on a player is in view at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const game = await six();
+    for (const [ask, count, first] of [
+      [target(game), 6, "You: Flip Bea Moonwalker of Ty's + Flo Moonwalker of Ty's Stations"],
+      [flip(game, 1), 6, "You: Flip Ann Moonwalker of Ty's Station"],
+      [exchange(game), 5, "Exchange with Bea Moonwalker of Ty's Station"],
+    ] as const) {
+      const tab = await page.context().newPage();
+      await tab.setViewportSize({ width, height });
+      const { view: asked } = longNames(ask);
+      await showTable(tab, 6, 6, "", asked);
+      const rail = tab.getByRole("region", { name: "Opponents" });
+      const buttons = rail.locator("button[title]");
+      await expect(buttons).toHaveCount(count);
+      await expect(buttons.first()).toContainText(first);
+      for (const button of await buttons.all()) await expect(button).toBeInViewport({ ratio: 1 });
+      const found = await rail.evaluate((node) => ({
+        scrolls: node.scrollHeight - node.clientHeight,
+        // The sides of the Stations: their type, and that each takes one line where height is short.
+        sides: [...node.querySelectorAll("button[title] > span + span")].map((side) => {
+          const { fontSize } = getComputedStyle(side);
+          return [
+            Number.parseFloat(fontSize) >= 13,
+            innerWidth > 1440 || side.getBoundingClientRect().height < 20,
+          ];
+        }),
+      }));
+      expect(found.scrolls).toBe(0);
+      const sides = count === 6 && first.endsWith("Station") ? 6 : 0;
+      expect(found.sides).toEqual(Array.from({ length: sides }, () => [true, true]));
+      await tab.close();
+    }
+  });
+}
+
+// The height that the rail has left goes to the small Bases.
+for (const [width, height, four, all] of [
+  [1024, 768, 90, 32],
+  [1280, 720, 75, 24],
+  [1366, 768, 90, 32],
+  [1440, 900, 100, 58],
+  [1920, 1080, 120, 52],
+  [1180, 820, 75, 42],
+]) {
+  test(`the small Bases use the height of the rail at ${String(width)}x${String(height)}`, async ({
+    page,
+    context,
+  }) => {
+    for (const [tab, game, least] of [
+      [page, await late(), four],
+      [await context.newPage(), await six(), all],
+    ] as const) {
+      await tab.setViewportSize({ width, height });
+      await showTable(tab, game.view.players.length, 6, "", game.view);
+      const rail = tab.getByRole("region", { name: "Opponents" });
+      for (const preview of await rail.getByRole("button", { name: /^View / }).all())
+        await expect.poll(async () => (await preview.boundingBox())?.height).toBeGreaterThan(least);
+      expect(await rail.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+    }
+  });
+}
+
 const ORDINARY = ["Alice", "Martin", "Robert", "Sophie", "Daniel", "Thomas"];
 for (const [width, height] of [
   [1024, 768],
@@ -346,7 +421,7 @@ for (const { width, height } of [
   { width: 1024, height: 768 },
   { width: 820, height: 1180 },
 ]) {
-  test(`six long names stay whole on every target and log line at ${String(width)}`, async ({
+  test(`six names of the widest letters answer on every target and wrap in the log at ${String(width)}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -392,6 +467,11 @@ for (const { width, height } of [
       const button = page.getByRole("button", { name: label(seat, (at) => names[at]) });
       await button.scrollIntoViewIfNeeded();
       expect(await button.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+      // Its lines may end in an ellipsis: the title says the whole label.
+      await expect(button).toHaveAttribute(
+        "title",
+        label(seat, (at) => names[at]),
+      );
       await button.click();
       // The next click answers the next decision, once the mouse may.
       const lines = page.getByRole("region", { name: "Log" }).getByRole("listitem");

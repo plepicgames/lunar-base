@@ -227,8 +227,8 @@ export function StationButton({
       onClick={press}
     >
       <span className={styles.what}>
+        {seat === view.you && <span id={whose}>You: </span>}
         {name}
-        {seat === view.you && <span id={whose}> (you)</span>}
       </span>
       <span id={side} className={styles.side}>
         <span>

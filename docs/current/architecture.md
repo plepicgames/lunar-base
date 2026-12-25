@@ -1877,15 +1877,18 @@ Stations and players in the rail, the Modules to steal and the choice dialogs,
 A target that Flips Stations shows only "Flip Bea's + Cy's Stations" on its
 button (`PanelButton` in `flip/Flip.tsx`), because the button lies on Ann's
 panel; the whole label is its accessible name. Your own panel in the rail is the
-button alone, which says "You:" or "(you)".
+button alone, which begins with "You:", or ends with "(you)" where the target Flips
+nothing.
 Two players may share a name, a person and a non-human player for example. The
 desktop tables and their result then show the seat behind it, "Bot 2 (seat 3)",
 everywhere: `distinctNames` changes the view once, in `Table.tsx`. The counters
 never cut a name that ends in its seat. A long name wraps in a button and in
-the log and is never cut there. Only under 64rem wide, where a button has a fixed
-height, a target ends after three lines of 14 px, which hold two names of 20 letters;
-names of 20 of the widest letters end in an ellipsis. The button's title and its
-accessible name are the whole label.
+the log and is never cut there. Only the button on a player's panel cuts a label with
+an ellipsis where height is short, and its title and accessible name are the whole
+label. Under 64rem wide it has a fixed height and three lines, which hold two names of
+20 letters. In a rail of four or more, in a window up to 850 px high, or up to 1,100 px
+with five or more, a target has two lines, and the name of a Station to Flip one,
+because the panel says whose it is; with the larger text a target has three.
 
 Your hand (`src/client/table/Hand.tsx`) is a fan: the cards share the
 width of the region, overlapping only as much as the hand needs, and the
@@ -2001,7 +2004,8 @@ The table is as tall as the window and the page never scrolls. From 1,024 px
 (64rem) wide it is as wide as the window too and has three columns, so that
 the Base, where a player builds, is the largest region:
 
-- Left, a rail 13rem wide, wider where the text is larger: the opponents, one below the other, each with its
+- Left, a rail 217 px wide, wider where the text is larger, so that the two sides of a
+  Station to Flip fit on one line of 13 px beside the small Base: the opponents, one below the other, each with its
   counters, its decision buttons and the control that shows its Base.
 - Centre, the width that is left: the Base with Supply as a column at its
   right, the decision bar under the Base, and your hand under both. Supply, the
@@ -2033,7 +2037,8 @@ width; icons that do not fit one line wrap, so none is covered. Up to 850, 980
 and 1,160 px the rails of four, five and six also have less air, smaller badges
 and a lower Base control, as have three up to 800 px who each carry a choice. A
 watcher has no seat and so has every player in the rail: six in a window up to
-850 px high have lower lines still. Nothing is left out. In a window up to 850
+850 px high have lower lines still. Nothing is left out. While no player is to be
+chosen, the small Bases share the height that is left, in panels of at most 19rem. In a window up to 850
 px high your own counters use the grid too. The button of a Flip, of a target or
 of a Station to exchange lies beside a narrower Base control, in smaller text
 when the rail is short, so all six are in view without scrolling, from 1024x768
