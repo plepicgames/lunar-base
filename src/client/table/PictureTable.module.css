@@ -224,6 +224,24 @@
   outline-offset: 1px;
 }
 
+/* The rail and your counters clip what reaches out of them by more. */
+.opponents :focus-visible,
+.you :focus-visible {
+  outline-offset: 1px;
+}
+
+/* The Stations chosen are named on one line beside the sentence, however long the names are. */
+.decision[data-kind="flip"]:not(:has(> ul > :nth-child(2))) {
+  flex-wrap: nowrap;
+}
+.decision[data-kind="flip"]:not(:has(> ul > :nth-child(2))) > p {
+  min-width: 8rem;
+  flex: 0 1 auto;
+}
+.decision[data-kind="flip"] .option {
+  max-width: 100%;
+}
+
 /* The sentence may hold a long name. Beside a button it may take two lines. */
 .decision > p {
   min-width: 0;
@@ -358,6 +376,7 @@
   }
   .opponent[data-answers],
   .you {
+    --part-wrap: wrap;
     --station-inline: 0.25rem;
     --station-line: 1.05;
     --station-padding: 0rem;
@@ -394,6 +413,7 @@
     --badge-size: 1.25rem;
     --counters-gap: var(--spacing-1);
     --counters-row: grid;
+    --counters-wrap: nowrap;
     --dial-ring: 1.08;
     --dial-size: 2.5rem;
     --dial-text: 0.6875rem;
@@ -414,6 +434,21 @@
   .you > .option {
     height: var(--foot);
     flex: none;
+  }
+  /* The place of the button is kept, also under counters that a shared name makes higher. */
+  .you:not(:has(> .option)) {
+    padding-bottom: calc(var(--foot) + var(--spacing-1));
+  }
+}
+
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  /* One row of four leaves the Base the height of a second. */
+  .opponents:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* There the owner of a Station takes one line, for its two sides take two. */
+  .opponents:has(> :nth-child(4):last-child) > [data-answers="station"] {
+    --part-wrap: nowrap;
   }
 }
 

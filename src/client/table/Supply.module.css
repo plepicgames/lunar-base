@@ -26,7 +26,11 @@
   gap: var(--spacing-1);
 }
 .supply:not([data-columns]) .rules {
+  display: grid;
   order: 1;
+  align-content: start;
+  /* Two side by side on lines of their own. */
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
   min-width: 9rem;
   flex: 1 1 0;
 }
@@ -211,7 +215,7 @@
   -webkit-line-clamp: 2;
 }
 /* A part of a rule says nothing: the sign counts it, and it shows once it is whole. */
-.rules > [data-cut] {
+.supply[data-columns] .rules > [data-cut] {
   opacity: 0;
   pointer-events: none;
 }

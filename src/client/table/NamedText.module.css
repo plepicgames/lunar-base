@@ -1,0 +1,50 @@
+/* A name with the words beside it that stay on its line. Only the name gives way. */
+.part {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: var(--part-wrap, nowrap);
+  vertical-align: bottom;
+  white-space: pre;
+}
+.part > span {
+  flex: none;
+}
+.part > .owner {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+.owner > span {
+  flex: none;
+}
+.owner > .name {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+/* What tells two names apart stays: the end of a name goes first, then its beginning. */
+.name > span {
+  flex: none;
+}
+.name > .head,
+.name > .rest {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.name > .rest {
+  flex-shrink: 1000;
+}
+
+.row {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+.row > .part {
+  min-width: 0;
+  flex: 0 1 auto;
+}

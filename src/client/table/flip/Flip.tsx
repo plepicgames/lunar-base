@@ -9,6 +9,7 @@ import type { yourDecision } from "../card-options.ts";
 import { withNames } from "../../words/decisions.ts";
 import { flipping, stationBack } from "../../words/stations.ts";
 import table from "../PictureTable.module.css";
+import { NamedText } from "../NamedText.tsx";
 import styles from "./Flip.module.css";
 
 type Asked = NonNullable<ReturnType<typeof yourDecision>>;
@@ -97,20 +98,26 @@ function SendStations({ view, flip, chosen, onDecide }: FlipProps) {
       </button>
     );
   }
-  const words = flipping(view, set.seats);
-  const says = words.charAt(0).toUpperCase() + words.slice(1);
+  const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+  const says = capital(flipping(view, set.seats));
+  // The same words with "Player 2" for a name, for `NamedText`.
+  const players = view.players.map((one) => ({ ...one, name: `Player ${String(one.seat + 1)}` }));
   const label = withNames(set.option.label, view.players);
   return (
     <button
       type="button"
       className={`${table.option} ${styles.send}`}
       // The engine's label follows the words that show, unless only the apostrophe differs.
-      aria-label={says.replaceAll("’", "'") === label ? undefined : `${says}: ${label}`}
+      aria-label={says.replaceAll("’", "'") === label ? says : `${says}: ${label}`}
       onClick={() => {
         onDecide(flip.decision, set.option.id);
       }}
     >
-      {says}
+      <NamedText
+        text={capital(flipping({ ...view, players }, set.seats))}
+        players={view.players}
+        row
+      />
     </button>
   );
 }
@@ -163,9 +170,9 @@ export function PanelButton({
 }) {
   const label = withNames(option.label, view.players);
   const owners = (seatsOf(option, view.players) ?? []).map(
-    (seat) => view.players.find((player) => player.seat === seat)?.name ?? "",
+    (seat) => `Player ${String(seat + 1)}'s`,
   );
-  const flips = `Flip ${owners.map((name) => `${name}'s`).join(" + ")}`;
+  const flips = `Flip ${owners.join(" + ")} ${owners.length === 1 ? "Station" : "Stations"}`;
   const whose = useId();
   return (
     <button
@@ -177,8 +184,11 @@ export function PanelButton({
       onClick={onPress}
     >
       <span className={styles.what}>
-        {yours && owners.length > 0 && <span id={whose}>You: </span>}
-        {owners.length === 0 ? label : `${flips} ${owners.length === 1 ? "Station" : "Stations"}`}
+        <NamedText
+          text={owners.length === 0 ? option.label : flips}
+          players={view.players}
+          before={yours && owners.length > 0 ? <span id={whose}>You: </span> : null}
+        />
         {yours && owners.length === 0 && <span id={whose}> (you)</span>}
       </span>
     </button>
@@ -227,8 +237,11 @@ export function StationButton({
       onClick={press}
     >
       <span className={styles.what}>
-        {seat === view.you && <span id={whose}>You: </span>}
-        {name}
+        <NamedText
+          text={label}
+          players={view.players}
+          before={seat === view.you ? <span id={whose}>You: </span> : null}
+        />
       </span>
       <span id={side} className={styles.side}>
         <span>

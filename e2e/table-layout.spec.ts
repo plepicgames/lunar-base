@@ -1,7 +1,15 @@
 import type { Page } from "@playwright/test";
 import type { GameView } from "../src/protocol/messages.ts";
 import { exchange, flip, target } from "./phone/choices.ts";
-import { late, longNames, six, type Moment } from "./phone/games.ts";
+import {
+  late,
+  longNames,
+  openTable,
+  six,
+  waitingOn,
+  wideNames,
+  type Moment,
+} from "./phone/games.ts";
 import { buildPending, player, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
 
@@ -320,6 +328,72 @@ for (const [width, height] of [
       const sides = count === 6 && first.endsWith("Station") ? 6 : 0;
       expect(found.sides).toEqual(Array.from({ length: sides }, () => [true, true]));
       await tab.close();
+    }
+  });
+}
+
+// Each name is shortened on its own, so that a touch player sees every player a choice names.
+for (const [width, height] of [
+  [820, 1180],
+  [1024, 768],
+  [1280, 720],
+]) {
+  test(`every player in a choice can be recognised by 20 wide letters at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const game = await six();
+    const server = await openTable(page, wideNames(waitingOn(game, 1)));
+    for (const [ask, count, each] of [
+      [target(game), 6, 2],
+      [flip(game, 1), 6, 1],
+      [exchange(game), 5, 1],
+    ] as const) {
+      for (const alike of [false, true]) {
+        const { view, events } = wideNames(ask, alike);
+        const { pending } = view;
+        if (pending === null || !("id" in pending)) throw new Error("no decision");
+        const id = `${pending.id}-${String(alike)}`;
+        server.update({ view: { ...view, pending: { ...pending, id } }, events });
+        const buttons = page.locator("section button[title]");
+        await expect(buttons).toHaveCount(count);
+        await expect(buttons.first()).toHaveAttribute("title", alike ? /W[A-F]\b/ : /[A-F]W/);
+        const names = view.players.map(({ name }) => name);
+        for (const button of await buttons.all()) {
+          await expect(button).toBeInViewport({ ratio: 1 });
+          // The accessible name is the whole sentence.
+          const said = (await button.getAttribute("aria-label")) ?? (await button.innerText());
+          expect(names.filter((name) => said.includes(name)).length).toBeGreaterThanOrEqual(each);
+          const shown = await button.evaluate((node) => {
+            const label = node.querySelector("span")?.getBoundingClientRect();
+            const inside = (part: Element) => {
+              const { left, right, top, bottom } = part.getBoundingClientRect();
+              return (
+                label !== undefined &&
+                left >= label.left - 1 &&
+                right <= label.right + 1 &&
+                top >= label.top - 1 &&
+                bottom <= label.bottom + 1
+              );
+            };
+            return [...node.querySelectorAll("[data-short-name]")].map((name) => ({
+              whole: inside(name),
+              // Two letters and the ellipsis, or the letter that tells it from the others.
+              start: name.getBoundingClientRect().width >= 36,
+              keys: [...name.querySelectorAll("[data-key]")].map(
+                (key) => inside(key) && key.scrollWidth <= key.clientWidth + 1,
+              ),
+            }));
+          });
+          expect(shown).toEqual(
+            Array.from({ length: each }, () => ({
+              whole: true,
+              start: true,
+              keys: alike ? [true] : [],
+            })),
+          );
+        }
+      }
     }
   });
 }
@@ -1243,20 +1317,22 @@ for (const seats of [2, 3, 4, 5, 6]) {
   });
 }
 
-for (const [seats, you] of [
-  [6, 0],
-  [5, 0],
-  [4, 0],
-  [3, 0],
+for (const [seats, you, width] of [
+  [6, 0, 820],
+  // Four opponents share one row from 768 px.
+  [5, 0, 820],
+  [5, 0, 768],
+  [4, 0, 820],
+  [3, 0, 820],
   // A watcher has every player in the rail.
-  [6, null],
-  [5, null],
+  [6, null, 820],
+  [5, null, 820],
 ] as const) {
   const rail = seats - (you === null ? 0 : 1);
-  test(`${String(rail)} panels of ${String(seats)} players at 820x1180 lie in even rows, clear of Help`, async ({
+  test(`${String(rail)} panels of ${String(seats)} players at ${String(width)}x1180 lie in even rows, clear of Help`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 820, height: 1180 });
+    await page.setViewportSize({ width, height: 1180 });
     const players = FIVE_ICONS.players
       .slice(0, seats)
       .map((one) => ({ ...one, name: `${one.name} Moonwalker of Tycho`.slice(0, 20) }));
@@ -1291,7 +1367,7 @@ for (const [seats, you] of [
     });
     expect(found.covered).toEqual([]);
     expect(found.height).toBeLessThanOrEqual(360);
-    expect(found.rows).toEqual(rail > 3 ? [3, rail - 3] : [rail]);
+    expect(found.rows).toEqual(rail > 4 ? [3, rail - 3] : [rail]);
   });
 }
 

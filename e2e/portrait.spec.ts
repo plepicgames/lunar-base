@@ -1,7 +1,16 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { exchange, flip, steal, target } from "./phone/choices.ts";
-import { ended, late, longNames, openTable, six, waitingOn, type Moment } from "./phone/games.ts";
+import {
+  ended,
+  late,
+  longNames,
+  openTable,
+  six,
+  waitingOn,
+  wideNames,
+  type Moment,
+} from "./phone/games.ts";
 import { baseCut, nineInSupply } from "./phone/supply.ts";
 
 // A tablet held upright: the opponents lie above the Base, three in a row, and keep one height
@@ -10,6 +19,15 @@ import { baseCut, nineInSupply } from "./phone/supply.ts";
 test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true });
 
 const same = (moment: Moment): Moment => moment;
+
+/** The game of six without its last player. */
+const five = async (): Promise<Moment> => {
+  const { view, events } = await six();
+  return {
+    view: { ...view, players: view.players.slice(0, 5), config: { ...view.config, seats: 5 } },
+    events: events.filter(({ text }) => !/\bPlayer 6\b/.test(text)),
+  };
+};
 
 /** The short side of the Station in your Base. A card that flies to its place is smaller. */
 const cellOf = async (page: Page) =>
@@ -49,26 +67,33 @@ const measure = (page: Page) =>
 for (const [seats, game, names, cell, rows] of [
   ["four", late, "short", 85, 1],
   ["four", late, "long", 85, 1],
+  ["four", late, "wide", 85, 1],
+  ["five", five, "short", 73, 1],
+  ["five", five, "long", 73, 1],
+  ["five", five, "wide", 73, 1],
   ["six", six, "short", 52, 2],
   ["six", six, "long", 52, 2],
+  ["six", six, "wide", 52, 2],
 ] as const) {
   test(`${seats} players with ${names} names: no choice on a panel moves the Base`, async ({
     page,
   }) => {
-    const named = names === "long" ? longNames : same;
+    const named = { short: same, long: longNames, wide: wideNames }[names];
     const moment = await game();
     const server = await openTable(page, named(waitingOn(moment, 1)));
     const { places } = await measure(page);
     expect(new Set(places.panels.map(([, y]) => y)).size).toBe(rows);
-    for (const [what, asked, buttons] of [
-      ["target", target(moment), moment.view.players.length],
-      ["one Flip", flip(moment, 1), moment.view.players.length],
-      ["any Flip", flip(moment, "any"), moment.view.players.length],
-      ["steal", steal(moment), 0],
-      ["exchange", exchange(moment), moment.view.players.length - 1],
-      ["your turn", moment, 0],
+    for (const [what, asked, buttons, sentence] of [
+      ["target", target(moment), moment.view.players.length, "Choose a player."],
+      ["one Flip", flip(moment, 1), moment.view.players.length, "Choose a Station to Flip."],
+      ["any Flip", flip(moment, "any"), moment.view.players.length, "Choose Stations to Flip."],
+      ["steal", steal(moment), 0, "Steal a Module."],
+      ["exchange", exchange(moment), moment.view.players.length - 1, "Exchange Stations."],
+      ["your turn", moment, 0, /^(?!Exchange)/],
     ] as const) {
       server.update(named(asked));
+      // Decisions of the same number of buttons follow each other: the sentence is this one's.
+      await expect(page.getByRole("region", { name: /decision$/i }), what).toContainText(sentence);
       await expect(page.locator("section button[title]"), what).toHaveCount(buttons);
       expect(await measure(page), what).toEqual({ places, cutLabels: 0, scrolls: [0, 0, 0] });
       if (what === "steal") continue;
@@ -91,10 +116,88 @@ test("your own Station to choose lies under your counters, whole and without a f
   expect(place.x).toBeCloseTo(counters.x, 0);
   expect(place.width).toBeCloseTo(counters.width, 0);
   expect(place.y).toBeGreaterThanOrEqual(counters.y + counters.height);
+  // The rail has room for a focus outline that lies this close.
+  await page.getByRole("button", { name: /^View Bea/ }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(":focus-visible")).toHaveCSS("outline-offset", "1px");
   // The panels of the opponents are full: none is an empty frame.
   const panels = page.getByRole("region", { name: "Opponents" }).locator("[data-targeted]");
   await expect(panels).toHaveCount(5);
   await expect(panels.getByRole("group", { name: /^Credits/ })).toHaveCount(5);
+});
+
+for (const [width, height] of [
+  [820, 1180],
+  [1024, 768],
+  [1280, 720],
+])
+  test(`the Stations you select, whoever has them, leave the Base and the bar where they are at ${String(width)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const game = await six();
+    const server = await openTable(page, wideNames(waitingOn(game, 1)));
+    for (const [asked, sentence] of [
+      [flip(game, 2), "Choose two Stations"],
+      [flip(game, "any"), "Choose Stations to Flip."],
+    ] as const) {
+      server.update(wideNames(asked));
+      const bar = page.getByRole("region", { name: "Your decision" });
+      await expect(bar).toContainText(sentence);
+      const { places } = await measure(page);
+      const high = (await bar.boundingBox())?.height;
+      const names = [/^BW+'s Station/, /^FW+'s Station/];
+      // Selected one by one, then given back.
+      for (const [step, name] of [...names, ...names].entries()) {
+        await page.getByRole("button", { name }).and(page.locator("[aria-pressed]")).click();
+        const what = `step ${String(step)}`;
+        expect((await measure(page)).places, what).toEqual(places);
+        expect((await bar.boundingBox())?.height, what).toBe(high);
+        if (step !== 1) continue;
+        const send = bar.getByRole("button", { name: /^Flip BW+’s and FW+’s Stations/ });
+        await expect(send).toBeInViewport({ ratio: 1 });
+        const shown = send.locator("[data-short-name]");
+        await expect(shown).toHaveCount(2);
+        for (const one of await shown.all())
+          expect((await one.boundingBox())?.width).toBeGreaterThanOrEqual(40);
+      }
+    }
+  });
+
+test("a rule that the column did not show can be pressed after the tablet is turned upright", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await openTable(page, nineInSupply(await late(), 4));
+  const hidden = page.locator('[data-supply="rules"][data-cut]');
+  await expect(hidden.first()).toBeAttached();
+  const rule = await hidden.first().innerText();
+  await page.setViewportSize({ width: 820, height: 1180 });
+  const button = page.locator('[data-supply="rules"] button', { hasText: rule }).first();
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await expect(button).toHaveCSS("opacity", "1");
+  await button.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("nine cards in Supply, four with a rule of two lines, leave six players a Base of 38 px", async ({
+  page,
+}) => {
+  const { view, events } = nineInSupply(await six());
+  const ids = [
+    "inf-terran-embargo",
+    "inf-laikas-paradise",
+    "inf-space-cowboy-capitalism",
+    "inf-runaway-bureaucracy",
+  ];
+  const supply = view.supply.map((card, at) => ({ ...card, cardId: ids[at] ?? card.cardId }));
+  await openTable(page, wideNames({ view: { ...view, supply }, events }));
+  const rules = page.locator('[data-supply="rules"] button');
+  await expect(rules).toHaveCount(4);
+  for (const rule of await rules.all()) await expect(rule).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => cellOf(page)).toBeGreaterThanOrEqual(38);
+  expect(await baseCut(page)).toBe(0);
+  expect((await measure(page)).scrolls).toEqual([0, 0, 0]);
 });
 
 test("nine cards in Supply and six long names leave the Base cards of 44 px", async ({ page }) => {
