@@ -1699,7 +1699,7 @@ Beside the wordmark the footer holds the links "Report a problem" and
 | --- | --- |
 | `Card` (`src/client/cards/Card.tsx`) | Draws a catalogue id, or `back-deck`, at a pixel width with 0 to 3 quarter turns, from `/cards/w240/<id>.webp`. On a large Base the browser may take the `w591` image (`srcset`, by the drawn width and the density of the screen). The card's name is the alternative text; the Deck back is "Deck back". Height is twice the width |
 | Corners | CSS rounds them: `--card-radius-ratio` (0.06) times the width. Measured once from the cutline: 3.0 mm on 50 mm |
-| `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. Hover for 500 ms with a mouse or pen, a touch held for 500 ms, or the space bar opens a dialog with the `w591` image, the name and the printed rules, defence and footer text from `cards.json` as real text. Escape closes it and returns focus to the card; moving away or ending the press closes it. |
+| `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. Hover for 500 ms with a mouse or pen, a touch held for 500 ms, or the space bar opens a dialog with the `w591` image, the name and the printed rules, defence and footer text from `cards.json` as real text. Escape closes it and returns focus to the card; moving away or ending the press closes it. In a small window (**A small window** below) a press on a card that answers nothing opens the same view to stay, with a Close button and over a backdrop, and the wheel over a card scrolls a view that is longer than the window |
 | Data | The client imports `cards.json` for names and texts only (`src/client/cards.ts`) |
 
 ### Screens
@@ -1873,7 +1873,8 @@ scrolls in D12 and D13. Escape does the same; a click beside the dialog does not
 dialog and its backdrop are gone, and the bar has its sentence and one button, "Show choices",
 which takes the focus. The bar keeps its height. Cards, other Bases, the log,
 the Discard pile, Help and Leave game can be opened, and nothing on the table answers the
-decision. "Show choices" opens the dialog as it opened first, and for 250 ms a pointer
+decision. "Show choices" opens the dialog as it opened first, in a small window scrolled to its first
+answer, and for 250 ms a pointer
 presses nothing in it, so a double click answers nothing (`useArming`). `PictureTable` holds
 this (`aside`) for one decision only: an update of the same decision keeps
 it, and another decision, of the same kind too, waiting or the result ends it. The next
@@ -2211,12 +2212,18 @@ sideways, and starts at the top.
   Base into view.
 - The log is at most 20rem high, or 70% of the window, and scrolls inside itself.
 - After the game Show result and Back to lobby stay at the foot of the window.
+- Over the table every dialog lies inside the window and scrolls. In a window under
+  640 px wide or up to 400 px high the view of a card has its text first and the card
+  under it, large enough to read, and the result scrolls as a whole; an Order and a
+  Defence do so up to 300 px high. A page of the rulebook is as wide as Help, and
+  Close stays in view.
 
 Each style sheet has its rules for the column in one place, under
 `[data-column]`. `e2e/desk-zoom.spec.ts` holds both sides of each limit, and at
 720x450, 640x512, 360x225 and 320x256 that nothing is too wide, that the decision
 stays, that Tab reaches every control and shows it, and a Draft, a Build, a Flip and
-a Steal.
+a Steal. There too every button and the last line of each dialog can be brought into
+view.
 
 **A finger.** Where the first pointer is coarse (`COARSE` in `sizing.ts`) the
 table has `data-coarse`, and the style sheets also use it for the buttons beside
@@ -2602,7 +2609,7 @@ weight is on the engine, where a test runs in milliseconds with no browser.
 | Bots | Vitest | Built-in maker: total, deterministic, beats random. Every maker gets the seat's events: Spybot.py with the defence declined and accepted, Blood Moon, and no other seat gets the cards. Jev adapter: prompt snapshots; six-seat Flip any number and a large hand; every failure row of the table above, with a stub `fetch` and fake timers |
 | Client | Vitest, Testing Library, jsdom | Each decision kind renders its options and sends the right choice, from view fixtures |
 | Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One short flow keeps the plain table. The phone table has its own specs, most of them against a stand-in server, and one whole game by touch on the real one; see [Phone table](#phone-table). Goal for all of them: under 7 minutes |
-| Accessibility | Playwright, `axe-core` | `e2e/accessibility.spec.ts` reads every kind of screen at 390 px (phone, touch), 1440 px (mouse) and 1180 px (tablet, touch): name, lobby, waiting room, the table early, late, with six players and while you wait, each of the 14 decision kinds, a Build with its preview, the dialogs and sheets, on the phone also the sheets and the reader with the button that sends an answer, and the result. The plain table (`?plain=1`) is left out: it is a debugging aid. No screen may break a rule of WCAG A or AA up to 2.2, and there is no list of exceptions. It shows the screens one after the other on one page and waits until nothing moves and no button is faded. axe cannot decide the contrast of text over a gradient or a picture; `src/client/styles/tokens.test.ts` holds the light text on the dark colours |
+| Accessibility | Playwright, `axe-core` | `e2e/accessibility.spec.ts` reads every kind of screen at 390 px (phone, touch), 1440 px (mouse), 1180 px (tablet, touch) and 320x256 (1280x1024 at a zoom of 400 %): name, lobby, waiting room, the table early, late, with six players and while you wait, each of the 14 decision kinds, a Build with its preview, the dialogs and sheets, on the phone also the sheets and the reader with the button that sends an answer, and the result. The plain table (`?plain=1`) is left out: it is a debugging aid. No screen may break a rule of WCAG A or AA up to 2.2, and there is no list of exceptions. It shows the screens one after the other on one page and waits until nothing moves and no button is faded. axe cannot decide the contrast of text over a gradient or a picture; `src/client/styles/tokens.test.ts` holds the light text on the dark colours |
 | Assets | `assets:verify` | Images and manifest agree with `cards.json` |
 
 `src/engine/scenarios/` pins eight complete built-in maker games: three base

@@ -172,3 +172,29 @@
     min-height: 44px;
   }
 }
+/* In the column of a small window (`data-column`) a page of the rulebook is as wide as the dialog,
+   and Close stays in view. */
+[data-column] ~ .backdrop {
+  padding: 0.5rem;
+
+  .header {
+    position: sticky;
+    top: -1rem;
+    margin: -1rem -1rem 0;
+    padding: 0.5rem 1rem;
+    background: var(--space-900);
+  }
+  .header h2 {
+    margin: 0;
+  }
+  .content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pages img {
+    width: 100%;
+    max-height: none;
+  }
+  .readings {
+    max-height: none;
+  }
+}

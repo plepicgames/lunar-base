@@ -197,3 +197,49 @@
     justify-self: end;
   }
 }
+
+/* Too narrow for three counters side by side: they wrap. */
+@media (max-width: 719px) {
+  .players,
+  .players[data-influences] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .player {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-1) var(--spacing-3);
+  }
+
+  .who {
+    /* The score beside the name, the counters under them. */
+    flex: 1 0 calc(100% - 7rem);
+  }
+
+  .actions {
+    gap: var(--spacing-2);
+  }
+}
+
+/* Too low for a headline and buttons that stand still: the whole result scrolls. */
+@media (max-height: 400px) {
+  .backdrop {
+    padding: var(--spacing-2);
+  }
+
+  .dialog {
+    display: block;
+    overflow-y: auto;
+    border-radius: var(--radius-md);
+  }
+
+  .result {
+    grid-template-rows: auto;
+    padding: var(--spacing-3);
+    border-radius: var(--radius-md);
+  }
+
+  .body {
+    overflow: visible;
+  }
+}

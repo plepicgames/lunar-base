@@ -257,6 +257,12 @@ for (const [width, height] of SIZES) {
         list.scrollLeft = list.scrollWidth;
       });
       await expect(marker).toBeVisible();
+      // A new decision's buttons are pale at first and then fade in.
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll("button:enabled")].every(
+          (button) => getComputedStyle(button).opacity === "1",
+        ),
+      );
       await shoot(page, `prompt-pick-left-${size}`);
     });
 

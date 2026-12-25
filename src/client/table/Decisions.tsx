@@ -291,6 +291,8 @@ export function ChoiceDialog({ history, onHide, reopened, ...props }: DialogProp
     if (body.current !== null) body.current.scrollTop = 0;
     if (wide) ref.current?.focus({ preventScroll: true });
     else ref.current?.querySelector("button")?.focus();
+    // Shown again it was read before: in a small window the first answer comes into view.
+    if (reopened) ref.current?.querySelector("li button")?.scrollIntoView?.({ block: "nearest" });
   }, [pending.id]);
 
   return (
