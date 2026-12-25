@@ -6,12 +6,26 @@
 
 import type { CSSProperties } from "react";
 import { assetUrl } from "../base.ts";
+import { cardName } from "../cards.ts";
 import { cardLabel, type Turns } from "../cards/Card.tsx";
 import card from "../cards/Card.module.css";
 import styles from "./phone.module.css";
 
 /** Wider than this, the w240 image would be stretched on a phone's screen. */
 const SHARP_W240 = 120;
+
+/**
+ * What names a card's button: the card, and for one that answers your decision what its glow and
+ * "Pick" tag say, for a screen reader only. The picture and the tag beside it are `aria-hidden`.
+ */
+export function CardLabel({ cardId, pick }: { readonly cardId: string; readonly pick: boolean }) {
+  return (
+    <span>
+      {cardName(cardId)}
+      {pick && <span className={styles.heard}>, Pick: answers your decision</span>}
+    </span>
+  );
+}
 
 interface PhoneCardProps {
   readonly cardId: string;

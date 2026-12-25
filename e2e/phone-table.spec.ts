@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { early, late, openTable, waitingOn, type Moment } from "./phone/games.ts";
+import { early, late, openTable, six, waitingOn, type Moment } from "./phone/games.ts";
 import { Touch, stageCentre } from "./phone/touch.ts";
 
 // Row P1 of docs/working/mobile-take2/plan.md: the phone table shows a game.
@@ -24,7 +24,9 @@ test.describe("on a phone", () => {
     await expect(page.locator('[data-layout="picture"]')).toHaveCount(0);
     const tabs = page.getByRole("tablist", { name: "Players" }).getByRole("tab");
     await expect(tabs).toHaveCount(4);
-    await expect(tabs.first()).toHaveAccessibleName(/^Ann \(you\)/);
+    await expect(tabs.first()).toHaveAccessibleName(
+      /^Ann you 2 Credits, 9 colonists, 2 achievements, deciding$/,
+    );
     await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
     await expect(title(page)).toHaveText("Your Base");
     await expect(page.getByRole("region", { name: "Your decision" })).toContainText(
@@ -34,6 +36,86 @@ test.describe("on a phone", () => {
     await expect(hand).toHaveCount(5);
     await expect(hand.first()).toContainText("Runaway Bureaucracy");
   });
+
+  for (const [seats, width, height] of [
+    [6, 360, 640],
+    [6, 390, 844],
+    [6, 844, 390],
+    [6, 720, 340],
+    [6, 640, 360],
+    [6, 568, 320],
+    [5, 568, 320],
+    [4, 568, 320],
+  ] as const) {
+    test(`${String(seats)} tabs mark each number by more than its colour at ${String(width)}x${String(height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const game = await six();
+      const achievements = [...new Set(game.view.players.flatMap((one) => one.achievements))];
+      const players = game.view.players.slice(0, seats).map((one) => ({
+        ...one,
+        credits: 24,
+        colonists: 12,
+        achievements: achievements.slice(0, 4),
+      }));
+      expect(players[0].achievements).toHaveLength(4);
+      await openTable(page, {
+        ...game,
+        view: { ...game.view, players, pending: { seat: 1, kind: "main_action" } },
+      });
+      const tabs = page.getByRole("tab");
+      await expect(tabs).toHaveCount(seats);
+      await expect(tabs.first()).toHaveAccessibleName(
+        "Ann you 24 Credits, 12 colonists, 4 achievements",
+      );
+      const drawn = await tabs.evaluateAll((all) =>
+        all.map((tab) => {
+          const box = tab.getBoundingClientRect();
+          const counters = [...tab.querySelectorAll("[data-counter]")];
+          const boxes = counters.map((counter) => counter.getBoundingClientRect());
+          return {
+            height: box.height,
+            // The badge or its sign, whichever the width has room for, and never both.
+            marks: counters.map(
+              (counter) =>
+                [...counter.querySelectorAll("svg, img")].filter((one) => one.clientWidth > 0)
+                  .length,
+            ),
+            inside: boxes.every(
+              ({ left, right, bottom }) =>
+                left >= box.left && right <= box.right && bottom <= box.bottom,
+            ),
+            apart: boxes.every((one, at) => at === 0 || one.left >= boxes[at - 1].right + 1),
+          };
+        }),
+      );
+      const [shown, other] = width > height ? [48, 44] : [58, 52];
+      expect(drawn).toEqual(
+        drawn.map((_, at) => ({
+          height: at === 0 ? shown : other,
+          marks: [1, 1, 1],
+          inside: true,
+          apart: true,
+        })),
+      );
+      // What lies under or beside the tabs keeps clear of them and of each other.
+      const parts = [
+        page.getByRole("tablist"),
+        page.getByRole("region", { name: "Decision" }),
+        page.getByRole("list", { name: "Your hand" }),
+        page.getByRole("navigation", { name: "Table" }),
+      ];
+      const boxes = await Promise.all(parts.map((part) => part.boundingBox()));
+      for (const [at, below] of boxes.entries()) {
+        const above = boxes[at - 1];
+        if (below === null) throw new Error("not drawn");
+        expect(below.y + below.height).toBeLessThanOrEqual(height);
+        if (above == null || above.x + above.width <= below.x) continue;
+        expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
+      }
+    });
+  }
 
   test("a tab shows that player's Base, and Your Base returns", async ({ page }) => {
     await openTable(page, moment);

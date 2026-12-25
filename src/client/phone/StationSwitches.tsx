@@ -56,13 +56,14 @@ export function StationSwitches({
           const { station } = player.base;
           const on = chosen.has(player.seat);
           const back = stationBack(station);
+          const other = back === null ? "its hidden side" : cardName(back);
           return (
             <li key={player.seat}>
               <button
                 type="button"
                 role="switch"
                 aria-checked={on}
-                aria-label={`Flip ${you(view, player)}: ${cardName(station.cardId)}`}
+                aria-label={`Flip ${you(view, player)}: ${cardName(station.cardId)} to ${other}`}
                 className={styles.switch}
                 disabled={full && !on}
                 onClick={() => {
@@ -72,13 +73,10 @@ export function StationSwitches({
                 <StationFace player={player} />
                 <span className={styles.who}>
                   <span className={styles.owner}>
-                    <b>{you(view, player)}</b>
-                    <i className={styles.knob} aria-hidden="true" />
+                    <b>{you(view, player)}</b> <i className={styles.knob} aria-hidden="true" />
                   </span>
-                  <span className={styles.side}>{cardName(station.cardId)}</span>
-                  <span className={styles.side}>
-                    to {back === null ? "its hidden side" : cardName(back)}
-                  </span>
+                  <span className={styles.side}>{cardName(station.cardId)}</span>{" "}
+                  <span className={styles.side}>to {other}</span>
                 </span>
               </button>
             </li>
