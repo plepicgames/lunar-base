@@ -36,15 +36,20 @@ function answerLater(): { previous: string; selected: boolean } | null {
   let selected = false;
   let choice: HTMLButtonElement | undefined | null;
   if (kind === "main_action") {
-    choice = named(bar, "Terran Outpost: Resell x2, Draw") ?? barButtons[0];
+    choice =
+      bar.querySelector<HTMLButtonElement>(
+        'button[aria-label="Terran Outpost: Resell x2, Draw"]',
+      ) ?? barButtons[0];
   } else if (kind === "build") {
     choice = named(bar, "Do not Build");
   } else if (kind === "flip") {
-    choice = barButtons.find((button) => !button.disabled);
-    if (choice === undefined) {
-      choice = opponentButton;
-      selected = true;
-    }
+    // The bar's button once an option Flips the Stations chosen, else a Station not chosen yet.
+    // One Station to Flip has no state to choose: its button sends.
+    choice =
+      barButtons.find((button) => !button.disabled) ??
+      opponents?.querySelector<HTMLButtonElement>('button[aria-pressed="false"]:enabled') ??
+      opponentButton;
+    selected = choice?.hasAttribute("aria-pressed") === true;
   } else {
     choice =
       dialog ??
@@ -136,6 +141,8 @@ test("one player Builds and Drafts on the picture table, then reaches the result
       await page.waitForTimeout(5);
       continue;
     }
+    // The mouse may answer a decision only a moment after it appeared.
+    await expect(page.locator("[data-arming]")).toHaveCount(0);
     const kind = await bar.getAttribute("data-kind");
     const previous = await decisionSignature(page);
     if (kind === "main_action") {
@@ -164,13 +171,18 @@ test("one player Builds and Drafts on the picture table, then reaches the result
         await bar.getByRole("button", { name: "Do not Build" }).click();
       }
     } else if (kind === "flip") {
-      await page
-        .getByRole("region", { name: "Opponents" })
-        .getByRole("button", { name: /^Flip / })
-        .first()
-        .click();
-      const confirm = bar.getByRole("button", { name: "Confirm Stations" });
-      if (await confirm.isEnabled()) await confirm.click();
+      const opponents = page.getByRole("region", { name: "Opponents" });
+      const send = bar.getByRole("button");
+      if ((await send.count()) === 0) {
+        await opponents
+          .getByRole("button", { name: /^Flip / })
+          .first()
+          .click();
+      } else {
+        while (await send.first().isDisabled())
+          await opponents.locator('button[aria-pressed="false"]:enabled').first().click();
+        await send.first().click();
+      }
     } else {
       const buttons = page.getByRole("dialog").getByRole("button");
       const handCards = hand.locator("button[data-decision-option]");
@@ -187,8 +199,8 @@ test("one player Builds and Drafts on the picture table, then reaches the result
     }
     if (built && drafted && (await table.isVisible())) {
       const log = page.getByRole("region", { name: "Log" });
-      await expect(log).toContainText("Player 1 drafted");
-      await expect(log).toContainText("Player 1 built");
+      await expect(log).toContainText("Cy drafted");
+      await expect(log).toContainText("Cy built");
       await expect(hand.locator("img").first()).toBeVisible();
       await expect(supply.locator("img").first()).toBeVisible();
       expect(await base.locator("img").count()).toBeGreaterThanOrEqual(2);
@@ -218,6 +230,8 @@ test("one player Builds and Drafts on the picture table, then reaches the result
   await expect(page.getByRole("dialog", { name: "Game result" })).toBeVisible();
   await page.screenshot({ path: "test-results/screenshots/result-dialog-1280x720.png" });
 
+  // The result takes no press of the mouse in its first moment.
+  await expect(page.locator("[data-arming]")).toHaveCount(0);
   await page.getByRole("button", { name: "Explore the table" }).click();
   await expect(page.getByRole("dialog", { name: "Game result" })).toBeHidden();
   await expect(table).toBeVisible();

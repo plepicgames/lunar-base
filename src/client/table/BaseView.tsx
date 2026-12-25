@@ -1,14 +1,23 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PointerEvent } from "react";
+import type { CSSProperties, PointerEvent, ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { Card } from "../cards/Card.tsx";
+import { Tag } from "../cards/Tag.tsx";
 import { layoutOf, type Placement } from "./layout.ts";
-import { ZoomDialog } from "./Log.tsx";
+import { ZoomDialog, useReading } from "./Log.tsx";
+import { BASE_CARD_WIDTH } from "./sizing.ts";
 import styles from "./BaseView.module.css";
 
 type Base = GameView["players"][number]["base"];
 const CELL = 90;
-const PAD = 18;
+/** The least room between the cards and the edge of the area: a marked card has a ring. */
+const PAD = 8;
+/** Up to three cards are never fitted wider than this, and each further card may be 14 px wider. */
+const FEW = { cards: 3, more: 14 } as const;
+/** A Base drawn larger than this does not enlarge its tags further. */
+const TAG_LIMIT = BASE_CARD_WIDTH / CELL;
+/** How much a tag may grow against a Base drawn small: the widest then still fits its card. */
+const TAG_GROWTH = 1.9;
 
 /** What a pending decision offers on this Base: cells to pick and a card not yet in it. */
 export interface Offer {
@@ -25,12 +34,18 @@ export interface Offer {
 interface BaseViewProps {
   readonly base: Base;
   readonly small?: boolean;
+  /** The widest a card may be drawn to fit the Base: only one of many cards gets there. */
+  readonly widest?: number;
   /** Instances of cards to mark: a pending decision points at them. */
   readonly highlighted?: ReadonlySet<string>;
   readonly offer?: Offer;
   readonly targets?: ReadonlyMap<string, { label: string; onPress: () => void }>;
+  /** Whose Base this is: it lies in one row with the buttons, so that they cover no card. */
+  readonly heading?: ReactNode;
   /** Names the button that shows the side of the Station that is down, when the view carries it. */
   readonly lookLabel?: string;
+  /** What must be seen now, your decision or the result: it closes the card. See `useReading`. */
+  readonly over?: string | null;
 }
 
 /** A press on a control of the stage is a press, not the start of a drag of the Base. */
@@ -41,17 +56,29 @@ function keepFromDrag(event: PointerEvent): void {
 export function BaseView({
   base,
   small = false,
+  widest = BASE_CARD_WIDTH,
   highlighted,
   offer,
   targets,
+  heading,
   lookLabel,
+  over = null,
 }: BaseViewProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState({ width: small ? 130 : 600, height: small ? 80 : 360 });
   const [zoom, setZoom] = useState<number | null>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [looking, setLooking] = useState(false);
+  const [looking, setLooking] = useReading(over);
+  // Another Base, or a changed one, starts fitted. The controls stay, and the focus on them.
+  const shape = JSON.stringify(base);
+  const [drawn, setDrawn] = useState(shape);
+  if (drawn !== shape) {
+    setDrawn(shape);
+    setZoom(null);
+    setPan({ x: 0, y: 0 });
+    setLooking(null);
+  }
   // The named side lies under the Outpost; the view carries it only for those who may know it.
   const { station } = base;
   const other = station.side === "terran_outpost" ? station.named : null;
@@ -72,8 +99,10 @@ export function BaseView({
   const preview = offer?.preview ?? null;
   const previewBox = preview === null ? null : layoutOf(preview, CELL);
   const padding = small ? 3 : PAD;
+  // A Base of a card or two would look absurdly big in a large window.
+  const most = Math.min(widest, BASE_CARD_WIDTH + FEW.more * Math.max(0, cards.length - FEW.cards));
   const fit = Math.min(
-    1.5,
+    most / CELL,
     (size.width - padding * 2) / width,
     (size.height - padding * 2) / height,
   );
@@ -100,6 +129,11 @@ export function BaseView({
     };
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a drag ends with the Base it began on
+  useLayoutEffect(() => {
+    dragging.current = null;
+  }, [shape]);
+
   const changeZoom = (factor: number) => {
     setZoom(Math.max(0.15, Math.min(3, scale * factor)));
   };
@@ -120,35 +154,49 @@ export function BaseView({
   return (
     <div className={`${styles.view} ${small ? styles.small : ""}`}>
       {!small && (
-        <div className={styles.controls}>
-          <button
-            type="button"
-            aria-label="Zoom in"
-            onClick={() => {
-              changeZoom(1.25);
-            }}
-          >
-            +
-          </button>
-          <button
-            type="button"
-            aria-label="Zoom out"
-            onClick={() => {
-              changeZoom(0.8);
-            }}
-          >
-            −
-          </button>
-          <button
-            type="button"
-            aria-label="Fit Base"
-            onClick={() => {
-              setZoom(null);
-              setPan({ x: 0, y: 0 });
-            }}
-          >
-            Fit
-          </button>
+        <div className={styles.head}>
+          {heading}
+          <div className={styles.controls}>
+            <button
+              type="button"
+              aria-label="Zoom in"
+              onClick={() => {
+                changeZoom(1.25);
+              }}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              aria-label="Zoom out"
+              onClick={() => {
+                changeZoom(0.8);
+              }}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              aria-label="Fit Base"
+              onClick={() => {
+                setZoom(null);
+                setPan({ x: 0, y: 0 });
+              }}
+            >
+              Fit
+            </button>
+            {lookLabel !== undefined && other !== null && (
+              <button
+                type="button"
+                aria-label={lookLabel}
+                onClick={() => {
+                  setLooking(other);
+                }}
+              >
+                Other side
+              </button>
+            )}
+          </div>
         </div>
       )}
       <div
@@ -222,13 +270,20 @@ export function BaseView({
       >
         <div
           className={styles.stage}
-          style={{
-            width,
-            height,
-            left: `calc(50% + ${String(pan.x)}px)`,
-            top: `calc(50% + ${String(pan.y)}px)`,
-            transform: `translate(-50%, -50%) scale(${String(scale)})`,
-          }}
+          style={
+            {
+              width,
+              height,
+              left: `calc(50% + ${String(pan.x)}px)`,
+              top: `calc(50% + ${String(pan.y)}px)`,
+              transform: `translate(-50%, -50%) scale(${String(scale)})`,
+              "--tag-scale": Math.min(
+                TAG_GROWTH,
+                Math.max(Math.min(1, TAG_LIMIT / scale), 1 / scale),
+              ),
+              "--label-scale": Math.min(1, TAG_LIMIT / scale),
+            } as CSSProperties
+          }
         >
           {cards.map((card, index) => {
             const box = boxes[index];
@@ -251,7 +306,12 @@ export function BaseView({
                 }}
               >
                 <span className={styles.center}>
-                  <Card cardId={card.cardId} width={CELL} turns={(card as Placement).q} />
+                  <Card
+                    cardId={card.cardId}
+                    width={CELL}
+                    turns={(card as Placement).q}
+                    drawn={small ? undefined : CELL * scale}
+                  />
                 </span>
                 {!small && targets?.has(card.instance) && (
                   <button
@@ -261,22 +321,12 @@ export function BaseView({
                     onClick={targets.get(card.instance)?.onPress}
                   />
                 )}
-                {!small &&
-                  lookLabel !== undefined &&
-                  other !== null &&
-                  card.instance === station.instance && (
-                    <button
-                      type="button"
-                      className={styles.look}
-                      aria-label={lookLabel}
-                      onPointerDown={keepFromDrag}
-                      onClick={() => {
-                        setLooking(true);
-                      }}
-                    >
-                      Other side
-                    </button>
-                  )}
+                {highlighted?.has(card.instance) === true && (
+                  <Tag
+                    tag={{ verb: targets?.has(card.instance) === true ? "Steal" : "Action" }}
+                    room={box.width}
+                  />
+                )}
               </div>
             );
           })}
@@ -327,11 +377,11 @@ export function BaseView({
         </div>
       </div>
       {/* Beside the viewport: the scaled stage would hold a fixed dialog in its own box. */}
-      {looking && other !== null && (
+      {looking !== null && (
         <ZoomDialog
-          cardId={other}
+          cardId={looking}
           onClose={() => {
-            setLooking(false);
+            setLooking(null);
           }}
         />
       )}

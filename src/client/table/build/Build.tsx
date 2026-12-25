@@ -5,13 +5,14 @@
 // A place is any cell a placement covers; a turn, a placement that covers it.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import type { GameView } from "../../../protocol/messages.ts";
 import { cardLabel } from "../../cards/Card.tsx";
+import type { CardTag } from "../../cards/Tag.tsx";
 import type { Offer } from "../BaseView.tsx";
 import { cardIdOf } from "../card-options.ts";
 import type { Asked } from "../Decisions.tsx";
 import type { HandAction } from "../Hand.tsx";
+import { credits, formed } from "../../words/build.ts";
 import {
   buildSelection,
   placementsOf,
@@ -22,6 +23,8 @@ import {
 import styles from "./Build.module.css";
 
 export const BUILD = "build";
+/** The id of the option that ends the Build without one. */
+const SKIP = "skip";
 
 export interface Build {
   readonly pending: Asked;
@@ -47,11 +50,23 @@ function focusOn([attribute, value]: Focus): void {
   control?.focus();
 }
 
+/** "Build" and the Module's price, which the engine gives every placement of it alike. */
+function buildTag(options: Asked["options"], module: string): CardTag {
+  const [price, ...others] = new Set(placementsOf(options, module).map((option) => option.price));
+  return price === undefined || others.length > 0 ? { verb: "Build" } : { verb: "Build", price };
+}
+
 /**
  * The Build decision of this seat as a selection, or null when `pending` is
- * not one. `onPick` is called when a Module is picked.
+ * not one. `onPick` is called when a Module is picked. While `away`, another
+ * player's Base is on the table and R does not turn the preview nobody sees.
  */
-export function useBuild(view: GameView, pending: Asked | null, onPick: () => void): Build | null {
+export function useBuild(
+  view: GameView,
+  pending: Asked | null,
+  onPick: () => void,
+  away = false,
+): Build | null {
   const [held, setHeld] = useState<{ decision: string; selection: Selection } | null>(null);
   const focus = useRef<Focus | null>(null);
   const options = pending?.options;
@@ -99,7 +114,7 @@ export function useBuild(view: GameView, pending: Asked | null, onPick: () => vo
       if (event.key === "Escape") {
         event.preventDefault();
         back();
-      } else if (placed && event.key.toLowerCase() === "r") {
+      } else if (placed && !away && event.key.toLowerCase() === "r") {
         event.preventDefault();
         turn();
       }
@@ -119,6 +134,7 @@ export function useBuild(view: GameView, pending: Asked | null, onPick: () => vo
       instance,
       {
         label: `Build ${nameOf(instance)}`,
+        tag: buildTag(pending.options, instance),
         pressed: instance === chosen,
         onPress: () => {
           onPick();
@@ -158,58 +174,75 @@ function at(x: number, y: number): string {
   return `${String(x)},${String(y)}`;
 }
 
-function credits(price: number): string {
-  return `${String(price)} ${price === 1 ? "Credit" : "Credits"}`;
-}
-
 interface BuildBarProps {
   readonly build: Build;
-  /** What every decision bar starts with; the status goes on in the same line. */
-  readonly lead: ReactNode;
+  /** Another player's Base is on the table: the places and the preview are out of sight. */
+  readonly away: boolean;
   readonly onDecide: (decision: string, option: string) => void;
 }
 
 /**
- * The bar of D6: what to do next, the price and Orbs of the preview, Confirm,
- * Back and skip. It is one line of text and one row of buttons, as tall as the
- * generic bar, so the Base above keeps its room.
+ * The bar of D6: what to do next, or the price, the Orbs and the turn of the
+ * preview, then Back, Turn, Confirm and, apart from them, skip. Confirm sends
+ * the previewed option, whose whole label is its accessible name. A preview
+ * out of sight is neither turned nor confirmed.
  */
-export function BuildBar({ build, lead, onDecide }: BuildBarProps) {
+export function BuildBar({ build, away, onDecide }: BuildBarProps) {
   const { pending, selection, name } = build;
   const { option, turns } = selection;
   const send = (id: string) => () => {
     onDecide(pending.id, id);
   };
+  const lead = <strong data-decision-kind={pending.kind}>{name ?? "Build"}</strong>;
   let status;
   if (name === null) {
     // With no Module to pick, the buttons below are all there is.
-    status = selection.modules.length === 0 ? null : "Pick a Module in your hand.";
-  } else if (option === null) {
-    status = `${name}: pick a place on your Base.`;
-  } else {
-    // The turns are the placements that cover the place, not the quarters of one cell.
-    const turn = `Turn ${String(turns.indexOf(option) + 1)} of ${String(turns.length)}`;
     status = (
       <>
-        {name}. <strong>Price: {credits(option.price)}.</strong>{" "}
-        <strong>Orbs formed: {option.orbs.length === 0 ? "none" : option.orbs.join(", ")}.</strong>{" "}
-        {turns.length > 1 ? `${turn}: R or a click turns it.` : `${turn}.`}
+        {lead}.{selection.modules.length === 0 ? null : " Pick a Module in your hand."}
       </>
     );
+  } else if (away) {
+    status = <strong>Return to your Base to finish building.</strong>;
+  } else if (option === null) {
+    status = <>{lead}. Pick a place on your Base.</>;
+  } else {
+    // The turns are the placements that cover the place, not the quarters of one cell.
+    status = (
+      <span className={styles.parts}>
+        <span>{lead}</span>
+        <span>
+          <i> · </i>
+          <strong>Price {credits(option.price)}</strong>
+        </span>
+        <span>
+          <i> · </i>
+          <strong>{formed(option.orbs)}</strong>
+        </span>
+        <span>
+          <i> · </i>
+          Turn {turns.indexOf(option) + 1} of {turns.length}
+        </span>
+      </span>
+    );
   }
+  const plain = plainOptions(pending.options);
+  const others = plain.filter(({ id }) => id !== SKIP);
+  const plainButton = ({ id, label }: Asked["options"][number]) => (
+    <li key={id} className={id === SKIP ? styles.apart : undefined}>
+      <button
+        type="button"
+        className={id === SKIP ? styles.skip : styles.button}
+        onClick={send(id)}
+      >
+        {label}
+      </button>
+    </li>
+  );
   return (
     <>
-      <p role="status" className={styles.status}>
-        {lead}. {status}
-      </p>
-      <ul className={styles.buttons}>
-        {option === null ? null : (
-          <li>
-            <button type="button" className={styles.confirm} onClick={send(option.id)}>
-              Confirm: {option.label}
-            </button>
-          </li>
-        )}
+      <p role="status">{status}</p>
+      <ul className={styles.buttons} data-others={others.length > 0 ? "" : undefined}>
         {name === null ? null : (
           <li>
             <button type="button" className={styles.button} onClick={build.back}>
@@ -217,13 +250,35 @@ export function BuildBar({ build, lead, onDecide }: BuildBarProps) {
             </button>
           </li>
         )}
-        {plainOptions(pending.options).map((plain) => (
-          <li key={plain.id}>
-            <button type="button" className={styles.button} onClick={send(plain.id)}>
-              {plain.label}
-            </button>
-          </li>
-        ))}
+        {option === null ? null : (
+          <>
+            <li>
+              <button
+                type="button"
+                className={styles.button}
+                aria-keyshortcuts="R"
+                title="R turns it too"
+                disabled={away || turns.length < 2}
+                onClick={build.offer?.onPreview}
+              >
+                Turn <span aria-hidden="true">⟳</span>
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                className={styles.confirm}
+                aria-label={`Confirm: ${option.label}`}
+                disabled={away}
+                onClick={send(option.id)}
+              >
+                Confirm
+              </button>
+            </li>
+          </>
+        )}
+        {others.map(plainButton)}
+        {plain.filter(({ id }) => id === SKIP).map(plainButton)}
       </ul>
     </>
   );

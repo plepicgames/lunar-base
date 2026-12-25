@@ -2,14 +2,25 @@
 // The engine names the card of each option; the client only looks it up.
 
 import type { GameView } from "../../protocol/messages.ts";
+import { cardType } from "../cards.ts";
+import type { CardTag } from "../cards/Tag.tsx";
+import { withNames } from "../words/decisions.ts";
 
 /** D1 play an Agent, D4 Draft, D5 Discard and D8 Resell pick a card. */
-const CARD_KINDS: ReadonlySet<string> = new Set(["agent", "draft", "discard", "resell"]);
+const CARD_KINDS: ReadonlyMap<string, CardTag["verb"]> = new Map([
+  ["agent", "Play"],
+  ["draft", "Draft"],
+  ["discard", "Discard"],
+  ["resell", "Resell"],
+]);
+/** The kinds whose `price` the seat pays. A Resell earns a Credit (R7.9): no number there. */
+const PAID_KINDS: ReadonlySet<string> = new Set(["agent", "draft"]);
 
 export interface CardOption {
   readonly decision: string;
   readonly option: string;
   readonly label: string;
+  readonly tag: CardTag;
 }
 
 type Pending = NonNullable<GameView["pending"]>;
@@ -27,6 +38,32 @@ export function optionCard(kind: string, option: Asked["options"][number]): stri
   return CARD_KINDS.has(kind) && typeof card === "string" ? card : null;
 }
 
+/** Drafting a Module or an Agent is free by rule: only an Influence can cost there (R12.6). */
+function freeDraft(view: GameView, instance: string): boolean {
+  const type = cardType(cardIdOf(view, instance) ?? "");
+  return type === "module" || type === "agent";
+}
+
+/**
+ * The tag of `card`, which an option points at: the verb of its kind and the engine's price. Once
+ * one card of a Draft has a price, the free ones say 0 beside it.
+ */
+function optionTag(
+  view: GameView,
+  { kind, options }: Asked,
+  { price }: Asked["options"][number],
+  card: string,
+): CardTag | null {
+  const verb = CARD_KINDS.get(kind);
+  if (verb === undefined) return null;
+  if (!PAID_KINDS.has(kind)) return { verb };
+  if (typeof price === "number") return { verb, price };
+  const beside = options.some((other) => typeof other.price === "number");
+  return kind === "draft" && price === undefined && beside && freeDraft(view, card)
+    ? { verb, price: 0 }
+    : { verb };
+}
+
 /** Card instance to the option that picks it. Empty unless you are the one deciding. */
 export function cardOptions(view: GameView): ReadonlyMap<string, CardOption> {
   const result = new Map<string, CardOption>();
@@ -34,8 +71,10 @@ export function cardOptions(view: GameView): ReadonlyMap<string, CardOption> {
   if (pending === null) return result;
   for (const option of pending.options) {
     const card = optionCard(pending.kind, option);
-    if (card !== null) {
-      result.set(card, { decision: pending.id, option: option.id, label: option.label });
+    const tag = card === null ? null : optionTag(view, pending, option, card);
+    if (card !== null && tag !== null) {
+      const label = withNames(option.label, view.players);
+      result.set(card, { decision: pending.id, option: option.id, label, tag });
     }
   }
   return result;
@@ -50,8 +89,8 @@ export function cardIdOf(view: GameView, instance: string): string | null {
 
 /**
  * The ids of your options that no control on the table carries: a card that is
- * neither in your hand nor in Supply, a target without a seat, a Module that is
- * in no Base. The decision bar lists them, so every option can be reached.
+ * neither in your hand nor in Supply, a target or a Station to exchange without
+ * a seat, a Module that is in no Base. The decision bar lists them, so every option can be reached.
  */
 export function strandedOptions(view: GameView): ReadonlySet<string> {
   const pending = yourDecision(view);
@@ -64,7 +103,7 @@ export function strandedOptions(view: GameView): ReadonlySet<string> {
     const { card } = option;
     if (CARD_KINDS.has(pending.kind)) {
       if (typeof card === "string" && !shown.has(card)) stranded.add(option.id);
-    } else if (pending.kind === "target") {
+    } else if (pending.kind === "target" || pending.kind === "exchange_station") {
       const seat = seatOf(option);
       if (seat === null || !view.players.some((player) => player.seat === seat)) {
         stranded.add(option.id);

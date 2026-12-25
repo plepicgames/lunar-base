@@ -57,7 +57,7 @@ change the label at triage; see [`AGENTS.md`](../../AGENTS.md).
 | `src/protocol/` | Message schemas (`zod`), view and event types, protocol version |
 | `src/bots/` | The `DecisionMaker` interface, the built-in player, the Jev adapter |
 | `src/server/` | HTTP, WebSocket, sessions, lobby, game rooms, game log |
-| `src/client/` | The React application. `table/` is the picture table, `phone/` the [phone table](./architecture.md#phone-table) |
+| `src/client/` | The React application. `table/` is the picture table, `phone/` the [phone table](./architecture.md#phone-table), `words/` what both say |
 | `tools/` | Image pipeline, replay, soak run, scenario recorder, Jev probe |
 | `assets/` | Derived images and their manifests |
 | `docs/design/cards.json` | The card catalogue. The engine and the client load it |
@@ -94,6 +94,7 @@ types, and relative imports that end in `.ts`.
 | `bash scripts/validate` | The gate: format check, `shellcheck`, lint, types, card data and image manifests, unit and integration tests, client build. No browser, no network |
 | `npm run check` | The gate, then the Playwright browser tests |
 | `npm run shots` | Draws the phone table's pictures for a reviewer into `test-results/phone-shots/`. Not part of the check |
+| `npm run shots:desk` | Draws and measures the desktop table at eight window sizes into `test-results/desk-shots/`. Not part of the check |
 | `npm start` | Installs if needed, builds the client, serves the game on port 4780 |
 
 A running server answers `GET <base>/healthz` with `200`, and with `503`

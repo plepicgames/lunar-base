@@ -22,10 +22,9 @@ for (const kickstarter of [false, true]) {
     for (let step = 0; step < 2000; step += 1) {
       const state = await page.evaluate(() => {
         const result = document.querySelector('section[aria-label="Result"]') !== null;
-        const turns = [...document.querySelectorAll('section[aria-label="Log"] li div')]
-          .map((element) => /^Turn (\d+)$/.exec(element.textContent.trim()))
-          .filter((match) => match !== null)
-          .map((match) => Number(match[1]));
+        const turns = [
+          ...document.querySelectorAll<HTMLElement>('section[aria-label="Log"] [data-turn]'),
+        ].map((heading) => Number(heading.dataset.turn));
         const turn = Math.max(0, ...turns);
         const bar = document.querySelector('section[aria-label="Your decision"]');
         if (result || turn >= 40 || bar === null)
@@ -43,13 +42,19 @@ for (const kickstarter of [false, true]) {
         const dialog = document.querySelector('[role="dialog"]');
         const defence = kind === "defence";
         let button: HTMLButtonElement | undefined;
-        if (defence) button = named(dialog ?? bar, "Decline");
+        if (defence) button = named(dialog ?? bar, "Do not defend");
         else if (kind === "build") button = named(bar, "Do not Build");
         else if (kind === "main_action")
-          button = named(bar, "Terran Outpost: Resell x2, Draw") ?? enabled(bar);
+          button =
+            bar.querySelector<HTMLButtonElement>(
+              'button[aria-label="Terran Outpost: Resell x2, Draw"]:enabled',
+            ) ?? enabled(bar);
         else if (kind === "flip")
           button =
-            named(bar, "Confirm Stations") ??
+            enabled(bar) ??
+            document.querySelector<HTMLButtonElement>(
+              'section[aria-label="Opponents"] button[aria-pressed="false"]:enabled',
+            ) ??
             enabled(document.querySelector('section[aria-label="Opponents"]'));
         else
           button =

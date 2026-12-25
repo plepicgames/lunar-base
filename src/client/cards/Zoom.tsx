@@ -9,13 +9,20 @@ import { assetUrl } from "../base.ts";
 import { cardTexts } from "../cards.ts";
 import { Card, DECK_BACK, cardLabel } from "./Card.tsx";
 import type { CardProps } from "./Card.tsx";
+import { Tag } from "./Tag.tsx";
+import type { CardTag } from "./Tag.tsx";
 import { useModalFocus } from "./modal-focus.ts";
+import { pointerIsStill } from "./still-pointer.ts";
 import styles from "./Zoom.module.css";
 
 const DELAY_MS = 500;
 
 interface ZoomViewProps {
   readonly cardId: string;
+  /** What a press on the card does and pays: the view can cover the card's own tag. */
+  readonly tag?: CardTag;
+  /** The card is picked and stays picked. */
+  readonly checked?: boolean;
   readonly onEscape: () => void;
   readonly focusOnOpen: boolean;
   /** Set when the view is a modal dialog of its own: focus is kept in it. */
@@ -28,6 +35,8 @@ interface ZoomViewProps {
 
 export function ZoomView({
   cardId,
+  tag,
+  checked,
   onEscape,
   focusOnOpen,
   modal = false,
@@ -55,9 +64,12 @@ export function ZoomView({
     >
       <img className={styles.image} src={assetUrl(`cards/w591/${cardId}.webp`)} alt="" />
       <div className={styles.text}>
-        <h2 id={titleId} className={styles.name}>
-          {name}
-        </h2>
+        <div className={styles.title}>
+          <h2 id={titleId} className={styles.name}>
+            {name}
+          </h2>
+          {tag === undefined ? null : <Tag tag={tag} checked={checked} />}
+        </div>
         {cardId === DECK_BACK
           ? null
           : cardTexts(cardId).map((text) => (
@@ -76,6 +88,10 @@ export interface ZoomCardProps extends CardProps {
   readonly onPress?: () => void;
   /** Set when pressing the card answers a decision: the card glows and this names the button. */
   readonly actionLabel?: string;
+  /** What that press does and pays, drawn on the card. */
+  readonly actionTag?: CardTag;
+  /** In a hand, the width that no neighbour covers at rest: the tag hangs over the top edge. */
+  readonly room?: number;
   /** Names a press that does not answer a game decision. */
   readonly pressLabel?: string;
   /** Set when pressing the card picks it and it stays picked: true for the picked card. */
@@ -88,6 +104,8 @@ export interface ZoomCardProps extends CardProps {
 export function ZoomCard({
   onPress,
   actionLabel,
+  actionTag,
+  room,
   pressLabel,
   pressed,
   instance,
@@ -96,6 +114,8 @@ export function ZoomCard({
   const [open, setOpen] = useState<"hover" | "keyboard" | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  /** The pointer lies on the card, but has not moved there: see `holdHover`. */
+  const still = useRef(false);
 
   const cancel = () => {
     window.clearTimeout(timer.current);
@@ -109,6 +129,7 @@ export function ZoomCard({
   };
   const close = () => {
     cancel();
+    still.current = false;
     setOpen(null);
   };
   useEffect(
@@ -139,12 +160,20 @@ export function ZoomCard({
     setOpen("keyboard");
   };
   const onPointerEnter = (event: PointerEvent) => {
-    if (event.pointerType === "mouse" || event.pointerType === "pen") later();
+    if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+    if (pointerIsStill()) still.current = true;
+    else later();
+  };
+  const onPointerMove = () => {
+    if (!still.current || pointerIsStill()) return;
+    still.current = false;
+    later();
   };
   const onPointerDown = (event: PointerEvent) => {
     if (event.pointerType === "touch") later();
   };
 
+  const tag = actionLabel === undefined ? undefined : actionTag;
   return (
     <span className={styles.anchor}>
       <button
@@ -160,6 +189,7 @@ export function ZoomCard({
         onClick={onPress}
         onKeyDown={onKeyDown}
         onPointerEnter={onPointerEnter}
+        onPointerMove={onPointerMove}
         onPointerLeave={close}
         onPointerDown={onPointerDown}
         onPointerUp={cancel}
@@ -169,10 +199,15 @@ export function ZoomCard({
         }}
       >
         <Card {...card} />
+        {tag === undefined ? null : (
+          <Tag tag={tag} checked={pressed} room={room ?? card.width} hangs={room !== undefined} />
+        )}
       </button>
       {open === null ? null : (
         <ZoomView
           cardId={card.cardId}
+          tag={tag}
+          checked={pressed}
           focusOnOpen={open === "keyboard"}
           modal={open === "keyboard"}
           onEscape={() => {

@@ -11,6 +11,7 @@ import { useContext } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import type { Build } from "../table/build/Build.tsx";
 import { cardIdOf } from "../table/card-options.ts";
+import { credits, formed } from "../words/build.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import { PhoneCard } from "./PhoneCard.tsx";
 import { ArmContext, COVER_ARM_MS } from "./commit.ts";
@@ -28,23 +29,6 @@ interface BuildBarProps {
   readonly onRead: (instance: string) => void;
   /** Opens the decision's sheet: every option as a labelled button. */
   readonly onList: () => void;
-}
-
-function credits(price: number): string {
-  return `${String(price)} ${price === 1 ? "Credit" : "Credits"}`;
-}
-
-/** The Orbs in one short part: "forms yellow, red and blue Orbs", "forms 2 red Orbs". */
-function formed(orbs: readonly string[]): string {
-  if (orbs.length === 0) return "forms no Orb";
-  if (orbs.length === 1) return `forms a ${orbs[0]} Orb`;
-  const colours = [...new Set(orbs)];
-  const names = colours.map((colour) => {
-    const count = orbs.filter((orb) => orb === colour).length;
-    return colours.length < orbs.length ? `${String(count)} ${colour}` : colour;
-  });
-  const last = names.pop() ?? "";
-  return `forms ${names.length === 0 ? last : `${names.join(", ")} and ${last}`} Orbs`;
 }
 
 export function BuildBar({ view, build, overflow, away, onRead, onList }: BuildBarProps) {

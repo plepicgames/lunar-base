@@ -140,6 +140,57 @@ describe("Opponents strip", () => {
     expect(bea.textContent).toContain("away");
   });
 
+  test("every seat says its public Orbs in one order, zeros too, and follows the next view", () => {
+    const orbs = (red: number, blue: number, yellow: number, wild: number) => ({
+      base: { ...player(0).base, orbs: { red, blue, yellow, wild } },
+    });
+    const seats = (bea: ReturnType<typeof orbs>) => [
+      player(0, orbs(4, 5, 2, 1)),
+      player(1, bea),
+      player(2, { name: "Cy", ...orbs(11, 3, 1, 1) }),
+    ];
+    const { result } = mount(threeSeats({ players: seats(orbs(0, 0, 0, 0)) }));
+    const shown = (name: string) => {
+      const group = within(screen.getByRole("group", { name })).getByRole("group", {
+        name: /^Orbs/,
+      });
+      const drawn = [...group.querySelectorAll("[data-orb]")].map((orb) => orb.textContent);
+      return [group.getAttribute("aria-label"), ...drawn];
+    };
+    expect(shown("Ann (you)")).toEqual([
+      "Orbs. Red 4, blue 5, yellow 2, wild 1",
+      ...["R4", "B5", "Y2", "W1"],
+    ]);
+    expect(shown("Bea")).toEqual([
+      "Orbs. Red 0, blue 0, yellow 0, wild 0",
+      ...["R0", "B0", "Y0", "W0"],
+    ]);
+    expect(shown("Cy")[0]).toBe("Orbs. Red 11, blue 3, yellow 1, wild 1");
+
+    // A Steal took Orbs from one Base: the next view alone says what is left. A watcher sees all.
+    const next = threeSeats({ you: null, hand: [], players: seats(orbs(2, 0, 10, 0)) });
+    const game: GameState = { game: "g1", seq: 2, view: next, events: [], log: [] };
+    result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() }));
+    expect(shown("Bea")).toEqual([
+      "Orbs. Red 2, blue 0, yellow 10, wild 0",
+      ...["R2", "B0", "Y10", "W0"],
+    ]);
+    expect(shown("Ann")[0]).toBe("Orbs. Red 4, blue 5, yellow 2, wild 1");
+    expect(screen.queryByRole("group", { name: "Ann (you)" })).toBeNull();
+  });
+
+  test("a connected seat says so to a screen reader only, and a lost one shows it", () => {
+    const away = player(2, { name: "Cy", kind: "bot", connected: false });
+    mount(threeSeats({ players: [player(0), player(1), away] }));
+    const bea = opponent("Bea");
+    expect(within(bea).getByText("human")).toBeTruthy();
+    expect(within(bea).getByText("connected").hasAttribute("data-heard")).toBe(true);
+    const cy = opponent("Cy");
+    expect(within(cy).getByText("non-human")).toBeTruthy();
+    expect(within(cy).getByText("● away").hasAttribute("data-heard")).toBe(false);
+    expect(cy.textContent).not.toContain("connected");
+  });
+
   test("two fixtures that differ only in an opponent's hand cards render the same markup", () => {
     // The wire format carries no opponent cards; a hand smuggled into the player
     // object must change nothing, so the markup can only depend on the size.
@@ -211,8 +262,9 @@ describe("Supply, Deck and Discard pile", () => {
     const supply = screen.getByRole("region", { name: "Supply" });
     expect(within(supply).getAllByRole("button")).toHaveLength(5);
     expect(within(supply).getAllByRole("img", { name: "Depot" })).toHaveLength(4);
-    expect(within(supply).getByText("Deck 31")).toBeTruthy();
-    expect(within(supply).getByText("Discard 2")).toBeTruthy();
+    // In a window 1024 px wide the number of a pile stands apart from its name.
+    expect(within(supply).getByLabelText("Deck 31 cards").textContent).toBe("Deck 31");
+    expect(within(supply).getByLabelText("Discard 2 cards").textContent).toBe("Discard 2");
   });
 });
 
@@ -228,10 +280,12 @@ describe("Regions", () => {
 });
 
 describe("Decision bar", () => {
-  test("with your decision pending it has the kind and one button per option; a press decides", () => {
+  test("with your Build pending it says so and has one button per option; a press decides", () => {
     const { onDecide } = mount(threeSeats({ pending: buildPending }));
     const bar = screen.getByRole("region", { name: "Your decision" });
-    expect(bar.textContent).toContain("build");
+    // These options carry no placement, so no Module in the hand answers.
+    expect(within(bar).getByRole("status").textContent.trim()).toBe("Build.");
+    expect(bar.getAttribute("data-kind")).toBe("build");
     expect(within(bar).getAllByRole("button")).toHaveLength(3);
     fireEvent.click(
       within(bar).getByRole("button", { name: "Build Depot at 2,0 turned right, pay 1" }),
@@ -239,17 +293,317 @@ describe("Decision bar", () => {
     expect(onDecide).toHaveBeenCalledWith("d7", "c-1:2,0,1");
   });
 
-  test("another seat's decision names that player and the kind and has no button", () => {
-    mount(threeSeats({ pending: { seat: 1, kind: "build" } }));
+  /** The bar's sentence while you are asked, without its buttons. */
+  const asks = () => {
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    return bar.querySelector("p")?.textContent.trim();
+  };
+  const cy = player(2, { name: "Cy" });
+  const rover = { instance: "m-rover", cardId: "mod-rover-1", x: 1, y: 0, q: 0 as const };
+  /** Ann may be asked for any kind: a card in her hand and in Supply, a Module on Bea's Base. */
+  const anyKind = (kind: string, options: readonly Record<string, unknown>[]) =>
+    threeSeats({
+      players: [player(0), player(1, { base: { ...player(1).base, modules: [rover] } }), cy],
+      supply: [{ instance: "s-1", cardId: "mod-depot" }],
+      pending: {
+        id: "d1",
+        seat: 0,
+        kind,
+        options: options.map((option, at) => ({
+          id: String(at),
+          label: `Do ${String(at)}`,
+          ...option,
+        })),
+      },
+    });
+  const place = { card: "c-1", x: 0, y: 1, q: 0, price: 1, orbs: [] };
+
+  test.each([
+    ["main_action", { card: "station-0", box: 0 }, "Choose a Main Action here."],
+    ["agent", { card: "c-1" }, "Play an Agent. Click a glowing card in your hand."],
+    ["draft", { card: "s-1" }, "Draft a card. Click a glowing card in Supply."],
+    ["discard", { card: "c-1" }, "Discard a card. Click a glowing card in your hand."],
+    ["resell", { card: "s-1" }, "Resell a card. Click a glowing card in Supply."],
+    ["build", place, "Build. Pick a Module in your hand."],
+    ["target", { target: 1 }, "Choose a player. Use the highlighted player panels."],
+    ["flip", { seats: [1] }, "Choose a Station to Flip. Use the highlighted player panels."],
+    [
+      "steal_module",
+      { card: "m-rover", target: 1 },
+      "Steal a Module. Click a glowing Module on an opponent's Base.",
+    ],
+    ["exchange_station", { target: 1 }, "Exchange Stations. Use the highlighted player panels."],
+    ["choose_one", {}, "Choose one effect."],
+    ["defer", { card: "c-1" }, "Resolve the Module's text now or later."],
+    ["defence", { card: "c-1" }, "Decide whether to defend."],
+    ["order", { card: "s-1" }, "Choose which effect resolves next."],
+    ["something_new", { card: "c-1" }, "Choose an option."],
+    // Names that every object inherits are kinds nobody knows, too.
+    ["constructor", {}, "Choose an option."],
+    ["toString", {}, "Choose an option."],
+  ])("your %s is asked in a sentence", (kind, option, sentence) => {
+    mount(anyKind(kind, [option, option]));
+    expect(asks()).toBe(sentence);
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    expect(bar.getAttribute("data-kind")).toBe(kind);
+    // Yours is marked, and what is asked is in bold.
+    expect(bar.hasAttribute("data-yours")).toBe(true);
+    const bold = within(bar).getAllByText(/./, { selector: "p strong" });
+    expect(sentence.startsWith(bold[0].textContent)).toBe(true);
+  });
+
+  test("the bar is not marked as yours while another player decides", () => {
+    mount(threeSeats({ players: [player(0), player(1), cy], pending: { seat: 2, kind: "draft" } }));
     const bar = screen.getByRole("region", { name: "Decision" });
+    expect(bar.hasAttribute("data-yours")).toBe(false);
+    expect(bar.querySelector("strong")).toBeNull();
+  });
+
+  test.each([
+    ["agent", { card: "gone" }, "Play an Agent. Choose here."],
+    ["draft", { card: "gone" }, "Draft a card. Choose here."],
+    ["discard", { card: "gone" }, "Discard a card. Choose here."],
+    ["resell", { card: "gone" }, "Resell a card. Choose here."],
+    ["target", {}, "Choose a player. Choose here."],
+    ["steal_module", { card: "gone", target: 1 }, "Steal a Module. Choose here."],
+    ["exchange_station", {}, "Exchange Stations. Choose here."],
+    ["exchange_station", { target: 9 }, "Exchange Stations. Choose here."],
+  ])("your %s with nothing on the table to click points at the bar", (kind, option, sentence) => {
+    const { onDecide } = mount(anyKind(kind, [option, option]));
+    expect(asks()).toBe(sentence);
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Do 1" }));
+    expect(onDecide).toHaveBeenCalledWith("d1", "1");
+  });
+
+  test("an Agent to play and a button to go on: the sentence points at the card", () => {
+    mount(anyKind("agent", [{ card: "c-1" }, { label: "Go on to the Main Action" }]));
+    expect(asks()).toBe("Play an Agent. Click a glowing card in your hand.");
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    expect(within(bar).getAllByRole("button")).toHaveLength(1);
+  });
+
+  test("an exchange with one player who is gone keeps that option in the bar only", () => {
+    mount(anyKind("exchange_station", [{ target: 1 }, { target: 9 }]));
+    expect(asks()).toBe("Exchange Stations. Use the highlighted player panels.");
+    expect(screen.getAllByRole("button", { name: "Do 0" })).toHaveLength(1);
+    const bar = screen.getByRole("region", { name: "Your decision" });
+    expect(
+      within(bar)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Do 1"]);
+  });
+
+  test.each([
+    ["main_action", "Bea is choosing a main action."],
+    ["agent", "Bea may play an Agent."],
+    ["draft", "Bea is drafting a card."],
+    ["discard", "Bea is discarding."],
+    ["resell", "Bea is reselling."],
+    ["build", "Bea is building."],
+    ["target", "Bea is choosing a target."],
+    ["flip", "Bea is flipping Stations."],
+    ["steal_module", "Bea is choosing a Module to steal."],
+    ["exchange_station", "Bea is exchanging Stations."],
+    ["choose_one", "Bea is choosing one."],
+    ["defer", "Bea is deciding when."],
+    ["defence", "Bea is deciding on a defence."],
+    ["order", "Bea is choosing an order."],
+    ["something_new", "Bea is deciding."],
+    ["constructor", "Bea is deciding."],
+  ])("another player's %s names who decides, in no button", (kind, sentence) => {
+    // It is Ann's turn: the player who decides is not always the active one.
+    mount(threeSeats({ pending: { seat: 1, kind } }));
+    const bar = screen.getByRole("region", { name: "Decision" });
+    expect(within(bar).getByRole("status").textContent).toBe(sentence);
     expect(within(bar).queryByRole("button")).toBeNull();
-    expect(bar.textContent).toContain("Bea");
-    expect(bar.textContent).toContain("build");
+  });
+
+  test("a watcher reads that they watch, and who decides", () => {
+    const { result } = mount(
+      threeSeats({ you: null, hand: [], pending: { seat: 0, kind: "discard" } }),
+    );
+    const bar = screen.getByRole("region", { name: "Decision" });
+    expect(bar.textContent).toBe("Watching · Ann is discarding.");
+    result.unmount();
+    mount(threeSeats({ you: null, hand: [] }));
+    expect(screen.getByRole("region", { name: "Decision" }).textContent).toBe("Watching.");
   });
 
   test("nothing pending says so", () => {
     mount(threeSeats());
     expect(screen.getByRole("region", { name: "Decision" }).textContent).toContain("Nothing");
+  });
+});
+
+describe("Whose turn", () => {
+  const TITLE = "Lunar Base";
+  const YOURS = "Your decision · Lunar Base";
+  const main: View["pending"] = {
+    id: "d2",
+    seat: 0,
+    kind: "main_action",
+    options: [{ id: "box", label: "Terran Outpost: Draft", card: "station-0", box: 0 }],
+  };
+  const target: View["pending"] = {
+    id: "d3",
+    seat: 0,
+    kind: "target",
+    options: [{ id: "1", label: "Player 2 Discards", target: 1 }],
+  };
+  const table = (gameView: View, interrupted = false) => {
+    const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log: [] };
+    return createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn(), interrupted });
+  };
+  /** The names of the groups described as deciding. */
+  const deciding = () =>
+    screen
+      .queryAllByRole("group", { description: "Deciding" })
+      .map((group) => group.getAttribute("aria-label"));
+
+  beforeEach(() => {
+    document.title = TITLE;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test("the marker and the title follow the decision, not the turn, and leave the focus alone", () => {
+    const { rerender } = render(table(threeSeats({ pending: main })));
+    expect([deciding(), document.title]).toEqual([["Ann (you)"], YOURS]);
+    const control = screen.getByRole("button", { name: "View Cy's Base" });
+    control.focus();
+
+    // It is still Ann's turn while Bea defends.
+    rerender(table(threeSeats({ pending: { seat: 1, kind: "defence" } })));
+    expect([deciding(), document.title]).toEqual([["Bea"], TITLE]);
+    expect(document.activeElement).toBe(control);
+
+    rerender(table(threeSeats({ pending: main })));
+    expect([deciding(), document.title]).toEqual([["Ann (you)"], YOURS]);
+    expect(document.activeElement).toBe(control);
+
+    const result = { reason: "victory" as const, winners: [1], scores: [2, 6, 2] };
+    rerender(table(threeSeats({ pending: null, result })));
+    expect([deciding(), document.title]).toEqual([[], TITLE]);
+  });
+
+  test("the title is given back while the connection is down and when the table goes", () => {
+    const { rerender, unmount } = render(table(threeSeats({ pending: main })));
+    rerender(table(threeSeats({ pending: main }), true));
+    expect(document.title).toBe(TITLE);
+    rerender(table(threeSeats({ pending: main })));
+    expect(document.title).toBe(YOURS);
+    unmount();
+    expect(document.title).toBe(TITLE);
+  });
+
+  test("the plain table has the title too, the phone table and a watcher have not", () => {
+    window.history.replaceState(null, "", "/?plain=1");
+    const plain = render(table(threeSeats({ pending: main })));
+    expect(document.title).toBe(YOURS);
+    plain.unmount();
+
+    window.history.replaceState(null, "", "/");
+    const watcher = render(table(threeSeats({ pending: main, you: null, hand: [] })));
+    expect(document.title).toBe(TITLE);
+    watcher.unmount();
+
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    window.history.replaceState(null, "", "/?shell=phone");
+    render(table(threeSeats({ pending: main })));
+    expect(screen.queryByRole("region", { name: "Opponents" })).toBeNull();
+    expect(document.title).toBe(TITLE);
+  });
+
+  test("a window that turns to the phone table and back gives its own title back in between", () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    document.title = "Friday game";
+    const { rerender } = render(table(threeSeats({ pending: main })));
+    expect(document.title).toBe(YOURS);
+    window.history.replaceState(null, "", "/?shell=phone");
+    rerender(table(threeSeats({ pending: main })));
+    expect(screen.queryByRole("region", { name: "Opponents" })).toBeNull();
+    expect(document.title).toBe("Friday game");
+    window.history.replaceState(null, "", "/");
+    rerender(table(threeSeats({ pending: main })));
+    expect(document.title).toBe(YOURS);
+    rerender(table(threeSeats()));
+    expect(document.title).toBe("Friday game");
+  });
+
+  test("the player who decides and the players to choose from are marked apart", () => {
+    mount(threeSeats({ pending: target }));
+    expect(deciding()).toEqual(["Ann (you)"]);
+    const targeted = document.querySelectorAll("[data-targeted]");
+    expect(targeted).toHaveLength(1);
+    expect(targeted[0].contains(opponent("Bea"))).toBe(true);
+    expect(targeted[0].querySelector("[data-deciding]")).toBeNull();
+  });
+
+  test("another player's Base says that you only view it, and has the way back", () => {
+    mount(threeSeats({ pending: main }));
+    const base = screen.getByRole("region", { name: "Base" });
+    expect(base.dataset.other).toBeUndefined();
+    expect(within(base).queryByText("Viewing")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View Cy's Base" }));
+    expect(base.dataset.other).toBe("");
+    expect(within(base).getByText("Viewing")).toBeTruthy();
+    expect(within(base).getByRole("heading", { name: "Cy's Base" })).toBeTruthy();
+    fireEvent.click(within(base).getByRole("button", { name: "Your Base" }));
+    expect(base.dataset.other).toBeUndefined();
+  });
+
+  test("a watcher's Base that changes by itself keeps the focus and starts fitted", () => {
+    const watched = (seat: number) =>
+      threeSeats({ you: null, hand: [], pending: { seat, kind: "draft" } });
+    const { rerender } = render(table(watched(1)));
+    const base = screen.getByRole("region", { name: "Base" });
+    const zoom = within(base).getByRole("button", { name: "Zoom in" });
+    zoom.focus();
+    fireEvent.click(zoom);
+    const area = within(base).getByTestId("base-viewport");
+    fireEvent.keyDown(area, { key: "ArrowRight" });
+    expect(area.dataset.fitted).toBe("false");
+    // The same Base again: the player's own zoom stays.
+    rerender(table(watched(1)));
+    expect(area.dataset.fitted).toBe("false");
+    rerender(table(watched(2)));
+    expect(within(base).getByRole("heading").textContent).toBe("Cy's Base");
+    expect(document.activeElement).toBe(zoom);
+    expect(within(base).getByTestId("base-viewport").dataset.fitted).toBe("true");
+  });
+
+  test("a watcher sees the Base of the player who decides, or one they chose while that decision is open", () => {
+    const watched = (pending: View["pending"]) => threeSeats({ you: null, hand: [], pending });
+    const { rerender } = render(table(watched({ seat: 2, kind: "defence" })));
+    const base = screen.getByRole("region", { name: "Base" });
+    const shown = () => within(base).getByRole("heading").textContent;
+    expect(shown()).toBe("Cy's Base");
+    expect(within(base).queryByRole("button", { name: "Your Base" })).toBeNull();
+    expect(base.dataset.other).toBeUndefined();
+    // With nobody deciding it is the player whose turn it is.
+    rerender(table(watched(null)));
+    expect(shown()).toBe("Ann's Base");
+    fireEvent.click(screen.getByRole("button", { name: "View Bea's Base" }));
+    expect(shown()).toBe("Bea's Base");
+    rerender(table(watched(null)));
+    expect(shown()).toBe("Bea's Base");
+    rerender(table(watched({ seat: 2, kind: "draft" })));
+    expect(shown()).toBe("Cy's Base");
   });
 });
 
@@ -264,6 +618,29 @@ describe("Plain table switch", () => {
     expect(screen.queryByRole("region", { name: "Opponents" })).toBeNull();
     expect(screen.getByText(/Turn 3/)).toBeTruthy();
     expect(screen.getByText("Deck 40")).toBeTruthy();
+  });
+
+  test("the result closes a card opened from the plain table's log", () => {
+    window.history.replaceState(null, "", "/?plain=1");
+    const built = {
+      type: "module_built",
+      seat: 1,
+      card: { instance: "c1", cardId: "mod-depot" },
+      text: "Player 2 built Depot.",
+    } as unknown as GameState["events"][number];
+    const table = (gameView: GameState["view"]) =>
+      createElement(Table, {
+        game: { game: "g1", seq: 1, view: gameView, events: [built], log: [built.text] },
+        onDecide: vi.fn(),
+        onLeave: vi.fn(),
+      });
+    const { rerender } = render(table(threeSeats()));
+    fireEvent.click(screen.getByRole("button", { name: "Depot" }));
+    expect(screen.getByRole("dialog", { name: "Depot" })).toBeTruthy();
+    const result = { winners: [0], reason: "victory" as const, scores: [1, 0, 0] };
+    rerender(table(threeSeats({ pending: null, result })));
+    expect(screen.queryByRole("dialog", { name: "Depot" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Game result" })).toBeTruthy();
   });
 });
 
@@ -473,6 +850,66 @@ describe("After the game ends", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(resultDialog()).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show result" }));
+    expect(resultDialog()).toBeTruthy();
+  });
+
+  test("the result opens on itself, named by its title and described by who won", () => {
+    mount(ended());
+    const dialog = screen.getByRole("dialog", { name: "Game result", description: "Bea wins" });
+    expect(document.activeElement).toBe(dialog);
+    const [explore, back] = within(dialog).getAllByRole("button");
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(back);
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).not.toBe(back);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    // Focus that strays to the table is brought back.
+    screen.getByRole("button", { name: "View Bea's Base" }).focus();
+    expect(document.activeElement).toBe(dialog);
+    explore.focus();
+    expect(document.activeElement).toBe(explore);
+  });
+
+  test("a closed result gives the focus to Show result, and opens on itself again", () => {
+    mount(ended());
+    const closes = [
+      () => fireEvent.click(screen.getByRole("button", { name: "Explore the table" })),
+      () => fireEvent.keyDown(document, { key: "Escape" }),
+    ];
+    for (const close of closes) {
+      close();
+      const show = screen.getByRole("button", { name: "Show result" });
+      expect(document.activeElement).toBe(show);
+      fireEvent.click(show);
+      expect(document.activeElement).toBe(resultDialog());
+    }
+  });
+
+  test("a result that came while Leave game was asked gives the focus to Show result", () => {
+    const { result } = mount(threeSeats());
+    fireEvent.click(screen.getByRole("button", { name: "Leave game" }));
+    const game: GameState = { game: "g1", seq: 2, view: ended(), events: [], log: [] };
+    result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() }));
+    expect(document.activeElement).toBe(resultDialog());
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show result" }));
+  });
+
+  test("a result closed in one game opens by itself in the next", () => {
+    const { result } = mount(ended());
+    const next = (id: string, gameView: View) => {
+      const game: GameState = { game: id, seq: 2, view: gameView, events: [], log: [] };
+      result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() }));
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
+    next("g1", ended());
+    expect(resultDialog()).toBeNull();
+    next("g2", threeSeats());
+    next("g2", ended());
+    expect(resultDialog()).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    // Straight from one finished game to another.
+    next("g3", ended());
     expect(resultDialog()).toBeTruthy();
   });
 

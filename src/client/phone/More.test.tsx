@@ -234,6 +234,13 @@ describe("the Log", () => {
     expect(top().textContent).toContain("2 of 2");
   });
 
+  test("a turn that lacks its number or its seat keeps the sentence it came with", () => {
+    mount(view(), [event("turn_started", "Player 1 started a turn.")]);
+    press("Log");
+    expect(within(top()).getByRole("listitem").textContent).toBe("Ann started a turn.");
+    expect(within(top()).queryByRole("heading", { level: 3 })).toBeNull();
+  });
+
   test("the prompt opens it while another player decides, and not while you do", () => {
     const { update } = mount(view({ pending: { seat: 1, kind: "draft" } }), history);
     wait(COVER_ARM_MS - 1);

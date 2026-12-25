@@ -5,9 +5,12 @@
 // every decision stays answerable.
 
 import type { GameView } from "../../protocol/messages.ts";
-import { cardName } from "../cards.ts";
 import { cardIdOf } from "../table/card-options.ts";
+import { DEFENCE_NOTE, declineLast } from "../words/defence.ts";
 import { choiceOf, type Asked, type Choice, type Option } from "./decision-model.ts";
+
+/** The sheet's title: who played what for a defence, else null for the kind's own title. */
+export { defenceTitle as bodyTitle } from "../words/defence.ts";
 
 type Player = GameView["players"][number];
 
@@ -77,14 +80,11 @@ function all<Item>(items: readonly (Item | null)[]): readonly Item[] | null {
 function defence(view: GameView, asked: Asked): Body {
   const agent = view.play.at(-1);
   if (agent === undefined) return LIST;
-  const last = (option: Option) => (option.id === "decline" ? 1 : 0);
   return {
     kind: "card",
     cardId: agent.cardId,
-    note: "You may defend with an Influence from your hand.",
-    choices: [...asked.options]
-      .sort((one, other) => last(one) - last(other))
-      .map((option) => choiceOf(view, asked, option)),
+    note: DEFENCE_NOTE,
+    choices: declineLast(asked.options).map((option) => choiceOf(view, asked, option)),
     quiet: "decline",
   };
 }
@@ -141,16 +141,6 @@ export function bodyOf(view: GameView, asked: Asked): Body {
     default:
       return LIST;
   }
-}
-
-/** The sheet's title: who played what for a defence, else null for the kind's own title. */
-export function bodyTitle(view: GameView, asked: Asked): string | null {
-  const agent = view.play.at(-1);
-  if (asked.kind !== "defence" || agent === undefined) return null;
-  const actor = asked.options.find((option) => typeof option.actor === "number")?.actor;
-  const player = view.players.find(({ seat }) => seat === actor);
-  if (player === undefined) return null;
-  return `${player.seat === view.you ? "You" : player.name} played ${cardName(agent.cardId)}`;
 }
 
 /** The most Stations one option Flips. */

@@ -219,43 +219,114 @@ export async function six(): Promise<Moment> {
   };
 }
 
-/**
- * The end of the late game: Bea shows her four Influences and wins, or Bea and Cy share the
- * victory by what everyone can see.
- */
-export async function over(shared = false): Promise<Moment> {
-  const { view, events } = await late();
+/** The end of a game: one winner shows their four Influences, or several won by what all can see. */
+function finish(
+  { view, events }: Moment,
+  winners: readonly number[],
+  scoresOf: (players: readonly Player[]) => number[],
+): Moment {
   const cards = ["quarantine", "lunar-alliance", "entropic-cascade", "terran-embargo"].map(
     (name) => ({ instance: `won-${name}`, cardId: `inf-${name}` }),
   );
-  const result = shared
-    ? { reason: "victory" as const, winners: [1, 2], scores: [2, 21, 21, 3] }
-    : { reason: "victory" as const, winners: [1], scores: [2, 6, 2, 3] };
+  const shared = winners.length > 1;
   const met = [{ credits: 21 }, { colonists: 11, credits: 10 }];
-  const players = view.players.map((player) =>
-    shared && result.winners.includes(player.seat)
-      ? { ...player, ...met[player.seat - 1] }
-      : player,
-  );
+  const players = view.players.map((player) => {
+    if (!winners.includes(player.seat)) return player;
+    // Four Influences win at the end of a player's own turn, out of their hand (R11.4).
+    if (!shared) return { ...player, handSize: cards.length };
+    return { ...player, ...met[winners.indexOf(player.seat)] };
+  });
+  const turn = shared
+    ? view.turn
+    : { ...view.turn, number: view.turn.number + 1, seat: winners[0] };
+  const scores = scoresOf(players);
+  const result = { reason: "victory" as const, winners: [...winners], scores };
   const last: ViewEvent[] = [
     ...(shared
       ? []
       : [
           {
+            type: "turn_started" as const,
+            seat: turn.seat,
+            turn: turn.number,
+            text: `Player ${String(turn.seat + 1)} started turn ${String(turn.number)}.`,
+          },
+          {
             type: "influences_revealed" as const,
-            seat: 1,
+            seat: winners[0],
             cards,
-            text: "Player 2 revealed 4 Influences: Quarantine, Lunar Alliance, Entropic Cascade, Terran Embargo.",
+            text: `Player ${String(winners[0] + 1)} revealed 4 Influences: Quarantine, Lunar Alliance, Entropic Cascade, Terran Embargo.`,
           },
         ]),
     {
       type: "game_ended",
       ...result,
-      text: `The game ended with ${shared ? "Player 2 and Player 3" : "Player 2"} winning.`,
+      text: `The game ended with ${winners.map((seat) => `Player ${String(seat + 1)}`).join(" and ")} winning.`,
     },
   ];
-  return { view: { ...view, players, pending: null, result }, events: [...events, ...last] };
+  return {
+    view: { ...view, players, turn, pending: null, result },
+    events: [...events, ...last],
+  };
 }
+
+/**
+ * The end of the late game: Bea shows her four Influences and wins, or Bea and Cy share the
+ * victory by what everyone can see. The scores are higher than real ones.
+ */
+export const over = async (shared = false): Promise<Moment> =>
+  finish(await late(), shared ? [1, 2] : [1], () => (shared ? [2, 21, 21, 3] : [2, 6, 2, 3]));
+
+/** The same end for any of these games, with real scores: the conditions each player has met. */
+export function ended(moment: Moment, shared = false): Moment {
+  const { targets, players } = moment.view;
+  const winners = shared ? (players.length > 2 ? [1, 2] : [0, 1]) : [1];
+  return finish(moment, winners, (all) =>
+    all.map(
+      (player) =>
+        Number(player.credits >= targets.credits) +
+        Number(player.colonists >= targets.colonists) +
+        Number(player.achievements.length >= targets.achievements) +
+        Number(!shared && winners.includes(player.seat)),
+    ),
+  );
+}
+
+/** The same moment as somebody sees it who only watches. */
+export const watched = ({ view, events }: Moment): Moment => ({
+  view: { ...view, you: null, hand: [] },
+  events,
+});
+
+/** The same moment with names of 20 characters, the longest there are. */
+export const longNames = ({ view, events }: Moment): Moment => ({
+  view: {
+    ...view,
+    players: view.players.map((player) => ({
+      ...player,
+      name: `${player.name} `.padEnd(20, "Moonwalker of Tycho"),
+    })),
+  },
+  events,
+});
+
+/** The same moment with 20 of the widest letters in a name; `alike` differ in the last one only. */
+export const wideNames = ({ view, events }: Moment, alike = false): Moment => ({
+  view: {
+    ...view,
+    players: view.players.map((player) => {
+      const own = player.name.charAt(0);
+      return { ...player, name: alike ? "W".repeat(19) + own : own + "W".repeat(19) };
+    }),
+  },
+  events,
+});
+
+/** The same moment with the first two players alone, and with what the others did left out. */
+export const twoPlayers = ({ view, events }: Moment): Moment => ({
+  view: { ...view, players: view.players.slice(0, 2), config: { ...view.config, seats: 2 } },
+  events: events.filter(({ text }) => !/\bPlayer [3-6]\b/.test(text)),
+});
 
 /** The same moment while another player decides. */
 export function waitingOn({ view, events }: Moment, seat: number): Moment {

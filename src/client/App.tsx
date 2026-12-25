@@ -41,9 +41,9 @@ export function App() {
     screen = (
       <Table
         game={connection.game}
-        onDecide={(decision, option) => {
-          connection.send({ type: "game.decide", game, decision, option });
-        }}
+        onDecide={(decision, option) =>
+          connection.send({ type: "game.decide", game, decision, option })
+        }
         onLeave={() => {
           connection.send({ type: "game.leave" });
         }}

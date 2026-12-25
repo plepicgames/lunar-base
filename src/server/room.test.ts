@@ -1327,6 +1327,36 @@ describe("game room", () => {
     },
   );
 
+  test("a reload of a finished game gets the revealed Influences again", () => {
+    const state = initial();
+    const influences = ["a", "b", "c", "d"];
+    const { humans, client } = setup({
+      state: {
+        ...state,
+        cards: {
+          ...state.cards,
+          ...Object.fromEntries(influences.map((instance) => [instance, "inf-quarantine"])),
+        },
+        hands: [[...state.hands[0], ...influences], state.hands[1]],
+      },
+    });
+    const [a, b] = humans();
+    for (let count = 0; count < 50 && !a.update().view.result; count++)
+      (a.update().view.pending?.seat === 0 ? a : b).answer();
+    expect(a.update().view.result?.winners).toEqual([0]);
+    for (const [name, { connection, token }] of [
+      ["A", a],
+      ["B", b],
+    ] as const) {
+      connection.close();
+      const resumed = client(name, token).update();
+      expect(resumed.view.result?.winners).toEqual([0]);
+      expect(resumed.events.filter(({ type }) => type === "influences_revealed")).toMatchObject([
+        { seat: 0, cards: influences.map((instance) => ({ instance })) },
+      ]);
+    }
+  });
+
   test("a finished room expires after 10 minutes and releases seated sessions", () => {
     vi.useFakeTimers();
     const state = initial();

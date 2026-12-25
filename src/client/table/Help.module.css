@@ -10,9 +10,9 @@
   color: var(--paper);
   font: inherit;
 }
-/* From 1024 px wide the picture table has your counters under its top right
-   corner: Help joins Leave game in the footer band, on its left. */
-@media (min-width: 64rem) {
+/* The picture table has a player's counters under its top right corner: Help joins Leave game in
+   the footer band, on its left. */
+@media (min-width: 48rem) {
   [data-layout="picture"] ~ .helpButton {
     top: auto;
     right: 7.25rem;
@@ -26,6 +26,18 @@
   [data-layout="picture"] ~ [data-explore] ~ .helpButton {
     right: 13.5rem;
   }
+}
+/* For a finger it takes a press as Leave game does. */
+@media (min-width: 48rem) {
+  [data-coarse] ~ .helpButton::after {
+    position: absolute;
+    inset: auto -1px calc(-0.375rem - 1px);
+    height: 2.75rem;
+    content: "";
+  }
+}
+[data-coarse] ~ .backdrop button {
+  min-height: 2.75rem;
 }
 .backdrop {
   position: fixed;
