@@ -158,6 +158,23 @@ describe("eventFor", () => {
     }
   });
 
+  it("says 1 Credit, and any other number of Credits", () => {
+    const said = (count: number) => {
+      const events: readonly GameEvent[] = [
+        { ...samples.card_resold, credits: count },
+        { ...samples.module_built, cost: count },
+        { ...samples.credits_changed, delta: count },
+        { ...samples.credits_lost, losses: [{ seat: 0, delta: -count, credits: 0 }] },
+        { ...samples.credits_stolen, amount: count },
+        { ...samples.agent_played, cost: count },
+      ];
+      return events.map((event) => /\d+ Credits?\b/.exec(eventFor(event, null)?.text ?? "")?.[0]);
+    };
+    expect(new Set(said(1))).toEqual(new Set(["1 Credit"]));
+    expect(new Set(said(0))).toEqual(new Set(["0 Credits"]));
+    expect(new Set(said(2))).toEqual(new Set(["2 Credits"]));
+  });
+
   it("R11.4: names revealed Influences for every audience", () => {
     const cards = [influence, { instance: "c81", cardId: "inf-lunar-alliance" }];
     for (const seat of [null, 0, 1]) {

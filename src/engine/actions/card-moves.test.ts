@@ -144,7 +144,7 @@ describe("single card actions", () => {
     const event = result.events?.[0];
     if (!event) throw new Error("Expected a Resell event");
     expect(eventFor(event, null)?.text).toBe(
-      `Player 2 resold ${cardById(dealt.cards[dealt.supply[1]]).name} for 1 Credits.`,
+      `Player 2 resold ${cardById(dealt.cards[dealt.supply[1]]).name} for 1 Credit.`,
     );
   });
 
