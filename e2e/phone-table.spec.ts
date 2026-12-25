@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { early, late, openTable, waitingOn, type Moment } from "./phone/games.ts";
+import { early, late, openTable, six, waitingOn, type Moment } from "./phone/games.ts";
 import { Touch, stageCentre } from "./phone/touch.ts";
 
 // Row P1 of docs/working/mobile-take2/plan.md: the phone table shows a game.
@@ -24,7 +24,9 @@ test.describe("on a phone", () => {
     await expect(page.locator('[data-layout="picture"]')).toHaveCount(0);
     const tabs = page.getByRole("tablist", { name: "Players" }).getByRole("tab");
     await expect(tabs).toHaveCount(4);
-    await expect(tabs.first()).toHaveAccessibleName(/^Ann \(you\)/);
+    await expect(tabs.first()).toHaveAccessibleName(
+      /^Ann you 2 Credits, 9 colonists, 2 achievements, deciding$/,
+    );
     await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
     await expect(title(page)).toHaveText("Your Base");
     await expect(page.getByRole("region", { name: "Your decision" })).toContainText(
@@ -34,6 +36,56 @@ test.describe("on a phone", () => {
     await expect(hand).toHaveCount(5);
     await expect(hand.first()).toContainText("Runaway Bureaucracy");
   });
+
+  for (const [width, height] of [
+    [360, 640],
+    [390, 844],
+    [844, 390],
+  ] as const) {
+    test(`six tabs carry a sign with each number at ${String(width)}x${String(height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const game = await six();
+      const [first, ...rest] = game.view.players;
+      const widest = { ...first, credits: 24, colonists: 12 };
+      await openTable(page, { ...game, view: { ...game.view, players: [widest, ...rest] } });
+      const tabs = page.getByRole("tab");
+      await expect(tabs).toHaveCount(6);
+      await expect(tabs.first()).toHaveAccessibleName(
+        "Ann you 24 Credits, 12 colonists, 2 achievements",
+      );
+      const drawn = await tabs.evaluateAll((all) =>
+        all.map((tab) => {
+          const box = tab.getBoundingClientRect();
+          const counters = [...tab.querySelectorAll("[data-counter]")];
+          const boxes = counters.map((counter) => counter.getBoundingClientRect());
+          return {
+            height: box.height,
+            signs: counters.filter((one) => (one.querySelector("svg")?.clientWidth ?? 0) > 0)
+              .length,
+            badges: counters.filter((one) => (one.querySelector("img")?.clientWidth ?? 0) > 0)
+              .length,
+            inside: boxes.every(
+              ({ left, right, bottom }) =>
+                left >= box.left && right <= box.right && bottom <= box.bottom,
+            ),
+            apart: boxes.every((one, at) => at === 0 || one.left >= boxes[at - 1].right),
+          };
+        }),
+      );
+      const [shown, other] = width > height ? [48, 44] : [58, 52];
+      expect(drawn).toEqual(
+        drawn.map((_, at) => ({
+          height: at === 0 ? shown : other,
+          signs: 3,
+          badges: 0,
+          inside: true,
+          apart: true,
+        })),
+      );
+    });
+  }
 
   test("a tab shows that player's Base, and Your Base returns", async ({ page }) => {
     await openTable(page, moment);

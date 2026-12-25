@@ -49,8 +49,7 @@ export function NavBar({ view, covered, onOpen }: NavBarProps) {
             onOpen(sheet);
           }}
         >
-          <b aria-hidden="true">{sign}</b>
-          {name}
+          {name} <b aria-hidden="true">{sign}</b>
         </button>
       ))}
     </nav>

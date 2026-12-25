@@ -267,15 +267,15 @@ function Counters({ player }: { readonly player: PlayerChoice["player"] }) {
   const { credits, colonists, achievements } = player;
   return (
     <span className={styles.counters}>
-      <span aria-label={`${String(credits)} Credits`}>
+      <span role="img" aria-label={`${String(credits)} Credits`}>
         <Badge name="credits" />
         {credits}
       </span>
-      <span aria-label={`${String(colonists)} colonists`}>
+      <span role="img" aria-label={`${String(colonists)} colonists`}>
         <Badge name="colonists" />
         {colonists}
       </span>
-      <span aria-label={`${String(achievements.length)} achievements`}>
+      <span role="img" aria-label={`${String(achievements.length)} achievements`}>
         <Badge name="scientific-achievement" />
         {achievements.length}
       </span>

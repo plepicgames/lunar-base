@@ -6,12 +6,17 @@
 
 import type { CSSProperties } from "react";
 import { assetUrl } from "../base.ts";
+import { cardName } from "../cards.ts";
 import { cardLabel, type Turns } from "../cards/Card.tsx";
 import card from "../cards/Card.module.css";
 import styles from "./phone.module.css";
 
 /** Wider than this, the w240 image would be stretched on a phone's screen. */
 const SHARP_W240 = 120;
+
+/** The name of a card's button: the words it draws, the card first, and what the glow says. */
+export const pickName = (cardId: string, pick: boolean) =>
+  pick ? `${cardName(cardId)}, Pick: answers your decision` : cardName(cardId);
 
 interface PhoneCardProps {
   readonly cardId: string;
