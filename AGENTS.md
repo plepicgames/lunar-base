@@ -102,6 +102,34 @@ installs.
 - All rights are reserved; see [`LICENSE`](./LICENSE). Do not add a file under
   another licence without a line in `THIRD-PARTY-NOTICES.md`.
 
+## User interface
+
+Apply Nielsen's 10 usability heuristics, Shneiderman's Eight Golden Rules,
+Gestalt principles, Fitts's and Hick's laws, and WCAG 2.2 AA. Prioritize task
+efficiency, intuitive navigation, visual hierarchy, consistency, progressive
+disclosure, and error prevention. Minimize cognitive load and unnecessary
+interactions. Critically evaluate and iterate until the interface feels
+self-explanatory.
+
+Apply the principles of Dieter Rams and a consistent design system. Every visual
+element must serve a purpose.
+
+A pull request that changes the interface shows this with evidence: screenshots
+at phone and desktop width, a passing accessibility check, and the result of a
+fresh agent completing the affected task using only the screen.
+
+- **The screenshots** stay in the ignored `test-results/`, at 390 and 1440 px,
+  with the width in the file name. Do not commit them. The `shots` scripts in
+  `package.json` draw them; add a screen that is missing there. Show only the
+  invented games of the browser tests: a picture shows names and hands.
+- **The accessibility check** is an axe-core scan of each changed screen at both
+  widths, with the WCAG A and AA rules up to 2.2 and no violation. The gate does
+  not run one.
+- **Two notes** go into the pull request. The implementer writes `EVIDENCE:` in
+  the description: the screens drawn, the command that draws them again, and the
+  accessibility result. The reviewer writes `SCREEN RUN:` in a comment: what
+  they tried from the screen alone, and what was hard to find.
+
 ## Issues and pull requests from outside
 
 - The class of an issue is its label: `game-problem` is a bug,
