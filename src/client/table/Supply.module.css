@@ -34,6 +34,10 @@
   min-width: 9rem;
   flex: 1 1 0;
 }
+/* In the column Supply comes after the Base, as in the tab order. */
+[data-column] .supply {
+  order: 0;
+}
 .piles {
   display: flex;
   align-items: flex-start;

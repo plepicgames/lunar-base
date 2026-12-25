@@ -13,7 +13,7 @@ import { useReading } from "../cards/reading.ts";
 import { supplyInfluenceText } from "../cards.ts";
 import type { CardOption } from "./card-options.ts";
 import { CloseButton, ZoomDialog, keepFocus } from "./Log.tsx";
-import { LARGE, LARGEST, useSize, type Sizes } from "./sizing.ts";
+import { LARGE, LARGEST, SMALL, useSize, type Sizes } from "./sizing.ts";
 import styles from "./Supply.module.css";
 
 interface SupplySize {
@@ -29,6 +29,7 @@ interface SupplySize {
  * of two Influences still fit.
  */
 const SIZES: Sizes<SupplySize> = [
+  [SMALL, { card: 44, columns: null }],
   ["(max-width: 63.99rem)", { card: 44, columns: null }],
   ["(max-width: 79.99rem) and (min-height: 700px)", { card: 44, columns: 2 }],
   [LARGEST, { card: 112, columns: 3 }],

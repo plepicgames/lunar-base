@@ -15,6 +15,20 @@
   list-style: none;
 }
 
+/* In the column the hand has as many rows as it needs, with room for a tag over each. */
+.rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-4) var(--spacing-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows > .slot {
+  position: relative;
+}
+
 .slot {
   position: absolute;
   top: 0;

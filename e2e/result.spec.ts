@@ -46,15 +46,17 @@ const faults = (page: Page) =>
       const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
       if (at !== part) found.push(`${part.textContent} is covered`);
     }
-    const around: Element[] = [document.documentElement, dialog, ...dialog.querySelectorAll("*")];
+    // In a low window the table under the result is one column, and the page scrolls.
+    const page = document.querySelector("[data-column]") === null ? [document.documentElement] : [];
+    const around: Element[] = [...page, dialog, ...dialog.querySelectorAll("*")];
     if (dialog.parentElement !== null) around.push(dialog.parentElement);
     for (const element of around) {
       if (element.scrollTop !== 0) found.push(`${element.className} is scrolled`);
       if (element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1)
         found.push(`${element.className} is too wide`);
     }
-    const page = document.documentElement;
-    if (page.scrollHeight > page.clientHeight) found.push("the page scrolls");
+    if (page.some(({ scrollHeight, clientHeight }) => scrollHeight > clientHeight))
+      found.push("the page scrolls");
     return found;
   });
 

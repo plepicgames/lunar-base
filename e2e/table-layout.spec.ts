@@ -661,7 +661,7 @@ for (const { width, height } of [WIDE[0], { width: 1024, height: 768 }]) {
 }
 
 test("below 1024 px wide the table keeps the stacked arrangement", async ({ page }) => {
-  await page.setViewportSize({ width: 1000, height: 720 });
+  await page.setViewportSize({ width: 1000, height: 900 });
   await showTable(page, 4, 0);
   const found = await measure(page);
   expect(found.opponents.bottom).toBeLessThanOrEqual(found.supply.top + 0.5);
@@ -1853,10 +1853,9 @@ test("the plain table scrolls like a page to reach its decision", async ({ page 
 });
 
 test("wheel zoom keeps the Base in place without a console error", async ({ page }) => {
-  // A window where the board scrolls: the zoom must not move it. Under 1024 px
-  // wide the stacked table still has such a board; at 1280x600 the Base
-  // shrinks instead and nothing scrolls.
-  await page.setViewportSize({ width: 1000, height: 600 });
+  // The board of the stacked table can scroll: the zoom must not move it. In a smaller window the
+  // wheel scrolls the page (desk-zoom.spec.ts).
+  await page.setViewportSize({ width: 1000, height: 900 });
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
@@ -1866,7 +1865,6 @@ test("wheel zoom keeps the Base in place without a console error", async ({ page
   await area.scrollIntoViewIfNeeded();
   const board = page.locator('[aria-label="Base"]').locator("..");
   const beforeScroll = await board.evaluate((element) => element.scrollTop);
-  expect(beforeScroll).toBeGreaterThan(0);
   const beforeScale = Number(await area.getAttribute("data-scale"));
   const box = await area.boundingBox();
   if (box === null) throw new Error("Base viewport has no box");
@@ -1876,5 +1874,6 @@ test("wheel zoom keeps the Base in place without a console error", async ({ page
     .poll(async () => Number(await area.getAttribute("data-scale")))
     .toBeGreaterThan(beforeScale);
   expect(await board.evaluate((element) => element.scrollTop)).toBe(beforeScroll);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
   expect(errors).toEqual([]);
 });

@@ -167,3 +167,16 @@
   min-height: 0;
   cursor: default;
 }
+
+/* In the column the page scrolls and the Base has a height of its own. A finger that moves up or
+   down over it scrolls the page. */
+[data-column] .view:not(.small) .viewport {
+  height: max(16rem, 60vh);
+  flex: none;
+  touch-action: pan-y;
+}
+[data-column] .head {
+  height: auto;
+  min-height: 1.75rem;
+  flex-wrap: wrap;
+}
