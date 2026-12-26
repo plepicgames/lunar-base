@@ -461,6 +461,57 @@ for (const { width, height } of ZOOMED) {
       expect(choices(server)).toEqual([]);
     });
 
+    test("Choose one and now or later show their text and the first answer, which has the focus", async ({
+      page,
+    }) => {
+      const game = await late();
+      // The longest text of a Module. In the lowest window it costs the answer its lower edge.
+      const long = JSON.parse(
+        JSON.stringify(defer(game))
+          .replaceAll("mod-experimental-borehole", "mod-artificial-intellect")
+          .replaceAll("Experimental Borehole", "Artificial Intellect")
+          // A new question has a new id.
+          .replaceAll("d911", "d913"),
+      ) as typeof game;
+      const server = await openTable(page, game);
+      const dialog = page.getByRole("dialog");
+      for (const [moment, ends, words, seen] of [
+        [chooseOne(game), "Flip a Station", "On playing this card", 0.99],
+        [defer(game), "Borehole now", "On playing this card", 0.99],
+        [long, "Intellect now", "Credits are also gained", 0.8],
+      ] as const) {
+        server.update(moment);
+        const answer = dialog.getByRole("listitem").getByRole("button").first();
+        await expect(answer).toContainText(ends);
+        const text = dialog.getByText(words);
+        await expect(dialog.getByRole("heading")).toBeInViewport({ ratio: 1 });
+        await expect(text).toBeInViewport();
+        // Its focus has scrolled nothing away.
+        await expect(answer).toBeFocused();
+        await expect(answer).toBeInViewport({ ratio: seen });
+        // The parts of the body lie under one another, and the card beside them.
+        const over = await dialog.evaluate((root) => {
+          const parts = [...root.querySelectorAll("h2, h2 + div p, h2 + div img, h2 + div button")];
+          const boxes = parts.map((part) => part.getBoundingClientRect());
+          return parts.flatMap((part, at) =>
+            boxes
+              .slice(at + 1)
+              .filter((box) => {
+                const wide =
+                  Math.min(box.right, boxes[at].right) - Math.max(box.left, boxes[at].left);
+                const high =
+                  Math.min(box.bottom, boxes[at].bottom) - Math.max(box.top, boxes[at].top);
+                return part.tagName !== "H2" && wide > 1 && high > 1;
+              })
+              .map(() => part.outerHTML.slice(0, 120)),
+          );
+        });
+        expect(over).toEqual([]);
+        await whole(page, ends);
+      }
+      expect(choices(server)).toEqual([]);
+    });
+
     test("a card opened by a press makes way for the choices, a new one and the result", async ({
       page,
     }) => {

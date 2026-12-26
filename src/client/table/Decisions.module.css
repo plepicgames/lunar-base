@@ -203,6 +203,7 @@
   .dialog {
     display: block;
     max-height: calc(100vh - var(--spacing-4));
+    padding: var(--spacing-3);
     overflow-y: auto;
   }
 

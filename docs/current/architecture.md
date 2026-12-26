@@ -2222,8 +2222,9 @@ the focus in view.
 - Over the table every dialog lies inside the window and scrolls. In a window under
   640 px wide or up to 400 px high the view of a card has its text first and the card
   under it, large enough to read. The result scrolls as a whole under 640 px wide or up
-  to 440 px high, an Order and a Defence up to 300 px high. A page of the rulebook is as wide as Help, and
-  Close stays in view.
+  to 440 px high, the dialog of a choice up to 300 px high. Choose one and now or later
+  open with their text and the first answer in view. A page of the rulebook is as wide as
+  Help, and Close stays in view.
 
 Each style sheet has its rules for the column in one place, under
 `[data-column]`. `e2e/desk-zoom.spec.ts` holds both sides of each limit. At
