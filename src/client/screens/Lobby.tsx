@@ -1,4 +1,4 @@
-import { useState, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
 import type { BotBrain, ErrorMessage, LobbyGame } from "../../protocol/messages.ts";
 import styles from "./Lobby.module.css";
 
@@ -39,9 +39,11 @@ interface CountProps {
 
 /**
  * A number of one digit, held between two others, so a digit typed at any place of the field is
- * the number. A phone has no arrows in the field: there two buttons stand beside it.
+ * the number. A phone has no arrows in the field: there two buttons stand beside it,
+ * and a touch selects the number, as does each change after it.
  */
 function Count({ label, noun, value, min, max, onChange }: CountProps) {
+  const touched = useRef(false);
   const steps = [
     { by: -1, sign: "−", says: `Fewer ${noun}`, ends: value <= min },
     { by: 1, sign: "+", says: `More ${noun}`, ends: value >= max },
@@ -55,13 +57,24 @@ function Count({ label, noun, value, min, max, onChange }: CountProps) {
           min={min}
           max={max}
           value={value}
-          onChange={({ currentTarget: field, nativeEvent }) => {
-            // The key that changed the field; the arrows and a program name none.
-            const typed = nativeEvent instanceof InputEvent ? nativeEvent.data?.at(-1) : undefined;
-            const next = clamp(typed ?? field.value, min, max, value);
+          onPointerDown={(event) => {
+            touched.current = event.pointerType === "touch";
+          }}
+          // The browser sets the caret when the finger lifts: the selection comes after it.
+          onClick={(event) => {
+            if (touched.current) event.currentTarget.select();
+          }}
+          onChange={({ currentTarget: field }) => {
+            // What the field holds beside the last number is the digit typed.
+            const next = clamp(field.value.replace(String(value), ""), min, max, value);
             // React leaves "02" in the field, because it is the same number.
             field.value = String(next);
             onChange(next);
+            if (touched.current) {
+              queueMicrotask(() => {
+                field.select();
+              });
+            }
           }}
         />
       </label>

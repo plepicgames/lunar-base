@@ -238,9 +238,12 @@ for (const [width, height] of PHONES) {
       expect(between).toBeGreaterThanOrEqual(8);
       // A tap selects the number, so that a digit replaces it; the buttons beside it count.
       const players = page.getByRole("spinbutton", { name: /^Players/ });
+      const selected = () => page.evaluate(() => String(window.getSelection()));
       await players.tap();
+      await expect.poll(selected).toBe("2");
       await page.keyboard.type("5");
       await expect(players).toHaveValue("5");
+      await expect.poll(selected).toBe("5");
       // So does the next digit, without another tap.
       await page.keyboard.type("3");
       await expect(players).toHaveValue("3");
