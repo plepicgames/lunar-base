@@ -46,10 +46,14 @@ async function linkQuery(page: Page, name: string, kind: Kind): Promise<URLSearc
 
 /** The query both links share. They differ in the template only. */
 async function reportQuery(page: Page, name: string): Promise<URLSearchParams> {
-  const problem = await linkQuery(page, name, "problem");
-  const idea = await linkQuery(page, name, "idea");
-  idea.set("template", LINKS.problem.template);
-  expect(Object.fromEntries(idea)).toEqual(Object.fromEntries(problem));
+  let problem = new URLSearchParams();
+  // A game with a built-in player can begin its next turn between the two links.
+  await expect(async () => {
+    problem = await linkQuery(page, name, "problem");
+    const idea = await linkQuery(page, name, "idea");
+    idea.set("template", LINKS.problem.template);
+    expect(Object.fromEntries(idea)).toEqual(Object.fromEntries(problem));
+  }).toPass({ timeout: 15_000 });
   return problem;
 }
 
