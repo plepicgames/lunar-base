@@ -6,10 +6,12 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
+import { isFull, setOf, stations, toChoose, toggled, type Flip } from "../table/flip/selection.ts";
 import { NamedText } from "../table/NamedText.tsx";
 import { flipping, stationBack } from "../words/stations.ts";
 import { CommitButton } from "./CommitButton.tsx";
-import { mostStations, setOf, toggled, type Body, type StationSet } from "./decision-body.ts";
+import type { Body } from "./decision-body.ts";
+import { choiceOf, type Asked } from "./decision-model.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
 import styles from "./DecisionSheet.module.css";
 import sheet from "./Sheet.module.css";
@@ -39,24 +41,21 @@ export function StationFace({ player }: { readonly player: Player }) {
   );
 }
 
-const COUNTS = ["no", "one", "two"];
-
 export function StationSwitches({
   view,
   players,
-  sets,
+  flip,
   chosen,
   onChoose,
 }: Extract<Body, { kind: "stations" }> & Chosen & { readonly view: GameView }) {
-  const most = mostStations(sets);
-  const any = sets.some(({ seats }) => seats.length !== most);
-  const full = most > 1 && chosen.size >= most;
+  const { fewest, most } = flip;
+  const full = isFull(flip, chosen);
   return (
     <>
       <p className={`${sheet.hint} ${styles.flipHint}`}>
-        {any
-          ? "Turn on each Station you want to Flip. You may Flip none."
-          : `Turn on ${COUNTS[most] ?? String(most)} ${most === 1 ? "Station" : "Stations"} to Flip.`}
+        {fewest === most
+          ? `Turn on ${stations(most)} to Flip.`
+          : `Turn on each Station you want to Flip.${fewest === 0 ? " You may Flip none." : ""}`}
       </p>
       <ul className={styles.stations} aria-label="Stations">
         {players.map((player) => {
@@ -74,7 +73,7 @@ export function StationSwitches({
                 className={styles.switch}
                 disabled={full && !on}
                 onClick={() => {
-                  onChoose(toggled(chosen, player.seat, most));
+                  onChoose(toggled(flip, chosen, player.seat));
                 }}
               >
                 <StationFace player={player} />
@@ -99,28 +98,29 @@ export function StationSwitches({
 
 export function ConfirmStations({
   view,
-  sets,
+  asked,
+  flip,
   chosen,
   onSent,
 }: {
   readonly view: GameView;
-  readonly sets: readonly StationSet[];
+  readonly asked: Asked;
+  readonly flip: Flip;
   readonly chosen: ReadonlySet<number>;
   readonly onSent: () => void;
 }) {
-  const set = setOf(sets, chosen);
-  if (set === null) {
-    const most = mostStations(sets);
+  const set = setOf(flip, chosen);
+  if (set === undefined) {
     return (
       <button type="button" className={`${sheet.option} ${styles.confirm}`} disabled>
-        Choose {COUNTS[most] ?? String(most)} {most === 1 ? "Station" : "Stations"}
+        {toChoose(flip, chosen)}
       </button>
     );
   }
   return (
     <CommitButton
       className={`${sheet.option} ${styles.confirm}`}
-      choice={set.choice}
+      choice={choiceOf(view, asked, set.option)}
       onSent={onSent}
     >
       Confirm: {flipping(view, set.seats)}

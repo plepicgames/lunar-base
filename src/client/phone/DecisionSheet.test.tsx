@@ -119,15 +119,30 @@ describe("a Flip", () => {
         flips.filter(({ id }) => ["3", "5", "6"].includes(id)),
       ),
     );
+    const disabled = (name: string) =>
+      within(dialog()).getByRole<HTMLButtonElement>("button", { name }).disabled;
+    expect(disabled("Choose two Stations")).toBe(true);
     press(/^Flip Ann/, "switch");
-    const choose = within(dialog()).getByRole("button", { name: "Choose two Stations" });
-    expect((choose as HTMLButtonElement).disabled).toBe(true);
+    expect(disabled("Choose one more Station")).toBe(true);
     press(/^Flip Bea/, "switch");
     const cy = within(dialog()).getByRole("switch", { name: /^Flip Cy/ });
     expect((cy as HTMLButtonElement).disabled).toBe(true);
     expect(
       within(dialog()).getByRole("button", { name: /^Confirm: flip your Station and Bea/ }),
     ).toBeDefined();
+  });
+
+  test("one Station or two: it does not say that you may Flip none", () => {
+    mount(
+      game(
+        "flip",
+        flips.filter(({ id }) => ["1", "2", "3"].includes(id)),
+      ),
+    );
+    expect(dialog().textContent).toContain("Turn on each Station you want to Flip.");
+    expect(dialog().textContent).not.toContain("none");
+    const choose = within(dialog()).getByRole("button", { name: "Choose Stations" });
+    expect((choose as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

@@ -79,8 +79,9 @@ test.describe("what the decision is about", () => {
     const server = await openHeld(page, choices.flip(sixSeats, 2));
     await expect(dialog(page).getByRole("switch")).toHaveCount(6);
     await expect(sends(page)).toHaveCount(0);
-    await flipSwitch(page, "Bea").tap();
     await expect(named(page, "Choose two Stations")).toBeDisabled();
+    await flipSwitch(page, "Bea").tap();
+    await expect(named(page, "Choose one more Station")).toBeDisabled();
     await flipSwitch(page, "Eve").tap();
     await expect(flipSwitch(page, "Cy")).toBeDisabled();
     expect(decides(server)).toEqual([]);

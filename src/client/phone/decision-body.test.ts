@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
 import { player, view } from "../testing/view-fixture.ts";
-import { bodyOf, bodyTitle, setOf, toggled } from "./decision-body.ts";
+import { bodyOf, bodyTitle } from "./decision-body.ts";
 import type { Asked, Option } from "./decision-model.ts";
 
 const asked = (kind: string, options: Option[]): Asked => ({ id: "d9", seat: 0, kind, options });
@@ -111,28 +111,5 @@ describe("bodyOf", () => {
     for (const kind of ["choose_one", "target", "flip"]) {
       expect(bodyOf(game, asked(kind, lost)), kind).toEqual({ kind: "list" });
     }
-  });
-});
-
-describe("the Stations of a Flip", () => {
-  const choice = (option: string) => ({ decision: "d9", option, label: option });
-  const sets = [
-    { seats: [0, 1], choice: choice("3") },
-    { seats: [0, 2], choice: choice("5") },
-  ];
-
-  test("only the option with exactly the chosen set answers, in any order", () => {
-    expect(setOf(sets, new Set([2, 0]))?.choice.option).toBe("5");
-    expect(setOf(sets, new Set([0]))).toBeNull();
-    expect(setOf(sets, new Set([1, 2]))).toBeNull();
-    expect(setOf([{ seats: [], choice: choice("0") }], new Set())?.choice.option).toBe("0");
-  });
-
-  test("one Station moves the choice; two are full until one is turned off", () => {
-    expect([...toggled(new Set([1]), 2, 1)]).toEqual([2]);
-    expect([...toggled(new Set([1]), 1, 1)]).toEqual([]);
-    expect([...toggled(new Set([0, 1]), 2, 2)]).toEqual([0, 1]);
-    expect([...toggled(new Set([0, 1]), 0, 2)]).toEqual([1]);
-    expect([...toggled(new Set([0, 1]), 2, 6)]).toEqual([0, 1, 2]);
   });
 });

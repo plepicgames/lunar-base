@@ -8,6 +8,7 @@ import { choiceRefusal, useSending, type Leaving, type Send, type Sending } from
 import { useSinceChoice } from "../since-choice.ts";
 import { distinctNames } from "../words/decisions.ts";
 import { useDeskChoice } from "./desk-choice.ts";
+import { StationsContext, useStations } from "./flip/selection.ts";
 import { PictureTable } from "./PictureTable.tsx";
 import { PlainTable } from "./PlainTable.tsx";
 import { Help } from "./Help.tsx";
@@ -125,27 +126,29 @@ function GameTable({ game, onDecide, leaving, interrupted = false, ...props }: T
   const { sending, sinceChoice } = useSinceChoice(game, once, refusal);
   // Not while the connection is down: nothing can be answered then.
   useTitle(!phone && !interrupted && sending.decision !== null);
-  if (phone) {
-    return (
-      <PhoneTable
-        game={game.game}
-        view={view}
-        log={game.log}
-        history={game.history ?? game.events}
-        sending={sending}
-        sinceChoice={sinceChoice}
-        leaving={leaving}
-      />
-    );
-  }
+  const stations = useStations(sending.decision);
   return (
-    <DesktopTable
-      game={game}
-      view={view}
-      sending={sending}
-      sinceChoice={sinceChoice}
-      leaving={leaving}
-      plain={plain}
-    />
+    <StationsContext value={stations}>
+      {phone ? (
+        <PhoneTable
+          game={game.game}
+          view={view}
+          log={game.log}
+          history={game.history ?? game.events}
+          sending={sending}
+          sinceChoice={sinceChoice}
+          leaving={leaving}
+        />
+      ) : (
+        <DesktopTable
+          game={game}
+          view={view}
+          sending={sending}
+          sinceChoice={sinceChoice}
+          leaving={leaving}
+          plain={plain}
+        />
+      )}
+    </StationsContext>
   );
 }

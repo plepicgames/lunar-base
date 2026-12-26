@@ -98,7 +98,7 @@ describe("the names hold the drawn words", () => {
         kind="stations"
         view={view()}
         players={view().players}
-        sets={[]}
+        flip={{ decision: "d1", sets: [], others: [], offered: new Set(), fewest: 1, most: 1 }}
         chosen={new Set()}
         onChoose={vi.fn()}
       />,

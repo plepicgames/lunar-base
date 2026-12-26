@@ -69,7 +69,13 @@ export function decisionParts(props: DecisionSheetProps): SheetParts {
         <Send key={`${choice.decision}:${choice.option}`} choice={choice} onSent={onClose} />
       ))}
       {body.kind === "stations" && (
-        <ConfirmStations view={view} sets={body.sets} chosen={chosen} onSent={onClose} />
+        <ConfirmStations
+          view={view}
+          asked={asked}
+          flip={body.flip}
+          chosen={chosen}
+          onSent={onClose}
+        />
       )}
       {(hides || look !== null) && (
         <div className={styles.ways}>
