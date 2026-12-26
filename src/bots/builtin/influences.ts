@@ -7,9 +7,9 @@ import {
   type ViewPlayer,
 } from "../../engine/index.ts";
 import type { DecisionRequest } from "../maker.ts";
+import { goalsOf, standingOf, WIN, type Standing } from "./goals.ts";
 
 const cards = new Map(catalogue.map((card) => [card.id, card]));
-const WIN = 1_000_000;
 type Held = readonly (CardDef | undefined)[];
 
 /** Shallow Influence evaluation; unknown draws have generic card value, never identities. */
@@ -17,16 +17,30 @@ export function influenceScorer(
   request: DecisionRequest,
   own: ViewPlayer,
   cardValue: (card: CardDef) => number,
-  flipValue: (player: ViewPlayer) => number,
+  flipValue: (player: ViewPlayer, credits?: number) => number,
 ) {
   const { view, seat } = request;
   const hand = view.hand.map((card) => cards.get(card.cardId));
   const supply = view.supply.flatMap((card) => cards.get(card.cardId) ?? []);
   const count = (hand: Held) => hand.filter((card) => card?.type === "influence").length;
-  const collection = (n: number) => [0, 6, 15, 36, 250][Math.min(4, n)];
-  const loss = (card: CardDef | undefined, held: Held) =>
+  const goals = goalsOf(view);
+  const standing = standingOf(own);
+  /**
+   * Whether 4 Influences at the end of the own turn would win with what is met already, once the
+   * own Credits are `credits`.
+   */
+  const fourWin = (credits: number) =>
+    goals.influenceVictory && goals.met({ ...standing, credits }) + 1 >= goals.needed;
+  // The fourth is a win, one condition of two, or one more card to defend with.
+  const collection = (n: number, credits: number) =>
+    (fourWin(credits)
+      ? [0, 6, 15, 36, 250]
+      : goals.influenceVictory
+        ? [0, 6, 15, 36, 100]
+        : [0, 6, 9, 9, 9])[Math.min(4, n)];
+  const loss = (card: CardDef | undefined, held: Held, credits: number) =>
     card?.type === "influence"
-      ? collection(count(held)) - collection(count(held) - 1)
+      ? collection(count(held), credits) - collection(count(held) - 1, credits)
       : card
         ? cardValue(card)
         : 3;
@@ -46,8 +60,10 @@ export function influenceScorer(
   ): { value: number; hand: Held } {
     let value = 0;
     let current = [...held];
-    let credits =
-      startingCredits ?? view.players.find((player) => player.seat === actor)?.credits ?? 0;
+    const player = view.players.find((player) => player.seat === actor) ?? own;
+    let credits = startingCredits ?? player.credits;
+    // The own Credits as these effects leave them so far.
+    const left = () => (actor === seat ? credits : own.credits);
     let available = view.deck + view.discardCount;
     for (const action of actions) {
       if (action.op === "draw") {
@@ -68,7 +84,7 @@ export function influenceScorer(
               depth < 2
                 ? effects(card?.on_discard ?? [], rest, remainingSupply, actor, depth + 1).value
                 : 0;
-            const candidate = immediate - loss(card, current);
+            const candidate = immediate - loss(card, current, left());
             if (candidate > best) {
               best = candidate;
               selected = j;
@@ -92,9 +108,10 @@ export function influenceScorer(
               .map((player) => player.credits),
           ),
         );
-        value += gained * 3;
+        value += goals.credits(standingOf(player), credits, credits + gained);
         credits += gained;
-        if (gained > 0 && credits >= view.targets.credits) return { value: WIN, hand: current };
+        if (gained > 0 && goals.wins({ ...standingOf(player), credits }))
+          return { value: WIN, hand: current };
       } else if (action.op === "flip") {
         const targets =
           action.who === "all_to_terran_outpost"
@@ -104,18 +121,20 @@ export function influenceScorer(
               : view.players;
         // Flip value is already relative to the maker, unlike the other effects.
         value +=
-          targets.reduce((sum, player) => sum + flipValue(player), 0) * (actor === seat ? 1 : -1);
+          targets.reduce((sum, player) => sum + flipValue(player, left()), 0) *
+          (actor === seat ? 1 : -1);
       }
     }
     return { value, hand: current };
   }
 
-  function discard(card: CardDef): number {
+  function discard(card: CardDef, credits = own.credits): number {
     const index = hand.findIndex((held) => held?.id === card.id);
     const remaining = hand.filter((_, i) => i !== index);
     const immediate = effects(card.on_discard ?? [], remaining).value;
-    const preserveWin = card.type === "influence" && count(hand) === 4 && view.turn.seat === seat;
-    return immediate - (preserveWin ? WIN : loss(card, hand));
+    const preserveWin =
+      fourWin(credits) && card.type === "influence" && count(hand) === 4 && view.turn.seat === seat;
+    return immediate - (preserveWin ? WIN : loss(card, hand, credits));
   }
 
   const draftPrice = priceOf(
@@ -127,9 +146,9 @@ export function influenceScorer(
     }),
     own.base.orbs,
   );
-  function gain(card: CardDef): number {
+  function gain(card: CardDef, credits: number): number {
     return card.type === "influence"
-      ? collection(count(hand) + 1) - collection(count(hand))
+      ? collection(count(hand) + 1, credits) - collection(count(hand), credits)
       : cardValue(card);
   }
   function canDraft(card: CardDef, credits = own.credits): boolean {
@@ -151,12 +170,21 @@ export function influenceScorer(
         ? effect.then
         : [];
     });
+    // What every player loses to this Draft may take the Credit goal too.
+    const lost = actions.reduce(
+      (sum, action) => sum + (action.op === "each_player_loses_credits" ? action.n : 0),
+      0,
+    );
     return (
-      gain(card) -
-      price * 3 +
+      gain(card, credits - price - lost) +
+      goals.credits(standing, credits, credits - price) +
       effects(actions, [...hand, card], afterSupply, seat, 0, credits - price).value
     );
   }
+
+  /** Whether 4 Influences no longer win after this, though one can still be given up to stop it. */
+  const losesPair = (after: Standing) =>
+    count(hand) > 4 && fourWin(own.credits) && goals.met(after) + 1 < goals.needed;
 
   function defence(option: DecisionOption, card: CardDef | undefined): number {
     if (option.id === "decline" || !card) return 0;
@@ -171,8 +199,10 @@ export function influenceScorer(
         lost > 0 &&
         actor !== undefined &&
         actor.seat !== seat &&
-        actor.credits + lost >= view.targets.credits;
+        goals.wins({ ...standingOf(actor), credits: actor.credits + lost });
+      losesWin ||= losesPair({ ...standing, credits: own.credits - lost });
       if (lost >= 3) danger = 1_000;
+      else danger = -goals.change(standing, { ...standing, credits: own.credits - lost });
     } else if (action?.op === "steal_module") danger = 1_000;
     else if (action?.op === "flip") {
       const harm = -flipValue(own);
@@ -186,11 +216,12 @@ export function influenceScorer(
           own.base.modules.flatMap((module) => cards.get(module.cardId)?.achievements ?? []),
         );
         const afterIcons = new Set([...icons, ...after.achievements]).size;
-        losesWin =
-          (own.colonists >= view.targets.colonists &&
-            own.colonists + after.colonists - before.colonists < view.targets.colonists) ||
-          (own.achievements.length >= view.targets.achievements &&
-            afterIcons < view.targets.achievements);
+        const flipped = {
+          ...standing,
+          colonists: own.colonists + after.colonists - before.colonists,
+          achievements: afterIcons,
+        };
+        losesWin = losesPair(flipped);
       }
     } else if (
       action &&
@@ -205,14 +236,16 @@ export function influenceScorer(
       const n = "n" in action ? action.n : hand.length;
       const declining = effects([{ op: "discard", n }], hand);
       losesInfluences = count(declining.hand) < count(hand);
-      losesWin = count(hand) >= 4 && count(declining.hand) < 4;
+      losesWin = fourWin(own.credits) && count(hand) >= 4 && count(declining.hand) < 4;
       danger = -declining.value;
     }
     if (losesWin) return WIN * 2 + discard(card);
     const fourthInReach =
+      fourWin(own.credits - draftPrice) &&
       count(hand) === 3 &&
       supply.some((card) => card.type === "influence" && canDraft(card) && draft(card) > 100);
-    if ((fourthInReach && !losesInfluences) || count(hand) >= 4) return -WIN;
+    if ((fourthInReach && !losesInfluences) || (fourWin(own.credits) && count(hand) >= 4))
+      return -WIN;
     return danger + discard(card) - 1;
   }
 
@@ -229,5 +262,5 @@ export function influenceScorer(
     return actor === seat ? value : -value;
   }
 
-  return { draft, canDraft, gain, discard, defence, order };
+  return { stealBlocked: blockedSteal(supply), draft, canDraft, gain, discard, defence, order };
 }
