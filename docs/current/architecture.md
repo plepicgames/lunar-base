@@ -1888,6 +1888,7 @@ dialog then opens by itself.
 Whatever is open to read makes way when something new asks for you: your next decision, also one that
 the table answers, the choices shown again, or the result. This holds for a card opened from the hand,
 Supply, a Base, the log or the Influences, by a press, a hover or the space bar, and for the Discard pile.
+A hover or a held touch that still waits for its 500 ms ends too, and opens nothing over the question.
 There is one rule for all of them: `useReading` in `src/client/cards/reading.ts`, which reads what
 `PictureTable` gives in `AsksYou`. An update of the same decision closes nothing. Help and Leave
 game stay open, because the player opened them on purpose, and the new choice waits under them; so does
@@ -2284,7 +2285,7 @@ game or by the button for a Station's other side, the leave confirmation, the
 result) takes the focus when it opens, keeps
 Tab and Shift+Tab inside it, pulls back focus that lands outside, closes on
 Escape wherever the focus is, and gives the focus back to the control that had
-it. When that control is gone, the focus goes to an open Defence or Order dialog
+it, or that was pressed to open it. When that control is gone, the focus goes to an open Defence or Order dialog
 itself, else to the first control of the decision bar or the hand. When a dialog makes way for another, the last one to
 close gives the focus back to the control that opened the first. Help that
 closes over a dialog which arrived under it gives the focus to that dialog, and
@@ -2298,8 +2299,10 @@ a card, which stays closed after it; a Station's other side closes for every new
 decision of yours. A card opened by the space bar has no
 backdrop, and a press beside it reaches the table.
 `src/client/cards/modal-focus.ts` holds the rules.
-When dialogs overlap, only the last dialog in document order traps focus and
-handles Escape. The leave confirmation follows the table dialogs, and Help
+When dialogs overlap, only the last modal dialog in document order traps focus, and
+one Escape closes only the last dialog of any kind. A zoom view that a hover opened
+is one too: it takes no focus, but Escape closes it before the Discard pile it lies on, and
+Help before it. The leave confirmation follows the table dialogs, and Help
 follows both and stays active above them.
 
 ```

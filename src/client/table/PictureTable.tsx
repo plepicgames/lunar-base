@@ -7,7 +7,7 @@
 import type { GameView } from "../../protocol/messages.ts";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { influenceId } from "../cards.ts";
-import { AsksYou, useReading } from "../cards/reading.ts";
+import { AsksYou } from "../cards/reading.ts";
 import { BaseView } from "./BaseView.tsx";
 import { BUILD, BuildBar, useBuild, type Build } from "./build/Build.tsx";
 import { cardOptions, optionCard, strandedOptions, yourDecision } from "./card-options.ts";
@@ -31,7 +31,7 @@ import {
 } from "./flip/Flip.tsx";
 import { Goal } from "./Goal.tsx";
 import { Hand, type HandAction } from "./Hand.tsx";
-import { Log, ZoomDialog, type LogEvent } from "./Log.tsx";
+import { Log, useCardReader, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
 import {
   BASE,
@@ -239,7 +239,7 @@ const NO_EVENTS: readonly LogEvent[] = [];
 
 /** The Influences of the game by name. A name opens its card to read, which answers nothing. */
 function InfluencesInGame({ names }: { readonly names: readonly string[] }) {
-  const [reading, setReading] = useReading<string>();
+  const { read, reader } = useCardReader();
   return (
     <>
       <section aria-label="Influences in this game" className={styles.influences}>
@@ -252,15 +252,7 @@ function InfluencesInGame({ names }: { readonly names: readonly string[] }) {
                 {cardId === undefined ? (
                   name
                 ) : (
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    onClick={(event) => {
-                      // Safari gives a pressed button no focus, and the dialog returns it here.
-                      event.currentTarget.focus();
-                      setReading(cardId);
-                    }}
-                  >
+                  <button type="button" aria-haspopup="dialog" onClick={read(cardId)}>
                     {name}
                   </button>
                 )}
@@ -269,14 +261,7 @@ function InfluencesInGame({ names }: { readonly names: readonly string[] }) {
           })}
         </ul>
       </section>
-      {reading !== null && (
-        <ZoomDialog
-          cardId={reading}
-          onClose={() => {
-            setReading(null);
-          }}
-        />
-      )}
+      {reader}
     </>
   );
 }

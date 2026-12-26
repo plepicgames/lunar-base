@@ -233,6 +233,128 @@ describe.each(READERS)("%s, opened while a choice is aside,", (_, name, space) =
   });
 });
 
+const rest = (name: string, ms: number) => {
+  fireEvent.pointerEnter(button(name), { pointerType: "mouse" });
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+};
+const names = () =>
+  screen
+    .queryAllByRole("dialog")
+    .map((open) => within(open).getAllByRole("heading")[0].textContent);
+
+test.each([
+  [
+    "the space bar",
+    () => {
+      button("Depot").focus();
+      fireEvent.keyDown(button("Depot"), { key: " " });
+    },
+  ],
+  ["a hover", () => rest("Depot", 500)],
+] as const)("Escape closes Help alone over a card opened by %s, then the card", (_, open) => {
+  mount(calm);
+  open();
+  expect(names()).toEqual(["Depot"]);
+  const had = document.activeElement;
+  fireEvent.keyDown(had ?? document.body, { key: "?" });
+  expect(names()).toEqual(["Depot", "Rulebook help"]);
+  pressEscape();
+  expect(names()).toEqual(["Depot"]);
+  expect(document.activeElement).toBe(had);
+  pressEscape();
+  expect(names()).toEqual([]);
+  expect(document.activeElement).toBe(button("Depot"));
+});
+
+test.each([
+  ["a decision that the table answers", ask("draft", "d2")],
+  ["a choice in a dialog", ask("choose_one", "d2")],
+  ["the result", ended],
+] as const)("a hover or a held touch that waits does not open over %s", (_, next) => {
+  for (const wait of [
+    () => rest("Depot", 400),
+    () => fireEvent.pointerDown(button("Depot"), { pointerType: "touch" }),
+  ]) {
+    const { show } = mount(calm);
+    wait();
+    show(next);
+    const open = screen.queryAllByRole("dialog").length;
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.queryAllByRole("dialog")).toHaveLength(open);
+    expect(document.querySelector("[data-zoom-card] + [role=dialog]")).toBeNull();
+    cleanup();
+  }
+});
+
+test("a card read by hover and then by the space bar gives the focus back to the card", () => {
+  mount(calm);
+  rest("Depot", 500);
+  button("Depot").focus();
+  fireEvent.keyDown(button("Depot"), { key: " " });
+  expect(dialog()?.getAttribute("aria-modal")).toBe("true");
+  expect(document.activeElement).toBe(dialog());
+  // The mouse on the card under it does not turn it back into a view that a hover opened.
+  rest("Depot", 500);
+  expect(dialog()?.getAttribute("aria-modal")).toBe("true");
+  pressEscape();
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(button("Depot"));
+});
+
+// Safari gives a pressed button no focus; neither does this click.
+test("every card opened by a press gives the focus back to what was pressed", () => {
+  const { station } = calm.players[0].base;
+  const base = { ...calm.players[0].base, station: { ...station, named: "stn-shackleton" } };
+  mount({
+    ...calm,
+    supply: [{ instance: "s1", cardId: "ks-inf-moonstone-cops" }],
+    players: [{ ...calm.players[0], base }, ...calm.players.slice(1)],
+  });
+  for (const name of [
+    "Welfare",
+    /^Read Moonstone Cops/,
+    "Underground Headquarters",
+    "Look at the other side of your Station",
+  ]) {
+    const opener = screen
+      .getAllByRole("button", { name })
+      .filter((found) => found.dataset["zoomCard"] === undefined)[0];
+    fireEvent.click(opener);
+    expect(dialog()?.contains(document.activeElement)).toBe(true);
+    pressEscape();
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  }
+});
+
+test("Escape in the Discard pile closes the reader of a card, by hover or space, before the pile", () => {
+  mount(calm);
+  press("View Discard pile");
+  const card = () =>
+    within(screen.getByRole("dialog", { name: "Discard pile" })).getByRole("button", {
+      name: "Fusion Reactor",
+    });
+  for (const open of [
+    () => fireEvent.keyDown(card(), { key: " " }),
+    () => fireEvent.pointerEnter(card(), { pointerType: "mouse" }),
+  ]) {
+    card().focus();
+    open();
+    wait();
+    wait();
+    expect(names()).toEqual(["Discard pile", "Fusion Reactor"]);
+    pressEscape();
+    expect(names()).toEqual(["Discard pile"]);
+    expect(document.activeElement).toBe(card());
+  }
+  pressEscape();
+  expect(names()).toEqual([]);
+});
+
 test("Help and Leave game stay open over a new choice, which waits under them", () => {
   for (const [opens, title] of [
     ["Help", "Rulebook help"],

@@ -12,7 +12,7 @@ import { useModalFocus } from "../cards/modal-focus.ts";
 import { useReading } from "../cards/reading.ts";
 import { supplyInfluenceText } from "../cards.ts";
 import type { CardOption } from "./card-options.ts";
-import { CloseButton, ZoomDialog, keepFocus } from "./Log.tsx";
+import { CloseButton, keepFocus, useCardReader } from "./Log.tsx";
 import { LARGE, LARGEST, SMALL, useSize, type Sizes } from "./sizing.ts";
 import styles from "./Supply.module.css";
 
@@ -48,7 +48,7 @@ function DiscardDialog({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const title = useId();
-  useModalFocus(ref);
+  useModalFocus(ref, { onEscape: onClose });
   return (
     <div className={styles.discardBackdrop} onMouseDown={keepFocus}>
       <div
@@ -58,11 +58,6 @@ function DiscardDialog({
         aria-labelledby={title}
         className={styles.discardDialog}
         tabIndex={-1}
-        onKeyDown={(event) => {
-          // It closes the reader of a card here first, whether that has the focus or its card.
-          const reading = event.currentTarget.querySelector('[role="dialog"]') !== null;
-          if (event.key === "Escape" && !reading) onClose();
-        }}
       >
         <h2 id={title}>Discard pile</h2>
         <CloseButton onClose={onClose} />
@@ -244,7 +239,7 @@ export function Supply({ view, options, onPick }: SupplyProps) {
   const content = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(ALL);
-  const [reading, setReading] = useReading<string>();
+  const { read, reader } = useCardReader();
 
   const look = () => {
     if (scroller.current === null || content.current === null || foot.current === null) return;
@@ -357,11 +352,7 @@ export function Supply({ view, options, onPick }: SupplyProps) {
                       type="button"
                       aria-haspopup="dialog"
                       aria-label={`Read ${cardLabel(cardId)}: ${text}`}
-                      onClick={(event) => {
-                        // Safari gives a pressed button no focus, and the dialog returns it here.
-                        event.currentTarget.focus();
-                        setReading(cardId);
-                      }}
+                      onClick={read(cardId)}
                     >
                       <strong>{cardLabel(cardId)}</strong> {text}
                     </button>
@@ -375,14 +366,7 @@ export function Supply({ view, options, onPick }: SupplyProps) {
         <MoreSign hidden={seen.below} edge="below" onPress={page(1)} />
       </div>
       {piles}
-      {reading !== null && (
-        <ZoomDialog
-          cardId={reading}
-          onClose={() => {
-            setReading(null);
-          }}
-        />
-      )}
+      {reader}
     </section>
   );
 }

@@ -27,8 +27,7 @@ interface ZoomViewProps {
   /** The card is picked and stays picked. */
   readonly checked?: boolean;
   readonly onEscape: () => void;
-  readonly focusOnOpen: boolean;
-  /** Set when the view is a modal dialog of its own: focus is kept in it. */
+  /** Set to false for a view that a hover opened: it takes no focus. Fixed while it is open. */
   readonly modal?: boolean;
   /** A selector for where the focus goes on close when its origin is gone. */
   readonly returnTo?: string;
@@ -41,21 +40,14 @@ export function ZoomView({
   tag,
   checked,
   onEscape,
-  focusOnOpen,
-  modal = false,
+  modal = true,
   returnTo,
   children,
 }: ZoomViewProps) {
   const ref = useRef<HTMLDivElement>(null);
-  useModalFocus(ref, { enabled: modal, fallback: returnTo });
+  useModalFocus(ref, { modal, onEscape, initialFocus: "root", fallback: returnTo });
   const titleId = useId();
   const name = cardLabel(cardId);
-  useEffect(() => {
-    if (!focusOnOpen || ref.current === null) return;
-    ref.current.focus();
-    // A small window may have scrolled to the Close button, which had the focus first.
-    ref.current.scrollTop = 0;
-  }, [focusOnOpen]);
   // In a small window the text can be longer than the view. The pointer stays on the card, so the
   // wheel there scrolls the view; with Ctrl it is the zoom of the browser.
   useEffect(() => {
@@ -79,9 +71,6 @@ export function ZoomView({
       aria-labelledby={titleId}
       tabIndex={-1}
       className={styles.zoom}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onEscape();
-      }}
     >
       <img className={styles.image} src={assetUrl(`cards/w591/${cardId}.webp`)} alt="" />
       <div className={styles.text}>
@@ -104,7 +93,7 @@ export function ZoomView({
   );
 }
 
-export interface ZoomCardProps extends CardProps {
+interface ZoomCardProps extends CardProps {
   /** Called when the card is pressed; the zoom view does not use it. */
   readonly onPress?: () => void;
   /**
@@ -138,51 +127,35 @@ export function ZoomCard({
   instance,
   ...card
 }: ZoomCardProps) {
-  const [open, setOpen] = useReading<"hover" | "keyboard">();
+  const [open, setOpen] = useReading<"waiting" | "hover" | "keyboard">();
   const small = useSize(COLUMN, false, false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const timer = useRef<number | undefined>(undefined);
   /** The pointer lies on the card, but has not moved there: see `holdHover`. */
   const still = useRef(false);
 
-  const cancel = () => {
-    window.clearTimeout(timer.current);
-    timer.current = undefined;
-  };
-  const later = () => {
-    cancel();
-    timer.current = window.setTimeout(() => {
+  // The wait is a state of the reading, so whatever closes an open view ends the wait too.
+  useEffect(() => {
+    if (open !== "waiting") return;
+    const timer = window.setTimeout(() => {
       setOpen("hover");
     }, DELAY_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [open, setOpen]);
+  const later = () => {
+    setOpen((now) => now ?? "waiting");
+  };
+  const cancel = () => {
+    setOpen((now) => (now === "waiting" ? null : now));
   };
   const close = () => {
-    cancel();
     still.current = false;
     setOpen(null);
   };
-  useEffect(
-    () => () => {
-      window.clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  // Escape also closes it when focus is on the card and not in the dialog.
-  useEffect(() => {
-    if (open === null) return;
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(null);
-      trigger.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, setOpen]);
-
   const read = () => {
-    cancel();
+    // Safari gives a pressed button no focus, and the view returns it here.
+    trigger.current?.focus();
     setOpen("keyboard");
   };
   /** The view that stays, closed by the pointer: what then lies under that opens nothing. */
@@ -246,16 +219,17 @@ export function ZoomCard({
       </button>
       {/* It covers the table: a press beside the view closes it and answers nothing. */}
       {stays && <span className={styles.cover} onClick={closeReader} />}
-      {open === null ? null : (
+      {(open === "hover" || open === "keyboard") && (
         <ZoomView
+          key={open}
           cardId={card.cardId}
           tag={tag}
           checked={pressed}
-          focusOnOpen={open === "keyboard"}
           modal={open === "keyboard"}
           onEscape={() => {
             close();
-            trigger.current?.focus();
+            // The modal view gives the focus back itself; a hover left it wherever it was.
+            if (open === "hover") trigger.current?.focus();
           }}
         >
           {stays && (

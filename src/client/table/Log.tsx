@@ -90,12 +90,12 @@ function Sentence({
   text,
   event,
   players,
-  onZoom,
+  onRead,
 }: {
   readonly text: string;
   readonly event: ViewEvent | undefined;
   readonly players: GameView["players"];
-  readonly onZoom: (cardId: string) => void;
+  readonly onRead: ReturnType<typeof useCardReader>["read"];
 }) {
   return (
     <>
@@ -108,9 +108,7 @@ function Sentence({
             type="button"
             key={key}
             aria-label={part.name}
-            onClick={() => {
-              onZoom(part.card.cardId);
-            }}
+            onClick={onRead(part.card.cardId)}
           >
             <span>{part.name}</span>
             {part.stop}
@@ -183,23 +181,29 @@ function HandDialog({
 }
 
 /**
- * A card in the zoom view with a Close button: one named in a log line, or a
- * Station's other side. A modal dialog.
+ * A card to read in the zoom view with a Close button, a modal dialog: `read` is for the press of the
+ * button that opens it, `reader` is what to draw.
  */
-export function ZoomDialog({
-  cardId,
-  onClose,
-}: {
-  readonly cardId: string;
-  readonly onClose: () => void;
-}) {
-  return (
-    <Backdrop>
-      <ZoomView cardId={cardId} focusOnOpen modal returnTo={RETURN_TO} onEscape={onClose}>
-        <CloseButton onClose={onClose} />
-      </ZoomView>
-    </Backdrop>
-  );
+export function useCardReader() {
+  const [cardId, setCardId] = useReading<string>();
+  const close = () => {
+    setCardId(null);
+  };
+  return {
+    read: (id: string) => (event: MouseEvent<HTMLButtonElement>) => {
+      // Safari gives a pressed button no focus, and the dialog returns it here.
+      event.currentTarget.focus();
+      setCardId(id);
+    },
+    close,
+    reader: cardId !== null && (
+      <Backdrop>
+        <ZoomView cardId={cardId} returnTo={RETURN_TO} onEscape={close}>
+          <CloseButton onClose={close} />
+        </ZoomView>
+      </Backdrop>
+    ),
+  };
 }
 
 /** The visible, seat-projected event history. */
@@ -213,7 +217,7 @@ export function Log({ lines, events, players = [], you = null, sinceChoice = nul
       })
     | null
   >(null);
-  const [zoom, setZoom] = useReading<string>();
+  const { read, reader } = useCardReader();
 
   useEffect(() => {
     for (const event of events.slice(seenCount.current)) {
@@ -252,7 +256,7 @@ export function Log({ lines, events, players = [], you = null, sinceChoice = nul
                     {heading}
                   </h4>
                 ) : (
-                  <Sentence text={line} event={event} players={players} onZoom={setZoom} />
+                  <Sentence text={line} event={event} players={players} onRead={read} />
                 )}
               </li>
             );
@@ -268,14 +272,7 @@ export function Log({ lines, events, players = [], you = null, sinceChoice = nul
           }}
         />
       )}
-      {zoom === null ? null : (
-        <ZoomDialog
-          cardId={zoom}
-          onClose={() => {
-            setZoom(null);
-          }}
-        />
-      )}
+      {reader}
     </>
   );
 }
