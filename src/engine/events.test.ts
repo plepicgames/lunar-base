@@ -1,4 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
+import { actionsLabel } from "./actions/label.ts";
+import { catalogue } from "./catalogue.ts";
 import { EVENT_AUDIENCE, eventFor, type GameEvent, type ViewEvent } from "./events.ts";
 
 const card = { instance: "c7", cardId: "mod-fusion-reactor" };
@@ -7,7 +9,7 @@ const influence = { instance: "c80", cardId: "inf-quarantine" };
 const samples = {
   game_started: { type: "game_started", seats: 2, startingSeat: 0 },
   turn_started: { type: "turn_started", seat: 0, turn: 1 },
-  box_chosen: { type: "box_chosen", seat: 0, card, box: 1 },
+  box_chosen: { type: "box_chosen", seat: 0, card, box: 0 },
   card_drafted: { type: "card_drafted", seat: 0, card },
   card_drawn: { type: "card_drawn", seat: 0, card },
   card_discarded: { type: "card_discarded", seat: 0, card },
@@ -173,6 +175,21 @@ describe("eventFor", () => {
     expect(new Set(said(1))).toEqual(new Set(["1 Credit"]));
     expect(new Set(said(0))).toEqual(new Set(["0 Credits"]));
     expect(new Set(said(2))).toEqual(new Set(["2 Credits"]));
+  });
+
+  it("names a box in the words of its option", () => {
+    const said = catalogue.flatMap(({ id, name, main_action }) =>
+      (main_action ?? []).map((actions, box) => ({
+        event: { type: "box_chosen", seat: 1, card: { instance: "c1", cardId: id }, box } as const,
+        text: `Player 2 chose ${actionsLabel(actions)} on ${name}.`,
+      })),
+    );
+    expect(said.map(({ text }) => text)).toContain(
+      "Player 2 chose Resell x2, Draw on Terran Outpost.",
+    );
+    expect(said.map(({ event }) => eventFor(event, null)?.text)).toEqual(
+      said.map(({ text }) => text),
+    );
   });
 
   it("R11.4: names revealed Influences for every audience", () => {

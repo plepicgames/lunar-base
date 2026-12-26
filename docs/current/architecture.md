@@ -904,7 +904,9 @@ public Discard default. Neither audience field is sent to clients.
 | `game_ended` | `reason`, `winners`, `scores` | — |
 
 Each output also has `type` and English `text`. Seats and box
-indices are zero-based; log labels are one-based. A card is
+indices are zero-based; the seats in log labels are one-based, and a box is named
+by its actions, as its option is: "Player 2 chose Resell x2, Draw on Terran
+Outpost." A card is
 `{ instance, cardId }`: its instance id and the catalogue id of the face
 visible at emission, never an unresolved instance id. Emitters must supply
 that visible face; `eventFor` does not consult game state. It copies only

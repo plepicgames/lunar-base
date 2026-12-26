@@ -162,6 +162,6 @@ test("eventFor turns an event of applyChoice into what a seat is told", () => {
   if (!result.ok) throw new Error(result.error.message);
   expect(eventFor(result.events[0], null)).toMatchObject({
     type: "box_chosen",
-    text: `Player ${String(state.turn.seat + 1)} chose box 1 on Terran Outpost.`,
+    text: `Player ${String(state.turn.seat + 1)} chose Draft on Terran Outpost.`,
   });
 });

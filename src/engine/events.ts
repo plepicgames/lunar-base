@@ -1,4 +1,4 @@
-import { credits } from "./actions/label.ts";
+import { actionsLabel, credits } from "./actions/label.ts";
 import { cardById } from "./catalogue.ts";
 import type { Placement } from "./geometry.ts";
 import type { CardInstanceId, GameResult, Seat } from "./state.ts";
@@ -131,6 +131,12 @@ function cardName(card: EventCard): string {
   return cardById(card.cardId).name;
 }
 
+/** A Main Action box as its option names it: "Resell x2, Draw". */
+function boxName(card: EventCard, box: number): string {
+  const actions = cardById(card.cardId).main_action?.at(box);
+  return actions === undefined ? "a Main Action" : actionsLabel(actions);
+}
+
 /** Receives only projected fields, never the authoritative event. */
 function eventText(event: EventData): string {
   switch (event.type) {
@@ -139,7 +145,7 @@ function eventText(event: EventData): string {
     case "turn_started":
       return `${player(event.seat)} started turn ${String(event.turn)}.`;
     case "box_chosen":
-      return `${player(event.seat)} chose box ${String(event.box + 1)} on ${cardName(event.card)}.`;
+      return `${player(event.seat)} chose ${boxName(event.card, event.box)} on ${cardName(event.card)}.`;
     case "card_drafted":
       return `${player(event.seat)} drafted ${cardName(event.card)}.`;
     case "card_drawn":
