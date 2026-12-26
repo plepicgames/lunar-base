@@ -532,7 +532,7 @@ for (const { width, height } of ZOOMED) {
       await page.mouse.move(1, 1);
       await first.hover();
       server.update(order(game));
-      await expect(dialog).toHaveAccessibleName("Order immediate effects");
+      await expect(dialog).toHaveAccessibleName("Choose the order");
       await page.waitForTimeout(700);
       await expect(dialog).toHaveCount(1);
       const read = async () => {

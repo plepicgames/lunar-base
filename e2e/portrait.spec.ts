@@ -85,8 +85,13 @@ for (const [seats, game, names, cell, rows] of [
     expect(new Set(places.panels.map(([, y]) => y)).size).toBe(rows);
     for (const [what, asked, buttons, sentence] of [
       ["target", target(moment), moment.view.players.length, "Choose a player."],
-      ["one Flip", flip(moment, 1), moment.view.players.length, "Choose a Station to Flip."],
-      ["any Flip", flip(moment, "any"), moment.view.players.length, "Choose Stations to Flip."],
+      ["one Flip", flip(moment, 1), moment.view.players.length, "Flip Stations. Choose a Station."],
+      [
+        "any Flip",
+        flip(moment, "any"),
+        moment.view.players.length,
+        "Flip Stations. You may choose none.",
+      ],
       ["steal", steal(moment), 0, "Steal a Module."],
       ["exchange", exchange(moment), moment.view.players.length - 1, "Exchange Stations."],
       ["your turn", moment, 0, /^(?!Exchange)/],
@@ -139,7 +144,7 @@ for (const [width, height] of [
     const server = await openTable(page, wideNames(waitingOn(game, 1)));
     for (const [asked, sentence] of [
       [flip(game, 2), "Choose two Stations"],
-      [flip(game, "any"), "Choose Stations to Flip."],
+      [flip(game, "any"), "Flip Stations. You may choose none."],
     ] as const) {
       server.update(wideNames(asked));
       const bar = page.getByRole("region", { name: "Your decision" });

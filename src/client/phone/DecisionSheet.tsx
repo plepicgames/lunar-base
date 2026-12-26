@@ -20,7 +20,7 @@ import {
   type EffectChoice,
   type PlayerChoice,
 } from "./decision-body.ts";
-import { optionGroups, sheetTitle, type Asked, type Choice } from "./decision-model.ts";
+import { optionGroups, type Asked, type Choice } from "./decision-model.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
 import { Badge } from "./Players.tsx";
 import { useOwnBox } from "./press.ts";
@@ -28,7 +28,7 @@ import type { SheetParts } from "./Sheet.tsx";
 import { ConfirmStations, StationFace, StationSwitches, You } from "./StationSwitches.tsx";
 import { whereIs, type Group } from "./ui.ts";
 import { COUNTERS, countOf } from "../words/goal.ts";
-import { HIDE_CHOICES, ofKind } from "../words/decisions.ts";
+import { decisionTitle, HIDE_CHOICES, ofKind } from "../words/decisions.ts";
 import { DECLINE, type CardQuestion } from "../words/question.ts";
 import styles from "./DecisionSheet.module.css";
 import sheet from "./Sheet.module.css";
@@ -91,7 +91,7 @@ export function decisionParts(props: DecisionSheetProps): SheetParts {
     </div>
   );
   return {
-    title: bodyTitle(view, asked) ?? sheetTitle(asked.kind),
+    title: bodyTitle(view, asked) ?? decisionTitle(asked.kind),
     body: (
       <div className={styles.content}>
         <Content

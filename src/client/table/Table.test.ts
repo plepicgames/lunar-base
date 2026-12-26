@@ -339,24 +339,24 @@ describe("Decision bar", () => {
   const place = { card: "c-1", x: 0, y: 1, q: 0, price: 1, orbs: [] };
 
   test.each([
-    ["main_action", { card: "station-0", box: 0 }, "Choose a Main Action here."],
+    ["main_action", { card: "station-0", box: 0 }, "Choose a Main Action."],
     ["agent", { card: "c-1" }, "Play an Agent. Click a glowing card in your hand."],
     ["draft", { card: "s-1" }, "Draft a card. Click a glowing card in Supply."],
     ["discard", { card: "c-1" }, "Discard a card. Click a glowing card in your hand."],
     ["resell", { card: "s-1" }, "Resell a card. Click a glowing card in Supply."],
     ["build", place, "Build. Pick a Module in your hand."],
     ["target", { target: 1 }, "Choose a player. Use the highlighted player panels."],
-    ["flip", { seats: [1] }, "Choose a Station to Flip. Use the highlighted player panels."],
+    ["flip", { seats: [1] }, "Flip Stations. Choose a Station. Use the highlighted player panels."],
     [
       "steal_module",
       { card: "m-rover", target: 1 },
       "Steal a Module. Click a glowing Module on an opponent's Base.",
     ],
     ["exchange_station", { target: 1 }, "Exchange Stations. Use the highlighted player panels."],
-    ["choose_one", {}, "Choose one effect."],
-    ["defer", { card: "c-1" }, "Resolve the Module's text now or later."],
-    ["defence", { card: "c-1" }, "Decide whether to defend."],
-    ["order", { card: "s-1" }, "Choose which effect resolves next."],
+    ["choose_one", {}, "Choose one."],
+    ["defer", { card: "c-1" }, "Now or later."],
+    ["defence", { card: "c-1" }, "Defend against Agent."],
+    ["order", { card: "s-1" }, "Choose the order."],
     ["something_new", { card: "c-1" }, "Choose an option."],
     // Names that every object inherits are kinds nobody knows, too.
     ["constructor", {}, "Choose an option."],
@@ -447,7 +447,7 @@ describe("Decision bar", () => {
   });
 
   test.each([
-    ["main_action", "Bea is choosing a main action."],
+    ["main_action", "Bea is choosing a Main Action."],
     ["agent", "Bea may play an Agent."],
     ["draft", "Bea is drafting a card."],
     ["discard", "Bea is discarding."],
@@ -713,7 +713,7 @@ describe("Rulebook help", () => {
 
   test("Help opened over a choice holds focus and Escape returns to the choice", () => {
     const { onDecide } = mount(threeSeats({ pending: defer }));
-    const choice = screen.getByRole("dialog", { name: "Resolve the text now or later" });
+    const choice = screen.getByRole("dialog", { name: "Now or later" });
     const now = within(choice).getByRole("button", { name: "Resolve now" });
     expect(document.activeElement).toBe(now);
 
@@ -749,7 +749,7 @@ describe("Rulebook help", () => {
         leaving: { disabled: false, leave: vi.fn() },
       }),
     );
-    expect(screen.getByRole("dialog", { name: "Resolve the text now or later" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Now or later" })).toBeTruthy();
     expect(help.contains(document.activeElement)).toBe(true);
     fireEvent.keyDown(document, { key: "Tab" });
     expect(help.contains(document.activeElement)).toBe(true);

@@ -399,7 +399,7 @@ describe("Flip decisions", () => {
 
   test("one Station: the panel sends at once and the bar has no button", () => {
     const onDecide = mount(flip(sets((size) => size === 1)));
-    expect(asks()).toBe("Choose a Station to Flip. Use the highlighted player panels.");
+    expect(asks()).toBe("Flip Stations. Choose a Station. Use the highlighted player panels.");
     expect(barButtons()).toHaveLength(0);
     const bea = station("Flip Bea's Station");
     expect(bea.hasAttribute("aria-pressed")).toBe(false);
@@ -445,13 +445,13 @@ describe("Flip decisions", () => {
 
   test("exactly two: the bar waits for a pair, names it and sends it", () => {
     const onDecide = mount(flip(sets((size) => size === 2)));
-    expect(asks()).toBe("Choose two Stations to Flip.");
+    expect(asks()).toBe("Flip Stations. Choose two.");
     expect(barButtons().map(({ textContent }) => textContent)).toEqual(["Choose two Stations"]);
     expect(barButtons()[0].disabled).toBe(true);
     press("Bea's Station");
     expect(barButtons()[0].disabled).toBe(true);
     expect(barButtons()[0].textContent).toBe("Choose one more Station");
-    expect(asks()).toBe("Choose one more Station to Flip.");
+    expect(asks()).toBe("Flip Stations. Choose one more.");
     press("Cal's Station");
     // Both places are taken: only the two chosen can be pressed, to give one back.
     expect(
@@ -459,9 +459,9 @@ describe("Flip decisions", () => {
     ).toEqual([true, false, false, true]);
     expect(barButtons()[0].disabled).toBe(false);
     expect(barButtons()[0].textContent).toBe("Flip Bea’s and Cal’s Stations");
-    expect(asks()).toBe("Two Stations chosen to Flip.");
+    expect(asks()).toBe("Flip Stations. Two chosen.");
     press("Bea's Station");
-    expect(asks()).toBe("Choose one more Station to Flip.");
+    expect(asks()).toBe("Flip Stations. Choose one more.");
     expect(barButtons()[0].disabled).toBe(true);
     press("Ann's Station");
     expect(onDecide).not.toHaveBeenCalled();
@@ -475,7 +475,7 @@ describe("Flip decisions", () => {
 
   test("any number: none is a choice, and from three on the count shows and the owners are read", () => {
     const none = mount(flip(sets(() => true)));
-    expect(asks()).toBe("Choose Stations to Flip. You may choose none.");
+    expect(asks()).toBe("Flip Stations. You may choose none.");
     fireEvent.click(bar().getByRole("button", { name: "Flip no Stations" }));
     expect(none).toHaveBeenCalledExactlyOnceWith("flip", "0");
     cleanup();
@@ -503,7 +503,7 @@ describe("Flip decisions", () => {
 
   test("one or two but not none: nothing chosen is no answer", () => {
     const onDecide = mount(flip(sets((size) => size === 1 || size === 2)));
-    expect(asks()).toBe("Choose Stations to Flip.");
+    expect(asks()).toBe("Flip Stations. Choose Stations.");
     expect(barButtons()[0].disabled).toBe(true);
     expect(barButtons()[0].textContent).toBe("Choose Stations");
     press("Cal's Station");
@@ -548,7 +548,7 @@ describe("Flip decisions", () => {
 
   test("with no option that names Stations every option is a button in the bar", () => {
     mount(flip([{ id: "a", label: "Flip it" }]));
-    expect(asks()).toBe("Choose which Stations to Flip.");
+    expect(asks()).toBe("Flip Stations. Choose which Stations.");
     expect(barButtons().map(({ textContent }) => textContent)).toEqual(["Flip it"]);
   });
 

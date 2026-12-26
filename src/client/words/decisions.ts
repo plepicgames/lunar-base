@@ -22,13 +22,13 @@ export function ofKind<T>(table: Readonly<Record<string, T>>, kind: string): T |
 }
 
 /**
- * What each decision asks: the line for you, the words after another player's name, and the phone's
- * hint how to answer. The desktop table is answered in other places, so its instructions are its own.
+ * What each decision asks: its title on both tables, the words after another player's name, and the
+ * phone's hint how to answer. The desktop table is answered in other places, so its hints are its own.
  */
 export const ASKS: Readonly<Record<string, readonly [string, string, string]>> = {
   main_action: [
-    "Your turn: main action",
-    "is choosing a main action",
+    "Choose a Main Action",
+    "is choosing a Main Action",
     "Tap a glowing card on your Base",
   ],
   draft: ["Draft a card", "is drafting a card", "Pick a glowing card in Supply"],
@@ -37,7 +37,7 @@ export const ASKS: Readonly<Record<string, readonly [string, string, string]>> =
   discard: ["Discard a card", "is discarding", "Tap a glowing card in your hand"],
   resell: ["Resell a card", "is reselling", "Pick a glowing card in Supply"],
   target: ["Choose a player", "is choosing a target", "Compare the players, then choose"],
-  defence: ["Defend?", "is deciding on a defence", "An Agent action reaches you"],
+  defence: ["Defend against Agent", "is deciding on a defence", "An Agent action reaches you"],
   defer: ["Now or later", "is deciding when", "Resolve the Module's text now or later"],
   order: ["Choose the order", "is choosing an order", "Which effect resolves next"],
   choose_one: ["Choose one", "is choosing one", "Read the card, then choose"],
@@ -45,6 +45,11 @@ export const ASKS: Readonly<Record<string, readonly [string, string, string]>> =
   steal_module: ["Steal a Module", "is choosing a Module to steal", "Tap a glowing Module"],
   exchange_station: ["Exchange Stations", "is exchanging Stations", "Choose whose Station"],
 };
+
+/** What a decision of `kind` asks of you, without a full stop. */
+export function decisionTitle(kind: string): string {
+  return ofKind(ASKS, kind)?.[0] ?? "Choose an option";
+}
 
 /** Who decides and what, without a full stop: "Bea is building". */
 export function waitingLine(kind: string, name: string): string {

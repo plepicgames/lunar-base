@@ -103,7 +103,7 @@ for (const { width, height, touch = false } of WINDOWS) {
 
       for (const [moment, title] of [
         [chooseOne(game), "Choose one: Solicitor"],
-        [defer(game), "Resolve the text now or later: Experimental Borehole"],
+        [defer(game), "Now or later: Experimental Borehole"],
       ] as const) {
         await show(moment, title);
         await expect(dialogOf(page).getByRole("img")).toHaveCount(1);
@@ -254,7 +254,7 @@ test("a new choice and the result come over what you read while a choice is asid
   // Of the same kind.
   server.update(order(game, MORE));
   await expect(dialogOf(page)).toHaveCount(1);
-  await expect(dialogOf(page)).toHaveAccessibleName("Order immediate effects");
+  await expect(dialogOf(page)).toHaveAccessibleName("Choose the order");
   await expect(dialogOf(page)).toBeFocused();
   await page.keyboard.press("Escape");
   await read.first().click();
@@ -282,7 +282,7 @@ for (const place of ["Your hand", "Supply"])
     };
     const alone = async () => {
       await expect(dialogOf(page)).toHaveCount(1);
-      await expect(dialogOf(page)).toHaveAccessibleName("Order immediate effects");
+      await expect(dialogOf(page)).toHaveAccessibleName("Choose the order");
       await expect(dialogOf(page)).toBeFocused();
     };
     await read();

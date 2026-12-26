@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
 import { buildPending, player, view } from "../testing/view-fixture.ts";
-import { decisionModel, optionGroups, sheetTitle } from "./decision-model.ts";
+import { decisionModel, optionGroups } from "./decision-model.ts";
 
 const asked = (
   kind: string,
@@ -122,8 +122,7 @@ describe("decisionModel", () => {
     const model = decisionModel(
       view({ pending: asked("toString", [{ id: "0", label: "First" }]) }),
     );
-    expect(model).toMatchObject({ line: "Your decision", hint: "Choose one of the options" });
-    expect(sheetTitle("toString")).toBe("Your decision");
+    expect(model).toMatchObject({ line: "Choose an option", hint: null });
   });
 
   const rover = { instance: "m-rover", cardId: "mod-rover-1", x: 1, y: 0, q: 0 as const };
@@ -247,6 +246,5 @@ describe("optionGroups", () => {
     const game = view({ pending });
     const [only] = optionGroups(game, decisionModel(game).asked ?? (pending as never));
     expect(only.choices.map(({ option }) => option)).toEqual(["1", "0"]);
-    expect(sheetTitle("target")).toBe("Choose a player");
   });
 });

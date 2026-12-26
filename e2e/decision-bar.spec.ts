@@ -36,7 +36,7 @@ const WINDOWS = [
 
 /** The first sentence of the bar for each kind: it is there once the bar shows that decision. */
 const ASKS: Readonly<Record<string, string>> = {
-  main_action: "Choose a Main Action here.",
+  main_action: "Choose a Main Action.",
   agent: "Play an Agent.",
   draft: "Draft a card.",
   discard: "Discard a card.",
@@ -44,11 +44,11 @@ const ASKS: Readonly<Record<string, string>> = {
   target: "Choose a player.",
   steal_module: "Steal a Module.",
   exchange_station: "Exchange Stations.",
-  choose_one: "Choose one effect.",
-  defer: "Resolve the Module's text now or later.",
-  defence: "Decide whether to defend.",
-  order: "Choose which effect resolves next.",
-  flip: "to Flip.",
+  choose_one: "Choose one.",
+  defer: "Now or later.",
+  defence: "Defend against Agent.",
+  order: "Choose the order.",
+  flip: "Flip Stations.",
 };
 
 /** Where the bar, the Base and its Station are, and what is cut off. */
@@ -133,7 +133,7 @@ for (const { width, height, bar, base, station, touch = false } of WINDOWS) {
       ] as const) {
         // You wait between two decisions, so no sentence is left over from the one before.
         server.update(watcher);
-        await expect(says).toHaveText("Cy is choosing a main action.");
+        await expect(says).toHaveText("Cy is choosing a Main Action.");
         await steady("waiting");
         server.update(moment);
         await expect(says).toContainText(sentence);
@@ -225,7 +225,7 @@ for (const { width, height, bar, base, station, touch = false } of WINDOWS) {
       ] as const) {
         server.update(moment);
         await expect(
-          page.getByText(what === "target" ? /^Choose a player/ : /to Flip/),
+          page.getByText(what === "target" ? /^Choose a player/ : /^Flip Stations/),
         ).toBeVisible();
         const now = await measure(page);
         expect(now.bar.height, what).toBeCloseTo(bar, 0);
@@ -236,7 +236,7 @@ for (const { width, height, bar, base, station, touch = false } of WINDOWS) {
     test(`the first decision of a game has the ordinary bar at ${size}`, async ({ page }) => {
       const game = await early();
       const server = await openTable(page, waitingOn(game, 2));
-      await expect(page.getByText("Cy is choosing a main action.")).toBeVisible();
+      await expect(page.getByText("Cy is choosing a Main Action.")).toBeVisible();
       const waiting = await measure(page);
       server.update(game);
       const buttons = page.getByRole("region", { name: "Your decision" }).getByRole("button");
@@ -293,7 +293,7 @@ test("your decision has an edge and a bold first sentence, waiting has neither",
   await expect(page.getByRole("region", { name: "Decision", exact: true })).toBeVisible();
   const waiting = await look("Decision");
   expect([yours.edge, waiting.edge]).toEqual(["4px", "0px"]);
-  expect([yours.bold, waiting.bold]).toEqual(["Choose a Main Action here.", null]);
+  expect([yours.bold, waiting.bold]).toEqual(["Choose a Main Action.", null]);
   expect(yours.ground).not.toBe(waiting.ground);
   // The words begin at the same place.
   expect(yours.left).toBe(waiting.left);

@@ -21,7 +21,7 @@ import {
   MainActionBoxes,
   ShowChoices,
 } from "./Decisions.tsx";
-import { FlipButtons, PanelButton, StationButton, flipAsks } from "./flip/Flip.tsx";
+import { FlipButtons, PanelButton, StationButton, flipHint } from "./flip/Flip.tsx";
 import { flipOf, StationsContext, type Flip } from "./flip/selection.ts";
 import { Goal } from "./Goal.tsx";
 import { Hand, type HandAction } from "./Hand.tsx";
@@ -39,7 +39,7 @@ import {
   useSize,
 } from "./sizing.ts";
 import { Supply } from "./Supply.tsx";
-import { ofKind, waitingLine, withNames } from "../words/decisions.ts";
+import { decisionTitle, ofKind, waitingLine, withNames } from "../words/decisions.ts";
 import styles from "./PictureTable.module.css";
 
 interface PictureTableProps {
@@ -54,32 +54,16 @@ interface PictureTableProps {
   readonly onDecide: (decision: string, option: string) => void;
 }
 
-/**
- * What the bar asks of you, by kind, and for a kind that a card or a player's panel answers, where
- * to click. Build has its steps in `BuildBar` and a Flip its sentences in `flipAsks`; a dialog lies
- * over the bar for the kinds it answers.
- */
-const INSTRUCTIONS: Readonly<Record<string, readonly [ask: string, where?: string]>> = {
-  main_action: ["Choose a Main Action here."],
-  agent: ["Play an Agent.", "Click a glowing card in your hand."],
-  draft: ["Draft a card.", "Click a glowing card in Supply."],
-  discard: ["Discard a card.", "Click a glowing card in your hand."],
-  resell: ["Resell a card.", "Click a glowing card in Supply."],
-  target: ["Choose a player.", "Use the highlighted player panels."],
-  steal_module: ["Steal a Module.", "Click a glowing Module on an opponent's Base."],
-  exchange_station: ["Exchange Stations.", "Use the highlighted player panels."],
-  choose_one: ["Choose one effect."],
-  defer: ["Resolve the Module's text now or later."],
-  defence: ["Decide whether to defend."],
-  order: ["Choose which effect resolves next."],
+/** Where to click, for the kinds that a card or a player's panel answers. */
+const WHERE: Readonly<Record<string, string>> = {
+  agent: "Click a glowing card in your hand.",
+  draft: "Click a glowing card in Supply.",
+  discard: "Click a glowing card in your hand.",
+  resell: "Click a glowing card in Supply.",
+  target: "Use the highlighted player panels.",
+  steal_module: "Click a glowing Module on an opponent's Base.",
+  exchange_station: "Use the highlighted player panels.",
 };
-
-/** The bar's words for you. With no option on the table they point at the bar's own buttons. */
-function instruction(kind: string, onTable: boolean): readonly [ask: string, where?: string] {
-  const [ask, where] = ofKind(INSTRUCTIONS, kind) ?? ["Choose an option."];
-  if (where === undefined) return [ask];
-  return [ask, onTable ? where : "Choose here."];
-}
 
 /**
  * A decision that a dialog answers can be set aside to look at the table: null before that, "hidden",
@@ -114,80 +98,13 @@ function Decision({
   go,
 }: DecisionProps) {
   const { pending } = view;
-  const yours = yourDecision(view) !== null;
+  const asked = yourDecision(view);
   const watching = view.you === null;
   let body;
   if (pending === null) {
     const idle = watching ? "Watching." : "Nothing is pending.";
     body = <p role="status">{view.result === null ? idle : "The game is over."}</p>;
-  } else if ("options" in pending && pending.seat === view.you) {
-    const optionButtons = inBar.length > 0 && (
-      <ul className={styles.options}>
-        {inBar.map((option) => (
-          <li key={option.id}>
-            <button
-              type="button"
-              className={styles.option}
-              onClick={() => {
-                onDecide(pending.id, option.id);
-              }}
-            >
-              {withNames(option.label, view.players)}
-            </button>
-          </li>
-        ))}
-      </ul>
-    );
-    const dialog = DIALOG_KINDS.has(pending.kind);
-    const [ask, where] =
-      flip === null
-        ? instruction(pending.kind, inBar.length < pending.options.length)
-        : flipAsks(flip, selectedStations);
-    const lead = (
-      <span data-decision-kind={pending.kind}>
-        <strong>{ask}</strong>
-        {where !== undefined && ` ${where}`}
-      </span>
-    );
-    body =
-      build !== null ? (
-        <BuildBar build={build} onDecide={onDecide} />
-      ) : (
-        <>
-          <p>{lead}</p>
-          {dialog && aside === "hidden" ? (
-            <ul className={styles.options}>
-              <li>
-                <ShowChoices
-                  className={styles.option}
-                  onShow={() => {
-                    onAside("shown");
-                  }}
-                />
-              </li>
-            </ul>
-          ) : dialog ? (
-            <ChoiceDialog
-              key={pending.kind}
-              view={view}
-              pending={pending}
-              onDecide={onDecide}
-              history={history}
-              reopened={aside === "shown"}
-              onHide={() => {
-                onAside("hidden");
-              }}
-            />
-          ) : pending.kind === MAIN_ACTION ? (
-            <MainActionBoxes view={view} pending={pending} onDecide={onDecide} />
-          ) : flip !== null ? (
-            <FlipButtons view={view} flip={flip} chosen={selectedStations} onDecide={onDecide} />
-          ) : (
-            optionButtons
-          )}
-        </>
-      );
-  } else {
+  } else if (asked === null) {
     const who = view.players.find((player) => player.seat === pending.seat)?.name;
     const line = waitingLine(pending.kind, who ?? `Seat ${String(pending.seat + 1)}`);
     body = (
@@ -196,13 +113,84 @@ function Decision({
         {line}.
       </p>
     );
+  } else if (build !== null) {
+    body = <BuildBar build={build} onDecide={onDecide} />;
+  } else {
+    const { id, kind, options } = asked;
+    // With no answer on the table the words point at the buttons here.
+    const place = ofKind(WHERE, kind);
+    let hint = flip === null ? undefined : flipHint(flip, selectedStations);
+    if (place !== undefined) hint = inBar.length < options.length ? place : "Choose here.";
+    let answers;
+    if (DIALOG_KINDS.has(kind)) {
+      answers =
+        aside === "hidden" ? (
+          <ul className={styles.options}>
+            <li>
+              <ShowChoices
+                className={styles.option}
+                onShow={() => {
+                  onAside("shown");
+                }}
+              />
+            </li>
+          </ul>
+        ) : (
+          <ChoiceDialog
+            key={kind}
+            view={view}
+            pending={asked}
+            onDecide={onDecide}
+            history={history}
+            reopened={aside === "shown"}
+            onHide={() => {
+              onAside("hidden");
+            }}
+          />
+        );
+    } else if (kind === MAIN_ACTION) {
+      answers = <MainActionBoxes view={view} pending={asked} onDecide={onDecide} />;
+    } else if (flip !== null) {
+      answers = (
+        <FlipButtons view={view} flip={flip} chosen={selectedStations} onDecide={onDecide} />
+      );
+    } else if (inBar.length > 0) {
+      answers = (
+        <ul className={styles.options}>
+          {inBar.map((option) => (
+            <li key={option.id}>
+              <button
+                type="button"
+                className={styles.option}
+                onClick={() => {
+                  onDecide(id, option.id);
+                }}
+              >
+                {withNames(option.label, view.players)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    body = (
+      <>
+        <p>
+          <span data-decision-kind={kind}>
+            <strong>{decisionTitle(kind)}.</strong>
+            {hint !== undefined && ` ${hint}`}
+          </span>
+        </p>
+        {answers}
+      </>
+    );
   }
   return (
     <section
-      aria-label={yours ? "Your decision" : "Decision"}
+      aria-label={asked === null ? "Decision" : "Your decision"}
       className={styles.decision}
       data-kind={pending?.kind}
-      data-yours={yours ? "" : undefined}
+      data-yours={asked === null ? undefined : ""}
     >
       {body}
       {go}

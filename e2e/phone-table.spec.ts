@@ -30,7 +30,7 @@ test.describe("on a phone", () => {
     await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
     await expect(title(page)).toHaveText("Your Base");
     await expect(page.getByRole("region", { name: "Your decision" })).toContainText(
-      "Your turn: main action",
+      "Choose a Main Action",
     );
     const hand = page.getByRole("list", { name: "Your hand" }).getByRole("listitem");
     await expect(hand).toHaveCount(5);
@@ -177,7 +177,7 @@ test.describe("on a phone", () => {
     await touch.drag(finger, { x: centre.x - 40, y: centre.y }, true);
     server.update(waitingOn(moment, 2));
     await expect(page.getByRole("region", { name: "Decision" })).toContainText(
-      "Cy is choosing a main action",
+      "Cy is choosing a Main Action",
     );
     await touch.send("touchMove", [{ ...finger, x: centre.x - 150 }]);
     await touch.letGo();

@@ -216,7 +216,7 @@ const rows = () => within(screen.getByRole("dialog")).getAllByRole("listitem");
 
 test.each([0, 1])("D13 shows each card with its effect, and choice %i sends its own id", (at) => {
   const onDecide = mount(ordering(PAIR));
-  const dialog = screen.getByRole("dialog", { name: "Order immediate effects" });
+  const dialog = screen.getByRole("dialog", { name: "Choose the order" });
   expect(dialog.textContent).toContain("Which effect resolves next?");
   expect(rows()).toHaveLength(2);
   expect(answersOf(dialog)).toHaveLength(2);

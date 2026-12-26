@@ -64,7 +64,7 @@ const SAYS: Readonly<Record<string, RegExp>> = {
   choose_one: /Choose one/,
   defer: /now or later/i,
   defence: /defend/i,
-  order: /effect resolves next/i,
+  order: /Choose the order/,
   target: /Choose a player/,
   flip: /Flip/,
   steal_module: /Steal a Module/,
@@ -73,16 +73,16 @@ const SAYS: Readonly<Record<string, RegExp>> = {
 /** The dialog that a kind opens by itself, on the phone and on the desktop. */
 const ASKS: Readonly<Record<string, { phone: string; desk?: string }>> = {
   choose_one: { phone: "Choose one", desk: "Choose one: Beruang Engineers" },
-  defer: { phone: "Now or later", desk: "Resolve the text now or later: Oort Dome" },
-  defence: { phone: "Defend?", desk: "Defend against Agent" },
-  order: { phone: "Choose the order", desk: "Order immediate effects" },
+  defer: { phone: "Now or later", desk: "Now or later: Oort Dome" },
+  defence: { phone: "Defend against Agent", desk: "Defend against Agent" },
+  order: { phone: "Choose the order", desk: "Choose the order" },
   target: { phone: "Choose a player" },
   flip: { phone: "Flip Stations" },
   exchange_station: { phone: "Exchange Stations" },
 };
 /** What the phone's prompt opens for a decision that is answered on the table, and its title. */
 const OPENS: Readonly<Record<string, readonly [button: string, title: string]>> = {
-  main_action: ["Choose…", "Choose a main action"],
+  main_action: ["Choose…", "Choose a Main Action"],
   build: ["List…", "Build"],
   steal_module: ["List…", "Steal a Module"],
   draft: ["Open Supply", "Supply · pick a card to Draft"],
@@ -246,8 +246,7 @@ class Tour {
       if (this.phone) await this.answers(asking);
     }
     await this.table(choices.order(game), SAYS.order);
-    const order = this.phone ? "Choose the order" : "Order immediate effects";
-    await this.read("order of two Influences", [order]);
+    await this.read("order of two Influences", ["Choose the order"]);
     await this.table(choices.defence(game), SAYS.defence);
     await this.read("defence against an Agent", ["Bea played Double Agent"]);
     await this.table(choices.target(ofSix), SAYS.target);

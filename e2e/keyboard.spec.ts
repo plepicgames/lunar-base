@@ -178,7 +178,7 @@ test("a whole turn with the keyboard only: choose a box, Build with a place, con
 
   await tabTo(page, /^Confirm: /);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toHaveText("Bea is choosing a main action.");
+  await expect(page.getByRole("status")).toHaveText("Bea is choosing a Main Action.");
 
   expect(sent).toEqual([
     { id: "d2", option: "station-0:1" },

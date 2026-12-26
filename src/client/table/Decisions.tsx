@@ -8,7 +8,7 @@ import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
 import { Card, cardLabel } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { HIDE_CHOICES, withNames } from "../words/decisions.ts";
+import { decisionTitle, HIDE_CHOICES, withNames } from "../words/decisions.ts";
 import {
   cardQuestion,
   DECLINE,
@@ -98,15 +98,9 @@ interface DialogProps extends Props {
 }
 
 function titleOf(view: GameView, pending: Asked, cardId: string | null): string {
-  if (pending.kind === "order") return "Order immediate effects";
   const played = defenceTitle(view, pending);
   if (played !== null) return played;
-  const title =
-    pending.kind === "defence"
-      ? "Defend against Agent"
-      : pending.kind === "defer"
-        ? "Resolve the text now or later"
-        : "Choose one";
+  const title = decisionTitle(pending.kind);
   return cardId === null ? title : `${title}: ${cardLabel(cardId)}`;
 }
 

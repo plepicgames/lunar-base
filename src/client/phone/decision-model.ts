@@ -15,7 +15,7 @@ import {
   type Option,
   type Where,
 } from "../table/card-options.ts";
-import { ASKS, ofKind, waitingLine, withNames } from "../words/decisions.ts";
+import { ASKS, decisionTitle, ofKind, waitingLine, withNames } from "../words/decisions.ts";
 
 export type { Asked, Option };
 
@@ -34,7 +34,7 @@ export interface DecisionModel {
   readonly asked: Asked | null;
   /** The prompt's line: what to do, or who decides. */
   readonly line: string;
-  /** For your decision, the line under it: how to answer. Null otherwise: the log speaks. */
+  /** For your decision, the line under it: how to answer. Null for another's and for a new kind. */
   readonly hint: string | null;
   /** Card instance to the choices that send it, for every card that answers. */
   readonly cards: ReadonlyMap<string, readonly Choice[]>;
@@ -47,12 +47,6 @@ export interface DecisionModel {
   readonly seats: readonly number[];
   /** Whether the table may open the sheet by itself when it is at rest (concept, rule 6). */
   readonly autoOpen: boolean;
-}
-
-/** What the decision sheet is called, by kind. */
-export function sheetTitle(kind: string): string {
-  if (kind === "main_action") return "Choose a main action";
-  return ofKind(ASKS, kind)?.[0] ?? "Your decision";
 }
 
 /** Where a Module to steal lies in its Base, which tells a player little. */
@@ -93,11 +87,8 @@ export function decisionModel(view: GameView): DecisionModel {
     const none = { cards: empty, where: null, loose: [], opens: null, seats: [], autoOpen: false };
     return { asked: null, line, hint: null, ...none };
   }
-  const [line, , hint] = ofKind(ASKS, asked.kind) ?? [
-    "Your decision",
-    "",
-    "Choose one of the options",
-  ];
+  const line = decisionTitle(asked.kind);
+  const hint = ofKind(ASKS, asked.kind)?.[2] ?? null;
   const where = ofKind(CARD_WHERE, asked.kind) ?? null;
   const cards = new Map<string, Choice[]>();
   const loose: Choice[] = [];

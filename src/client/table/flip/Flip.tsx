@@ -17,20 +17,16 @@ type Player = GameView["players"][number];
 /** Every option Flips one Station: a press on the Station is the whole answer. */
 const sendsAtOnce = ({ fewest, most }: Flip) => fewest === 1 && most === 1;
 
-/** The bar's words: what is asked, and what there is to know about it. */
-export function flipAsks(
-  flip: Flip,
-  chosen: ReadonlySet<number>,
-): readonly [ask: string, more?: string] {
-  if (flip.sets.length === 0) return ["Choose which Stations to Flip."];
-  if (sendsAtOnce(flip)) {
-    return ["Choose a Station to Flip.", "Use the highlighted player panels."];
-  }
-  if (flip.fewest === 2 && chosen.size === 2 && flip.most === 2) {
-    return ["Two Stations chosen to Flip."];
-  }
-  const ask = `${toChoose(flip, chosen)} to Flip.`;
-  return flip.fewest === 0 ? [ask, "You may choose none."] : [ask];
+/** The bar's words after the title: how many Stations to choose, and what there is to know. */
+export function flipHint(flip: Flip, chosen: ReadonlySet<number>): string {
+  const { fewest, most, sets } = flip;
+  if (sets.length === 0) return "Choose which Stations.";
+  if (sendsAtOnce(flip)) return "Choose a Station. Use the highlighted player panels.";
+  if (fewest === 2 && chosen.size === 2 && most === 2) return "Two chosen.";
+  // The title and the button beside it say "Stations", and a long line would move the Base.
+  if (fewest === 0) return "You may choose none.";
+  const ask = `${toChoose(flip, chosen)}.`;
+  return fewest === most ? ask.replace(/ Stations?/, "") : ask;
 }
 
 interface FlipProps {

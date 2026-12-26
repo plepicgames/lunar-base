@@ -268,7 +268,7 @@ test.describe("what a choice leaves behind", () => {
     await goOn.tap();
     expect(decides(server)).toHaveLength(2);
     server.update({ ...four, events: four.events.slice(0, 2) }, "g3");
-    await expect(prompt(page)).toContainText("Your turn: main action");
+    await expect(prompt(page)).toContainText("Choose a Main Action");
     server.update({ ...choices.look(four), events: choices.look(four).events.slice(-1) }, "g3");
     await expect(title(page)).toHaveText("Bea’s hand · 3");
   });

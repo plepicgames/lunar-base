@@ -12,6 +12,7 @@ import type { Offer } from "../BaseView.tsx";
 import { cardIdOf, type Asked } from "../card-options.ts";
 import type { HandAction } from "../Hand.tsx";
 import { credits, formed } from "../../words/build.ts";
+import { decisionTitle } from "../../words/decisions.ts";
 import {
   buildSelection,
   placementsOf,
@@ -192,7 +193,9 @@ export function BuildBar({ build, onDecide }: BuildBarProps) {
   const send = (id: string) => () => {
     onDecide(pending.id, id);
   };
-  const lead = <strong data-decision-kind={pending.kind}>{name ?? "Build"}</strong>;
+  const lead = (
+    <strong data-decision-kind={pending.kind}>{name ?? decisionTitle(pending.kind)}</strong>
+  );
   let status;
   if (name === null) {
     // With no Module to pick, the buttons below are all there is.

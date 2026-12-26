@@ -120,8 +120,8 @@ for (const { width, height } of [
       const game = await six();
       const server = await openTable(page, game);
       for (const [what, asked, answers, first] of [
-        ["one Flip", flip(game, 1), 6, "Choose a Station to Flip."],
-        ["any Flip", flip(game, "any"), 6, "Choose Stations to Flip."],
+        ["one Flip", flip(game, 1), 6, "Flip Stations. Choose a Station."],
+        ["any Flip", flip(game, "any"), 6, "Flip Stations. You may choose none."],
         ["target", target(game), 6, "Choose a player."],
         ["exchange", exchange(game), 5, "Exchange Stations."],
       ] as const)
@@ -252,7 +252,7 @@ for (const [width, height] of [
       for (const named of [(moment: Moment) => moment, longNames])
         for (const [asked, answers, first] of [
           [target(game), 6, "Choose a player."],
-          [flip(game, 1), 6, "Choose a Station to Flip."],
+          [flip(game, 1), 6, "Flip Stations. Choose a Station."],
           [exchange(game), 5, "Exchange Stations."],
         ] as const) {
           server.update(named(asked));
