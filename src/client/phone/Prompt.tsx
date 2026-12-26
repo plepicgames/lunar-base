@@ -13,7 +13,7 @@ import { BUILD } from "../table/build/Build.tsx";
 import { CommitButton } from "./CommitButton.tsx";
 import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import type { DecisionModel, Opens } from "./decision-model.ts";
-import { headline } from "../screens/Result.tsx";
+import { headline } from "../words/result.ts";
 import { withNames } from "../words/decisions.ts";
 import type { Leaving } from "../sending.ts";
 import { LeaveButton } from "./LeaveButton.tsx";
