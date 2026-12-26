@@ -15,6 +15,7 @@ import {
   threeOrbs,
   twoPlayers,
   waitingOn,
+  wideNames,
   type Moment,
 } from "./phone/games.ts";
 import { baseCut, nineInSupply, tenModules, wideBase } from "./phone/supply.ts";
@@ -200,6 +201,7 @@ test.describe("1180x750", () => {
   test("the desktop table at 1180x750", async ({ page }) => {
     const game = await six();
     const server = await openTable(page, await late());
+    const measures: Record<string, unknown> = {};
     for (const [name, moment] of [
       ["late", await late()],
       ["build-1-pick", await building()],
@@ -212,7 +214,9 @@ test.describe("1180x750", () => {
       await page.waitForTimeout(600);
       await page.waitForFunction(() => [...document.images].every((image) => image.complete));
       await page.screenshot({ path: `${FOLDER}/${name}-1180x750.png` });
+      measures[name] = await measure(page);
     }
+    writeFileSync(`${FOLDER}/measures-1180x750.json`, `${JSON.stringify(measures, null, 1)}\n`);
   });
 });
 
@@ -320,6 +324,8 @@ for (const { width, height } of ZOOMED) {
     await shoot("result-end");
     await page.getByRole("button", { name: "Explore the table" }).press("Enter");
     await shoot("result-closed");
+    await table(wideNames(ended(sixGame, true)));
+    await shoot("result-shared");
   });
 }
 

@@ -36,16 +36,20 @@
 }
 
 /* A picked card rises for the keyboard only: under the mouse that picked it, it
-   would go on covering the tag of the card beside it. A risen card holds its zoom
-   view, so it lies above the decision and Supply. */
+   would go on covering the tag of the card beside it. */
 .slot:hover:not(:has([aria-pressed="true"])),
 .slot:has(:focus-visible) {
-  z-index: 2;
   top: calc(-1 * var(--spacing-2));
 }
 
-/* Two cards can rise at once: the one with the keyboard focus lies on top. */
-.slot:has(:focus-visible) {
+/* In the fan a risen card holds its zoom view, so it lies above the decision and Supply. Two cards
+   can rise at once: the one with the keyboard focus lies on top. In rows no card covers another,
+   and all of them pass under the decision. */
+.fan > .slot:hover:not(:has([aria-pressed="true"])) {
+  z-index: 2;
+}
+
+.fan > .slot:has(:focus-visible) {
   z-index: 3;
 }
 

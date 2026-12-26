@@ -11,10 +11,10 @@ export const LARGE = "(min-width: 1760px) and (min-height: 1000px)";
 
 /**
  * A window too small to hold the whole table, as a zoom of 200 % or 400 % leaves it. The table is
- * one column there and the page scrolls (`data-column`).
+ * one column there and the page scrolls (`data-column`). In pixels: a larger font of the browser
+ * makes no window small.
  */
-export const SMALL =
-  "(max-width: 47.99rem), (max-height: 613.98px), (max-width: 63.99rem) and (max-height: 899.98px)";
+export const SMALL = "(width < 768px), (height < 614px), (width < 1024px) and (height < 900px)";
 export const COLUMN: Sizes<boolean> = [[SMALL, true]];
 
 /** The opponents lie in rows, and your own answer has its place under your counters. */

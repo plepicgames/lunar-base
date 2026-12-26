@@ -1,4 +1,5 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import { cardLabel } from "../src/client/cards/Card.tsx";
 import { expect, test } from "./fixtures.ts";
 import {
   chooseOne,
@@ -16,13 +17,16 @@ import {
   ended,
   late,
   longNames,
+  openLobby,
   openTable,
   six,
+  threeOrbs,
   waitingOn,
+  wideNames,
   type FakeServer,
   type Moment,
 } from "./phone/games.ts";
-import { nineInSupply } from "./phone/supply.ts";
+import { nineInSupply, tenModules } from "./phone/supply.ts";
 
 // The desktop table under a browser zoom of 200 % and 400 % (WCAG 1.4.4 and 1.4.10). A zoomed
 // window is a smaller one in CSS pixels, so these windows stand for it: there the table is one
@@ -42,11 +46,11 @@ test.use({ contextOptions: { reducedMotion: "reduce" } });
 const table = (page: Page) => page.getByRole("region", { name: "Table" });
 const decision = (page: Page) => page.getByRole("region", { name: /decision$/i });
 
-/** The choices the page sent. */
+/** The choices the page sent: the decision and the option of each. */
 const choices = (server: FakeServer) =>
-  (server.sent as readonly { type: string; option?: string }[])
+  (server.sent as readonly { type: string; decision?: string; option?: string }[])
     .filter(({ type }) => type === "game.decide")
-    .map(({ option }) => option);
+    .map(({ decision: asked, option }) => [asked, option]);
 
 /** What reaches out of the window at its side, or lies on the page wider than it. */
 const tooWide = (page: Page) =>
@@ -66,40 +70,61 @@ const tooWide = (page: Page) =>
     ];
   });
 
-/** Tab goes through every control, and each that gets the focus can be seen: returns the faults. */
-async function hiddenStops(page: Page): Promise<{ stops: number; hidden: string[] }> {
-  const count = await page.locator("button:enabled, a[href], [tabindex='0']").count();
-  await page.evaluate(() => {
+/** Tab goes through every control in the order of the page, and each can be seen when it has the focus. */
+async function everyStop(page: Page): Promise<string[]> {
+  const controls = await page.evaluate(() => {
     (document.activeElement as HTMLElement | null)?.blur();
     scrollTo(0, 0);
+    const all = document.querySelectorAll<HTMLElement>(
+      "button, a[href], input, select, [tabindex]",
+    );
+    return [...all]
+      .filter((element) => element.tabIndex >= 0 && !element.matches(":disabled"))
+      .filter((element) => element.checkVisibility({ visibilityProperty: true }))
+      .map((element, at) => {
+        element.dataset["stop"] = String(at);
+        const picture = element.querySelector("img")?.alt;
+        return element.getAttribute("aria-label") ?? picture ?? element.textContent;
+      });
   });
+  const visited: (string | null)[] = [];
   const hidden: string[] = [];
-  const seen = new Set<string>();
-  for (let press = 0; press < count; press += 1) {
-    await page.keyboard.press("Tab");
-    const at = await page.evaluate(() => {
-      const element = document.activeElement;
-      if (element === null || element === document.body) return null;
-      const all = [...document.querySelectorAll("*")];
+  // The first of them, and the rest by Tab.
+  await page.locator("[data-stop='0']").focus();
+  for (const at of controls.keys()) {
+    if (at > 0) await page.keyboard.press("Tab");
+    const stop = await page.evaluate(() => {
+      const element = document.activeElement as HTMLElement;
       const box = element.getBoundingClientRect();
       const top = Math.max(box.top, 0);
       const bottom = Math.min(box.bottom, innerHeight);
       const [x, y] = [box.left + box.width / 2, (top + bottom) / 2];
       const hit = bottom - top < 8 ? null : document.elementFromPoint(x, y);
       const shown = hit !== null && (element.contains(hit) || hit.contains(element));
-      return { id: String(all.indexOf(element)), shown, html: element.outerHTML.slice(0, 160) };
+      return {
+        stop: element.dataset["stop"] ?? null,
+        shown,
+        html: element.outerHTML.slice(0, 160),
+      };
     });
-    if (at === null) continue;
-    seen.add(at.id);
-    if (!at.shown) hidden.push(at.html);
+    visited.push(stop.stop);
+    if (!stop.shown) hidden.push(stop.html);
   }
-  return { stops: seen.size, hidden };
+  expect(hidden).toEqual([]);
+  expect(visited).toEqual(controls.map((_, at) => String(at)));
+  return controls;
 }
 
 const toFoot = (page: Page) =>
   page.evaluate(() => {
     scrollTo(0, document.documentElement.scrollHeight);
   });
+
+/** What a moment asks you. */
+function asks({ view: { pending } }: Moment) {
+  if (pending === null || !("options" in pending)) throw new Error("no decision of yours");
+  return pending;
+}
 
 /** A hand of twenty cards. */
 function twenty({ view, events }: Moment): Moment {
@@ -171,94 +196,135 @@ for (const { width, height } of ZOOMED) {
       }
     });
 
-    test("the parts lie in the order of the keyboard, and the focus is never hidden", async ({
+    test("the parts lie in the order of the keyboard, and Tab shows every control", async ({
       page,
     }) => {
       test.setTimeout(60_000);
-      const server = await openTable(page, await late());
+      const { view, events } = twenty(await late());
+      const server = await openTable(page, { view, events });
       const tops = await table(page).evaluate((root) =>
         [...root.querySelectorAll("section")].map((part) => part.getBoundingClientRect().top),
       );
       expect(tops).toEqual([...tops].sort((a, b) => a - b));
-      const { stops, hidden } = await hiddenStops(page);
-      expect(hidden).toEqual([]);
-      expect(stops).toBeGreaterThan(20);
+      const stops = await everyStop(page);
+      const hand = view.hand.map(({ cardId }) => cardLabel(cardId));
+      expect(stops.filter((name) => hand.includes(name)).length).toBeGreaterThanOrEqual(20);
+      const others = view.players.slice(1).map(({ name }) => `View ${name}'s Base`);
+      const supply = view.supply.map(({ cardId }) => cardLabel(cardId));
+      const last = ["Help", "Report a problem", "Suggest a change"];
+      expect(stops).toEqual(
+        expect.arrayContaining([
+          ...supply,
+          ...others,
+          ...view.influencesInGame,
+          "Leave game",
+          ...last,
+        ]),
+      );
       // The buttons at the foot after the game cover no focus either.
       server.update(ended(await six()));
       await page.getByRole("button", { name: "Explore the table" }).press("Enter");
       await expect(page.getByRole("button", { name: "Back to lobby" })).toBeInViewport();
-      expect((await hiddenStops(page)).hidden).toEqual([]);
+      expect(await everyStop(page)).toEqual(
+        expect.arrayContaining(["Show result", "Back to lobby", "View Flo's Base", ...last]),
+      );
     });
 
-    test("a Draft, a Build, a Flip and a Steal by the mouse", async ({ page }) => {
-      test.setTimeout(60_000);
-      const [game, crowd] = [await late(), await six()];
-      const server = await openTable(page, game);
-      const bar = decision(page);
-      /** For a moment after a choice a pointer answers nothing. */
-      const next = async (moment: Moment) => {
-        server.update(moment);
-        await expect(bar).toHaveAttribute("data-kind", moment.view.pending?.kind ?? "");
-        await expect(page.locator("[data-arming]")).toHaveCount(0);
-      };
+    for (const by of ["mouse", "keyboard"] as const) {
+      test(`a Draft, a Build, a Flip, a Defence and a Steal by the ${by}`, async ({ page }) => {
+        test.setTimeout(90_000);
+        const [game, crowd] = [await late(), longNames(await six())];
+        const server = await openTable(page, game);
+        const bar = decision(page);
+        const button = (name: string | RegExp) => page.getByRole("button", { name });
+        const press = async (control: Locator) => {
+          if (by === "mouse") {
+            await control.click();
+            return;
+          }
+          // Only keys: Tab, or Shift and Tab for what comes before.
+          const focused = () => control.evaluate((element) => element === document.activeElement);
+          const back = await control.evaluate((element) => {
+            const from = document.activeElement?.compareDocumentPosition(element) ?? 0;
+            return (from & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+          });
+          for (let tabs = 0; tabs < 300 && !(await focused()); tabs += 1)
+            await page.keyboard.press(back ? "Shift+Tab" : "Tab");
+          await expect(control).toBeFocused();
+          await expect(control).toBeInViewport({ ratio: 0.5 });
+          await page.keyboard.press("Enter");
+        };
+        const sent: [string, string][] = [];
+        const next = async (moment: Moment) => {
+          server.update(moment);
+          await expect(bar).toHaveAttribute("data-kind", moment.view.pending?.kind ?? "");
+          // For a moment after a choice a pointer answers nothing.
+          await expect(page.locator("[data-arming]")).toHaveCount(0);
+          // The foot of the page, where the last choice may have left it.
+          await toFoot(page);
+        };
+        const sends = async (moment: Moment, option: string) => {
+          sent.push([asks(moment).id, option]);
+          await expect.poll(() => choices(server)).toEqual(sent);
+        };
 
-      const draft = everyKind(game).find(({ kind }) => kind === "draft");
-      if (draft === undefined) throw new Error("no Draft");
-      await next(draft.moment);
-      // From the foot of the page, where the last choice may have left it.
-      await toFoot(page);
-      await bar.getByRole("button", { name: "Go to Supply" }).click();
-      const card = page.locator('section[aria-label="Supply"] [data-decision-option]').first();
-      await expect(card).toBeInViewport({ ratio: 1 });
-      await expect(card).toBeFocused();
-      await card.click();
-      await expect.poll(() => choices(server).length).toBe(1);
+        const draft = twenty(nineInSupply(game, 4));
+        await next(draft);
+        await press(bar.getByRole("button", { name: "Go to Supply" }));
+        await expect(page.locator('[data-card="n0"]')).toBeFocused();
+        await expect(page.locator('[data-card="n0"]')).toBeInViewport({ ratio: 0.99 });
+        await press(page.locator('[data-card="n7"]'));
+        await sends(draft, "n7");
 
-      await next(await building());
-      await toFoot(page);
-      await bar.getByRole("button", { name: "Go to your hand" }).click();
-      await page.locator('section[aria-label="Your hand"] [data-decision-option]').first().click();
-      const place = page.getByRole("button", { name: /^Place / }).first();
-      await expect(place).toBeInViewport();
-      await expect(bar.getByRole("button", { name: /^Go to/ })).toHaveCount(0);
-      await place.click();
-      await bar.getByRole("button", { name: /^Confirm/ }).click();
-      await expect.poll(() => choices(server).length).toBe(2);
+        const build = tenModules(threeOrbs(await building()));
+        await next(build);
+        await press(bar.getByRole("button", { name: "Go to your hand" }));
+        await expect(page.locator('[data-card="b0"]')).toBeFocused();
+        await press(page.locator('[data-card="b1"]'));
+        await expect(page.locator(":focus")).toHaveAttribute("data-offer-cell", /./);
+        await expect(page.locator(":focus")).toBeInViewport({ ratio: 0.99 });
+        await expect(button(/^Go to/)).toHaveCount(0);
+        await press(button(/^Place /).last());
+        await expect(page.locator(":focus")).toBeInViewport({ ratio: 0.5 });
+        const label = (await button(/^Confirm: /).getAttribute("aria-label")) ?? "";
+        await press(button(/^Confirm: /));
+        const placed = asks(build).options.find(
+          (option) => option.card === "b1" && label === `Confirm: ${option.label}`,
+        );
+        await sends(build, placed?.id ?? "no such place");
 
-      await next(longNames(flip(crowd, 2)));
-      await bar.getByRole("button", { name: "Go to the players" }).click();
-      const opponents = page.getByRole("region", { name: "Opponents" });
-      await expect(opponents.getByRole("button", { name: /^Bea .*Station/ })).toBeFocused();
-      for (const name of [/^Bea .*Station/, /^Eve .*Station/])
-        await opponents.getByRole("button", { name }).click();
-      await bar.getByRole("button", { name: /^Flip/ }).click();
-      await expect.poll(() => choices(server).length).toBe(3);
+        const stations = flip(crowd, 2);
+        await next(stations);
+        const opponents = page.getByRole("region", { name: "Opponents" });
+        const of = (name: RegExp) => opponents.getByRole("button", { name });
+        await press(bar.getByRole("button", { name: "Go to the players" }));
+        await expect(of(/^Bea .*Station/)).toBeFocused();
+        await press(of(/^Bea .*Station/));
+        await press(of(/^Eve .*Station/));
+        await press(bar.getByRole("button", { name: /^Flip/ }));
+        // Seats 1 and 4.
+        await sends(stations, String(2 ** 1 + 2 ** 4));
 
-      await next(steal(game));
-      await toFoot(page);
-      await bar.getByRole("button", { name: "Go to the Base" }).click();
-      const module = page.getByRole("button", { name: /^Steal / }).first();
-      await expect(module).toBeFocused();
-      await expect(module).toBeInViewport();
-      await module.click();
-      await expect.poll(() => choices(server).length).toBe(4);
-    });
+        const four = ["inf-runaway-bureaucracy", "inf-terran-embargo"];
+        const against = longNames(defence(game, four));
+        await next(against);
+        await press(button("Discard Terran Embargo to defend"));
+        await sends(against, "i3");
 
-    test("a Build by the keyboard: each step is in view", async ({ page }) => {
-      const server = await openTable(page, await building());
-      await decision(page).getByRole("button", { name: "Go to your hand" }).press("Enter");
-      await expect(page.locator(":focus")).toHaveAttribute("data-decision-option", "");
-      await page.keyboard.press("Enter");
-      await expect(page.locator(":focus")).toHaveAttribute("data-offer-cell", /./);
-      await expect(page.locator(":focus")).toBeInViewport({ ratio: 0.99 });
-      await page.keyboard.press("Enter");
-      await expect(page.locator(":focus")).toHaveAttribute("data-offer-preview", "");
-      await expect(page.locator(":focus")).toBeInViewport({ ratio: 0.5 });
-      await decision(page)
-        .getByRole("button", { name: /^Confirm/ })
-        .press("Enter");
-      await expect.poll(() => choices(server).length).toBe(1);
-    });
+        const theft = longNames(steal(game));
+        await next(theft);
+        // Your own Base has nothing to steal: the way to the answers leads back.
+        await press(button("Your Base"));
+        await expect(button(/^Steal /)).toHaveCount(0);
+        await expect(page.locator(":focus")).toHaveAttribute("data-scale", /./);
+        await press(bar.getByRole("button", { name: "Go to the Base" }));
+        const first = asks(theft).options[0];
+        await expect(button(/^Steal /).first()).toBeFocused();
+        await expect(button(/^Steal /).first()).toBeInViewport();
+        await press(page.locator(`[data-testid="base-card"][data-card="${first.id}"] button`));
+        await sends(theft, first.id);
+      });
+    }
   });
 }
 
@@ -294,6 +360,7 @@ test.describe("over the Base at 720x450", () => {
 async function whole(page: Page, name: string) {
   const dialog = page.getByRole("dialog").last();
   await expect(dialog, name).toBeVisible();
+  await page.waitForFunction(() => [...document.images].every((image) => image.complete));
   const box = await dialog.boundingBox();
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
   if (box === null) throw new Error("no dialog");
@@ -398,9 +465,25 @@ for (const { width, height } of ZOOMED) {
       page,
     }) => {
       const game = await late();
-      const server = await openTable(page, order(game));
+      const server = await openTable(page, waitingOn(game, 2));
       const show = page.getByRole("button", { name: "Show choices" });
       const dialog = page.getByRole("dialog");
+      // While you wait, too: open to stay, and about to open under the pointer.
+      const first = page.getByLabel("Your hand").getByRole("button").first();
+      await first.click();
+      await expect(dialog.getByRole("button", { name: "Close" })).toBeVisible();
+      server.update(defence(game));
+      await expect(dialog).toHaveCount(1);
+      await expect(dialog).toHaveAccessibleName(/played Double Agent/);
+      await expect(dialog).toBeFocused();
+      server.update(waitingOn(game, 2));
+      await expect(dialog).toHaveCount(0);
+      await page.mouse.move(1, 1);
+      await first.hover();
+      server.update(order(game));
+      await expect(dialog).toHaveAccessibleName("Order immediate effects");
+      await page.waitForTimeout(700);
+      await expect(dialog).toHaveCount(1);
       const read = async () => {
         await page.keyboard.press("Escape");
         await expect(show).toBeFocused();
@@ -465,3 +548,255 @@ for (const { width, height } of ZOOMED) {
     });
   });
 }
+
+test.describe("faults a review found", () => {
+  test("an Order asked again opens at its top", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 225 });
+    const game = await late();
+    const three = ["inf-space-cowboy-capitalism", "inf-runaway-bureaucracy", "inf-terran-embargo"];
+    const server = await openTable(page, order(game, three));
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Resolve Terran Embargo next" }).click();
+    const down = () => dialog.evaluate((element) => element.scrollTop);
+    expect(await down()).toBeGreaterThan(100);
+    server.update(order(game, three.slice(0, 2)));
+    await expect(dialog.getByRole("button", { name: /^Resolve/ })).toHaveCount(2);
+    expect(await down()).toBe(0);
+  });
+
+  test("the wheel and a press on the text belong to an open reader", async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 410 });
+    const { view, events } = waitingOn(await late(), 2);
+    const hand = [{ instance: "long", cardId: "inf-terran-embargo" }, ...view.hand];
+    await openTable(page, { view: { ...view, hand }, events });
+    const reader = page.getByRole("dialog");
+    for (const opener of [
+      page.locator('[data-card="long"]'),
+      page
+        .getByRole("region", { name: "Influences in this game" })
+        .getByRole("button", { name: "Terran Embargo" }),
+    ]) {
+      await opener.click();
+      await expect(reader).toBeVisible();
+      const from = await page.evaluate(() => scrollY);
+      await reader.getByRole("heading").click();
+      await expect(reader).toBeVisible();
+      const long = await reader.evaluate((view) => view.scrollHeight - view.clientHeight);
+      expect(long).toBeGreaterThan(0);
+      await page.mouse.wheel(0, 2000);
+      await expect
+        .poll(() => reader.evaluate((view) => view.scrollTop))
+        .toBeGreaterThanOrEqual(long - 1);
+      expect(await page.evaluate(() => scrollY)).toBe(from);
+      await reader.getByRole("button", { name: "Close" }).click();
+      await expect(reader).toHaveCount(0);
+    }
+  });
+
+  test("a zoom during the game keeps what has the focus in view", async ({ page }) => {
+    test.setTimeout(60_000);
+    const full = { width: 1440, height: 900 };
+    const zooms = [
+      { width: 720, height: 450 },
+      { width: 360, height: 225 },
+    ];
+    await page.setViewportSize(full);
+    const server = await openTable(page, nineInSupply(await late(), 4));
+    const focused = page.locator(":focus");
+    const kept = async (control: Locator) => {
+      for (const size of [...zooms, full, zooms[1], full]) {
+        await page.setViewportSize(size);
+        await expect(page.locator("[data-column]")).toHaveCount(size === full ? 0 : 1);
+        await expect(control).toBeFocused();
+        await expect(control).toBeInViewport({ ratio: 0.5 });
+        // Not under the decision either.
+        const [box, bar] = [await control.boundingBox(), await decision(page).boundingBox()];
+        if (box === null || bar === null) throw new Error("not drawn");
+        if (size !== full) expect(box.y + box.height / 2).toBeGreaterThan(bar.y + bar.height);
+      }
+    };
+    await page.locator('[data-card="n7"]').focus();
+    await kept(page.locator('[data-card="n7"]'));
+
+    server.update(await building());
+    await expect(decision(page)).toHaveAttribute("data-kind", "build");
+    await page.locator('section[aria-label="Your hand"] [data-decision-option]').first().focus();
+    await page.keyboard.press("Enter");
+    await expect(focused).toHaveAttribute("data-offer-cell", /./);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toBeVisible();
+    await kept(page.locator("[data-offer-preview]"));
+    await expect(page.getByRole("button", { name: /^Confirm/ })).toBeInViewport();
+    expect(choices(server)).toEqual([]);
+  });
+
+  test("no card of the hand lies over the decision", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    const game = await late();
+    await openTable(page, game);
+    const cards = page.getByLabel("Your hand").getByRole("button");
+    for (const raise of ["focus", "hover"] as const) {
+      await page.evaluate(() => {
+        scrollTo(0, 0);
+      });
+      if (raise === "focus") await page.keyboard.press("Tab");
+      await cards.nth(1)[raise]();
+      const covered = await page.evaluate(() => {
+        const bar = document.querySelector('section[aria-label="Your decision"]');
+        const card = document.querySelectorAll('section[aria-label="Your hand"] button')[1];
+        if (bar === null) return ["no decision"];
+        scrollBy(0, card.getBoundingClientRect().top + 30);
+        const { left, width } = card.getBoundingClientRect();
+        const { height } = bar.getBoundingClientRect();
+        return [4, height / 2, height - 4]
+          .map((y) => document.elementFromPoint(left + width / 2, y))
+          .filter((hit) => !bar.contains(hit))
+          .map((hit) => hit?.outerHTML.slice(0, 120));
+      });
+      expect(covered, raise).toEqual([]);
+    }
+  });
+
+  test("names of twenty wide letters break in the lobby, the waiting room and the counters", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    const server = await openLobby(page, []);
+    await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+    await page.getByRole("button", { name: "Enter the lobby" }).click();
+    const wide = "W".repeat(20);
+    const game = {
+      id: "o1",
+      creator: wide,
+      seats: 4,
+      humansWanted: 3,
+      humans: [wide, "Cy"],
+      bots: 1,
+      options: { influences: true, kickstarter: false, botBrain: "builtin" as const },
+    };
+    /** The box of the drawn letters of `text`: they can reach out of their element. */
+    const letters = (text: string) =>
+      page
+        .getByText(text)
+        .first()
+        .evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect().right;
+        });
+    server.lobby([game]);
+    const join = page.getByRole("button", { name: "Join" });
+    await expect(join).toBeVisible();
+    expect(await tooWide(page)).toEqual([]);
+    expect(await letters(wide)).toBeLessThanOrEqual((await join.boundingBox())?.x ?? 0);
+    await join.click({ trial: true });
+
+    server.lobby([{ ...game, creator: "Ann", humans: ["Ann", wide] }]);
+    await expect(page.getByRole("heading", { name: "Waiting for players" })).toBeVisible();
+    expect(await tooWide(page)).toEqual([]);
+    expect(await letters(wide)).toBeLessThan(320 - 24);
+
+    for (const size of [
+      { width: 640, height: 512 },
+      { width: 320, height: 256 },
+    ]) {
+      await page.setViewportSize(size);
+      const { view, events } = wideNames(waitingOn(await six(), 2), true);
+      const players = view.players.map((player) => ({ ...player, connected: player.seat !== 1 }));
+      server.update({ view: { ...view, players }, events });
+      await expect(page.locator("[data-column]")).toBeAttached();
+      const cut = await page.getByRole("region", { name: "Table" }).evaluate((root) =>
+        [...root.querySelectorAll("h3, h4, strong, span, b")]
+          .filter(({ textContent }) => /^W{19}/.test(textContent))
+          .filter(
+            ({ scrollWidth, clientWidth }) => clientWidth > 0 && scrollWidth > clientWidth + 1,
+          )
+          .map(({ outerHTML }) => outerHTML.slice(0, 160)),
+      );
+      expect(cut).toEqual([]);
+      expect(await tooWide(page)).toEqual([]);
+    }
+  });
+
+  for (const size of [
+    { width: 320, height: 256 },
+    { width: 360, height: 225 },
+  ])
+    test(`the lobby's fields, and Leave on its way, fit ${String(size.width)}x${String(size.height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      const server = await openLobby(page, []);
+      await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+      await page.getByRole("button", { name: "Enter the lobby" }).click();
+      /** All of it lies in the window, and nothing lies over it. */
+      const clear = async (part: Locator) => {
+        await part.scrollIntoViewIfNeeded();
+        await expect(part).toBeInViewport({ ratio: 0.99 });
+        const free = await part.evaluate((element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          const at = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+          return at !== null && element.contains(at) && element.scrollWidth <= element.clientWidth;
+        });
+        expect(free).toBe(true);
+      };
+      for (const name of ["Players, human or not", "Non-human players"]) {
+        const field = page.getByRole("spinbutton", { name, exact: true });
+        await clear(field.locator(".."));
+        await clear(field);
+      }
+      expect(await tooWide(page)).toEqual([]);
+
+      server.lobby([
+        {
+          id: "o1",
+          creator: "Ann",
+          seats: 4,
+          humansWanted: 3,
+          humans: ["Ann", "Cy"],
+          bots: 1,
+          options: { influences: true, kickstarter: false, botBrain: "builtin" as const },
+        },
+      ]);
+      const leave = page.getByRole("button", { name: "Leave", exact: true });
+      await leave.click();
+      await expect(leave).toBeDisabled();
+      await clear(leave);
+      expect(await tooWide(page)).toEqual([]);
+
+      server.lobby([]);
+      server.update(longNames(waitingOn(await six(), 2)), "g2");
+      const leaveGame = page.getByRole("button", { name: "Leave game", exact: true });
+      await leaveGame.click();
+      await page.getByRole("dialog").getByRole("button", { name: "Leave game" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(leaveGame).toBeDisabled();
+      await clear(leaveGame);
+      expect(await tooWide(page)).toEqual([]);
+    });
+
+  test("a victory of two long names leaves the standings to read", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 410 });
+    await openTable(page, wideNames(ended(await six(), true)));
+    const dialog = page.getByRole("dialog", { name: "Game result" });
+    for (const size of [
+      { width: 320, height: 410 },
+      { width: 640, height: 410 },
+    ]) {
+      await page.setViewportSize(size);
+      await whole(page, "the shared result");
+      const rows = dialog.getByRole("listitem");
+      for (const row of await rows.all()) await row.click({ trial: true });
+      // What scrolls shows two rows or more at once.
+      const [shown, row] = await dialog.evaluate((root) => {
+        const list = root.querySelector("ol, ul");
+        let least = innerHeight;
+        for (let at = list?.parentElement; at && root.contains(at); at = at.parentElement)
+          if (getComputedStyle(at).overflowY !== "visible")
+            least = Math.min(least, at.clientHeight);
+        return [least, list?.children[0].getBoundingClientRect().height ?? 0];
+      });
+      expect(shown).toBeGreaterThan(Math.min(2 * row, 160));
+    }
+  });
+});

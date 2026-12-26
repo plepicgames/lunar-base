@@ -445,7 +445,16 @@ export function PictureTable({
         }}
         go={
           column && onTable && asked !== null ? (
-            <GoToAnswers kind={asked.kind} table={root} />
+            <GoToAnswers
+              kind={asked.kind}
+              table={root}
+              onGo={() => {
+                // Your own Base, or that of somebody else, may have nothing to steal.
+                const { seat } = shown ?? {};
+                if (seat !== undefined && moduleOptions.length > 0 && !candidateSeats.has(seat))
+                  setFocus({ during, seat: firstCandidate ?? null });
+              }}
+            />
           ) : null
         }
       />
@@ -498,6 +507,8 @@ export function PictureTable({
                         className={styles.away}
                         onClick={() => {
                           setFocus({ during, seat: view.you });
+                          // This button goes, and with it the focus.
+                          if (column) showBase(root);
                         }}
                       >
                         <span aria-hidden="true">← </span>Your Base
