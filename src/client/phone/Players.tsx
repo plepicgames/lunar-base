@@ -7,6 +7,7 @@
 import type { KeyboardEvent } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
+import { NamedText } from "../table/NamedText.tsx";
 import styles from "./phone.module.css";
 
 type Player = GameView["players"][number];
@@ -148,7 +149,9 @@ export function SeatTabs({ view, order, shown, candidates, onShow }: SeatTabsPro
             }}
           >
             <span className={styles.tabName}>
-              <span className={styles.ellipsis}>{player.name}</span>
+              <span className={styles.ellipsis}>
+                <NamedText row text={`Player ${String(seat + 1)}`} players={view.players} />
+              </span>
               {you && <small> you</small>}
             </span>{" "}
             <span className={styles.tabCounters}>
@@ -183,7 +186,17 @@ export function StageHeader({
   return (
     <header className={styles.stageHead}>
       <div className={styles.headLine}>
-        <h2 className={styles.ellipsis}>{mine ? "Your Base" : `${player.name}’s Base`}</h2>
+        <h2 className={styles.ellipsis} aria-label={mine ? undefined : `${player.name}’s Base`}>
+          {mine ? (
+            "Your Base"
+          ) : (
+            <NamedText
+              row
+              text={`Player ${String(player.seat + 1)}’s Base`}
+              players={view.players}
+            />
+          )}
+        </h2>
         <span className={styles.counters}>
           <span
             role="img"

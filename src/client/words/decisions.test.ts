@@ -52,6 +52,15 @@ test("a name that already looks like a seat's is told apart too", () => {
   ]);
 });
 
+test("a name is no other player's either where the seat is drawn without its word", () => {
+  expect(shown("Bot 2", "Bot 2", "Bot 2 (2)", "Bot 2 (4)")).toEqual([
+    "Bot 2 (seat 1)",
+    "Bot 2 (seat 2)",
+    "Bot 2 (2) (seat 3)",
+    "Bot 2 (4)",
+  ]);
+});
+
 test("with no shared name it is the same view", () => {
   const game = view();
   expect(distinctNames(game)).toBe(game);

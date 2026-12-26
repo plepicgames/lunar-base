@@ -8,14 +8,14 @@ import type { GameView } from "../../protocol/messages.ts";
 import { useId } from "react";
 import { assetUrl } from "../base.ts";
 import { Card, DECK_BACK } from "../cards/Card.tsx";
-import { endsInSeat } from "../words/decisions.ts";
+import type { Named } from "../words/decisions.ts";
 import { COUNTERS, INFLUENCES } from "../words/goal.ts";
 import styles from "./Counters.module.css";
 
 type Player = GameView["players"][number];
 
 interface CountersProps {
-  readonly player: Player;
+  readonly player: Player & Named;
   readonly targets: GameView["targets"];
   /** The name as the group is announced; defaults to the player's name. */
   readonly label?: string;
@@ -132,7 +132,7 @@ export function Counters({
           Deciding
         </span>
       )}
-      <header className={styles.heading} data-name-seat={endsInSeat(player.name) ? "" : undefined}>
+      <header className={styles.heading} data-name-seat={player.own !== undefined ? "" : undefined}>
         <span className={styles.who}>
           <span className={styles.name}>{player.name}</span>
           <span className={styles.pointer} data-pointer="" aria-hidden="true" />

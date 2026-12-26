@@ -243,6 +243,10 @@
 }
 
 @container (max-width: 95px) {
+  /* "Bot 3 (3)": the word would leave no letter of the name. */
+  .tabName [data-seat-word] {
+    font-size: 0;
+  }
   .tabs[data-wide] .tabCounters {
     margin-top: 1px;
     line-height: 14px;
@@ -673,11 +677,15 @@ button.promptText {
   line-height: 1.25;
 }
 
+/* A long Module name gives way, and never what to do. */
 .buildText strong {
-  overflow: hidden;
+  display: flex;
   font-size: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre;
+}
+
+.buildText strong > :last-child {
+  flex: none;
 }
 
 /* A line that is too long breaks between its parts, never inside one. */

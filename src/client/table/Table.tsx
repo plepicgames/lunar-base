@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { GameState } from "../connection.ts";
-import type { ErrorMessage } from "../../protocol/messages.ts";
+import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
 import { ResultDialog } from "../screens/Result.tsx";
 import { PhoneTable } from "../phone/PhoneTable.tsx";
 import { useShell } from "../phone/shell.ts";
@@ -41,19 +41,18 @@ function useTitle(yours: boolean): void {
 /** The picture table or the plain one, with the result, Leave game and Help beside it. */
 function DesktopTable({
   game,
+  view,
   onDecide,
   onLeave,
   interrupted,
   refusal,
   plain,
-}: Required<TableProps> & { readonly plain: boolean }) {
+}: Required<TableProps> & { readonly view: GameView; readonly plain: boolean }) {
   const [showResult, setShowResult] = useState(true);
   const { decide, guard, sinceChoice } = useDeskChoice(game, onDecide, interrupted, refusal);
   const Chosen = plain ? PlainTable : PictureTable;
   const history = game.history ?? game.events;
-  // The desktop tables and their result show two players of one name apart.
-  const view = useMemo(() => distinctNames(game.view), [game.view]);
-  const ended = game.view.result !== null;
+  const ended = view.result !== null;
   return (
     // Every control that sends lies in it, dialogs too. It has no box of its own.
     <div style={{ display: "contents" }} {...guard}>
@@ -95,9 +94,7 @@ function DesktopTable({
           </nav>
         )
       ) : (
-        game.view.you !== null && (
-          <Leave onLeave={onLeave} below={!plain} interrupted={interrupted} />
-        )
+        view.you !== null && <Leave onLeave={onLeave} below={!plain} interrupted={interrupted} />
       )}
       <Help view={view} />
     </div>
@@ -121,16 +118,18 @@ export function Table({
 }: TableProps) {
   const plain = new URLSearchParams(window.location.search).get("plain") === "1";
   const phone = useShell() === "phone" && !plain;
-  const ended = game.view.result !== null;
+  // Every table and its result show two players of one name apart.
+  const view = useMemo(() => distinctNames(game.view), [game.view]);
+  const ended = view.result !== null;
   // Not while the connection is down: nothing can be answered then.
-  useTitle(!phone && !interrupted && !ended && yourDecision(game.view) !== null);
+  useTitle(!phone && !interrupted && !ended && yourDecision(view) !== null);
   if (phone) {
     return (
       <PhoneTable
         // Another game starts with nothing sent, no sheet open and no event seen.
         key={game.game}
         game={game.game}
-        view={game.view}
+        view={view}
         log={game.log}
         history={game.history ?? game.events}
         onDecide={onDecide}
@@ -145,6 +144,7 @@ export function Table({
       // Another game starts with nothing chosen or sent: its decisions may have the same ids.
       key={game.game}
       game={game}
+      view={view}
       onDecide={onDecide}
       onLeave={onLeave}
       interrupted={interrupted}

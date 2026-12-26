@@ -18,7 +18,7 @@ import { PhoneCard } from "./PhoneCard.tsx";
 import { Badge } from "./Players.tsx";
 import { useOwnBox } from "./press.ts";
 import type { SheetParts } from "./Sheet.tsx";
-import { ConfirmStations, StationFace, StationSwitches, you } from "./StationSwitches.tsx";
+import { ConfirmStations, StationFace, StationSwitches, You } from "./StationSwitches.tsx";
 import { whereIs, type Group } from "./ui.ts";
 import { HIDE_CHOICES, ofKind } from "../words/decisions.ts";
 import styles from "./DecisionSheet.module.css";
@@ -303,7 +303,9 @@ function Players({
           <li key={choice.option} className={styles.player}>
             {stations && <StationFace player={player} />}
             <span className={styles.who}>
-              <b>{you(view, player)}</b>
+              <b>
+                <You view={view} player={player} />
+              </b>
               <Counters player={player} />
               <span className={styles.side}>
                 {stations

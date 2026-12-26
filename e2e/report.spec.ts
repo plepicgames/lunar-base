@@ -74,7 +74,7 @@ test("the lobby and the table link to both forms without a seed or a token", asy
   expect(lobby.has("turn")).toBe(false);
   await expect(page.getByText("Version dev")).toBeVisible();
 
-  await page.getByRole("spinbutton", { name: "Players", exact: true }).fill("2");
+  await page.getByRole("spinbutton", { name: /^Players/ }).fill("2");
   await page.getByRole("spinbutton", { name: "Non-human players" }).fill("1");
   await page.getByRole("button", { name: "Create game" }).click();
   await expect(page.getByRole("region", { name: "Table" })).toBeVisible();

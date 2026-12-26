@@ -189,6 +189,23 @@ test.describe("Build on the stage", () => {
     expect(decides(server)).toHaveLength(1);
   });
 
+  test("R on a keyboard turns the Module in view, and not one that nobody sees", async ({
+    page,
+  }) => {
+    await openHeld(page, moment);
+    await pick(page, "Bacon Printer");
+    await place(page, -3, -2).tap();
+    await expect(bar(page)).toContainText("turn 1 of 3");
+    await page.keyboard.press("r");
+    await expect(bar(page)).toContainText("turn 2 of 3");
+    await page.getByRole("tab", { name: /^Cy/ }).tap();
+    await expect(bar(page)).toContainText("return to your Base");
+    await page.keyboard.press("r");
+    await page.getByRole("button", { name: "Your Base" }).tap();
+    await expect(bar(page)).toContainText("Bacon Printer here?");
+    await expect(bar(page)).toContainText("turn 2 of 3");
+  });
+
   test("the list stays as a fallback, and a drag while placing keeps your Base", async ({
     page,
   }) => {
@@ -443,3 +460,40 @@ test.describe("the Build bar's buttons", () => {
     });
   }
 });
+
+for (const [width, height] of PHONES) {
+  test.describe(`a long name at ${String(width)}x${String(height)}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test("before a place is chosen the bar says whole to return to your Base", async ({ page }) => {
+      const { view, events } = moment;
+      const dome = view.hand.find(({ cardId }) => cardId === "mod-oort-dome");
+      const hand = view.hand.map((card) =>
+        card === dome ? { ...card, cardId: "mod-underground-headquarters" } : card,
+      );
+      await openHeld(page, { view: { ...view, hand }, events });
+      await pick(page, "Underground Headquarters");
+      const says = bar(page).getByRole("status").locator("strong");
+      /** The words after the name are inside the line, which nothing beside them covers or cuts. */
+      const whole = () =>
+        says.evaluate((line) => {
+          const [name, what] = [...line.children].map((part) => part.getBoundingClientRect());
+          const own = line.lastElementChild as HTMLElement;
+          const room = (line.parentElement as HTMLElement).getBoundingClientRect();
+          return (
+            own.scrollWidth <= own.clientWidth &&
+            name.width > 40 &&
+            what.left >= name.right - 0.5 &&
+            what.right <= room.right + 0.5 &&
+            what.right <= window.innerWidth
+          );
+        });
+      await expect(says).toHaveText("Underground Headquarters: tap a place");
+      expect(await whole()).toBe(true);
+      await page.getByRole("tab", { name: /^Cy/ }).tap();
+      await expect(places(page)).toHaveCount(0);
+      await expect(says).toHaveText("Underground Headquarters: return to your Base");
+      expect(await whole()).toBe(true);
+    });
+  });
+}

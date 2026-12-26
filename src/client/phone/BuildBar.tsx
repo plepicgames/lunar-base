@@ -23,16 +23,14 @@ interface BuildBarProps {
   readonly build: Build;
   /** Some place is out of view: the player drags the Base to see them all. */
   readonly overflow: boolean;
-  /** Another player's Base is on the stage: the place chosen is out of view, so nothing sends. */
-  readonly away: boolean;
   /** Opens the reader on the Module. */
   readonly onRead: (instance: string) => void;
   /** Opens the decision's sheet: every option as a labelled button. */
   readonly onList: () => void;
 }
 
-export function BuildBar({ view, build, overflow, away, onRead, onList }: BuildBarProps) {
-  const { pending, selection, name } = build;
+export function BuildBar({ view, build, overflow, onRead, onList }: BuildBarProps) {
+  const { pending, selection, name, away } = build;
   const { module, option, turns, cells } = selection;
   // The bar comes where the reader had "Build this Module": a second tap there must not undo it.
   const back = usePress({
@@ -43,14 +41,15 @@ export function BuildBar({ view, build, overflow, away, onRead, onList }: BuildB
   });
   if (module === null || name === null) return null;
   const turn = build.offer?.onPreview;
-  let title: string;
+  // Out of view there is no place to tap or to judge, so nothing turns and nothing sends.
+  const does = option === null ? ": tap a place" : " here?";
+  const says = away ? ": return to your Base" : does;
   let parts: readonly string[];
   if (option === null) {
-    title = `${name}: tap a place`;
     const count = `${String(cells.length)} ${cells.length === 1 ? "place" : "places"}`;
-    parts = overflow ? [count, "drag the Base to see them all"] : [`${count} on your Base`];
+    parts =
+      overflow && !away ? [count, "drag the Base to see them all"] : [`${count} on your Base`];
   } else {
-    title = away ? `${name}: return to your Base` : `${name} here?`;
     const at = `turn ${String(turns.indexOf(option) + 1)} of ${String(turns.length)}`;
     parts = [`Price ${credits(option.price)}`, formed(option.orbs), at];
   }
@@ -69,7 +68,10 @@ export function BuildBar({ view, build, overflow, away, onRead, onList }: BuildB
           <PhoneCard cardId={cardIdOf(view, module) ?? module} width={44} />
         </button>
         <p role="status" className={styles.buildText}>
-          <strong>{title}</strong>
+          <strong>
+            <span className={styles.ellipsis}>{name}</span>
+            <span>{says}</span>
+          </strong>
           <span>
             {parts.map((part, at) => (
               <span key={part}>{at === parts.length - 1 ? part : `${part} · `}</span>

@@ -79,16 +79,17 @@ export function PhoneTable({
   // A hand you looked at comes first; the choice that follows it waits in the prompt.
   const pulse = useArrival(view, model, ui, fresh, committer.sentBy, dispatch);
   const picks = new Set(model.cards.keys());
-  const build = useBuild(view, model.asked?.kind === BUILD ? model.asked : null, () => {
+  const shown = view.players[ui.shown] ?? view.players[order[0]];
+  const mine = shown.seat === view.you;
+  const onPick = () => {
     // A Module was picked in the reader: its places are on your Base.
     closeAll();
     if (view.you !== null) dispatch({ type: "show", seat: view.you });
-  });
+  };
+  const build = useBuild(view, model.asked?.kind === BUILD ? model.asked : null, onPick, !mine);
   const module = build?.selection.module ?? null;
   const [places, setPlaces] = useState({ least: 1, all: true });
-  const shown = view.players[ui.shown] ?? view.players[order[0]];
   const place = order.indexOf(shown.seat);
-  const mine = shown.seat === view.you;
   const offer = mine ? build?.offer : undefined;
   const zoomed = ui.camera.scale > places.least + 0.01;
   const show = (seat: number) => {
@@ -225,7 +226,6 @@ export function PhoneTable({
               view={view}
               build={build}
               overflow={!places.all}
-              away={!mine}
               onRead={reader({ kind: "hand" })}
               onList={() => {
                 openSheet("decision");

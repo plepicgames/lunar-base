@@ -58,7 +58,9 @@ describe("Lobby screen", () => {
   test("choosing 3 players and 1 non-human and pressing Create sends the create message", () => {
     const props = lobbyProps();
     render(createElement(Lobby, props));
-    fireEvent.change(screen.getByLabelText("Players"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Players, human or not"), {
+      target: { value: "3" },
+    });
     fireEvent.change(screen.getByLabelText("Non-human players"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Create game" }));
     expect(props.onCreate).toHaveBeenCalledWith({
@@ -71,7 +73,7 @@ describe("Lobby screen", () => {
 
   test("the non-human field cannot exceed the number of players", () => {
     render(createElement(Lobby, lobbyProps()));
-    const players = screen.getByLabelText("Players");
+    const players = screen.getByLabelText("Players, human or not");
     const bots = screen.getByLabelText("Non-human players");
     expect(bots).toHaveProperty("max", "2");
     fireEvent.change(bots, { target: { value: "2" } });
@@ -88,11 +90,45 @@ describe("Lobby screen", () => {
 
   test("players stay between 2 and 6", () => {
     render(createElement(Lobby, lobbyProps()));
-    const players = screen.getByLabelText("Players");
+    const players = screen.getByLabelText("Players, human or not");
     fireEvent.change(players, { target: { value: "9" } });
     expect(players).toHaveProperty("value", "6");
     fireEvent.change(players, { target: { value: "1" } });
     expect(players).toHaveProperty("value", "2");
+  });
+
+  test.each([
+    ["Players, human or not", "2", "2", "6"],
+    ["Non-human players", "0", "0", "2"],
+  ])("%s holds what is typed and writes it as one digit", (label, first, least, most) => {
+    render(createElement(Lobby, lobbyProps()));
+    const field = screen.getByLabelText<HTMLInputElement>(label);
+    /** The field as the browser leaves it after a key; some browsers do not name the key. */
+    const type = (value: string, data?: string) => {
+      fireEvent.input(field, { target: { value }, data });
+      return field.value;
+    };
+    expect(field.value).toBe(first);
+    expect(type(`0${first}`, "0")).toBe(least);
+    expect(type(`${least}0`, "0")).toBe(least);
+    expect(type(`${least}9`, "9")).toBe(most);
+    expect(type(`${most}${most}`, most)).toBe(most);
+    // What is no number changes nothing.
+    expect(type("", "e")).toBe(most);
+  });
+
+  test("3 behind or before a 2 gives 3, also when the browser does not name the key", () => {
+    for (const value of ["23", "32"]) {
+      cleanup();
+      render(createElement(Lobby, lobbyProps()));
+      const players = screen.getByLabelText("Players, human or not");
+      fireEvent.input(players, { target: { value } });
+      expect(players).toHaveProperty("value", "3");
+      const bots = screen.getByLabelText("Non-human players");
+      fireEvent.input(bots, { target: { value: "2" } });
+      fireEvent.input(bots, { target: { value } });
+      expect(bots).toHaveProperty("value", "3");
+    }
   });
 
   test("Influences and Kickstarter cards are enabled", () => {
@@ -202,7 +238,9 @@ describe("App flow", () => {
     openApp();
     welcome("Ann");
     lobbyState([]);
-    fireEvent.change(screen.getByLabelText("Players"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Players, human or not"), {
+      target: { value: "3" },
+    });
     fireEvent.change(screen.getByLabelText("Non-human players"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Create game" }));
     expect(FakeWebSocket.current.messages.at(-1)).toStrictEqual({

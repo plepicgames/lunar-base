@@ -1,3 +1,4 @@
+import { credits } from "./actions/label.ts";
 import { cardById } from "./catalogue.ts";
 import type { Placement } from "./geometry.ts";
 import type { CardInstanceId, GameResult, Seat } from "./state.ts";
@@ -150,16 +151,16 @@ function eventText(event: EventData): string {
         ? `${player(event.seat)} discarded ${cardName(event.card)}.`
         : `${player(event.seat)} discarded a card.`;
     case "card_resold":
-      return `${player(event.seat)} resold ${cardName(event.card)} for ${String(event.credits)} Credits.`;
+      return `${player(event.seat)} resold ${cardName(event.card)} for ${credits(event.credits)}.`;
     case "module_built":
-      return `${player(event.seat)} built ${cardName(event.card)} for ${String(event.cost)} Credits.`;
+      return `${player(event.seat)} built ${cardName(event.card)} for ${credits(event.cost)}.`;
     case "credits_changed":
-      return `${player(event.seat)} ${event.delta < 0 ? "lost" : "gained"} ${String(Math.abs(event.delta))} Credits and now has ${String(event.credits)}.`;
+      return `${player(event.seat)} ${event.delta < 0 ? "lost" : "gained"} ${credits(Math.abs(event.delta))} and now has ${String(event.credits)}.`;
     case "credits_lost":
       return event.losses
         .map(
-          ({ seat, delta, credits }) =>
-            `${player(seat)} lost ${String(Math.abs(delta))} Credits and now has ${String(credits)}.`,
+          ({ seat, delta, credits: left }) =>
+            `${player(seat)} lost ${credits(Math.abs(delta))} and now has ${String(left)}.`,
         )
         .join(" ");
     case "hand_seen":
@@ -169,7 +170,7 @@ function eventText(event: EventData): string {
     case "action_blocked":
       return `${player(event.seat)}'s ${event.action === "steal_module" ? "Steal Module" : "Steal Credits"} action did nothing because ${cardName(event.card)} is in the Supply.`;
     case "credits_stolen":
-      return `${player(event.thief)} stole ${String(event.amount)} Credits from ${player(event.victim)}.`;
+      return `${player(event.thief)} stole ${credits(event.amount)} from ${player(event.victim)}.`;
     case "module_stolen":
       return `${player(event.thief)} stole ${cardName(event.card)} from ${player(event.victim)}.`;
     case "stations_exchanged":
@@ -187,7 +188,7 @@ function eventText(event: EventData): string {
     case "text_deferred":
       return `${player(event.seat)} deferred the text of ${cardName(event.card)}.`;
     case "agent_played":
-      return `${player(event.seat)} played ${cardName(event.card)} for ${String(event.cost)} Credits.`;
+      return `${player(event.seat)} played ${cardName(event.card)} for ${credits(event.cost)}.`;
     case "agent_discarded":
       return `${player(event.seat)}'s ${cardName(event.card)} went to the Discard pile.`;
     case "influences_revealed":

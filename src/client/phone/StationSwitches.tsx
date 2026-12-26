@@ -6,6 +6,7 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
+import { NamedText } from "../table/NamedText.tsx";
 import { flipping, stationBack } from "../words/stations.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import { mostStations, setOf, toggled, type Body, type StationSet } from "./decision-body.ts";
@@ -22,6 +23,12 @@ type Player = GameView["players"][number];
 
 export const you = (view: GameView, player: Player) =>
   player.seat === view.you ? `${player.name} (you)` : player.name;
+
+/** The same, drawn where there may be no room: the name alone is cut. */
+export function You({ view, player }: { readonly view: GameView; readonly player: Player }) {
+  const text = `Player ${String(player.seat + 1)}${player.seat === view.you ? " (you)" : ""}`;
+  return <NamedText row text={text} players={view.players} />;
+}
 
 /** The visible side of a player's Station, small. */
 export function StationFace({ player }: { readonly player: Player }) {
@@ -73,7 +80,10 @@ export function StationSwitches({
                 <StationFace player={player} />
                 <span className={styles.who}>
                   <span className={styles.owner}>
-                    <b>{you(view, player)}</b> <i className={styles.knob} aria-hidden="true" />
+                    <b>
+                      <You view={view} player={player} />
+                    </b>{" "}
+                    <i className={styles.knob} aria-hidden="true" />
                   </span>
                   <span className={styles.side}>{cardName(station.cardId)}</span>{" "}
                   <span className={styles.side}>to {other}</span>

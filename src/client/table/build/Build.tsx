@@ -36,6 +36,8 @@ export interface Build {
   /** The places and the preview on your Base, once a Module is picked. */
   readonly offer: Offer | undefined;
   readonly back: () => void;
+  /** Another player's Base is on the table: the places and the preview are out of sight. */
+  readonly away: boolean;
 }
 
 /** Where the focus goes after a step, so the keyboard goes on from there. */
@@ -65,7 +67,7 @@ export function useBuild(
   view: GameView,
   pending: Asked | null,
   onPick: () => void,
-  away = false,
+  away: boolean,
 ): Build | null {
   const [held, setHeld] = useState<{ decision: string; selection: Selection } | null>(null);
   const focus = useRef<Focus | null>(null);
@@ -167,7 +169,7 @@ export function useBuild(
           },
           onPreview: turn,
         };
-  return { pending, selection, name, modules, offer, back };
+  return { pending, selection, name, modules, offer, back, away };
 }
 
 function at(x: number, y: number): string {
@@ -176,8 +178,6 @@ function at(x: number, y: number): string {
 
 interface BuildBarProps {
   readonly build: Build;
-  /** Another player's Base is on the table: the places and the preview are out of sight. */
-  readonly away: boolean;
   readonly onDecide: (decision: string, option: string) => void;
 }
 
@@ -187,8 +187,8 @@ interface BuildBarProps {
  * the previewed option, whose whole label is its accessible name. A preview
  * out of sight is neither turned nor confirmed.
  */
-export function BuildBar({ build, away, onDecide }: BuildBarProps) {
-  const { pending, selection, name } = build;
+export function BuildBar({ build, onDecide }: BuildBarProps) {
+  const { pending, selection, name, away } = build;
   const { option, turns } = selection;
   const send = (id: string) => () => {
     onDecide(pending.id, id);
