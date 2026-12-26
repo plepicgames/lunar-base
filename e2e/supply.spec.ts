@@ -322,7 +322,9 @@ for (const { width, height, columns, six: least, wide } of WINDOWS) {
       await fits("Artificial Intellect");
       await expect(dialog).toBeVisible();
       await expect(cards.first()).toBeFocused();
-      // A reader under the mouse leaves the focus where it was.
+      // A reader under the mouse leaves the focus where it was. A closed reader waits for a movement,
+      // and one jump of the mouse is none: it takes two places.
+      await page.mouse.move(2, 2);
       await cards.last().hover();
       const reader = page.getByRole("dialog", { name: "Spybot.py" });
       // It lets the pointer through to the card, which holds it open.

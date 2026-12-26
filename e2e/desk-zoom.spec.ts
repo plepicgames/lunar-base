@@ -90,7 +90,10 @@ async function everyStop(page: Page): Promise<string[]> {
   const visited: (string | null)[] = [];
   const hidden: string[] = [];
   const look = () =>
-    page.evaluate(() => {
+    page.evaluate(async () => {
+      // A new focus can scroll the log, and the button to its newest line comes or goes a frame later.
+      for (let frames = 0; frames < 2; frames += 1)
+        await new Promise((done) => requestAnimationFrame(done));
       const element = document.activeElement as HTMLElement;
       const box = element.getBoundingClientRect();
       const top = Math.max(box.top, 0);
