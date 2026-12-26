@@ -38,7 +38,7 @@ function withPending(pending: Pending): GameView {
 function mount(gameView: GameView) {
   const onDecide = vi.fn();
   const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log: [] };
-  render(createElement(Table, { game, onDecide, onLeave: vi.fn() }));
+  render(createElement(Table, { game, onDecide, leaving: { disabled: false, leave: vi.fn() } }));
   return onDecide;
 }
 
@@ -561,7 +561,7 @@ describe("Flip decisions", () => {
       );
       return { game: "g1", seq: 1, view: next, events: [], log: [] };
     };
-    const props = { onDecide: vi.fn(), onLeave: vi.fn() };
+    const props = { onDecide: vi.fn(), leaving: { disabled: false, leave: vi.fn() } };
     const { rerender } = render(createElement(Table, { game: state("f1"), ...props }));
     press("Bea's Station");
     rerender(createElement(Table, { game: state("f2"), ...props }));
@@ -623,7 +623,9 @@ describe("Two players with one name", () => {
     for (const seat of [1, 2]) {
       cleanup();
       const onDecide = vi.fn();
-      render(createElement(Table, { game, onDecide, onLeave: vi.fn() }));
+      render(
+        createElement(Table, { game, onDecide, leaving: { disabled: false, leave: vi.fn() } }),
+      );
       const name = `Steal from Bot 3 (seat ${String(seat + 1)})`;
       fireEvent.click(screen.getByRole("button", { name }));
       expect(onDecide.mock.calls).toEqual([["steal", String(seat)]]);
@@ -663,7 +665,11 @@ test("a watcher who looks at another Base follows the decider again after that d
       })),
       log: [],
     };
-    return createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() });
+    return createElement(Table, {
+      game,
+      onDecide: vi.fn(),
+      leaving: { disabled: false, leave: vi.fn() },
+    });
   };
   const { rerender } = render(watching(0, "agent", 1));
   const shown = () => {

@@ -21,7 +21,7 @@ afterEach(() => {
 function mount(gameView = buildView()) {
   const onDecide = vi.fn();
   const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log: [] };
-  render(createElement(Table, { game, onDecide, onLeave: vi.fn() }));
+  render(createElement(Table, { game, onDecide, leaving: { disabled: false, leave: vi.fn() } }));
   return onDecide;
 }
 
@@ -479,7 +479,11 @@ describe("Build: Skip and Escape", () => {
       const pending = { ...gameView.pending, id } as GameState["view"]["pending"];
       return { game: "g1", seq: 1, view: { ...gameView, pending }, events: [], log: [] };
     };
-    const props = (id: string) => ({ game: game(id), onDecide, onLeave: vi.fn() });
+    const props = (id: string) => ({
+      game: game(id),
+      onDecide,
+      leaving: { disabled: false, leave: vi.fn() },
+    });
     const { rerender } = render(createElement(Table, props("d6")));
     pick("Depot", "1,0");
     rerender(createElement(Table, props("d9")));
@@ -492,7 +496,7 @@ describe("Build: Skip and Escape", () => {
       const options = [buildOptions[0], buildOption("c-1", 1, 0, 0, price, [])];
       const view = buildView({ pending: { id: "d6", seat: 0, kind: "build", options } });
       const game: GameState = { game: id, seq: 1, view, events: [], log: [] };
-      return { game, onDecide: vi.fn(), onLeave: vi.fn() };
+      return { game, onDecide: vi.fn(), leaving: { disabled: false, leave: vi.fn() } };
     };
     const { rerender } = render(createElement(Table, props("g1", 1)));
     pick("Depot", "1,0");

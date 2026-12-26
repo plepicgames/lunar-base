@@ -284,7 +284,7 @@ function mountTable(first: ReturnType<typeof view>) {
     <Table
       game={{ game: "g1", seq: 1, view: gameView, events: [], log: [] }}
       onDecide={onDecide}
-      onLeave={vi.fn()}
+      leaving={{ disabled: false, leave: vi.fn() }}
     />
   );
   const { rerender } = render(table(first));

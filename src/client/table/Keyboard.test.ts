@@ -16,7 +16,9 @@ type Pending = NonNullable<GameView["pending"]>;
 function mount(gameView: GameView) {
   const onDecide = vi.fn();
   const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log: [] };
-  const result = render(createElement(Table, { game, onDecide, onLeave: vi.fn() }));
+  const result = render(
+    createElement(Table, { game, onDecide, leaving: { disabled: false, leave: vi.fn() } }),
+  );
   return { onDecide, ...result };
 }
 
@@ -264,7 +266,7 @@ describe("dialog focus", () => {
       createElement(Table, {
         game: asking(withPending(choose)),
         onDecide: vi.fn(),
-        onLeave: vi.fn(),
+        leaving: { disabled: false, leave: vi.fn() },
       }),
     );
     const dialog = screen.getByRole("dialog");
@@ -278,7 +280,7 @@ describe("dialog focus", () => {
       createElement(Table, {
         game: asking(withPending({ id: "d6", seat: 0, kind: "something_new", options: [] })),
         onDecide: vi.fn(),
-        onLeave: vi.fn(),
+        leaving: { disabled: false, leave: vi.fn() },
       }),
     );
     expect(screen.queryByRole("dialog")).toBeNull();

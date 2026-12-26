@@ -4,14 +4,7 @@ import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
 import { ResultDialog } from "../screens/Result.tsx";
 import { PhoneTable } from "../phone/PhoneTable.tsx";
 import { useShell } from "../phone/shell.ts";
-import {
-  choiceRefusal,
-  useLeaving,
-  useSending,
-  type Leaving,
-  type Send,
-  type Sending,
-} from "../sending.ts";
+import { choiceRefusal, useSending, type Leaving, type Send, type Sending } from "../sending.ts";
 import { distinctNames } from "../words/decisions.ts";
 import { useDeskChoice } from "./desk-choice.ts";
 import { PictureTable } from "./PictureTable.tsx";
@@ -23,7 +16,7 @@ import styles from "./Leave.module.css";
 interface TableProps {
   readonly game: GameState;
   readonly onDecide: Send<[decision: string, option: string]>;
-  readonly onLeave: Send;
+  readonly leaving: Leaving;
   /** The connection is down: what was sent on it may be lost. */
   readonly interrupted?: boolean;
   /** The server's latest refusal, of whatever it was. */
@@ -119,14 +112,13 @@ export function Table(props: TableProps) {
  * result again, or go back to the lobby. The phone table has the result, Leave
  * game and Help in sheets of its own.
  */
-function GameTable({ game, onDecide, onLeave, interrupted = false, ...props }: TableProps) {
+function GameTable({ game, onDecide, leaving, interrupted = false, ...props }: TableProps) {
   const refusal = choiceRefusal(props.refusal ?? null);
   const plain = new URLSearchParams(window.location.search).get("plain") === "1";
   const phone = useShell() === "phone" && !plain;
   // Every table and its result show two players of one name apart.
   const view = useMemo(() => distinctNames(game.view), [game.view]);
   const sending = useSending(view, onDecide, interrupted, refusal);
-  const leaving = useLeaving(onLeave, interrupted);
   // Not while the connection is down: nothing can be answered then.
   useTitle(!phone && !interrupted && sending.decision !== null);
   if (phone) {

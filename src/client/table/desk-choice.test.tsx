@@ -55,7 +55,7 @@ function mount(first: GameView, onDecide = vi.fn()) {
         log: props.log ?? [],
       }}
       onDecide={onDecide}
-      onLeave={vi.fn()}
+      leaving={{ disabled: false, leave: vi.fn() }}
       interrupted={props.interrupted}
       refusal={props.refusal}
     />

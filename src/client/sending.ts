@@ -96,8 +96,11 @@ export interface Leaving {
   readonly leave: () => boolean;
 }
 
-export function useLeaving(onLeave: Send, interrupted: boolean): Leaving {
-  const { sent, send } = useOnce(interrupted);
+/** `game` is the one you are in, waiting or playing, or null: its start does not open the lock. */
+export function useLeaving(game: string | null, onLeave: Send, interrupted: boolean): Leaving {
+  const { sent, send, release } = useOnce(interrupted);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when you come to another game or to none
+  useEffect(release, [game]);
   return {
     disabled: interrupted || sent.current !== null,
     leave: () => send("leave", onLeave),

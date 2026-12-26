@@ -37,9 +37,11 @@ function threeSeats(overrides: Partial<View> = {}): View {
 
 function mount(gameView: View, log: readonly string[] = []) {
   const onDecide = vi.fn();
-  const onLeave = vi.fn();
+  // Says that it was sent.
+  const onLeave = vi.fn(() => true);
+  const leaving = { disabled: false, leave: onLeave };
   const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log };
-  const result = render(createElement(Table, { game, onDecide, onLeave }));
+  const result = render(createElement(Table, { game, onDecide, leaving }));
   return { onDecide, onLeave, result };
 }
 
@@ -71,7 +73,13 @@ describe("Opponents strip", () => {
       events: [],
       log: [],
     };
-    result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() }));
+    result.rerender(
+      createElement(Table, {
+        game,
+        onDecide: vi.fn(),
+        leaving: { disabled: false, leave: vi.fn() },
+      }),
+    );
     const after = within(opponent("Bea")).getByRole("group", {
       name: "Credits 12 of 27",
     });
@@ -114,7 +122,13 @@ describe("Opponents strip", () => {
       events: [],
       log: [],
     };
-    result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() }));
+    result.rerender(
+      createElement(Table, {
+        game,
+        onDecide: vi.fn(),
+        leaving: { disabled: false, leave: vi.fn() },
+      }),
+    );
     const bea = opponent("Bea");
     expect(within(bea).getByLabelText("Credits 7 of 27").textContent).toContain("7/27");
     expect(within(bea).getByLabelText("Colonists 4 of 14").textContent).toContain("4/14");
@@ -170,7 +184,13 @@ describe("Opponents strip", () => {
     // A Steal took Orbs from one Base: the next view alone says what is left. A watcher sees all.
     const next = threeSeats({ you: null, hand: [], players: seats(orbs(2, 0, 10, 0)) });
     const game: GameState = { game: "g1", seq: 2, view: next, events: [], log: [] };
-    result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() }));
+    result.rerender(
+      createElement(Table, {
+        game,
+        onDecide: vi.fn(),
+        leaving: { disabled: false, leave: vi.fn() },
+      }),
+    );
     expect(shown("Bea")).toEqual([
       "Orbs. Red 2, blue 0, yellow 10, wild 0",
       ...["R2", "B0", "Y10", "W0"],
@@ -454,7 +474,12 @@ describe("Whose turn", () => {
   };
   const table = (gameView: View, interrupted = false) => {
     const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log: [] };
-    return createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn(), interrupted });
+    return createElement(Table, {
+      game,
+      onDecide: vi.fn(),
+      leaving: { disabled: false, leave: vi.fn() },
+      interrupted,
+    });
   };
   /** The names of the groups described as deciding. */
   const deciding = () =>
@@ -632,7 +657,7 @@ describe("Plain table switch", () => {
       createElement(Table, {
         game: { game: "g1", seq: 1, view: gameView, events: [built], log: [built.text] },
         onDecide: vi.fn(),
-        onLeave: vi.fn(),
+        leaving: { disabled: false, leave: vi.fn() },
       });
     const { rerender } = render(table(threeSeats()));
     fireEvent.click(screen.getByRole("button", { name: "Depot" }));
@@ -686,7 +711,13 @@ describe("Rulebook help", () => {
       events: [],
       log: [],
     };
-    result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() }));
+    result.rerender(
+      createElement(Table, {
+        game,
+        onDecide: vi.fn(),
+        leaving: { disabled: false, leave: vi.fn() },
+      }),
+    );
     expect(screen.getByRole("dialog", { name: "Resolve the text now or later" })).toBeTruthy();
     expect(help.contains(document.activeElement)).toBe(true);
     fireEvent.keyDown(document, { key: "Tab" });
@@ -793,7 +824,7 @@ describe("Leave game", () => {
     }
   });
 
-  test("Leave game in the dialog calls onLeave once and closes the dialog", () => {
+  test("Leave game in the dialog leaves once and closes the dialog", () => {
     const { onLeave } = mount(threeSeats());
     fireEvent.click(within(open()).getByRole("button", { name: "Leave game" }));
     expect(onLeave).toHaveBeenCalledOnce();
@@ -810,7 +841,13 @@ describe("Leave game", () => {
       events: [],
       log: [],
     };
-    result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave }));
+    result.rerender(
+      createElement(Table, {
+        game,
+        onDecide: vi.fn(),
+        leaving: { disabled: false, leave: onLeave },
+      }),
+    );
     expect(confirmation()).toBeNull();
     expect(screen.getByRole("dialog", { name: "Game result" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Back to lobby" })).toBeTruthy();
@@ -889,7 +926,13 @@ describe("After the game ends", () => {
     const { result } = mount(threeSeats());
     fireEvent.click(screen.getByRole("button", { name: "Leave game" }));
     const game: GameState = { game: "g1", seq: 2, view: ended(), events: [], log: [] };
-    result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() }));
+    result.rerender(
+      createElement(Table, {
+        game,
+        onDecide: vi.fn(),
+        leaving: { disabled: false, leave: vi.fn() },
+      }),
+    );
     expect(document.activeElement).toBe(resultDialog());
     fireEvent.keyDown(document, { key: "Escape" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show result" }));
@@ -899,7 +942,13 @@ describe("After the game ends", () => {
     const { result } = mount(ended());
     const next = (id: string, gameView: View) => {
       const game: GameState = { game: id, seq: 2, view: gameView, events: [], log: [] };
-      result.rerender(createElement(Table, { game, onDecide: vi.fn(), onLeave: vi.fn() }));
+      result.rerender(
+        createElement(Table, {
+          game,
+          onDecide: vi.fn(),
+          leaving: { disabled: false, leave: vi.fn() },
+        }),
+      );
     };
     fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
     next("g1", ended());
@@ -913,7 +962,7 @@ describe("After the game ends", () => {
     expect(resultDialog()).toBeTruthy();
   });
 
-  test("Back to lobby while exploring calls onLeave once, without a confirmation", () => {
+  test("Back to lobby while exploring leaves once, without a confirmation", () => {
     const { onLeave } = mount(ended());
     fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
     fireEvent.click(screen.getByRole("button", { name: "Back to lobby" }));

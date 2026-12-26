@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
@@ -6,6 +7,7 @@ import type { GameState } from "../connection.ts";
 import type { LogEvent } from "../table/Log.tsx";
 import { player, view } from "../testing/view-fixture.ts";
 import { COVER_ARM_MS } from "./commit.ts";
+import { useLeaving } from "../sending.ts";
 import { Table } from "../table/Table.tsx";
 
 // Log, More and the end of the game on the phone table. The browser tests press the buttons by
@@ -32,10 +34,19 @@ afterEach(() => {
 const event = (type: string, text: string, fields: object = {}) =>
   ({ type, text, ...fields }) as unknown as LogEvent;
 
+/** The table with the lock that the app holds. */
+function Leavable({
+  onLeave,
+  ...props
+}: Omit<ComponentProps<typeof Table>, "leaving"> & { readonly onLeave: () => void }) {
+  const leaving = useLeaving("g1", onLeave, props.interrupted === true);
+  return <Table {...props} leaving={leaving} />;
+}
+
 function mount(first: GameView, history: readonly LogEvent[] = []) {
   const onLeave = vi.fn();
   const table = (now: GameView, events: readonly LogEvent[], interrupted = false) => (
-    <Table
+    <Leavable
       game={{
         game: "g1",
         seq: 1,

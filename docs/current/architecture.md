@@ -1992,8 +1992,10 @@ nothing twice. Another game starts with nothing sent.
   (`choiceRefusal`). Nothing is sent again by itself.
 - `useLeaving`: the same for `game.leave`. Every control that leaves a game is
   disabled from the press until the server answers: "Leave game", "Back to lobby"
-  in the result and beside the final table, and "Leave" in the waiting room, which
-  has a lock of its own. When the message could not be sent, the control stays
+  in the result and beside the final table, and "Leave" in the waiting room. `App`
+  holds this one lock above the waiting room and the table, so a game that starts
+  while a leave is on its way cannot be left twice; it opens when you are in no game
+  or in another. When the message could not be sent, the control stays
   enabled and an open confirmation stays open.
 - Not kept over a turn of the window, because each belongs to one table: the 250 ms
   wait of the desktop before the decision that follows a choice sent on the phone
