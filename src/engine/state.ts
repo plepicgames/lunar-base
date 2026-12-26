@@ -7,6 +7,13 @@ export type CardInstanceId = string;
 
 export interface GameConfig extends CatalogueConfig {
   readonly startingSeat?: Seat;
+  // House rules (R15). A setting that is off is not in the config at all.
+  /** Two victory conditions at the same moment win, not one. */
+  readonly twoGoals?: boolean;
+  /** 30 Credits, 12 colonists or 6 achievements. */
+  readonly biggerBase?: boolean;
+  /** 4 Influences do not win. Never set without Influences. */
+  readonly noInfluenceVictory?: boolean;
 }
 
 /** Extensible frame/option data must remain serializable without an adapter. */

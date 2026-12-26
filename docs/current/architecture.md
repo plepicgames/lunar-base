@@ -160,7 +160,7 @@ eventFor(event: GameEvent, seat: Seat | null): ViewEvent | null
 
 | Type | Holds |
 | --- | --- |
-| `GameConfig` | `seats` (2 to 6), `influences`, `kickstarter`, optional `startingSeat` (R3.1, R3.2) |
+| `GameConfig` | `seats` (2 to 6), `influences`, `kickstarter`, optional `startingSeat` (R3.1, R3.2), and the optional house rules `twoGoals`, `biggerBase`, `noInfluenceVictory` (R15) |
 | `Choice` | `seat`, `decision` (id of the pending decision), `option` (id of one offered option) |
 | `ChoiceResult` | `{ ok: true, state, events }`, or `{ ok: false, error: { code, message } }` for a rejected choice |
 | `GameState` | Plain JSON: config, RNG state, card instances, zones, Bases, Credits, turn, resolution stack, the pending decision, counters, result |
@@ -246,7 +246,7 @@ to the Station pool whether or not Influences are enabled.
 | Initial turn | Number 1, starting seat, step `agent`, work 0 |
 | Resolution | Empty stack; pending and result are null; both counters are 0. `createGame` later starts the first turn |
 | Influences (R3.4, R3.8) | Eight are in the 84-card Deck before the first card is dealt. Their instances start at `c7` without Kickstarter or `c11` with it. The deal treats them as any card, so one can land in a hand or the Supply and stays there. Setup pushes no frame and emits no event for them |
-| Options and ownership | Copy the validated config, omit an absent starting seat, and store no references to caller data. `influencesInGame` names the selected eight Influences in catalogue order, not shuffle order |
+| Options and ownership | Copy the validated config, omit an absent starting seat, omit each house rule that is off and `noInfluenceVictory` without Influences, and store no references to caller data. `influencesInGame` names the selected eight Influences in catalogue order, not shuffle order |
 
 `src/engine/base.ts` holds the `Base` type and what a Base counts. Every
 function takes the Base and a resolver from instance id to `CardDef`, so it
@@ -355,14 +355,15 @@ after each step, before another frame or decision can resolve.
 
 | Export / case | Contract |
 | --- | --- |
-| `thresholds(state)` | Defaults to `{ credits: 20, colonists: 10, achievements: 5 }`. Welfare in the Supply raises achievements to 6; Longevity raises colonists to 12. Recomputed for every victory check and view (R12.7) |
+| `victoryRules(state)` | `{ targets, goalsNeeded, influenceVictory }`: all that house rules change (R15). The targets default to `{ credits: 20, colonists: 10, achievements: 5 }`, or 30, 12 and 6 with the bigger base. Welfare in the Supply raises achievements to 6 and Longevity colonists to 12, never lowering a target. `goalsNeeded` is 1, or 2 with two goals. Recomputed for every victory check and view (R12.7) |
 | `INFLUENCES_TO_WIN` | 4: the Influences the active player must hold for condition 4 (R11.1). No card changes it |
-| `checkVictory(state)` | Derives colonists and distinct achievements from each Base's visible cards; counts each met threshold once. Never counts condition 4 (R11.2, R11.6) |
-| `checkEndOfTurn(state)` | Checks after the whole `shuttle_step`, even without arrival, before `shuttle_deal`. Counts the Influences in the hand of `turn.seat` and of no other seat. With 4 or more it emits one public `influences_revealed` event naming all of them in hand order, and that seat scores condition 4 in the same count as everyone's conditions 1–3 (R11.4). With fewer it is `checkVictory` |
+| `endIfWon(state, revealing)` | The one count of a check. Derives colonists and distinct achievements from each Base's visible cards and counts each met target once for every seat. A seat in `revealing` with 4 or more Influences also scores condition 4, unless the house rule turns it off. The game ends when the highest score reaches `goalsNeeded`; only then each such seat emits one public `influences_revealed` event with all its Influences in hand order |
+| `checkVictory(state)` | `endIfWon` with no revealing seat: never counts condition 4 (R11.2, R11.6) |
+| `checkEndOfTurn(state)` | `endIfWon` with `turn.seat`, after the whole `shuttle_step`, even without arrival, before `shuttle_deal` (R11.4) |
 | Reveal | An event only: no card moves and the state gains no field. The hand stays in the owner's view alone. The event is emitted before `game_ended`, and never without it |
 | `victoryAfterStep(state, frame)` | Calls `checkEndOfTurn` for `shuttle_step`, otherwise `checkVictory`; both return a loop `Step` |
-| No positive score | Leaves the game running |
-| Positive score | Sets `result = { reason: 'victory', winners, scores }`, clears `stack` and `pending`, emits one `game_ended` event; every seat tied for the highest score wins |
+| Nobody meets enough | Leaves the state as it is and emits nothing, also when the active player holds 4 Influences (R15.2) |
+| A player meets enough | Sets `result = { reason: 'victory', winners, scores }`, clears `stack` and `pending`, emits one `game_ended` event; every seat tied for the highest score wins |
 | Finished game | Checks preserve the result without emitting another event. `applyChoice` rejects with `stale_decision`, even if an old pending decision remains; the input state is unchanged |
 
 Which frame owns a deferred text. A text frame is a frame that holds a list
@@ -618,7 +619,8 @@ explicitly, so adding an internal state field does not expose it.
 | `supply`, `play` | Visible cards as `{ instance, cardId }`, retaining zone order |
 | `discard`, `discardCount` | Every card in pile order normally; `[]` while Transparency is in Supply. The count is always public |
 | `deck`, `deckTop` | Card count, plus `{ instance, cardId }` for index 0 only while Transparency is in Supply. `deckTop` is otherwise `null`, including an empty Deck |
-| `turn`, `targets` | Turn `number`, `seat`, `step` and the current victory targets from `thresholds(state)`. The internal step counter `work` is never sent |
+| `turn`, `targets` | Turn `number`, `seat`, `step` and the current victory targets from `victoryRules(state)`. The internal step counter `work` is never sent |
+| `goalsNeeded`, `influenceVictory` | There only with a house rule that changes them (R15): `goalsNeeded: 2` and `influenceVictory: false`. A reader takes 1 and true without them, and never works them out from `config` |
 | `config`, `influencesInGame`, `result` | Game options, the public names of the 8 Influences in the game (empty without the option) for every audience, and the result or `null` |
 | `pending` | `null`, the full decision for its deciding seat, or only `{ seat, kind }` for everyone else |
 

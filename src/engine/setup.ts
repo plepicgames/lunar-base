@@ -7,7 +7,15 @@ function validateConfig(config: unknown): GameConfig {
   if (typeof config !== "object" || config === null || Array.isArray(config)) {
     throw new TypeError("Invalid config: expected an object");
   }
-  const { seats, influences, kickstarter, startingSeat } = config as Record<string, unknown>;
+  const {
+    seats,
+    influences,
+    kickstarter,
+    startingSeat,
+    twoGoals = false,
+    biggerBase = false,
+    noInfluenceVictory = false,
+  } = config as Record<string, unknown>;
   if (typeof seats !== "number" || !Number.isInteger(seats) || seats < 2 || seats > 6) {
     throw new RangeError("Invalid config: seats must be an integer from 2 to 6");
   }
@@ -23,12 +31,23 @@ function validateConfig(config: unknown): GameConfig {
   ) {
     throw new RangeError("Invalid config: startingSeat must identify an existing seat");
   }
-  // Copy only known fields; never store an undefined optional value in state.
+  if (
+    typeof twoGoals !== "boolean" ||
+    typeof biggerBase !== "boolean" ||
+    typeof noInfluenceVictory !== "boolean"
+  ) {
+    throw new TypeError("Invalid config: house rules must be booleans");
+  }
+  // Copy only known fields; never store an undefined optional value in state. A house
+  // rule that is off is left out, so old games keep the state they had.
   return {
     seats,
     influences,
     kickstarter,
     ...(startingSeat === undefined ? {} : { startingSeat }),
+    ...(twoGoals ? { twoGoals } : {}),
+    ...(biggerBase ? { biggerBase } : {}),
+    ...(influences && noInfluenceVictory ? { noInfluenceVictory } : {}),
   };
 }
 

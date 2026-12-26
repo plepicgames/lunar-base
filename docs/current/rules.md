@@ -13,6 +13,7 @@ data in [`cards.json`](../design/cards.json)), or a reading recorded in
 | Turn | Play Agents, then one Main Action, then the Shuttle check |
 | Win | 20 Credits, or 10 colonists, or 5 different achievements, or 4 Influences revealed at the end of your turn |
 | Kickstarter cards | Not in the rulebook. Optional, off by default (section 12) |
+| House rules | Not in the rulebook. Three settings that change how the game is won, all off by default (section 15) |
 
 Words with a capital letter (Draft, Build, Supply, Base) are game terms
 defined below. N is the number of players.
@@ -452,3 +453,16 @@ Q38).
 | E2 | A plays Spybot.py and chooses B. B holds an Influence and does not defend against the look. A sees B's hand and chooses "that opponent Discards" | B is asked again and may now defend. If B does, B does not Discard. The look stands: A has seen the hand | R10.6, R10.10 |
 | E3 | A Builds Laika Memorial with the hand Entropic Cascade, X, Y. A Discards Entropic Cascade first and Draws P, Q, R, S | The set is Entropic Cascade, X, Y. A must now Discard 3 cards from X, Y, P, Q, R, S. If A Discards X, Y, P, the set is gone and A keeps Q, R, S. If A Discards P, Q, R, A must then Discard X and Y and keeps S | R7.17, R10.7 |
 | E4 | A chooses Shackleton's box "Build x2, Draw", Builds Experimental Borehole and defers its text, then Builds Laika Memorial and defers its text | A Draws 1 for the box. Then the Borehole text: Draw 2. Then the Laika text: Discard all. A's hand is empty. To keep the Borehole cards A must resolve the Laika text at once when Laika Memorial is Built | R8.3, R8.10 |
+
+## 15. House rules
+
+These are not rules of the rulebook. They are three independent settings of
+the online game, all off by default. Any number of them can be on. With all
+of them off, sections 1 to 14 apply unchanged.
+
+| Rule | Text | Source |
+| --- | --- | --- |
+| R15.1 | **Two goals at once.** The game ends only when a player meets at least 2 victory conditions at the same moment. The checks of R11.2 and R11.4 come at the same times as before; a check in which nobody meets 2 changes nothing. The highest score wins and ties share the victory (R11.3). Condition 4 still counts only in the end-of-turn check. | Q50 |
+| R15.2 | The Influences of the active player are revealed only when the game ends in the end-of-turn check (R11.4), then also when that player loses. When the game goes on, the check tells nobody anything about them. | R11.4, Q50 |
+| R15.3 | **Bigger base.** The targets of conditions 1 to 3 are 30 Credits, 12 colonists and 6 different achievements. Welfare and Longevity (R12.7) still set at least 6 achievements and 12 colonists, so they raise nothing here. | Q50 |
+| R15.4 | **No Influence victory.** Condition 4 is never met and Influences are never revealed for it. The cards are in the Deck as usual and keep every other effect: defence, Discard effects, Supply effects and extra costs. The setting has no meaning in a game without Influences and is dropped there. | Q50 |

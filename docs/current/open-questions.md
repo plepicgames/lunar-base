@@ -1,6 +1,6 @@
 # Open questions
 
-49 points where the rulebook or the cards are unclear, silent or disagree.
+50 points where the rulebook or the cards are unclear, silent or disagree.
 Each has the reading that [`rules.md`](./rules.md) uses and the reason. The
 operator can overturn any reading; the rule numbers show what to change.
 
@@ -104,6 +104,7 @@ that the operator may want to overturn.
 | Q47 | Does "Budget used up" count for the breaker? The failures table says so for a timeout and not for the budget. | architecture, Limits and failures | Yes. A decision whose signal aborts after a request was made is a failed decision. A signal that is already aborted before the request is not. | Two 4 s attempts and the wait between them take about 8.5 s, so a Jev that hangs always ends by the 8 s budget, never by the second timeout. If the budget did not count, a dead service would cost every decision 8 s for ever. The adapter cannot tell the budget from another abort of the signal; the room aborts for no other reason today. |
 | Q48 | How can a seed-only game log demonstrate replay to `step_limit` through a room when the known cycle test starts from a constructed state? | Q42 | Keep the log seed-only. The engine and room tests reach `step_limit` from a constructed state. | Logging the constructed state would change the log contract. |
 | Q49 | How can Lobby and Waiting list the chosen eight Influences once the game starts? | architecture, Behaviour | Show the names on the Table from `view.influencesInGame` once setup has picked them. | Lobby and Waiting exist only before setup and their `LobbyGame` data has no selected list. The client cannot publish names before they are picked. |
+| Q50 | House rules: what do "2 wincons", "bigger base" and "disable influence victory" change, and how do they combine? | R15.1 to R15.4 | Three independent settings, off by default. Two conditions must be met at the same moment, not one after the other. The bigger base replaces the three public targets, and the cards that raise a target keep the higher number. Without the Influence victory the cards stay in the game. | The operator asked for the three settings and for any mix of them. |
 
 ## Readings of rulebook pictures and card faces
 

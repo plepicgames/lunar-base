@@ -13,7 +13,7 @@ import type {
   Seat,
   Turn,
 } from "./state.ts";
-import { thresholds, type VictoryThresholds } from "./victory.ts";
+import { victoryRules, type VictoryThresholds } from "./victory.ts";
 
 /** The card identity uses the same instance/cardId pair as visible events. */
 export type ViewCard = EventCard;
@@ -57,6 +57,10 @@ export interface PlayerView {
   readonly play: readonly ViewCard[];
   readonly turn: Omit<Turn, "work">;
   readonly targets: VictoryThresholds;
+  /** R15: present, as 2, only when one met condition does not win. */
+  readonly goalsNeeded?: 2;
+  /** R15: present, as false, only when 4 Influences do not win. */
+  readonly influenceVictory?: false;
   readonly config: GameConfig;
   readonly influencesInGame: readonly string[];
   readonly result: GameResult | null;
@@ -80,6 +84,8 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
     ({ effect }) => "rule" in effect && effect.rule === "deck_face_up_discard_face_down",
   );
   const top = state.deck.at(0);
+  const { targets, goalsNeeded, influenceVictory } = victoryRules(state);
+  const { twoGoals, biggerBase, noInfluenceVictory } = state.config;
   return {
     you: seat,
     players: state.bases.map((base, owner) => ({
@@ -112,7 +118,9 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
       seat: state.turn.seat,
       step: state.turn.step,
     },
-    targets: thresholds(state),
+    targets,
+    ...(goalsNeeded === 2 ? { goalsNeeded } : {}),
+    ...(influenceVictory ? {} : { influenceVictory }),
     config: {
       seats: state.config.seats,
       influences: state.config.influences,
@@ -120,6 +128,9 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
       ...(state.config.startingSeat === undefined
         ? {}
         : { startingSeat: state.config.startingSeat }),
+      ...(twoGoals ? { twoGoals } : {}),
+      ...(biggerBase ? { biggerBase } : {}),
+      ...(noInfluenceVictory ? { noInfluenceVictory } : {}),
     },
     influencesInGame: [...state.influencesInGame],
     result:
