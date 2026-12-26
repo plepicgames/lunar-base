@@ -323,6 +323,31 @@ for (const [width, height] of PHONES) {
       await expect(lines.last()).not.toBeInViewport();
     });
 
+    test("a full Log at its end follows each new line, as its oldest one goes", async ({
+      page,
+    }) => {
+      const drafted = (cardId: string) => choices.naming(1, "drafted", cardId);
+      const rows = Array.from({ length: 200 }, () => drafted("mod-depot"));
+      const server = await openHeld(page, { ...waitingOn(four, 1), events: rows });
+      await clock.wait(page, 700);
+      await bar(page).getByRole("button", { name: "Log" }).tap();
+      const lines = dialog(page).getByRole("listitem");
+      await expect(lines.last()).toBeInViewport({ ratio: 1 });
+      for (const [cardId, name] of [
+        ["mod-oort-dome", "Oort Dome"],
+        ["mod-bacon-printer", "Bacon Printer"],
+        ["mod-struve-dome", "Struve Dome"],
+        ["mod-oort-dome", "Oort Dome"],
+      ]) {
+        server.update({ ...waitingOn(four, 1), events: [drafted(cardId)] });
+        await expect(lines.last()).toHaveText(`Bea drafted ${name}.`);
+        await expect(lines).toHaveCount(200);
+        // The browser may hold a place of its own choice in the frame after. The page's clock is still.
+        await page.waitForTimeout(100);
+        await expect(lines.last()).toBeInViewport({ ratio: 1 });
+      }
+    });
+
     test("an opponent's Influences never show before the result", async ({ page }) => {
       const server = await openHeld(page, waitingOn(four, 1));
       const [yours, ...others] = four.view.players;

@@ -80,8 +80,8 @@ function useEnds(fromEnd: boolean) {
   const scroller = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
   const [above, setAbove] = useState(false);
-  /** How far the body could scroll when last drawn, or null until it was placed. */
-  const reach = useRef<number | null>(null);
+  /** How much lay below what the body showed, or null until it was placed. */
+  const left = useRef<number | null>(null);
   const touching = useRef(false);
   const panned = useRef<number | null>(null);
   /** Says whether the label has its row under the body. */
@@ -89,7 +89,8 @@ function useEnds(fromEnd: boolean) {
     const element = scroller.current;
     if (element === null) return false;
     const over = element.scrollTop > MORE_PX;
-    const under = element.scrollHeight - element.scrollTop - element.clientHeight > MORE_PX;
+    left.current = element.scrollHeight - element.scrollTop - element.clientHeight;
+    const under = left.current > MORE_PX;
     setMore(under);
     setAbove(over);
     return over || under;
@@ -97,25 +98,20 @@ function useEnds(fromEnd: boolean) {
   useLayoutEffect(() => {
     const element = scroller.current;
     if (element === null) return;
-    const now = element.scrollHeight - element.clientHeight;
-    const last = reach.current;
+    const end = element.scrollHeight - element.clientHeight;
+    const last = left.current;
     if (fromEnd && last === null) {
       const start = element.querySelector("[data-sheet-start]");
       const from = start?.getBoundingClientRect().top ?? Infinity;
       const down = from - element.getBoundingClientRect().top - LABEL_PX;
-      element.scrollTop = Math.min(now, element.scrollTop + down);
-    } else if (
-      fromEnd &&
-      last !== null &&
-      now !== last &&
-      last - element.scrollTop <= MORE_PX &&
-      // Never under a finger: it would lift on another line than the one it came down on.
-      !touching.current
-    ) {
-      element.scrollTop = now;
+      element.scrollTop = Math.min(end, element.scrollTop + down);
+    } else if (fromEnd && last !== null && last <= MORE_PX && !touching.current) {
+      // As near its end as it was, whatever came or went. Never under a finger: it would lift on
+      // another line than the one it came down on.
+      element.scrollTop = end - last;
     }
     // The row under the body comes with a second drawing: the body is placed once that is right.
-    if (measure() === (more || above) || last !== null) reach.current = now;
+    if (measure() !== (more || above) && last === null) left.current = null;
   });
   const lift = () => {
     touching.current = false;
