@@ -1,20 +1,16 @@
-// The one way a choice leaves the desktop tables (architecture, Behaviour, "No choice by
-// accident"). One click still sends. A decision is answered once, and for a moment after the next
-// one appears a pointer cannot answer it, because the second press of a double click would land on
-// it. Only sending is guarded: reading a card, turning a Module or choosing a Station is not.
+// What the desktop tables add to `Sending`, which answers a decision once (architecture,
+// Behaviour, "No choice by accident"). One click still sends. For a moment after the next decision
+// appears a pointer cannot answer it, because the second press of a double click would land on it.
+// Only sending is guarded: reading a card, turning a Module or choosing a Station is not.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent, PointerEvent, RefObject } from "react";
 import type { ErrorMessage } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
-import { yourDecision } from "./card-options.ts";
+import type { Sending } from "../sending.ts";
 
 /** A pointer answers a decision that follows your choice only this long after it appeared. */
 export const DESK_ARM_MS = 250;
-
-/** Sends one choice. False says that it was not sent. */
-// biome-ignore lint/suspicious/noConfusingVoidType: a callback that returns nothing serves too
-export type OnDecide = (decision: string, option: string) => boolean | void;
 
 export interface DeskChoice {
   /** Sends `option` of `decision` unless the rules above forbid it. */
@@ -175,12 +171,9 @@ function follow(
 
 export function useDeskChoice(
   game: GameState,
-  onDecide: OnDecide,
-  interrupted: boolean,
+  { decision, interrupted, send }: Sending,
   refusal: ErrorMessage | null,
 ): DeskChoice {
-  const asked = game.view.result === null ? yourDecision(game.view) : null;
-  const decision = asked?.id ?? null;
   const [marks, setMarks] = useState<Marks>({
     sent: null,
     accepted: [],
@@ -191,8 +184,6 @@ export function useDeskChoice(
   const now = follow(marks, game, decision, interrupted, refusal);
   if (now !== marks) setMarks(now);
   const ref = useRef<HTMLDivElement>(null);
-  /** The decision that was answered and may not be answered again. */
-  const sent = useRef<string | null>(null);
   /** The decision you answered last, until the next one of yours appears. */
   const answered = useRef<string | null>(null);
   /** The time from which a pointer may answer, on the clock of `performance.now`. */
@@ -208,8 +199,6 @@ export function useDeskChoice(
   // Before the browser paints: the wait starts when the new decision can first be seen.
   useLayoutEffect(() => {
     if (interrupted) {
-      // The choice may be lost with the connection, so the decision may be answered again.
-      sent.current = null;
       presses.kill();
       return;
     }
@@ -229,25 +218,12 @@ export function useDeskChoice(
     },
     [],
   );
-  // The server refused the choice, so it may be made again. A stale one was of a decision now gone.
-  useEffect(() => {
-    if (refusal !== null && refusal.code !== "stale_decision") sent.current = null;
-  }, [refusal]);
 
   return {
     decide: (id, option) => {
-      if (refused.current || interrupted || sent.current === id) return;
-      if (asked?.id !== id || !asked.options.some((offered) => offered.id === option)) return;
-      // Before the send: nothing may answer again while it is on its way.
-      const before = answered.current;
-      sent.current = id;
+      if (refused.current || !send(id, option)) return;
       answered.current = id;
-      if (onDecide(id, option) !== false) {
-        setMarks((last) => ({ ...last, sent: { decision: id, at: game.log.length } }));
-        return;
-      }
-      sent.current = null;
-      answered.current = before;
+      setMarks((last) => ({ ...last, sent: { decision: id, at: game.log.length } }));
     },
     sinceChoice: now.accepted.at(-1) ?? null,
     guard: {

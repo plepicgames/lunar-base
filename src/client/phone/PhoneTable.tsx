@@ -3,8 +3,8 @@
 // and the hand, over the bar. It draws `view` and holds the interface state.
 // A tap on a card opens the reader; Supply, the Discard, the Log and More open as
 // sheets, and so does the result at the end.
-// Only `CommitButton` sends: this file hands `onDecide` to the committer and
-// to nothing else. A new decision moves the table by itself only at rest
+// Only `CommitButton` sends: this file hands `sending` to it and to nothing
+// else. A new decision moves the table by itself only at rest
 // (concept, rule 6); otherwise the prompt pulses. Under a sheet or the reader
 // the table's own buttons are held, and wait anew when it closes.
 // A Build is placed on the stage: a Module picked in the reader shows its
@@ -12,14 +12,15 @@
 // hand, so the stage keeps its size. The selection is `useBuild`'s, as on the
 // desktop.
 
-import { useReducer, useState } from "react";
-import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
+import { useReducer, useRef, useState } from "react";
+import type { GameView } from "../../protocol/messages.ts";
+import type { Sending } from "../sending.ts";
 import { BUILD, useBuild } from "../table/build/Build.tsx";
 import type { LogEvent } from "../table/Log.tsx";
 import { useArrival, useEnd } from "./arrival.ts";
 import { BaseCanvas } from "./BaseCanvas.tsx";
 import { BuildBar } from "./BuildBar.tsx";
-import { ARM_MS, ArmContext, CommitContext, COVERED_MS, useCommitter } from "./commit.ts";
+import { ARM_MS, ArmContext, CommitContext, COVERED_MS } from "./commit.ts";
 import { decisionModel } from "./decision-model.ts";
 import { HandDock } from "./HandDock.tsx";
 import { useLeaving } from "./LeaveButton.tsx";
@@ -40,13 +41,9 @@ interface PhoneTableProps {
   readonly log: readonly string[];
   /** The events themselves, in the same order: a hand you looked at is among them. */
   readonly history?: readonly LogEvent[];
-  readonly onDecide: (decision: string, option: string) => void;
+  readonly sending: Sending;
   /** Leaves the game: called after the player confirmed, or once the game is over. */
   readonly onLeave: () => void;
-  /** The connection is down: a choice sent may be lost, so it may be sent again. */
-  readonly interrupted?: boolean;
-  /** The server's latest refusal: the choice it refused may be sent again. */
-  readonly refusal?: ErrorMessage | null;
 }
 
 const NO_EVENTS: readonly LogEvent[] = [];
@@ -56,15 +53,13 @@ export function PhoneTable({
   view,
   log,
   history = NO_EVENTS,
-  onDecide,
+  sending,
   onLeave,
-  interrupted = false,
-  refusal = null,
 }: PhoneTableProps) {
   const order = seatOrder(view.players.length, view.you);
   const [ui, dispatch] = useReducer(uiReducer, view.you, initialUi);
-  const committer = useCommitter(view, onDecide, interrupted, refusal);
-  const leaving = useLeaving(onLeave, interrupted);
+  const sentBy = useRef<number | null>(null);
+  const leaving = useLeaving(onLeave, sending.interrupted);
   const model = decisionModel(view);
   const openSheet = (sheet: SheetName | null) => {
     dispatch({ type: "sheet", sheet });
@@ -77,7 +72,7 @@ export function PhoneTable({
     dispatch({ type: "sheet", sheet: "result", alone: true });
   });
   // A hand you looked at comes first; the choice that follows it waits in the prompt.
-  const pulse = useArrival(view, model, ui, fresh, committer.sentBy, dispatch);
+  const pulse = useArrival(view, model, ui, fresh, sentBy, dispatch);
   const picks = new Set(model.cards.keys());
   const shown = view.players[ui.shown] ?? view.players[order[0]];
   const mine = shown.seat === view.you;
@@ -113,7 +108,7 @@ export function PhoneTable({
     return pick === undefined ? [] : [{ label: "Build this Module", onPress: pick.onPress }];
   };
   return (
-    <CommitContext value={committer}>
+    <CommitContext value={{ ...sending, sentBy }}>
       <div
         className={styles.table}
         data-layout="phone"

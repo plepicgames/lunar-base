@@ -4,9 +4,9 @@ import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
 import { ResultDialog } from "../screens/Result.tsx";
 import { PhoneTable } from "../phone/PhoneTable.tsx";
 import { useShell } from "../phone/shell.ts";
+import { choiceRefusal, useSending, type Send, type Sending } from "../sending.ts";
 import { distinctNames } from "../words/decisions.ts";
-import { yourDecision } from "./card-options.ts";
-import { useDeskChoice, type OnDecide } from "./desk-choice.ts";
+import { useDeskChoice } from "./desk-choice.ts";
 import { PictureTable } from "./PictureTable.tsx";
 import { PlainTable } from "./PlainTable.tsx";
 import { Help } from "./Help.tsx";
@@ -15,12 +15,11 @@ import styles from "./Leave.module.css";
 
 interface TableProps {
   readonly game: GameState;
-  /** Sends a choice. The desktop tables read false as not sent. */
-  readonly onDecide: OnDecide;
+  readonly onDecide: Send<[decision: string, option: string]>;
   readonly onLeave: () => void;
-  /** The connection is down. Leave game may be confirmed again after it. */
+  /** The connection is down: what was sent on it may be lost. */
   readonly interrupted?: boolean;
-  /** The server's latest refusal. */
+  /** The server's latest refusal, of whatever it was. */
   readonly refusal?: ErrorMessage | null;
 }
 
@@ -38,18 +37,16 @@ function useTitle(yours: boolean): void {
   }, [yours]);
 }
 
+interface DesktopTableProps extends Required<Pick<TableProps, "game" | "onLeave" | "refusal">> {
+  readonly view: GameView;
+  readonly sending: Sending;
+  readonly plain: boolean;
+}
+
 /** The picture table or the plain one, with the result, Leave game and Help beside it. */
-function DesktopTable({
-  game,
-  view,
-  onDecide,
-  onLeave,
-  interrupted,
-  refusal,
-  plain,
-}: Required<TableProps> & { readonly view: GameView; readonly plain: boolean }) {
+function DesktopTable({ game, view, sending, onLeave, refusal, plain }: DesktopTableProps) {
   const [showResult, setShowResult] = useState(true);
-  const { decide, guard, sinceChoice } = useDeskChoice(game, onDecide, interrupted, refusal);
+  const { decide, guard, sinceChoice } = useDeskChoice(game, sending, refusal);
   const Chosen = plain ? PlainTable : PictureTable;
   const history = game.history ?? game.events;
   const ended = view.result !== null;
@@ -94,11 +91,18 @@ function DesktopTable({
           </nav>
         )
       ) : (
-        view.you !== null && <Leave onLeave={onLeave} below={!plain} interrupted={interrupted} />
+        view.you !== null && (
+          <Leave onLeave={onLeave} below={!plain} interrupted={sending.interrupted} />
+        )
       )}
       <Help view={view} />
     </div>
   );
+}
+
+/** Another game starts afresh, with no sheet open: its decisions may have the ids of the last. */
+export function Table(props: TableProps) {
+  return <GameTable key={props.game.game} {...props} />;
 }
 
 /**
@@ -109,45 +113,33 @@ function DesktopTable({
  * result again, or go back to the lobby. The phone table has the result, Leave
  * game and Help in sheets of its own.
  */
-export function Table({
-  game,
-  onDecide,
-  onLeave,
-  interrupted = false,
-  refusal = null,
-}: TableProps) {
+function GameTable({ game, onDecide, onLeave, interrupted = false, ...props }: TableProps) {
+  const refusal = choiceRefusal(props.refusal ?? null);
   const plain = new URLSearchParams(window.location.search).get("plain") === "1";
   const phone = useShell() === "phone" && !plain;
   // Every table and its result show two players of one name apart.
   const view = useMemo(() => distinctNames(game.view), [game.view]);
-  const ended = view.result !== null;
+  const sending = useSending(view, onDecide, interrupted, refusal);
   // Not while the connection is down: nothing can be answered then.
-  useTitle(!phone && !interrupted && !ended && yourDecision(view) !== null);
+  useTitle(!phone && !interrupted && sending.decision !== null);
   if (phone) {
     return (
       <PhoneTable
-        // Another game starts with nothing sent, no sheet open and no event seen.
-        key={game.game}
         game={game.game}
         view={view}
         log={game.log}
         history={game.history ?? game.events}
-        onDecide={onDecide}
+        sending={sending}
         onLeave={onLeave}
-        interrupted={interrupted}
-        refusal={refusal}
       />
     );
   }
   return (
     <DesktopTable
-      // Another game starts with nothing chosen or sent: its decisions may have the same ids.
-      key={game.game}
       game={game}
       view={view}
-      onDecide={onDecide}
+      sending={sending}
       onLeave={onLeave}
-      interrupted={interrupted}
       refusal={refusal}
       plain={plain}
     />

@@ -2,15 +2,17 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
 import { reportUrl } from "../report.ts";
+import type { GameState } from "../connection.ts";
 import type { LogEvent } from "../table/Log.tsx";
 import { player, view } from "../testing/view-fixture.ts";
 import { COVER_ARM_MS } from "./commit.ts";
-import { PhoneTable } from "./PhoneTable.tsx";
+import { Table } from "../table/Table.tsx";
 
 // Log, More and the end of the game on the phone table. The browser tests press the buttons by
 // touch; these say what each sheet holds and what leaves.
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/?shell=phone");
   vi.useFakeTimers();
   vi.stubGlobal(
     "ResizeObserver",
@@ -22,6 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, "", "/");
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -32,11 +35,15 @@ const event = (type: string, text: string, fields: object = {}) =>
 function mount(first: GameView, history: readonly LogEvent[] = []) {
   const onLeave = vi.fn();
   const table = (now: GameView, events: readonly LogEvent[], interrupted = false) => (
-    <PhoneTable
-      game="g1"
-      view={now}
-      log={events.map(({ text }) => text)}
-      history={events}
+    <Table
+      game={{
+        game: "g1",
+        seq: 1,
+        view: now,
+        events: [],
+        history: events as GameState["events"],
+        log: events.map(({ text }) => text),
+      }}
       onDecide={vi.fn()}
       onLeave={onLeave}
       interrupted={interrupted}

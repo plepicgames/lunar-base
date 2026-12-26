@@ -1,12 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { useRef } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
 import { view } from "../testing/view-fixture.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import { CLICK_MS } from "../settling.ts";
-import { ARM_MS, CommitContext, useCommitter } from "./commit.ts";
+import { useSending } from "../sending.ts";
+import { ARM_MS, CommitContext } from "./commit.ts";
 import type { Choice } from "./decision-model.ts";
 import { Sheet } from "./Sheet.tsx";
 
@@ -52,7 +54,10 @@ function Harness({
   onSent,
   inSheet = false,
 }: Props) {
-  const committer = useCommitter(game, onDecide, interrupted, refusal);
+  const committer = {
+    ...useSending(game, onDecide, interrupted, refusal),
+    sentBy: useRef<number | null>(null),
+  };
   const buttons = choices.map((choice) => (
     <CommitButton key={`${choice.decision}:${choice.option}`} choice={choice} onSent={onSent}>
       {choice.label}
@@ -457,11 +462,13 @@ describe("a button in a sheet", () => {
 });
 
 describe("only CommitButton sends (rule 1)", () => {
-  test("onDecide is named only in commit.ts and PhoneTable.tsx", () => {
+  test("no other file of the phone calls send, and none is given onDecide", () => {
     const folder = join(process.cwd(), "src/client/phone");
-    const naming = readdirSync(folder)
-      .filter((name) => !/\.test\.tsx?$/.test(name))
-      .filter((name) => readFileSync(join(folder, name), "utf8").includes("onDecide"));
-    expect(naming.sort()).toEqual(["PhoneTable.tsx", "commit.ts"]);
+    const naming = (what: RegExp) =>
+      readdirSync(folder)
+        .filter((name) => !/\.test\.tsx?$/.test(name))
+        .filter((name) => what.test(readFileSync(join(folder, name), "utf8")));
+    expect(naming(/\bsend\(/)).toEqual(["CommitButton.tsx"]);
+    expect(naming(/onDecide/)).toEqual([]);
   });
 });

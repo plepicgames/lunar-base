@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
@@ -5,7 +6,8 @@ import { useBuild, type Build } from "../table/build/Build.tsx";
 import type { Asked } from "../table/Decisions.tsx";
 import { view } from "../testing/view-fixture.ts";
 import { BuildBar } from "./BuildBar.tsx";
-import { ARM_MS, COVER_ARM_MS, CommitContext, useCommitter } from "./commit.ts";
+import { useSending } from "../sending.ts";
+import { ARM_MS, COVER_ARM_MS, CommitContext } from "./commit.ts";
 
 // Row P4: the Build bar over `useBuild`. Only Confirm Build sends; picking a Module,
 // a place and a turn, and Back, only change the selection.
@@ -59,7 +61,10 @@ interface HarnessProps {
 }
 
 function Harness({ onDecide, away, overflow }: HarnessProps) {
-  const committer = useCommitter(game, onDecide, false);
+  const committer = {
+    ...useSending(game, onDecide, false, null),
+    sentBy: useRef<number | null>(null),
+  };
   const build = useBuild(game, pending, () => {}, away);
   latest = build;
   return (
@@ -252,7 +257,10 @@ describe("BuildBar", () => {
     const onList = vi.fn();
     const onRead = vi.fn();
     function Listing() {
-      const committer = useCommitter(game, vi.fn(), false);
+      const committer = {
+        ...useSending(game, vi.fn(), false, null),
+        sentBy: useRef<number | null>(null),
+      };
       const build = useBuild(game, pending, () => {}, false);
       latest = build;
       return (

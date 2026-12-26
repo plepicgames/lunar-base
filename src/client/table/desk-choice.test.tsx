@@ -414,6 +414,14 @@ describe.each(["/", "/?plain=1"])("Since your last choice, in the log at %s", (a
     expect(divided()).toEqual([2]);
   });
 
+  test("a refusal of something else does not touch the choice on its way", () => {
+    const { show } = answered();
+    press();
+    show({ refusal: refuse("not_in_lobby") });
+    show({ view: theirs, log: lines(6), refusal: null });
+    expect(divided()).toEqual([4]);
+  });
+
   test("a stale refusal of the choice before does not touch the one on its way", () => {
     const { show, calls } = answered();
     press();
