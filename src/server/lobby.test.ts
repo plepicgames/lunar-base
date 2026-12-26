@@ -277,4 +277,32 @@ describe("lobby", () => {
     });
     expect(started).toHaveLength(0);
   });
+
+  test("the list says which house rules a game has, and nothing of those that are off", () => {
+    const { client } = setup();
+    const rules = { twoGoals: true, biggerBase: true, noInfluenceVictory: true };
+    client("Ann").send(create(2, 0, { influences: true, ...rules }));
+    const seen = client("Bo").last();
+    if (seen?.type !== "lobby.state") throw new Error("Expected lobby state");
+    expect(seen.games[0].options).toStrictEqual({
+      influences: true,
+      kickstarter: false,
+      botBrain: "builtin",
+      ...rules,
+    });
+  });
+
+  test("off is left out, and so is no Influence victory without Influences", () => {
+    const { client } = setup();
+    const ann = client("Ann");
+    ann.send(create(2, 0, { twoGoals: false, biggerBase: true, noInfluenceVictory: true }));
+    const last = ann.last();
+    if (last?.type !== "lobby.state") throw new Error("Expected lobby state");
+    expect(last.games[0].options).toStrictEqual({
+      influences: false,
+      kickstarter: false,
+      botBrain: "builtin",
+      biggerBase: true,
+    });
+  });
 });

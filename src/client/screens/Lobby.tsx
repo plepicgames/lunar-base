@@ -1,19 +1,19 @@
-import { useRef, useState, type SyntheticEvent } from "react";
-import type { BotBrain, ErrorMessage, LobbyGame } from "../../protocol/messages.ts";
+import { useId, useRef, useState, type SyntheticEvent } from "react";
+import type {
+  BotBrain,
+  ClientMessageInput,
+  HouseRules,
+  LobbyGame,
+} from "../../protocol/messages.ts";
+import { HOUSE_RULES, HOUSE_RULE_LABELS, houseRulesSaid } from "../words/house-rules.ts";
 import styles from "./Lobby.module.css";
 
 interface LobbyProps {
   readonly jev?: boolean;
   readonly games: readonly LobbyGame[];
-  /** The latest refusal, shown as the server worded it. */
-  readonly error: ErrorMessage | null;
-  readonly onCreate: (options: {
-    seats: number;
-    bots: number;
-    influences: boolean;
-    kickstarter: boolean;
-    botBrain?: BotBrain;
-  }) => void;
+  readonly onCreate: (
+    options: Omit<Extract<ClientMessageInput, { type: "lobby.create" }>, "type">,
+  ) => void;
   readonly onJoin: (game: string) => void;
 }
 
@@ -96,12 +96,19 @@ function Count({ label, noun, value, min, max, onChange }: CountProps) {
   );
 }
 
-export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProps) {
+export function Lobby({ games, onCreate, onJoin, jev = false }: LobbyProps) {
   const [seats, setSeats] = useState(MIN_PLAYERS);
   const [bots, setBots] = useState(0);
   const [botBrain, setBotBrain] = useState<BotBrain>("builtin");
   const [influences, setInfluences] = useState(false);
   const [kickstarter, setKickstarter] = useState(false);
+  // Only what is on: a rule that is off is not sent.
+  const [houseRules, setHouseRules] = useState<HouseRules>({});
+  const needsId = useId();
+
+  function setHouseRule(rule: keyof HouseRules, on: boolean): void {
+    setHouseRules(({ [rule]: _, ...others }) => (on ? { ...others, [rule]: true } : others));
+  }
 
   function submit(event: SyntheticEvent): void {
     event.preventDefault();
@@ -111,6 +118,7 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
       influences,
       kickstarter,
       ...(jev && botBrain === "jev" ? { botBrain } : {}),
+      ...houseRules,
     });
   }
 
@@ -134,6 +142,9 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
                     Influences: {game.options.influences ? "on" : "off"} · Kickstarter cards:{" "}
                     {game.options.kickstarter ? "on" : "off"}
                   </small>
+                  {houseRulesSaid(game.options) !== null && (
+                    <span>{houseRulesSaid(game.options)}</span>
+                  )}
                 </span>
                 <button
                   className={styles.button}
@@ -147,11 +158,6 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
               </li>
             ))}
           </ul>
-        )}
-        {error !== null && (
-          <p className={styles.error} role="alert">
-            {error.message}
-          </p>
         )}
       </div>
       <form className={styles.panel} onSubmit={submit}>
@@ -197,6 +203,8 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
             checked={influences}
             onChange={(event) => {
               setInfluences(event.target.checked);
+              // Without the cards there is no such victory to turn off.
+              if (!event.target.checked) setHouseRule("noInfluenceVictory", false);
             }}
           />
           Influences
@@ -212,6 +220,32 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
           Kickstarter cards
         </label>
         <p>Kickstarter cards have no printed rules and follow the readings of the specification.</p>
+        <fieldset className={styles.group}>
+          <legend>{HOUSE_RULES}</legend>
+          <p>Not in the rulebook. They change how the game is won; choose any of them.</p>
+          {HOUSE_RULE_LABELS.map(([rule, label]) => {
+            const needsInfluences = rule === "noInfluenceVictory" && !influences;
+            return (
+              <div key={rule}>
+                <label className={styles.option}>
+                  <input
+                    type="checkbox"
+                    checked={houseRules[rule] === true}
+                    disabled={needsInfluences}
+                    aria-describedby={needsInfluences ? needsId : undefined}
+                    onChange={(event) => {
+                      setHouseRule(rule, event.target.checked);
+                    }}
+                  />
+                  {label}
+                </label>
+                {needsInfluences && (
+                  <small id={needsId}>Tick Influences above to choose this one.</small>
+                )}
+              </div>
+            );
+          })}
+        </fieldset>
         <button className={styles.button} type="submit">
           Create game
         </button>

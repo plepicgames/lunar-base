@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import WebSocket from "ws";
 import { normalizeBasePath } from "./base-path.ts";
+import { replayFile } from "../../tools/replay.ts";
 import { startServer, type RunningServer } from "./http.ts";
 
 let running: RunningServer | undefined;
@@ -190,6 +191,41 @@ test("with no credential the built-in maker decides every non-human decision of 
   const line = new RegExp(`^game=${String(last.game)} seat=[012] decision=\\S+ by=builtin$`);
   for (const entry of logs) expect(entry).toMatch(line);
   socket.close();
+});
+
+test("a whole game with every house rule ends by them, and its log replays it", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "lunar-house-"));
+  try {
+    running = await startServer({ port: 0, seed: "house", botDelayMs: 0, logs: { directory } });
+    const socket = await connect(running.port, `http://127.0.0.1:${String(running.port)}`);
+    const lobby = until(socket, "lobby.state");
+    socket.send(JSON.stringify({ type: "hello", protocol: 1, name: "Watcher" }));
+    await lobby;
+    const finished = until(
+      socket,
+      "game.update",
+      (message) => (message.view as { result: unknown }).result !== null,
+    );
+    const rules = { twoGoals: true, biggerBase: true, noInfluenceVictory: true };
+    const options = { influences: true, kickstarter: false, ...rules };
+    socket.send(JSON.stringify({ type: "lobby.create", seats: 2, bots: 2, ...options }));
+    const last = await finished;
+    expect(last.view).toMatchObject({
+      config: { seats: 2, ...options },
+      targets: { credits: 30, colonists: 12, achievements: 6 },
+      goalsNeeded: 2,
+      influenceVictory: false,
+      result: { reason: "victory" },
+    });
+    socket.close();
+    await running.close();
+    running = undefined;
+    const replay = replayFile(join(directory, `${String(last.game)}.jsonl`));
+    expect(replay.state.config).toEqual({ seats: 2, ...options });
+    expect(replay.result).toEqual((last.view as { result: unknown }).result);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 /** The `connected` field of every seat of a `game.update`, in seat order. */

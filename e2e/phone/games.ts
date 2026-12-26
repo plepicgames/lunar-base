@@ -289,6 +289,39 @@ export function ended(moment: Moment, shared = false): Moment {
   );
 }
 
+/** Every house rule at once (rules, section 15). */
+export const ALL_HOUSE_RULES = { twoGoals: true, biggerBase: true, noInfluenceVictory: true };
+
+/** The same moment in a game with every house rule, as the engine's view says them. */
+export const withHouseRules = ({ view, events }: Moment): Moment => ({
+  view: {
+    ...view,
+    config: { ...view.config, ...ALL_HOUSE_RULES },
+    targets: { credits: 30, colonists: 12, achievements: 6 },
+    goalsNeeded: 2,
+    influenceVictory: false,
+  },
+  events,
+});
+
+/** Its end: Bea has two of the goals and wins, and Cy has one. */
+export function houseRulesOver(moment: Moment): Moment {
+  const { view, events } = withHouseRules(moment);
+  const players = view.players.map((player) =>
+    player.seat === 1
+      ? { ...player, credits: 31, colonists: 12 }
+      : player.seat === 2
+        ? { ...player, credits: 30 }
+        : player,
+  );
+  const over = finish({ view: { ...view, players }, events }, [1], () => [0, 2, 1, 0]);
+  // Nobody shows Influences where they do not win.
+  return {
+    ...over,
+    events: over.events.filter(({ type }) => type !== "influences_revealed"),
+  };
+}
+
 /** The same moment as somebody sees it who only watches. */
 export const watched = ({ view, events }: Moment): Moment => ({
   view: { ...view, you: null, hand: [] },

@@ -305,6 +305,71 @@ test.describe("a window that a keyboard made low", () => {
   });
 });
 
+for (const [width, height, rows] of [
+  [320, 568, 2],
+  [390, 844, 1],
+] as const) {
+  test.describe(`the two numbers at ${String(width)} px`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test("each has room to show, and no label runs into the other", async ({ page }) => {
+      await openLobby(page, []);
+      await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+      await page.getByRole("button", { name: "Enter the lobby" }).tap();
+      await expect(page.getByRole("button", { name: "Create game" })).toBeVisible();
+      const fields = await page.locator("form label:has([type=number])").evaluateAll((all) =>
+        all.map((one) => {
+          const words = document.createRange();
+          words.selectNode(one.firstChild ?? one);
+          const { left, right, top, bottom } = words.getBoundingClientRect();
+          const input = one.querySelector("input");
+          if (input === null) throw new Error("no field");
+          const { paddingLeft, paddingRight, borderLeftWidth } = getComputedStyle(input);
+          const edges = [paddingLeft, paddingRight, borderLeftWidth, borderLeftWidth];
+          const room = edges.reduce(
+            (left, edge) => left - parseFloat(edge),
+            input.getBoundingClientRect().width,
+          );
+          return { left, right, top, bottom, room };
+        }),
+      );
+      const [first, second] = fields;
+      expect(first.right <= second.left || first.bottom <= second.top).toBe(true);
+      expect(new Set(fields.map(({ top }) => Math.round(top))).size).toBe(rows);
+      for (const { room, right } of fields) {
+        // A digit of 16 px is about 10 px wide.
+        expect(room).toBeGreaterThanOrEqual(16);
+        expect(right).toBeLessThanOrEqual(width);
+      }
+    });
+  });
+}
+
+for (const [width, height, phone] of [
+  [320, 568, true],
+  [1280, 720, false],
+] as const) {
+  test.describe(`a refusal at ${String(width)}x${String(height)}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: phone, isMobile: phone });
+
+    test("a refused Create game says why where the player looks, once", async ({ page }) => {
+      const server = await openLobby(page, []);
+      await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+      await page.getByRole("button", { name: "Enter the lobby" }).click();
+      const create = page.getByRole("button", { name: "Create game" });
+      await expect(create).toBeVisible();
+      await page.waitForTimeout(700);
+      await create.scrollIntoViewIfNeeded();
+      await create.click();
+      await expect.poll(() => server.sent.at(-1)?.type).toBe("lobby.create");
+      server.refuse("bad_message");
+      await expect(page.getByText("Not now.")).toHaveCount(1);
+      await expect(page.getByRole("alert")).toHaveText("Not now.");
+      await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
+    });
+  });
+}
+
 test("with a keyboard a digit before or behind a number replaces it", async ({ page }) => {
   await openLobby(page, []);
   await page.getByRole("textbox", { name: "Name" }).fill("Ann");

@@ -12,6 +12,10 @@
   background: var(--space-900);
 }
 
+.needed {
+  margin: var(--spacing-1) 0 0;
+}
+
 .eyebrow {
   margin: 0 0 var(--spacing-1);
   color: var(--action);

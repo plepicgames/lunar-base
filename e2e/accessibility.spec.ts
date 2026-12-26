@@ -6,7 +6,18 @@ import type { LobbyGame } from "../src/protocol/messages.ts";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
 import { everyKind, type Asking } from "./phone/decisions.ts";
-import { building, early, ended, late, six, waitingOn, type Moment } from "./phone/games.ts";
+import {
+  ALL_HOUSE_RULES,
+  building,
+  early,
+  ended,
+  houseRulesOver,
+  late,
+  six,
+  waitingOn,
+  withHouseRules,
+  type Moment,
+} from "./phone/games.ts";
 import { openLobby, type FakeServer } from "./server.ts";
 
 // axe-core reads every screen of the game on a phone, with a mouse, on a tablet and zoomed, and finds no
@@ -34,14 +45,14 @@ const WINDOWS = [
   { viewport: { width: 320, height: 256 }, hasTouch: false, phone: false },
 ];
 
-const listed = (id: string, creator: string): LobbyGame => ({
+const listed = (id: string, creator: string, houseRules: object = {}): LobbyGame => ({
   id,
   creator,
   seats: 4,
   humansWanted: 3,
   humans: [creator, "Cy"],
   bots: 1,
-  options: { influences: true, kickstarter: false, botBrain: "builtin" },
+  options: { influences: true, kickstarter: false, botBrain: "builtin", ...houseRules },
 });
 
 /** What the decision bar and the phone's prompt both say for each kind. */
@@ -183,10 +194,13 @@ class Tour {
     await this.button("Enter the lobby").click();
     await expect(this.heading("Create a game")).toBeVisible();
     await this.read("Lobby without a game");
-    this.server.lobby([listed("o1", "Bea"), listed("o2", "Dee")]);
+    this.server.lobby([listed("o1", "Bea", ALL_HOUSE_RULES), listed("o2", "Dee")]);
     await expect(this.button("Join")).toHaveCount(2);
     await this.read("Lobby with two games");
-    this.server.lobby([listed("o3", "Ann")]);
+    for (const name of ["Influences", "Meet two goals at once", "No Influence victory"])
+      await this.page.getByRole("checkbox", { name }).check();
+    await this.read("Lobby with house rules chosen");
+    this.server.lobby([listed("o3", "Ann", ALL_HOUSE_RULES)]);
     await expect(this.heading("Waiting for players")).toBeVisible();
     await this.read("Waiting room");
   }
@@ -329,6 +343,23 @@ class Tour {
     await this.button("Explore the table").press("Enter");
     await this.read("the table after the result");
   }
+
+  /** A game with every house rule: what wins, Help, and the end. */
+  async houseRules(game: Moment) {
+    await this.table(withHouseRules(game), SAYS.main_action);
+    if (this.phone) {
+      await atRest(this.page);
+      await this.button("More").press("Enter");
+    }
+    const under = this.phone ? ["Game"] : [];
+    await expect(this.page.getByText(/any two at once/)).toBeVisible();
+    await this.read("house rules, what wins", under);
+    const help = this.button(/^(Rules help|Help)$/);
+    await this.readOver("house rules, Help", help, [...under, "Rulebook help"]);
+    await this.table(houseRulesOver(game), /The game is over/);
+    await expect(this.page.getByText(/two goals at once were needed/)).toBeVisible();
+    await this.read("house rules, the result", [this.phone ? "Bea wins" : "Game result"]);
+  }
 }
 
 for (const { phone, ...device } of WINDOWS) {
@@ -355,6 +386,7 @@ for (const { phone, ...device } of WINDOWS) {
       await tour.over(game);
       await tour.seenHand(game);
       await tour.result(game);
+      await tour.houseRules(game);
     });
   });
 }

@@ -1,7 +1,15 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { chooseOne, defence, defer, order } from "./phone/choices.ts";
-import { early, ended, late, longNames, waitingOn, type Moment } from "./phone/games.ts";
+import {
+  early,
+  ended,
+  late,
+  longNames,
+  waitingOn,
+  withHouseRules,
+  type Moment,
+} from "./phone/games.ts";
 import { openTable, type FakeServer } from "./server.ts";
 import { WINDOWS } from "./windows.ts";
 
@@ -289,6 +297,32 @@ test("one Escape closes only what lies on top: Help, then the choice under it", 
   await expect(dialogOf(page)).toHaveCount(0);
   await expect(showOf(page)).toBeFocused();
 });
+
+for (const [width, height] of [
+  [1280, 720],
+  [1440, 900],
+] as const) {
+  test(`Help shows its whole page and the buttons under it at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const game = await late();
+    const server = await openTable(page, game);
+    for (const moment of [game, withHouseRules(game)]) {
+      server.update(moment);
+      await page.getByRole("button", { name: "Help", exact: true }).click();
+      const help = page.getByRole("dialog", { name: "Rulebook help" });
+      for (const name of ["Previous", "Next"]) {
+        await expect(help.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+      }
+      expect(await help.evaluate((all) => all.scrollHeight - all.clientHeight)).toBe(0);
+      const picture = await help.getByRole("img", { name: /^Rulebook page/ }).boundingBox();
+      expect(picture?.height).toBeGreaterThan(height / 2);
+      await page.keyboard.press("Escape");
+      await expect(help).toHaveCount(0);
+    }
+  });
+}
 
 test("Escape closes Help alone over a card opened with Space, then the card", async ({ page }) => {
   await openTable(page, await late());

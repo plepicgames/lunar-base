@@ -1,4 +1,5 @@
 import type { LobbyGame } from "../../protocol/messages.ts";
+import { houseRulesSaid } from "../words/house-rules.ts";
 import type { Leaving } from "../sending.ts";
 import styles from "./Waiting.module.css";
 
@@ -24,6 +25,7 @@ function seatLabels(game: LobbyGame): string[] {
 }
 
 export function Waiting({ game, leaving }: WaitingProps) {
+  const houseRules = houseRulesSaid(game.options);
   return (
     <section className={styles.panel}>
       <h2>Waiting for players</h2>
@@ -32,6 +34,7 @@ export function Waiting({ game, leaving }: WaitingProps) {
         Influences: {game.options.influences ? "on" : "off"} · Kickstarter cards:{" "}
         {game.options.kickstarter ? "on" : "off"}
       </p>
+      {houseRules !== null && <p>{houseRules}</p>}
       <p className={styles.count}>
         {game.seats - Math.max(0, game.humansWanted - game.humans.length)} of {game.seats} seats
         filled

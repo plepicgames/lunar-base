@@ -165,13 +165,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       visitors.newGame(session.connection ? addresses.get(session.connection) : undefined),
     onStart(game) {
       const seed = options.seed ?? randomBytes(16).toString("hex");
-      const config = {
-        seats: game.seats.length,
-        influences: game.options.influences,
-        kickstarter: game.options.kickstarter,
-      };
-      const started = startGame(config, seed);
-      const gameLog = createGameLog(game.id, config, seed, {
+      const { botBrain, ...settings } = game.options;
+      const started = startGame({ seats: game.seats.length, ...settings }, seed);
+      // The settings that the engine plays by, not a copy of our own.
+      const gameLog = createGameLog(game.id, started.state.config, seed, {
         log: options.log,
         directory: logDirectory,
         build: options.logs?.build,
@@ -184,10 +181,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         makeBuiltinMaker: (seat) => builtinMaker(seed, seat),
         makeMaker(seat) {
           const builtin = builtinMaker(seed, seat);
-          return withFallback(
-            game.options.botBrain === "jev" ? (jev ?? builtin) : builtin,
-            builtin,
-          );
+          return withFallback(botBrain === "jev" ? (jev ?? builtin) : builtin, builtin);
         },
         botDelayMs: options.botDelayMs,
         takeoverDelayMs: options.takeoverDelayMs,

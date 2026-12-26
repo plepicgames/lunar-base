@@ -143,6 +143,37 @@ describe.each([
   });
 });
 
+describe("house rules", () => {
+  const rules = { twoGoals: true, biggerBase: true, noInfluenceVictory: true };
+  const config = { seats: 2, influences: true, kickstarter: false, ...rules };
+
+  test("a game is created, listed and shown with them", () => {
+    const message = { ...create, botBrain: "builtin", ...rules };
+    expect(clientMessageSchema.parse(message)).toEqual(message);
+    const game = { ...openGame, options: { ...openGame.options, ...rules } };
+    const lobby = { type: "lobby.state", games: [game] };
+    expect(serverMessageSchema.parse(lobby)).toEqual(lobby);
+    // Every optional field that the engine's view has with them.
+    const seen = viewFor(createGame(config, "protocol-house"), null);
+    const shown = { ...update, view: { ...seen, players: gameView(null).players } };
+    expect(shown.view).toMatchObject({ goalsNeeded: 2, influenceVictory: false, config });
+    expect(serverMessageSchema.parse(shown)).toEqual(shown);
+  });
+
+  test("a message without them has no field of them, so an older page reads it", () => {
+    const parsed = JSON.stringify([
+      clientMessageSchema.parse(create),
+      serverMessageSchema.parse({ type: "lobby.state", games: [openGame] }),
+      serverMessageSchema.parse(update),
+    ]);
+    expect(parsed).not.toMatch(/twoGoals|biggerBase|nfluenceVictory|goalsNeeded/);
+  });
+
+  test.each(Object.keys(rules))("%s is on or off", (rule) => {
+    expect(clientMessageSchema.safeParse({ ...create, [rule]: "yes" }).success).toBe(false);
+  });
+});
+
 test("the protocol version is 1 and there are the ten error codes", () => {
   expect(PROTOCOL_VERSION).toBe(1);
   expect([...ERROR_CODES].sort()).toEqual(

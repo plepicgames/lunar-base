@@ -2,7 +2,7 @@
 // and client share these schemas and the types inferred from them.
 
 import { z } from "zod";
-import type { GameResult, PlayerView, ViewEvent, ViewPlayer } from "../engine/index.ts";
+import type { GameConfig, GameResult, PlayerView, ViewEvent, ViewPlayer } from "../engine/index.ts";
 
 export const PROTOCOL_VERSION = 1;
 
@@ -48,6 +48,14 @@ const token = z.string().regex(/^[0-9a-f]{32}$/);
 const botBrain = z.enum(["builtin", "jev"]);
 export type BotBrain = z.infer<typeof botBrain>;
 
+/** The settings that change how a game is won (rules, section 15). One that is off is left out. */
+export type HouseRules = Pick<GameConfig, "twoGoals" | "biggerBase" | "noInfluenceVictory">;
+const houseRules = {
+  twoGoals: z.boolean().optional(),
+  biggerBase: z.boolean().optional(),
+  noInfluenceVictory: z.boolean().optional(),
+} satisfies Record<keyof HouseRules, z.ZodType>;
+
 const hello = z.strictObject({
   type: z.literal("hello"),
   protocol: z.literal(PROTOCOL_VERSION),
@@ -64,6 +72,7 @@ const lobbyCreate = z
     influences: z.boolean(),
     kickstarter: z.boolean(),
     botBrain: botBrain.default("builtin"),
+    ...houseRules,
   })
   .refine((message) => message.bots <= message.seats, {
     path: ["bots"],
@@ -137,7 +146,8 @@ const pending = z.union([
 
 // Strict at every level: a field of the full state does not parse as a view.
 // The annotation fails the Types step when the engine's PlayerView gains a
-// field this schema does not have.
+// field this schema does not have, unless the field is optional: those of the
+// house rules are held by a test.
 const view: z.ZodType<GameView> = z.strictObject({
   you: seat.nullable(),
   players: z.array(player),
@@ -154,11 +164,14 @@ const view: z.ZodType<GameView> = z.strictObject({
     step: z.enum(["agent", "main_action", "shuttle"]),
   }),
   targets: z.strictObject({ credits: z.int(), colonists: z.int(), achievements: z.int() }),
+  goalsNeeded: z.literal(2).optional(),
+  influenceVictory: z.literal(false).optional(),
   config: z.strictObject({
     seats,
     influences: z.boolean(),
     kickstarter: z.boolean(),
     startingSeat: seat.optional(),
+    ...houseRules,
   }),
   influencesInGame: z.array(z.string()),
   result: result.nullable(),
@@ -188,7 +201,12 @@ const lobbyGame = z.strictObject({
   /** Names of the humans who joined, in seat order. */
   humans: z.array(z.string()),
   humansWanted: count,
-  options: z.strictObject({ influences: z.boolean(), kickstarter: z.boolean(), botBrain }),
+  options: z.strictObject({
+    influences: z.boolean(),
+    kickstarter: z.boolean(),
+    botBrain,
+    ...houseRules,
+  }),
 });
 export type LobbyGame = z.infer<typeof lobbyGame>;
 

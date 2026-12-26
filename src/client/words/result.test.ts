@@ -65,6 +65,19 @@ describe("the end of a game", () => {
     expect(outcome?.revealed).toBeNull();
   });
 
+  test("says that two goals were needed, only of a victory that took two", () => {
+    const players = [player(0, { credits: 20 }), player(1, { credits: 20, colonists: 10 })];
+    const outcome = outcomeOf(over([1], [1, 2], { players, goalsNeeded: 2 }), []);
+    expect(outcome?.needed).toBe("House rule: two goals at once were needed.");
+    expect(said(outcome)).toEqual([
+      ["Bea", "Credits 20 of 20", "Colonists 10 of 10"],
+      ["Ann", "Credits 20 of 20"],
+    ]);
+    expect(outcomeOf(over([1], [1, 2], { players }), [])?.needed).toBeNull();
+    const stopped = { reason: "turn_limit" as const, winners: [], scores: [0, 0] };
+    expect(outcomeOf(view({ goalsNeeded: 2, result: stopped }), [])?.needed).toBeNull();
+  });
+
   test("without a reveal no row says anything of Influences, not even of your own hand", () => {
     const outcome = outcomeOf(
       over([1], [0, 1], {

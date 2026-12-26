@@ -3,7 +3,7 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
-import { conditionsOf, type Condition } from "./goal.ts";
+import { conditionsOf, goalsNeeded, type Condition } from "./goal.ts";
 
 type Player = GameView["players"][number];
 
@@ -18,6 +18,8 @@ export interface Standing {
 
 export interface Outcome {
   readonly headline: string;
+  /** What a victory took, where one goal was not enough (R15.1). */
+  readonly needed: string | null;
   /** The winners first, then the others, each in seat order. */
   readonly standings: readonly Standing[];
   /** The Influences that a winner showed. Who showed them and did not win has only the number. */
@@ -67,6 +69,10 @@ export function outcomeOf(view: GameView, history: GameState["events"]): Outcome
   }));
   return {
     headline: headline(view, result),
+    needed:
+      result.reason === "victory" && goalsNeeded(view) === 2
+        ? "House rule: two goals at once were needed."
+        : null,
     standings: [...standings.filter(({ won }) => won), ...standings.filter(({ won }) => !won)],
     revealed:
       reveal !== null && result.winners.includes(reveal.seat)

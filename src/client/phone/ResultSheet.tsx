@@ -50,6 +50,7 @@ export function resultParts({
     title: outcome.headline,
     body: (
       <>
+        {outcome.needed !== null && <p className={styles.needed}>{outcome.needed}</p>}
         <Standings view={view} final={outcome.standings} />
         {outcome.revealed && <Revealed {...outcome.revealed} onRead={onRead} />}
       </>

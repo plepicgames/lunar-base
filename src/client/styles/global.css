@@ -245,8 +245,11 @@ html:has([data-column] ~ [data-explore]) {
   color: var(--space-900);
   font-weight: 700;
 }
+/* Every refusal after the Name screen, over whatever part of the page is in view. */
 .serverNotice {
   bottom: var(--spacing-3);
+  width: max-content;
+  border: 1px solid var(--credit);
 }
 
 /* A phone (phone/shell.ts), upright or on its side: the page reaches under the notch and the

@@ -68,7 +68,7 @@ function Revealed({ player, cards }: NonNullable<Outcome["revealed"]>) {
 export function Result({ view, history = [], leaving, onExplore, headlineId }: ResultProps) {
   const outcome = outcomeOf(view, history);
   if (outcome === null) return null;
-  const { headline, standings, revealed } = outcome;
+  const { headline, needed, standings, revealed } = outcome;
   // A row with the Influences that were revealed has a fourth condition.
   const influences = standings.some(({ conditions }) => conditions.length > 3);
   return (
@@ -76,6 +76,7 @@ export function Result({ view, history = [], leaving, onExplore, headlineId }: R
       <header>
         <p className={styles.eyebrow}>Game result</p>
         <h2 id={headlineId}>{headline}</h2>
+        {needed !== null && <p className={styles.needed}>{needed}</p>}
       </header>
       {/* It takes the focus, so that the keys scroll it. */}
       <div className={styles.body} role="group" aria-label="Standings" tabIndex={0}>

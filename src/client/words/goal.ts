@@ -12,15 +12,24 @@ export const COUNTERS = [
   ["achievements", "achievements", "scientific-achievement"],
 ] as const;
 
-/** The Influences in your own hand: counted for nobody else, and only with the option. */
+/** The Influences in your own hand: counted for nobody else, and only where four of them win. */
 export const INFLUENCES = ["influences", "Influences", "influence"] as const;
 
-export const TO_WIN = "To win:";
+/** How many of the ways a player must meet at the same moment (R15.1). */
+export const goalsNeeded = (view: GameView): number => view.goalsNeeded ?? 1;
+
+/** What stands before the ways to win. */
+export const toWin = (view: GameView): string =>
+  goalsNeeded(view) === 2 ? "To win, any two at once:" : "To win:";
+
+/** Whether four Influences are one of the ways: with the option, unless a house rule says no. */
+export const influencesWin = (view: GameView): boolean =>
+  view.config.influences && view.influenceVictory !== false;
 
 /** How many Influences in the hand win (R11.1): no card changes the number, so no view carries it. */
 const INFLUENCES_TO_WIN = 4;
 
-/** The fourth way, with the Influence option only (R11.4): its number, which has a badge, and when it counts. */
+/** The fourth way, where `influencesWin` (R11.4): its number, which has a badge, and when it counts. */
 export const FOUR_INFLUENCES = `${String(INFLUENCES_TO_WIN)} Influences`;
 export const AT_TURN_END = "in your hand at the end of your turn";
 
@@ -46,10 +55,10 @@ const isInfluence = (cardId: string): boolean => {
   return type === undefined ? /^(ks-)?inf-/.test(cardId) : type === "influence";
 };
 
-/** The Influences in your own hand, the only ones this view knows, or null without the option. */
-export function ownInfluences({ config, hand }: GameView): number | null {
-  if (!config.influences) return null;
-  return hand.filter(({ cardId }) => isInfluence(cardId)).length;
+/** The Influences in your own hand, the only ones this view knows, or null when four do not win. */
+export function ownInfluences(view: GameView): number | null {
+  if (!influencesWin(view)) return null;
+  return view.hand.filter(({ cardId }) => isInfluence(cardId)).length;
 }
 
 /** The picture of an achievement in words. */

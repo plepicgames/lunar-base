@@ -935,8 +935,6 @@ button.promptText {
 :global(.shell):has(.table) :global(.serverNotice) {
   top: env(safe-area-inset-top);
   bottom: auto;
-  width: max-content;
-  border: 1px solid var(--credit);
 }
 
 @media (max-height: 699px) and (orientation: portrait), (max-height: 699px) and (max-width: 559px) {

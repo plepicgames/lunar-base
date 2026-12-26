@@ -974,7 +974,7 @@ client keeps no rules and cannot drift; reconnecting is the same message.
 | From client | Fields | Meaning |
 | --- | --- | --- |
 | `hello` | `protocol: 1`, `token?`, `name?` | First message. With a known `token` the session resumes. Otherwise a new session is made and `name` is required |
-| `lobby.create` | `seats`, `bots`, `influences`, `kickstarter`, `botBrain?` | Create a game and take seat 0 (unless `bots = seats`, Q39). Without `botBrain` the non-human players are `builtin` |
+| `lobby.create` | `seats`, `bots`, `influences`, `kickstarter`, `botBrain?`, `twoGoals?`, `biggerBase?`, `noInfluenceVictory?` | Create a game and take seat 0 (unless `bots = seats`, Q39). Without `botBrain` the non-human players are `builtin`; a house rule that is left out is off |
 | `lobby.join` | `game` | Take the next free human seat of an open game |
 | `game.leave` | | Leave. In an open game the seat is freed; in a running game a bot takes it for good; after the result the session returns to the lobby |
 | `game.decide` | `game`, `decision`, `option` | Answer the pending decision |
@@ -998,6 +998,13 @@ the reason the game ended: `victory` or `step_limit` from the engine,
 every update; a client ignores an older one. A `game.decide` with an old
 `decision` id gets `stale_decision`, so a double click cannot answer twice.
 
+The house rules did not change the protocol version either. Their fields are
+sent only in a game that has them (`goalsNeeded`, `influenceVictory` and the
+settings in `config` and `options`), so a page from before them works as
+always in every other game. Its limit: a page that old refuses a whole
+message with a field it does not know. As long as a game with a house rule is
+listed, its list of open games stands still, and it must be reloaded.
+
 `server.restart` did not change the protocol version, which stays 1, because
 a client built before it still ends in the right place. Such a client
 discards the unknown message, as it discards every frame that does not parse.
@@ -1011,20 +1018,20 @@ returns to the Name screen with the game-lost sentence.
 | --- | --- |
 | Unknown fields | Refused. Every message and every level of `view` is a strict object, so a field of the full state (`rng`, `cards`) does not parse. Two places take any JSON: the data of a decision option beside `id` and `label`, and the fields of an event beside `type` and `text` |
 | Seat fields | Each entry of `view.players` also holds `name`, `kind` (`human` or `bot`) and `connected` |
-| A game in `lobby.state` | `id`, `creator` (a name), `seats`, `bots`, `humans` (the names of the humans who joined, in seat order), `humansWanted`, `options: { influences, kickstarter, botBrain }`. Names are unique, so a client finds its own open game by its name |
+| A game in `lobby.state` | `id`, `creator` (a name), `seats`, `bots`, `humans` (the names of the humans who joined, in seat order), `humansWanted`, `options: { influences, kickstarter, botBrain }` with each house rule that is on (R15). Names are unique, so a client finds its own open game by its name |
 | `token` | 32 lower-case hex digits, in `hello` and in `welcome` |
 | `name` in `hello` | Any text. The lobby's name rule is `validName`; the server answers a bad name with `name_invalid`, not `bad_message`. A control character anywhere fails it, also a tab or a line break at an end |
 | Events | Checked for `type` and `text` only. Their other fields are the engine's event contract; `eventFor` is their one source |
 | `ClientMessage`, `ClientMessageInput` | The message as the server handles it (`botBrain` filled in) and as a client may send it (`botBrain` optional) |
 | `parseClientMessage(raw)` | `{ ok: true, message }` or `{ ok: false, error }`, where `error` is the `error` message to send back. It checks the size first, as UTF-8 bytes, then JSON, then the schema. A `hello` whose `protocol` is another number gets `unsupported_protocol` whatever else it holds; every other refusal is `bad_message` |
-| `GameView` | The type of `view`. Its schema is annotated with it, so a field added to the engine's `PlayerView` fails the Types step until the schema has it |
+| `GameView` | The type of `view`. Its schema is annotated with it, so a field added to the engine's `PlayerView` fails the Types step until the schema has it. An optional field does not: a test parses a view with every house rule |
 
 ### Lobby
 
 | Step | Behaviour |
 | --- | --- |
 | Name | 1 to 20 characters after trimming, no control characters, unique among live sessions without regard to case. There is no login |
-| Create | `seats` 2 to 6. `bots` 0 to `seats`. `influences` and `kickstarter` default off (R3.1). `botBrain` is `jev` or `builtin` and may be left out, which means `builtin`; `jev` is offered only when the server has the credential and is refused with `bad_message` without it. Both options are accepted alone or together |
+| Create | `seats` 2 to 6. `bots` 0 to `seats`. `influences` and `kickstarter` default off (R3.1). `botBrain` is `jev` or `builtin` and may be left out, which means `builtin`; `jev` is offered only when the server has the credential and is refused with `bad_message` without it. Both options are accepted alone or together, and so are the three house rules. `houseRulesOf` keeps only those that are on, and drops `noInfluenceVictory` without `influences`; the list, the game's config and its log get the same |
 | Seats | The creator has seat 0, bots take the next seats at creation, humans who join take the remaining seats in join order (R3.2). The engine picks the starting player |
 | Join | Any open game with a free human seat. A known game with no free seat gets `game_full` |
 | Start | Automatic, at the moment the last human seat is taken. A game with no free human seat at creation starts at once. The lobby hands a seat snapshot to the room callback once and removes the game from lobby listings |
@@ -1105,7 +1112,7 @@ answer, so a dead connection is noticed.
 | Lost session | A stored token refused with `name_invalid`, or a welcome with a different token, clears the old game and returns to the Name screen with a game-lost sentence |
 | Replaced tab | A close with code 4001 shows the other-tab banner and does not retry |
 | Server restart | `server.restart`, or a close with code 1012 without it, forgets the token, keeps the last screen visible with its controls disabled and does not retry. A notice says "The server restarted. This game has ended. Start a new game from the lobby."; outside a game it leaves out the middle sentence. Its one button, **Start again**, has the focus and opens a new socket on the Name screen. Before a session exists nothing is lost, so both are an ordinary drop and the client retries |
-| Notices | Server errors appear briefly above the screen. `stale_decision` leaves the current options usable |
+| Notices | A server error appears for four seconds as one line fixed in the window (`serverNotice` in `Shell.tsx`), at its foot in the lobby, the waiting room and on the desktop table, so it is in view however far the page is scrolled; the Name screen says it under its field. `stale_decision` leaves the current options usable |
 
 ## Server
 
@@ -1726,10 +1733,10 @@ Beside the wordmark the footer holds the links "Report a problem" and
 | Screen | Content |
 | --- | --- |
 | Name | Logo on the hero nebula, one field, one button |
-| Lobby | Open games with seats and options; "Create game" with players, non-human players, Influences, Kickstarter cards |
+| Lobby | Open games with seats and options; "Create game" with players, non-human players, Influences, Kickstarter cards, house rules |
 | Waiting | Seats and options shown while seats fill; the game starts by itself |
 | Table | Below |
-| Result | A dialog over the final table: winner or winners, a row a player with the conditions met (R11.3), the winner's revealed Influences, explore the table, back to the lobby |
+| Result | A dialog over the final table: winner or winners, a row a player with the conditions met (R11.3), the winner's revealed Influences, explore the table, back to the lobby. After a victory that took two goals it says so under the headline, on the phone too |
 
 `src/client/App.tsx` picks the screen:
 
@@ -1766,8 +1773,8 @@ The Lobby's Create sends `seats`, `bots`, and the selected `influences` and
 `botBrain` for that choice. When `welcome.jev` is true, a Non-human brain
 selector also offers Jev and sends `botBrain: "jev"` when selected. With
 Jev off, the selector is absent and the form says that non-human players
-use the built-in player. Non-human players are held at or below the players. Both card options are enabled; the form explains that Kickstarter cards have no printed rules and follow the specification's readings. The lobby list and Waiting screen show each game's options. Any refusal shows as the server worded it, such as
-`game_full`.
+use the built-in player. Non-human players are held at or below the players. Both card options are enabled; the form explains that Kickstarter cards have no printed rules and follow the specification's readings. The group "House rules" has one checkbox for each of the three (R15), with the words of `src/client/words/house-rules.ts`: "Meet two goals at once", "Bigger base: 30 Credits, 12 colonists or 6 different achievements" and "No Influence victory". The last is disabled while Influences is not ticked, with the reason under it, and unticking Influences clears it. Only the rules that are ticked are sent. The lobby list and Waiting screen show each game's options, and its house rules in the same words when it has any. Any refusal, such as `game_full`, shows as the server worded it, in
+the notice of the shell.
 
 The plain table (`src/client/table/PlainTable.tsx`) shows the turn and the
 active player; per player the name, Credits, colonists, achievements, hand
@@ -2294,10 +2301,14 @@ keeps its bars, and measures the piles beside three columns of Supply at 1366x76
 the game, says what wins: "To win: 20 Credits, 10 colonists or 5 achievements, or
 4 Influences in your hand at the end of your turn" (`src/client/table/Goal.tsx`).
 The numbers are the view's `targets`, and the last part stands there only with the
-Influence option. It is always in view, for a watcher too. Each of the four numbers
+Influence option and while four Influences win. With `goalsNeeded: 2` it begins
+"To win, any two at once:" and has commas alone. `ownInfluences` gives no number
+where four do not win, so no counter shows them as a goal. In a game with house
+rules Help lists them and says that they count instead of the rulebook pages. It is always in view, for a watcher too. Each of the four numbers
 has the badge and the word of its counter, your Influences too, so the sentence is also the legend of the
 counters. Help begins with the same sentence and one on how a game ends, over the
-rulebook pages, on the phone too. On the desktop Tab stops at the rulings too, which scroll on their own beside the
+rulebook pages, on the phone too. On the desktop the page picture and the rulings give up height to these
+sentences, so Previous and Next stay in view. There Tab stops at the rulings too, which scroll on their own beside the
 pages; in the phone's Help it does not. The phone's More draws the same `Goal`. The words, how far
 a player is (`conditionsOf`) and the count of your own Influences (`ownInfluences`) are in
 `src/client/words/goal.ts` for both tables. The goal, the Influences and the log share one place of the
@@ -2440,7 +2451,7 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   250 ms. The current number and target remain real text and the group names
   both for screen readers. Reduced motion removes the marker transition.
 - Influence progress is private. A player sees their own count of 4 when
-  the Influence option is on. For an opponent the interface shows the hand
+  the Influence option is on and four Influences win (R15). For an opponent the interface shows the hand
   size and nothing about Influences: no count and no marker (R2.3). An
   opponent's Influences appear only when the end-of-turn win reveals them
   (R11.4), on the result screen. The interface never works a count out
@@ -2558,7 +2569,7 @@ Safari or a real phone.
 | Hand | `HandDock`: your cards in a row that scrolls sideways and never overlaps: the top 92 px of each card at 70 px wide, its name as text under it. A row that fits is centred; one that scrolls starts at its first card. "Swipe for more" shows when the row holds more than it shows. While cards answer your decision and none of them is in view, a button at the edge of the row, "Pick →" or "← Pick", says on which side the nearest lies; a tap on it scrolls there and sends nothing. The row never scrolls to it by itself, because a card would move under a finger. Each card is a button that opens the reader. A card that answers your decision glows and carries "Pick", in Supply too. The label of its button is the card's name; "Pick" is a status beside it, `aria-hidden`, and the name says it after the label: "Investor, Pick: answers your decision". A watcher reads "You are watching" there. A row at its first card stays there when cards come, so a new first card is not left out of view by the browser's snapping |
 | Bar | `NavBar`: Supply and Discard with their counts, Log and More, four buttons of one width. The label of a button is its word; the count over it is a status, `aria-hidden`, and the name says it after the label: "Supply, 5 cards". Each opens its sheet, and none sends. For 400 ms after the reader closes the bar takes no tap, because the reader's lower Close lies over it on a phone on its side; the keyboard works |
 | Log | `LogSheet`: the newest 200 sentences with player names for "Player N", oldest first, under a heading for each turn. The divider "Since your last choice" lies in it as in the desktop's log; after more than 200 events it heads the sheet. The sheet opens at the divider when more has happened since than it can show, with "↑ more above" over it, and at the newest line otherwise. From then on it follows the newest line while it is at most 20 px from its end and no finger is down. "Swipe up for more ↓" shows under it when newer lines lie below, upright too. A sentence that names a card is one button as wide as the sheet: it opens the reader on the name that was tapped, or on its first card, and a swipe turns through the others it names |
-| More | `MoreSheet`, titled "Game": what wins, in the desktop's sentence with the badge of each number, which is the legend of the signs on narrow tabs; a row for each player with the three counters against their targets, the achievements and the hand size, "non-human" or "away" behind a name, and for you how many Influences you hold, which no row says of another player; the Influences in this game, each a button that reads the card; the turn and the version. At its foot, always in one place: "Rules help" (the desktop's Help dialog, how to win first, over the whole screen, with buttons for a finger), "Report a problem" and "Suggest a change" with the desktop's fields, and "Leave game". The page's footer is hidden under the phone table |
+| More | `MoreSheet`, titled "Game": what wins, in the desktop's sentence with the badge of each number, which is the legend of the signs on narrow tabs; a row for each player with the three counters against their targets, the achievements and the hand size, "non-human" or "away" behind a name, and for you, where four Influences win, how many you hold, which no row says of another player; the Influences in this game, each a button that reads the card; the turn and the version. At its foot, always in one place: "Rules help" (the desktop's Help dialog, how to win first, over the whole screen, with buttons for a finger), "Report a problem" and "Suggest a change" with the desktop's fields, and "Leave game". The page's footer is hidden under the phone table |
 | Leave | `LeaveButton` has the guard of `CommitButton` (`usePress` in `press.ts`) and waits 700 ms wherever it lies. "Leave game" at the foot of More opens a dialog at the top of the screen with "Stay", which has the focus, and "Leave game", which sends `game.leave` once; so leaving takes two presses in two places. A dropped connection holds both and lets you leave again after it. A watcher has no Leave game. After the end "Back to lobby" leaves with one press |
 | Result | `ResultSheet` opens by itself once, as soon as no sheet or reader is open and no seen hand waits, also when a finished game is loaded again. The title says who won; a row for each player, the winners first, shows the score and the counters, a met target with a border and "✓", the Influences that a player revealed too; the winner's Influences show as cards when they won the game. "Explore the table" closes it and the prompt opens it again. "Back to lobby" is in both |
 | Cards | `PhoneCard` draws a card with the desktop's `Card.module.css`, from the w591 image when it is drawn wider than 120 px or in the reader and from the w240 one otherwise, which lies under the w591 one while it loads; it can also fill the width of its box. `Card.tsx` does not change. The table, the sheets and the reader have `-webkit-touch-callout: none`, card images take no pointer events and the table prevents `contextmenu`, so a long press opens no image menu. The table has `touch-action: manipulation`, so quick taps never zoom the page; the stage keeps `none` |

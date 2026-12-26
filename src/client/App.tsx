@@ -66,16 +66,8 @@ export function App() {
       <Lobby
         jev={session.jev}
         games={connection.lobby ?? []}
-        error={connection.error}
-        onCreate={({ seats, bots, influences, kickstarter, botBrain }) => {
-          connection.send({
-            type: "lobby.create",
-            seats,
-            bots,
-            ...(botBrain ? { botBrain } : {}),
-            influences,
-            kickstarter,
-          });
+        onCreate={(options) => {
+          connection.send({ type: "lobby.create", ...options });
         }}
         onJoin={(game) => {
           connection.send({ type: "lobby.join", game });
@@ -90,9 +82,7 @@ export function App() {
       interruption={connection.interruption}
       gameEnded={connection.game !== null || open !== undefined}
       onStartAgain={connection.reset}
-      notice={
-        connection.game !== null || open !== undefined ? (connection.error?.message ?? null) : null
-      }
+      notice={connection.error?.message ?? null}
       report={report}
     >
       {screen}

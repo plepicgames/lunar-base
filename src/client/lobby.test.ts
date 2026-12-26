@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 function lobbyProps(games: readonly LobbyGame[] = []) {
-  return { games, error: null, onCreate: vi.fn(), onJoin: vi.fn() };
+  return { games, onCreate: vi.fn(), onJoin: vi.fn() };
 }
 
 describe("Lobby screen", () => {
@@ -167,18 +167,88 @@ describe("Lobby screen", () => {
     });
   });
 
+  const createdWith = (...names: readonly string[]) => {
+    openApp();
+    welcome("Ann");
+    lobbyState([]);
+    for (const name of names) fireEvent.click(screen.getByRole("checkbox", { name }));
+    fireEvent.click(screen.getByRole("button", { name: "Create game" }));
+    return FakeWebSocket.current.messages.at(-1);
+  };
+  const plain = {
+    type: "lobby.create",
+    seats: 2,
+    bots: 0,
+    influences: false,
+    kickstarter: false,
+  };
+  const TWO = "Meet two goals at once";
+  const BIGGER = "Bigger base: 30 Credits, 12 colonists or 6 different achievements";
+  const NO_INFLUENCE = "No Influence victory";
+
+  test("each house rule is sent when it is ticked, and none when none is", () => {
+    for (const [names, sent] of [
+      [[], {}],
+      [[TWO], { twoGoals: true }],
+      [[BIGGER], { biggerBase: true }],
+      [["Influences", NO_INFLUENCE], { influences: true, noInfluenceVictory: true }],
+      [
+        ["Influences", TWO, BIGGER, NO_INFLUENCE],
+        { influences: true, twoGoals: true, biggerBase: true, noInfluenceVictory: true },
+      ],
+      [[TWO, TWO], {}],
+    ] as const) {
+      expect(createdWith(...names)).toStrictEqual({ ...plain, ...sent });
+      cleanup();
+    }
+  });
+
+  test("no Influence victory waits for Influences, says so, and goes with them", () => {
+    render(createElement(Lobby, lobbyProps()));
+    const group = screen.getByRole("group", { name: "House rules" });
+    const rule = within(group).getByRole<HTMLInputElement>("checkbox", { name: NO_INFLUENCE });
+    const influences = screen.getByRole("checkbox", { name: "Influences" });
+    const why = "Tick Influences above to choose this one.";
+    expect(rule.disabled).toBe(true);
+    expect(document.getElementById(rule.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      why,
+    );
+    fireEvent.click(influences);
+    expect(rule.disabled).toBe(false);
+    expect(screen.queryByText(why)).toBeNull();
+    fireEvent.click(rule);
+    expect(rule.checked).toBe(true);
+    fireEvent.click(influences);
+    expect([rule.checked, rule.disabled]).toEqual([false, true]);
+    fireEvent.click(influences);
+    expect(rule.checked).toBe(false);
+  });
+
+  test("an open game and its waiting room say its house rules, or nothing of them", () => {
+    const options = { ...game().options, twoGoals: true, biggerBase: true };
+    const said = `House rules: ${TWO} · ${BIGGER}`;
+    for (const [shown, text] of [
+      [game(), null],
+      [game({ options }), said],
+    ] as const) {
+      render(createElement(Lobby, lobbyProps([shown])));
+      expect(within(screen.getByRole("listitem")).queryByText(/^House rules/)?.textContent).toBe(
+        text ?? undefined,
+      );
+      cleanup();
+      const leaving = { disabled: false, leave: vi.fn() };
+      render(createElement(Waiting, { game: shown, leaving }));
+      expect(screen.queryByText(/^House rules/)?.textContent).toBe(text ?? undefined);
+      cleanup();
+    }
+  });
+
   test("Join sends the id of its game", () => {
     const props = lobbyProps([game({ id: "g1" }), game({ id: "g2", creator: "Cy" })]);
     render(createElement(Lobby, props));
     const rows = screen.getAllByRole("listitem");
     fireEvent.click(within(rows[1]).getByRole("button", { name: "Join" }));
     expect(props.onJoin).toHaveBeenCalledWith("g2");
-  });
-
-  test("a refusal in the lobby is shown as a message", () => {
-    const error = { type: "error", code: "game_full", message: "That game is full." } as const;
-    render(createElement(Lobby, { ...lobbyProps([game()]), error }));
-    expect(screen.getByRole("alert").textContent).toBe("That game is full.");
   });
 });
 

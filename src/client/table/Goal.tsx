@@ -3,29 +3,39 @@
 
 import { Fragment } from "react";
 import type { GameView } from "../../protocol/messages.ts";
-import { AT_TURN_END, COUNTERS, FOUR_INFLUENCES, TO_WIN } from "../words/goal.ts";
+import {
+  AT_TURN_END,
+  COUNTERS,
+  FOUR_INFLUENCES,
+  goalsNeeded,
+  influencesWin,
+  toWin,
+} from "../words/goal.ts";
 import { Badge } from "./Counters.tsx";
 import styles from "./Goal.module.css";
 
-/** What follows each of the three public ways to win. */
-const AFTER = [", ", " or ", ""];
+/** What follows each of the three public ways to win: one of them wins, or any two together. */
+const ONE = [", ", " or ", ""];
+const TWO = [", ", ", ", ""];
 
 export function Goal({ view }: { readonly view: GameView }) {
+  const two = goalsNeeded(view) === 2;
+  const after = two ? TWO : ONE;
   return (
     <p className={styles.goal} data-goal="">
-      <strong>{TO_WIN}</strong>{" "}
+      <strong>{toWin(view)}</strong>{" "}
       {COUNTERS.map(([counter, name], at) => (
         <Fragment key={counter}>
           <span className={styles.way}>
             <Badge of={counter} />
             {view.targets[counter]} {name}
           </span>
-          {AFTER[at]}
+          {after[at]}
         </Fragment>
       ))}
-      {view.config.influences && (
+      {influencesWin(view) && (
         <>
-          , or{" "}
+          {two ? ", " : ", or "}
           <span className={styles.way}>
             <Badge of="influences" />
             {FOUR_INFLUENCES}

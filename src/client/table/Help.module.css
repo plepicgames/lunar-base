@@ -52,6 +52,8 @@
   composes: backdrop from "../styles/shared.module.css";
 }
 .dialog {
+  display: flex;
+  flex-direction: column;
   width: min(100%, 90rem);
   max-height: 95vh;
   overflow: auto;
@@ -94,21 +96,26 @@
 .goal > [data-goal] {
   font-size: 1.25rem;
 }
-/* It takes its height from the page, so the buttons under that stay in view. */
-.goal ~ .content {
-  --page: calc(68vh - 3rem);
-}
+/* The page and the rulings give way to what stands over them, however much that is, so the buttons
+   under the page stay in view. In a very low window the dialog scrolls. */
 .content {
   display: grid;
+  flex: 0 1 auto;
+  min-height: 18rem;
   grid-template-columns: minmax(0, 1fr) minmax(16rem, 23rem);
+  grid-template-rows: minmax(0, 1fr);
   gap: 1.5rem;
 }
+.pages {
+  display: flex;
+  flex-direction: column;
+}
 .pages img {
-  display: block;
-  width: min(100%, var(--page, 68vh));
-  max-height: var(--page, 68vh);
+  width: min(100%, 68vh - 3rem);
+  min-height: 0;
+  max-height: calc(68vh - 3rem);
   object-fit: contain;
-  margin: auto;
+  margin: 0 auto;
   background: white;
 }
 .navigation {
@@ -125,8 +132,10 @@
 .readings li {
   margin-bottom: 0.65rem;
 }
+/* In one column nothing gives way: the dialog scrolls. */
 @media (max-width: 700px) {
   .content {
+    flex: none;
     grid-template-columns: 1fr;
   }
   .pages img {
@@ -149,6 +158,9 @@
     border: 0;
     border-radius: 0;
     overscroll-behavior: contain;
+  }
+  .content {
+    flex: none;
   }
   .header {
     position: sticky;
@@ -182,6 +194,7 @@
     margin: 0;
   }
   .content {
+    flex: none;
     grid-template-columns: minmax(0, 1fr);
   }
   .pages img {

@@ -2,20 +2,24 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { goalsNeeded, influencesWin } from "../words/goal.ts";
+import { houseRulesSaid } from "../words/house-rules.ts";
 import { Goal } from "./Goal.tsx";
 import styles from "./Help.module.css";
 
 const pages = [4, 21, 22, 23, 24, 25, 26] as const;
 
-const readings = [
+const readingsOf = (view: GameView): readonly string[] => [
   "Placement: Modules cover two grid cells; touching Orb halves must match. Blank edges may touch.",
-  "Game end: victory is checked after each state change. At turn end, Shuttle Credits and the active player's four Influences are checked together.",
+  influencesWin(view)
+    ? "Game end: victory is checked after each state change. At turn end, Shuttle Credits and the active player's four Influences are checked together."
+    : "Game end: victory is checked after each state change, and at turn end after the Shuttle Credits. Influences are never counted.",
   "Achievements: only icons printed on cards count. Asteroid Grinder and Inflatable Habitat have none.",
   "Influence defence: an affected player may ignore an Agent's remaining effects on them or their Base, after the Agent's choices and before the effect.",
   "Kickstarter cards: optional, with eight Influences per game. Transparency shows only the Deck top and hides the Discard pile while active.",
   "Non-human seats: any number, including every seat. An all-bot game's creator watches the public view.",
   "Service limits: a game with no winner stops after 300 turns; a turn stops after 5,000 engine steps.",
-] as const;
+];
 
 interface HelpDialogProps {
   readonly view: GameView;
@@ -46,6 +50,8 @@ export function HelpDialog({ view, onClose, returnTo, rulingsScroll = false }: H
     };
   }, []);
   const page = pages[index];
+  const houseRules = houseRulesSaid(view.config);
+  const two = goalsNeeded(view) === 2;
   return (
     <div className={styles.backdrop}>
       <div
@@ -64,10 +70,19 @@ export function HelpDialog({ view, onClose, returnTo, rulingsScroll = false }: H
         <section className={styles.goal} aria-label="How to win">
           <Goal view={view} />
           <p>
-            The game ends as soon as somebody gets there. The achievements must all be different.
-            When several players get there together, the one who has reached the most of these goals
-            wins, and a tie is shared.
+            {two
+              ? "The game ends as soon as somebody has reached two of these goals at the same moment; one alone does not end it. "
+              : "The game ends as soon as somebody gets there. "}
+            The achievements must all be different. When several players get there together, the one
+            who has reached the most of these goals wins, and a tie is shared.
           </p>
+          {houseRules !== null && (
+            <p>
+              {houseRules}. These are not in the rulebook, and count instead of what its pages say.
+              {view.influenceVictory === false &&
+                " Four Influences do not win; the cards do everything else."}
+            </p>
+          )}
         </section>
         <div className={styles.content}>
           <section className={styles.pages} aria-label="Rulebook pages">
@@ -107,7 +122,7 @@ export function HelpDialog({ view, onClose, returnTo, rulingsScroll = false }: H
             <h3>How this game reads the rules</h3>
             <p>These choices fill gaps in the printed rulebook.</p>
             <ul>
-              {readings.map((reading) => (
+              {readingsOf(view).map((reading) => (
                 <li key={reading}>{reading}</li>
               ))}
             </ul>

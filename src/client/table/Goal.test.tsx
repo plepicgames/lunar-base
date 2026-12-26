@@ -81,3 +81,51 @@ test("without the Influence option there is no fourth badge", () => {
   expect(document.querySelectorAll("[data-goal] [data-badge]")).toHaveLength(3);
   expect(document.querySelector('[data-badge="influences"]')).toBeNull();
 });
+
+test("where two goals are needed the sentence says so, with the real targets", () => {
+  mount({
+    config: { ...influences, twoGoals: true, biggerBase: true },
+    goalsNeeded: 2,
+    targets: { credits: 30, colonists: 12, achievements: 6 },
+  });
+  expect(goalIn(screen.getByRole("region", { name: "Table" }))).toBe(
+    "To win, any two at once: 30 Credits, 12 colonists, 6 achievements, " +
+      "4 Influences in your hand at the end of your turn",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Help" }));
+  const how = screen.getByRole("region", { name: "How to win" });
+  expect(how.textContent).toContain("two of these goals at the same moment; one alone does not");
+  expect(how.textContent).toContain(
+    "House rules: Meet two goals at once · Bigger base: 30 Credits, 12 colonists or 6 different achievements.",
+  );
+});
+
+test("where four Influences do not win, neither the goal, the counters nor Help say they do", () => {
+  mount({ config: { ...influences, noInfluenceVictory: true }, influenceVictory: false });
+  expect(goalIn(screen.getByRole("region", { name: "Table" }))).toBe(
+    "To win: 20 Credits, 10 colonists or 5 achievements",
+  );
+  expect(document.querySelector('[data-badge="influences"]')).toBeNull();
+  expect(screen.queryByRole("group", { name: /Influences 0 of 4/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Help" }));
+  const help = screen.getByRole("dialog", { name: "Rulebook help" });
+  expect(help.textContent).toContain("Four Influences do not win");
+  expect(help.textContent).toContain("Influences are never counted.");
+  expect(help.textContent).not.toContain("active player's four Influences");
+});
+
+test("Help promises no check of four Influences in a game without them", () => {
+  mount({ config: { ...influences, influences: false, twoGoals: true }, goalsNeeded: 2 });
+  fireEvent.click(screen.getByRole("button", { name: "Help" }));
+  const help = screen.getByRole("dialog", { name: "Rulebook help" });
+  expect(help.textContent).toContain("Influences are never counted.");
+  expect(help.textContent).not.toContain("active player's four Influences");
+});
+
+test("Help says nothing of house rules in a game without any", () => {
+  mount({ config: influences });
+  fireEvent.click(screen.getByRole("button", { name: "Help" }));
+  const help = screen.getByRole("dialog", { name: "Rulebook help" });
+  expect(help.textContent).toContain("The game ends as soon as somebody gets there.");
+  expect(help.textContent).not.toMatch(/house rule/i);
+});

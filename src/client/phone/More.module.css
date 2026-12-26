@@ -57,6 +57,10 @@
 }
 
 /* What wins: the legend of the seat tabs' numbers. */
+.needed {
+  margin: 0 4px 6px;
+  font-size: 14px;
+}
 .goal {
   margin: 0 4px 6px;
 }
