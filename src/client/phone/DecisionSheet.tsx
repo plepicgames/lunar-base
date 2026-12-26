@@ -8,11 +8,17 @@
 // 16 px apart, whatever the body holds. A tap on a card opens the reader over
 // the sheet, which sends nothing; a card of an order shows the start of its text.
 
-import type { ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
-import { cardName, cardTexts } from "../cards.ts";
+import { cardName } from "../cards.ts";
+import type { GameState } from "../connection.ts";
 import { CommitButton } from "./CommitButton.tsx";
-import { bodyOf, bodyTitle, type Body, type PlayerChoice } from "./decision-body.ts";
+import {
+  bodyOf,
+  bodyTitle,
+  type Body,
+  type EffectChoice,
+  type PlayerChoice,
+} from "./decision-body.ts";
 import { optionGroups, sheetTitle, type Asked, type Choice } from "./decision-model.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
 import { Badge } from "./Players.tsx";
@@ -21,12 +27,15 @@ import type { SheetParts } from "./Sheet.tsx";
 import { ConfirmStations, StationFace, StationSwitches, You } from "./StationSwitches.tsx";
 import { whereIs, type Group } from "./ui.ts";
 import { HIDE_CHOICES, ofKind } from "../words/decisions.ts";
+import { DECLINE } from "../words/question.ts";
 import styles from "./DecisionSheet.module.css";
 import sheet from "./Sheet.module.css";
 
 interface DecisionSheetProps {
   readonly view: GameView;
   readonly asked: Asked | null;
+  /** What you were told, oldest first. */
+  readonly history: GameState["events"];
   /** The Stations switched on, kept by the table while the sheet is hidden. */
   readonly chosen: ReadonlySet<number>;
   readonly onChoose: (seats: ReadonlySet<number>) => void;
@@ -50,7 +59,7 @@ export function decisionParts(props: DecisionSheetProps): SheetParts {
       body: <p className={sheet.hint}>Nothing is asked of you now.</p>,
     };
   }
-  const body = bodyOf(view, asked);
+  const body = bodyOf(view, asked, props.history);
   // On its side "Do not Build" stands in the foot: a second tap on "List…" must not reach it.
   const apart = onSide && asked.kind === "build" ? optionGroups(view, asked).filter(isLoose) : [];
   const last = apart.flatMap(({ choices }) => choices);
@@ -121,10 +130,11 @@ function Content({ view, asked, body, chosen, onChoose, onRead, onSent, apart }:
     case "cards":
       return (
         <ul className={styles.rows} aria-label="Cards">
-          {body.items.map(({ instance, cardId, choice }) => (
-            <li key={choice.option} className={styles.cardRow}>
-              <OrderCard view={view} instance={instance} cardId={cardId} onRead={onRead} />
-              <Send choice={choice} onSent={onSent} />
+          {body.items.map((effect) => (
+            <li key={effect.choice.option} className={styles.cardRow}>
+              <OrderCard {...effect} view={view} onRead={onRead} />
+              {effect.resolver !== null && <p className={styles.resolver}>{effect.resolver}</p>}
+              <Send choice={effect.choice} onSent={onSent} />
             </li>
           ))}
         </ul>
@@ -141,14 +151,13 @@ function Content({ view, asked, body, chosen, onChoose, onRead, onSent, apart }:
 interface SendProps {
   readonly choice: Choice;
   readonly onSent: () => void;
-  readonly quiet?: boolean;
 }
 
-function Send({ choice, onSent, quiet = false }: SendProps) {
+function Send({ choice, onSent }: SendProps) {
   return (
     <CommitButton
       key={`${choice.decision}:${choice.option}`}
-      className={quiet ? `${sheet.option} ${styles.quiet}` : sheet.option}
+      className={choice.option === DECLINE ? `${sheet.option} ${styles.quiet}` : sheet.option}
       choice={choice}
       onSent={onSent}
     >
@@ -157,16 +166,16 @@ function Send({ choice, onSent, quiet = false }: SendProps) {
   );
 }
 
-interface OrderCardProps extends Pick<DecisionSheetProps, "view" | "onRead"> {
-  readonly instance: string;
-  readonly cardId: string;
-}
+type OrderCardProps = Pick<DecisionSheetProps, "view" | "onRead"> &
+  Pick<EffectChoice, "option" | "cardId" | "text">;
 
 /**
- * A card of an order, small, with what it does, which the first block of its text says. A tap
- * reads it whole. A card that no group holds has no reader, so its text is never cut.
+ * A card of an order, small, with what it does. A tap reads it whole. A card that no group holds
+ * has no reader, so its text is never cut.
  */
-function OrderCard({ view, instance, cardId, onRead }: OrderCardProps) {
+function OrderCard({ view, option, cardId, text, onRead }: OrderCardProps) {
+  if (cardId === null) return null;
+  const instance = String(option.card);
   const group = whereIs(view, instance);
   const content = (
     <>
@@ -178,7 +187,7 @@ function OrderCard({ view, instance, cardId, onRead }: OrderCardProps) {
           <b>{cardName(cardId)}</b>
           {group !== null && <i aria-hidden="true">Read</i>}
         </span>
-        <span className={styles.does}>{cardTexts(cardId)[0]}</span>
+        <span className={styles.does}>{text}</span>
       </span>
     </>
   );
@@ -204,59 +213,47 @@ function OrderCard({ view, instance, cardId, onRead }: OrderCardProps) {
   );
 }
 
-interface CardAndTextProps extends Pick<DecisionSheetProps, "onRead"> {
-  readonly cardId: string;
-  readonly children?: ReactNode;
-}
-
 /** A card and its printed text as real text. A tap on the card reads that one card at full size. */
-function CardAndText({ cardId, onRead, children }: CardAndTextProps) {
-  const cards = [{ instance: cardId, cardId }];
-  return (
-    <div className={styles.card}>
-      <button
-        type="button"
-        className={styles.face}
-        aria-label={`Read ${cardName(cardId)}`}
-        aria-haspopup="dialog"
-        onClick={() => {
-          onRead({ kind: "named", from: "Your decision", cards })(cardId);
-        }}
-      >
-        <PhoneCard cardId={cardId} large />
-      </button>
-      <div className={styles.text}>
-        <h3>{cardName(cardId)}</h3>
-        {cardTexts(cardId).map((paragraph) => (
-          <p key={paragraph}>{paragraph}</p>
-        ))}
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function CardChoice({
   cardId,
+  warning,
+  texts,
   note,
   choices,
-  quiet,
   onRead,
   onSent,
 }: Extract<Body, { kind: "card" }> & Pick<ContentProps, "onRead" | "onSent">) {
   return (
     <div className={styles.choice}>
-      <CardAndText cardId={cardId} onRead={onRead}>
-        {note !== null && <p className={styles.note}>{note}</p>}
-      </CardAndText>
+      <div className={styles.card}>
+        {cardId !== null && (
+          <button
+            type="button"
+            className={styles.face}
+            aria-label={`Read ${cardName(cardId)}`}
+            aria-haspopup="dialog"
+            onClick={() => {
+              const cards = [{ instance: cardId, cardId }];
+              onRead({ kind: "named", from: "Your decision", cards })(cardId);
+            }}
+          >
+            <PhoneCard cardId={cardId} large />
+          </button>
+        )}
+        <div className={styles.text}>
+          <div className={styles.heading}>
+            {cardId !== null && <h3>{cardName(cardId)}</h3>}
+            {warning !== null && <strong>{warning}</strong>}
+          </div>
+          {texts.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          {note !== null && <p className={styles.note}>{note}</p>}
+        </div>
+      </div>
       <section className={sheet.options} aria-label="Options">
         {choices.map((choice) => (
-          <Send
-            key={`${choice.decision}:${choice.option}`}
-            choice={choice}
-            onSent={onSent}
-            quiet={choice.option === quiet}
-          />
+          <Send key={`${choice.decision}:${choice.option}`} choice={choice} onSent={onSent} />
         ))}
       </section>
     </div>

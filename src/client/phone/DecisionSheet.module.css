@@ -72,8 +72,19 @@ button.card {
   line-height: 1.35;
 }
 
+/* The warning stands beside the card's name where both fit: it costs a short screen no line. */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 8px;
+  margin-bottom: 4px;
+  font-size: 15px;
+}
+
 .text h3 {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 16px;
   font-weight: 700;
 }
@@ -121,6 +132,17 @@ button.quiet.quiet {
   padding: 10px;
   border-radius: 12px;
   background: rgb(247 244 236 / 7%);
+}
+
+/* In the 16 px between the card and the button, so that the two rows of an order show whole. */
+.resolver {
+  margin: -16px 0;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.resolver:first-child {
+  margin-top: 0;
 }
 
 .player {

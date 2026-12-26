@@ -186,6 +186,24 @@ describe("an order", () => {
   });
 });
 
+describe("a defence", () => {
+  test("only Do not defend is drawn quieter, and it stands last", () => {
+    const play = [{ instance: "p1", cardId: "agt-investor" }];
+    const options: Options = [
+      { id: "decline", label: "Do not defend" },
+      { id: "i1", label: "Discard Quarantine to defend", card: "i1" },
+    ];
+    mount(game("defence", options, { play }));
+    const sends = [...dialog().querySelectorAll("[data-commit]")];
+    expect(
+      sends.map(({ textContent, className }) => [textContent, /quiet/.test(className)]),
+    ).toEqual([
+      ["Discard Quarantine to defend", false],
+      ["Do not defend", true],
+    ]);
+  });
+});
+
 describe("a target", () => {
   test("shows each player with their counters beside the button that names them", () => {
     mount(

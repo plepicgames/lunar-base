@@ -5,12 +5,12 @@
 // every decision stays answerable.
 
 import type { GameView } from "../../protocol/messages.ts";
-import { cardIdOf } from "../table/card-options.ts";
-import { DEFENCE_NOTE, declineLast } from "../words/defence.ts";
+import type { GameState } from "../connection.ts";
+import { cardQuestion, effectsOf, type CardQuestion, type Effect } from "../words/question.ts";
 import { choiceOf, type Asked, type Choice, type Option } from "./decision-model.ts";
 
 /** The sheet's title: who played what for a defence, else null for the kind's own title. */
-export { defenceTitle as bodyTitle } from "../words/defence.ts";
+export { defenceTitle as bodyTitle } from "../words/question.ts";
 
 type Player = GameView["players"][number];
 
@@ -19,9 +19,7 @@ export interface PlayerChoice {
   readonly choice: Choice;
 }
 
-export interface CardChoice {
-  readonly instance: string;
-  readonly cardId: string;
+export interface EffectChoice extends Effect {
   readonly choice: Choice;
 }
 
@@ -33,19 +31,8 @@ export interface StationSet {
 
 export type Body =
   | { readonly kind: "list" }
-  | {
-      readonly kind: "card";
-      readonly cardId: string;
-      /** A line under the card's text. */
-      readonly note: string | null;
-      readonly choices: readonly Choice[];
-      /** The option that does nothing, drawn quieter than the rest. */
-      readonly quiet: string | null;
-    }
-  | {
-      readonly kind: "cards";
-      readonly items: readonly CardChoice[];
-    }
+  | (CardQuestion & { readonly kind: "card"; readonly choices: readonly Choice[] })
+  | { readonly kind: "cards"; readonly items: readonly EffectChoice[] }
   | {
       readonly kind: "players";
       readonly items: readonly PlayerChoice[];
@@ -60,10 +47,6 @@ export type Body =
 
 const LIST: Body = { kind: "list" };
 
-function cardOf(view: GameView, option: Option): string | null {
-  return typeof option.card === "string" ? cardIdOf(view, option.card) : null;
-}
-
 function seatsOf(option: Option): readonly number[] | null {
   const { seats } = option;
   if (!Array.isArray(seats)) return null;
@@ -77,41 +60,24 @@ function all<Item>(items: readonly (Item | null)[]): readonly Item[] | null {
   return made.length === items.length ? made : null;
 }
 
-function defence(view: GameView, asked: Asked): Body {
-  const agent = view.play.at(-1);
-  if (agent === undefined) return LIST;
-  return {
-    kind: "card",
-    cardId: agent.cardId,
-    note: DEFENCE_NOTE,
-    choices: declineLast(asked.options).map((option) => choiceOf(view, asked, option)),
-    quiet: "decline",
-  };
-}
-
-export function bodyOf(view: GameView, asked: Asked): Body {
+/** `history` is what you were told, oldest first: it names a card that has just left the table. */
+export function bodyOf(view: GameView, asked: Asked, history?: GameState["events"]): Body {
   const { options } = asked;
   switch (asked.kind) {
     case "defence":
-      return defence(view, asked);
     case "choose_one":
     case "defer": {
-      const cardId = cardOf(view, options[0]);
-      if (cardId === null) return LIST;
-      const choices = options.map((option) => choiceOf(view, asked, option));
-      return { kind: "card", cardId, note: null, choices, quiet: null };
+      const question = cardQuestion(view, asked, history);
+      if (question.cardId === null && asked.kind !== "defence") return LIST;
+      const choices = question.options.map((option) => choiceOf(view, asked, option));
+      return { kind: "card", ...question, choices };
     }
     case "order": {
-      const items = all(
-        options.map((option) => {
-          const { card } = option;
-          const cardId = cardOf(view, option);
-          return typeof card !== "string" || cardId === null
-            ? null
-            : { instance: card, cardId, choice: choiceOf(view, asked, option) };
-        }),
-      );
-      return items === null ? LIST : { kind: "cards", items };
+      const items = effectsOf(view, asked, history).map((effect) => ({
+        ...effect,
+        choice: choiceOf(view, asked, effect.option),
+      }));
+      return { kind: "cards", items };
     }
     case "target":
     case "exchange_station": {

@@ -67,10 +67,11 @@ export function defence(moment: Moment, more: readonly string[] = []): Moment {
   );
 }
 
-/** Two Influences that act together. */
+/** Two Influences that act together, for seat `actor`. */
 export function order(
   moment: Moment,
   ids: readonly string[] = ["inf-space-cowboy-capitalism", "inf-runaway-bureaucracy"],
+  actor = 0,
 ): Moment {
   const { view, events } = moment;
   const cards = ids.map((cardId, at) => ({
@@ -84,9 +85,9 @@ export function order(
       id: String(at),
       label: `Resolve ${cardName(cardId)} next`,
       card: instance,
-      actor: 0,
+      actor,
     })),
-    `d913-${ids.join()}`,
+    `d913-${ids.join()}${actor === 0 ? "" : `-by-${String(actor)}`}`,
   );
 }
 

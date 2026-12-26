@@ -22,7 +22,6 @@ describe("bodyOf", () => {
         kind: "card",
         cardId: "agt-solicitor",
         choices: [{ option: "0" }, { option: "1" }],
-        quiet: null,
       });
     }
   });
@@ -37,7 +36,6 @@ describe("bodyOf", () => {
       kind: "card",
       cardId: "agt-double-agent",
       choices: [{ option: "h1" }, { option: "decline" }],
-      quiet: "decline",
     });
     expect(bodyTitle(game, pending)).toBe("Bea played Double Agent");
     const own = asked("defence", [{ id: "decline", label: "Do not defend", actor: 0 }]);
@@ -78,14 +76,38 @@ describe("bodyOf", () => {
     expect(bodyOf(game, asked("exchange_station", options))).toMatchObject({ stations: true });
   });
 
+  test("an order and a defence that lack their card keep every option and what else is known", () => {
+    const [found, lost] = ["m-depot", "zz"].map((card, at) => ({
+      id: String(at),
+      label: `Resolve ${card} next`,
+      card,
+      actor: 1,
+    }));
+    expect(bodyOf(view(), asked("order", [found, lost]))).toMatchObject({
+      kind: "cards",
+      items: [
+        { cardId: "mod-depot", resolver: "Bea resolves this effect.", choice: { option: "0" } },
+        {
+          cardId: null,
+          text: null,
+          resolver: "Bea resolves this effect.",
+          choice: { option: "1" },
+        },
+      ],
+    });
+    expect(bodyOf(view(), asked("defence", [{ ...lost, id: "decline" }]))).toMatchObject({
+      kind: "card",
+      cardId: null,
+      choices: [{ option: "decline" }],
+    });
+  });
+
   test("a body that lacks its card, player or seats is the plain list, as a new kind is", () => {
     const game = view();
     const bare = [{ id: "0", label: "Something" }];
     for (const kind of [
       "choose_one",
       "defer",
-      "defence",
-      "order",
       "target",
       "exchange_station",
       "flip",
