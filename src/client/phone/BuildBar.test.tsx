@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
 import { useBuild, type Build } from "../table/build/Build.tsx";
-import type { Asked } from "../table/Decisions.tsx";
+import type { Asked } from "../table/card-options.ts";
 import { view } from "../testing/view-fixture.ts";
 import { BuildBar } from "./BuildBar.tsx";
 import { useSending } from "../sending.ts";

@@ -11,7 +11,7 @@ import { ownInfluences } from "../words/goal.ts";
 import { AsksYou } from "../cards/reading.ts";
 import { BaseView } from "./BaseView.tsx";
 import { BUILD, BuildBar, useBuild, type Build } from "./build/Build.tsx";
-import { cardOptions, optionCard, strandedOptions, yourDecision } from "./card-options.ts";
+import { cardOptions, carriedOffers, yourDecision, type Option } from "./card-options.ts";
 import { GoToAnswers, showBase, useColumn } from "./Column.tsx";
 import { Counters } from "./Counters.tsx";
 import {
@@ -20,7 +20,6 @@ import {
   MAIN_ACTION,
   MainActionBoxes,
   ShowChoices,
-  boxCards,
 } from "./Decisions.tsx";
 import { FlipButtons, PanelButton, StationButton, flipAsks } from "./flip/Flip.tsx";
 import { flipOf, StationsContext, type Flip } from "./flip/selection.ts";
@@ -54,9 +53,6 @@ interface PictureTableProps {
   readonly sinceChoice?: number | null;
   readonly onDecide: (decision: string, option: string) => void;
 }
-
-type Asked = NonNullable<ReturnType<typeof yourDecision>>;
-type Option = Asked["options"][number];
 
 /**
  * What the bar asks of you, by kind, and for a kind that a card or a player's panel answers, where
@@ -92,6 +88,8 @@ function instruction(kind: string, onTable: boolean): readonly [ask: string, whe
 type Aside = "hidden" | "shown" | null;
 
 interface DecisionProps extends Pick<PictureTableProps, "view" | "history" | "onDecide"> {
+  /** Your options that no card or player on the table carries: buttons in the bar. */
+  readonly inBar: readonly Option[];
   /** Your Build decision, when that is what is pending. */
   readonly build: Build | null;
   /** Your Flip, when that is what is pending, and the seats whose Stations you chose. */
@@ -106,6 +104,7 @@ interface DecisionProps extends Pick<PictureTableProps, "view" | "history" | "on
 function Decision({
   view,
   history,
+  inBar,
   build,
   flip,
   onDecide,
@@ -122,20 +121,7 @@ function Decision({
     const idle = watching ? "Watching." : "Nothing is pending.";
     body = <p role="status">{view.result === null ? idle : "The game is over."}</p>;
   } else if ("options" in pending && pending.seat === view.you) {
-    // Options that name a card are buttons on the card, not here.
-    const stranded = strandedOptions(view);
-    // Targets and Modules are buttons on their players and cards; only what
-    // those cannot carry comes here.
-    const onTable =
-      pending.kind === "target" ||
-      pending.kind === "steal_module" ||
-      pending.kind === "exchange_station";
-    const inBar = pending.options.filter((option) =>
-      onTable
-        ? stranded.has(option.id)
-        : optionCard(pending.kind, option) === null || stranded.has(option.id),
-    );
-    const optionButtons = (
+    const optionButtons = inBar.length > 0 && (
       <ul className={styles.options}>
         {inBar.map((option) => (
           <li key={option.id}>
@@ -194,12 +180,6 @@ function Decision({
             />
           ) : pending.kind === MAIN_ACTION ? (
             <MainActionBoxes view={view} pending={pending} onDecide={onDecide} />
-          ) : pending.kind === "target" ||
-            pending.kind === "steal_module" ||
-            pending.kind === "exchange_station" ? (
-            inBar.length === 0 ? null : (
-              optionButtons
-            )
           ) : flip !== null ? (
             <FlipButtons view={view} flip={flip} chosen={selectedStations} onDecide={onDecide} />
           ) : (
@@ -282,8 +262,10 @@ export function PictureTable({
   });
   const me = view.players.find((player) => player.seat === view.you);
   const opponents = view.players.filter((player) => player.seat !== view.you);
-  const options = cardOptions(view);
   const asked = yourDecision(view);
+  const carried = asked === null ? [] : carriedOffers(view, asked);
+  const inBar = asked?.options.filter((one) => carried.every(({ option }) => option !== one)) ?? [];
+  const options = cardOptions(view, asked, carried);
   const [selectedStations, chooseStations] = useContext(StationsContext);
   // Whatever else is asked, or nothing, ends it: the next dialog opens by itself.
   const askedId = view.result === null ? asked?.id : undefined;
@@ -293,19 +275,13 @@ export function PictureTable({
   });
   if (aside.during !== askedId) setAside({ during: askedId, is: null });
   // A target or a Station to exchange is a button on its player's panel.
-  const panelOptions = new Map<number, Option>();
-  if (asked?.kind === "target" || asked?.kind === "exchange_station") {
-    for (const option of asked.options) {
-      if (typeof option.target === "number") panelOptions.set(option.target, option);
-    }
-  }
-  const flip = flipOf(view, asked);
-  const moduleOptions = asked?.kind === "steal_module" ? asked.options : [];
-  const candidateSeats = new Set(
-    moduleOptions
-      .map((option) => option.target)
-      .filter((seat): seat is number => typeof seat === "number"),
+  const onPanels = asked?.kind === "target" || asked?.kind === "exchange_station";
+  const panelOptions = new Map(
+    (onPanels ? carried : []).map(({ player, option }) => [player?.seat, option]),
   );
+  const flip = flipOf(view, asked);
+  const moduleOptions = asked?.kind === "steal_module" ? carried : [];
+  const candidateSeats = new Set(moduleOptions.map(({ player }) => player?.seat));
   const firstCandidate = view.players.find((player) => candidateSeats.has(player.seat))?.seat;
   // The Base you press stays until your next decision. A watcher has none, and is not told the id of
   // the one that is open: it is over once somebody else decides, something else, or after an event.
@@ -324,15 +300,8 @@ export function PictureTable({
     seated(view.turn.seat) ??
     view.players.at(0);
   const viewing = view.you !== null && shown?.seat !== view.you;
-  const highlighted =
-    asked?.kind === MAIN_ACTION
-      ? boxCards(asked)
-      : new Set(
-          moduleOptions
-            .map((option) => option.card)
-            .filter((card): card is string => typeof card === "string"),
-        );
-  const labelOf = (option: Option | undefined) => withNames(option?.label ?? "", view.players);
+  const glowing = asked?.kind === MAIN_ACTION ? carried : moduleOptions;
+  const highlighted = new Set(glowing.flatMap(({ card }) => card?.instance ?? []));
   const stationButton = (player: GameView["players"][number]) =>
     flip?.offered.has(player.seat) !== true ? null : (
       <StationButton
@@ -408,6 +377,7 @@ export function PictureTable({
       <Decision
         view={view}
         history={history}
+        inBar={inBar}
         build={build}
         flip={flip}
         onDecide={onDecide}
@@ -498,13 +468,11 @@ export function PictureTable({
                 targets={
                   new Map(
                     moduleOptions
-                      .filter(
-                        (option) => option.target === shown.seat && typeof option.card === "string",
-                      )
-                      .map((option) => [
-                        option.card as string,
+                      .filter(({ player }) => player === shown)
+                      .map(({ card, option }) => [
+                        card?.instance ?? "",
                         {
-                          label: labelOf(option),
+                          label: withNames(option.label, view.players),
                           onPress: () => {
                             if (asked) onDecide(asked.id, option.id);
                           },

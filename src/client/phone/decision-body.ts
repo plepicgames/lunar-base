@@ -6,6 +6,7 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
+import { offersOf } from "../table/card-options.ts";
 import { flipOf, type Flip } from "../table/flip/selection.ts";
 import { cardQuestion, effectsOf, type CardQuestion, type Effect } from "../words/question.ts";
 import { choiceOf, type Asked, type Choice } from "./decision-model.ts";
@@ -42,15 +43,8 @@ export type Body =
 
 const LIST: Body = { kind: "list" };
 
-/** Every item made, or null when one could not be. */
-function all<Item>(items: readonly (Item | null)[]): readonly Item[] | null {
-  const made = items.filter((item): item is Item => item !== null);
-  return made.length === items.length ? made : null;
-}
-
 /** `history` is what you were told, oldest first: it names a card that has just left the table. */
 export function bodyOf(view: GameView, asked: Asked, history?: GameState["events"]): Body {
-  const { options } = asked;
   switch (asked.kind) {
     case "defence":
     case "choose_one":
@@ -69,13 +63,10 @@ export function bodyOf(view: GameView, asked: Asked, history?: GameState["events
     }
     case "target":
     case "exchange_station": {
-      const items = all(
-        options.map((option) => {
-          const player = view.players.find(({ seat }) => seat === option.target);
-          return player === undefined ? null : { player, choice: choiceOf(view, asked, option) };
-        }),
+      const items = offersOf(view, asked).flatMap(({ option, player }) =>
+        player === null ? [] : [{ player, choice: choiceOf(view, asked, option) }],
       );
-      if (items === null) return LIST;
+      if (items.length < asked.options.length) return LIST;
       return { kind: "players", items, stations: asked.kind === "exchange_station" };
     }
     case "flip": {

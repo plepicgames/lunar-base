@@ -146,6 +146,31 @@ describe("a Flip", () => {
   });
 });
 
+describe("a Module to steal", () => {
+  const rover = { instance: "r1", cardId: "mod-rover-1", x: 1, y: 0, q: 0 as const };
+  const [ann, bea, cy] = seats(3);
+  const players = [ann, { ...bea, base: { ...bea.base, modules: [rover] } }, cy];
+  const steal = (target: number) =>
+    game("steal_module", [{ id: "r1", label: "Steal Rover", card: "r1", target }], { players });
+  const prompt = () => screen.getByRole("region", { name: "Your decision" });
+
+  test("on a Base glows there, and the list says so", () => {
+    mount(steal(1));
+    expect(prompt().textContent).toContain("Tap a glowing Module");
+    fireEvent.click(within(prompt()).getByRole("button", { name: "List…" }));
+    expect(dialog().textContent).toContain("Or tap a glowing Module");
+  });
+
+  test("that is not where its option says glows nowhere: only the list is spoken of", () => {
+    mount(steal(2));
+    expect(within(dialog()).getByRole("button", { name: "Steal Rover" })).toBeDefined();
+    expect(dialog().textContent).not.toContain("glowing");
+    press("Close");
+    expect(prompt().textContent).toContain("Choose from the list");
+    expect(prompt().textContent).not.toContain("glowing");
+  });
+});
+
 describe("the prompt's own button that sends", () => {
   test("is held while a sheet lies over it, and waits anew when the sheet closes", () => {
     const { onDecide } = mount(game("agent", [{ id: "go_on", label: "Go on" }]));

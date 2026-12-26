@@ -5,12 +5,19 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
-import { yourDecision } from "../table/card-options.ts";
+import {
+  byCard,
+  CARD_WHERE,
+  offersOf,
+  yourDecision,
+  type Asked,
+  type Offer,
+  type Option,
+  type Where,
+} from "../table/card-options.ts";
 import { ASKS, ofKind, waitingLine, withNames } from "../words/decisions.ts";
 
-type Pending = NonNullable<GameView["pending"]>;
-export type Asked = Extract<Pending, { options: unknown }>;
-export type Option = Asked["options"][number];
+export type { Asked, Option };
 
 /** A button's worth of a decision: it sends `option` of `decision`, named by `label`. */
 export interface Choice {
@@ -18,9 +25,6 @@ export interface Choice {
   readonly option: string;
   readonly label: string;
 }
-
-/** Where the cards that answer a decision lie, which the prompt points at. */
-export type Where = "hand" | "supply" | "base";
 
 /** What the prompt's button opens: the decision's sheet, or Supply with its Pick tags. */
 export type Opens = "decision" | "supply";
@@ -45,17 +49,6 @@ export interface DecisionModel {
   readonly autoOpen: boolean;
 }
 
-/** The kinds whose cards answer from your hand, Supply or a Base, sent from the reader. */
-const CARD_WHERE: Readonly<Record<string, Where>> = {
-  agent: "hand",
-  discard: "hand",
-  draft: "supply",
-  resell: "supply",
-  main_action: "base",
-  steal_module: "base",
-  exchange_station: "base",
-};
-
 /** What the decision sheet is called, by kind. */
 export function sheetTitle(kind: string): string {
   if (kind === "main_action") return "Choose a main action";
@@ -78,34 +71,11 @@ export function choiceOf(view: GameView, asked: Asked, option: Option): Choice {
   return { decision: asked.id, option: option.id, label };
 }
 
-function instancesOf(view: GameView, where: Where): ReadonlySet<string> {
-  switch (where) {
-    case "hand":
-      return new Set(view.hand.map((card) => card.instance));
-    case "supply":
-      return new Set(view.supply.map((card) => card.instance));
-    case "base":
-      return new Set(
-        view.players.flatMap(({ base }) => [base.station, ...base.modules].map((c) => c.instance)),
-      );
-  }
-}
-
-/** The card that answers with `option`: the one it names, or the Station of the player it names. */
-function cardFor(view: GameView, kind: string, option: Option): string | null {
-  if (typeof option.card === "string") return option.card;
-  if (kind !== "exchange_station") return null;
-  return view.players.find(({ seat }) => seat === option.target)?.base.station.instance ?? null;
-}
-
-/** The other players' seats whose Base holds one of `cards`, in the order of the cards. */
-function seatsWith(view: GameView, cards: Iterable<string>): readonly number[] {
-  const found = [...cards].flatMap(
-    (card) =>
-      view.players.find(({ base }) => base.modules.some(({ instance }) => instance === card))
-        ?.seat ?? [],
-  );
-  return [...new Set(found)].filter((seat) => seat !== view.you);
+/** The other players on whose Bases the cards of `offers` lie, in that order. */
+function othersOf({ you }: GameView, offers: readonly Offer[]): readonly number[] {
+  return [
+    ...new Set(offers.flatMap(({ player }) => player?.seat ?? []).filter((seat) => seat !== you)),
+  ];
 }
 
 export function decisionModel(view: GameView): DecisionModel {
@@ -132,14 +102,13 @@ export function decisionModel(view: GameView): DecisionModel {
   const cards = new Map<string, Choice[]>();
   const loose: Choice[] = [];
   let stranded = false;
-  const shown = where === null ? new Set<string>() : instancesOf(view, where);
-  for (const option of asked.options) {
-    const card = cardFor(view, asked.kind, option);
-    if (where !== null && card !== null) {
-      if (shown.has(card))
-        cards.set(card, [...(cards.get(card) ?? []), choiceOf(view, asked, option)]);
-      else stranded = true;
-    } else loose.push(choiceOf(view, asked, option));
+  const offers = offersOf(view, asked);
+  for (const { option, card } of offers) {
+    const choice = choiceOf(view, asked, option);
+    if (where === null) loose.push(choice);
+    else if (card !== null) cards.set(card.instance, [...(cards.get(card.instance) ?? []), choice]);
+    else if (typeof option.card === "string") stranded = true;
+    else loose.push(choice);
   }
   // A kind of its own, or more than two buttons: one button opens the sheet of every option.
   const bySheet = where === null || where === "base" || stranded || loose.length > 2;
@@ -148,12 +117,12 @@ export function decisionModel(view: GameView): DecisionModel {
     return {
       asked,
       line,
-      hint,
+      hint: where !== null && cards.size === 0 ? "Choose from the list" : hint,
       cards,
       where,
       loose: keep,
       opens: "decision",
-      seats: asked.kind === "steal_module" ? seatsWith(view, cards.keys()) : [],
+      seats: asked.kind === "steal_module" ? othersOf(view, offers) : [],
       autoOpen:
         (where === null && asked.kind !== "build") ||
         asked.kind === "exchange_station" ||
@@ -185,18 +154,8 @@ export function optionGroups(
   if (asked.kind !== "main_action" && asked.kind !== "build") {
     return [{ title: null, choices: asked.options.map((option) => choiceOf(view, asked, option)) }];
   }
-  const groups = new Map<string | null, Choice[]>();
-  for (const option of asked.options) {
-    const key = typeof option.card === "string" ? option.card : null;
-    groups.set(key, [...(groups.get(key) ?? []), choiceOf(view, asked, option)]);
-  }
-  const named = (instance: string | null) => {
-    if (instance === null) return null;
-    const card = [
-      ...view.hand,
-      ...view.players.flatMap(({ base }) => [base.station, ...base.modules]),
-    ].find((placed) => placed.instance === instance);
-    return card === undefined ? null : cardName(card.cardId);
-  };
-  return [...groups].map(([instance, choices]) => ({ title: named(instance), choices }));
+  return [...byCard(view, asked)].map(([card, options]) => ({
+    title: card === null ? null : cardName(card.cardId),
+    choices: options.map((option) => choiceOf(view, asked, option)),
+  }));
 }

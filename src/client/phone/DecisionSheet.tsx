@@ -11,6 +11,7 @@
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
 import type { GameState } from "../connection.ts";
+import { offersOf } from "../table/card-options.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import {
   bodyOf,
@@ -337,7 +338,8 @@ function OptionList({
   apart,
 }: Pick<ContentProps, "view" | "asked" | "onSent" | "apart">) {
   const groups = optionGroups(view, asked).filter((group) => !apart || !isLoose(group));
-  const hint = ofKind(LIST_HINTS, asked.kind);
+  const glows = offersOf(view, asked).some(({ card }) => card !== null);
+  const hint = glows ? ofKind(LIST_HINTS, asked.kind) : undefined;
   return (
     <>
       {hint !== undefined && <p className={sheet.hint}>{hint}</p>}
