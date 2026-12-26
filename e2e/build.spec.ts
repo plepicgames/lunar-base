@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { buildView, capitalView } from "../src/client/testing/build-fixture.ts";
 import { expect, test } from "./fixtures.ts";
+import { placeDepot, tabTo } from "./keys.ts";
 import { building, openTable, threeOrbs, type Moment } from "./phone/games.ts";
 
 // The Build interaction over the real built client, with a scripted D6 decision.
@@ -30,16 +31,6 @@ const decide = (option: string) => ({
   decision: "d6",
   option,
 });
-
-/** Presses Tab until the control with this name has the focus. */
-async function tabTo(page: Page, name: string | RegExp): Promise<void> {
-  const target = page.getByRole("button", { name });
-  for (let press = 0; press < 60; press += 1) {
-    if (await target.evaluate((element) => element === document.activeElement)) return;
-    await page.keyboard.press("Tab");
-  }
-  await expect(target).toBeFocused();
-}
 
 test("Build with the mouse: Module, place, a click to turn, Confirm", async ({ page }) => {
   const sent = await showBuild(page);
@@ -211,8 +202,8 @@ test("the Turn button by keyboard: it keeps the focus and turns, and Confirm sen
   const sent = await showBuild(page);
   await page.getByRole("button", { name: "Build Depot" }).click();
   await page.getByRole("button", { name: "Place Depot at 1,0" }).click();
-  await tabTo(page, /^Turn$/);
   const turn = page.getByRole("button", { name: "Turn", exact: true });
+  await tabTo(turn);
   const preview = page.getByRole("button", { name: "Placing: Turn Depot" });
   for (const turns of ["2", "3"]) {
     await page.keyboard.press("Enter");
@@ -229,14 +220,7 @@ test("Build with Tab, Enter, R and Escape only", async ({ page }) => {
   const sent = await showBuild(page);
   const base = page.getByRole("region", { name: "Base" });
 
-  await tabTo(page, "Build Depot");
-  await page.keyboard.press("Enter");
-  await expect(base.getByRole("button", { name: "Place Depot at 1,-1" })).toBeFocused();
-
-  await tabTo(page, "Place Depot at 1,0");
-  await page.keyboard.press("Enter");
-  const preview = base.getByRole("button", { name: "Placing: Turn Depot" });
-  await expect(preview).toBeFocused();
+  const preview = await placeDepot(page);
   await page.keyboard.press("r");
   await expect(preview).toHaveAttribute("data-turns", "2");
 
@@ -248,7 +232,7 @@ test("Build with Tab, Enter, R and Escape only", async ({ page }) => {
   await page.keyboard.press("r");
   await expect(preview).toHaveAttribute("data-turns", "3");
 
-  await tabTo(page, /^Confirm: /);
+  await tabTo(page.getByRole("button", { name: /^Confirm: / }));
   await page.keyboard.press("Enter");
   expect(sent()).toEqual([decide("c-1:1,0,3")]);
 });

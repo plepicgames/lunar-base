@@ -4,6 +4,7 @@ import type { GameView } from "../src/protocol/messages.ts";
 import { buildView } from "../src/client/testing/build-fixture.ts";
 import { player, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
+import { placeDepot, tabTo } from "./keys.ts";
 import { naming } from "./phone/choices.ts";
 import { openTable, type FakeServer, type Moment } from "./phone/games.ts";
 
@@ -70,16 +71,6 @@ async function show(
   return server;
 }
 
-/** Presses Tab until the control with this name has the focus. */
-async function tabTo(page: Page, name: string | RegExp): Promise<void> {
-  const target = page.getByRole("button", { name });
-  for (let press = 0; press < 80; press += 1) {
-    if (await target.evaluate((element) => element === document.activeElement)) return;
-    await page.keyboard.press("Tab");
-  }
-  await expect(target).toBeFocused();
-}
-
 /** The label of the table region that holds the focused control, or null. */
 async function regionOfFocus(page: Page): Promise<string | null> {
   return await page.evaluate(() => {
@@ -109,26 +100,19 @@ test("a whole turn with the keyboard only: choose a box, Build with a place, con
   await page.keyboard.press("Tab");
   expect(await regionOfFocus(page)).toBe("Your decision");
 
-  await tabTo(page, "Terran Outpost: Build");
+  await tabTo(page.getByRole("button", { name: "Terran Outpost: Build" }));
   await page.keyboard.press("Enter");
   const box = { decision: "d2", option: "station-0:1" };
   await expect.poll(server.decided).toEqual([box]);
   server.update({ view: buildView({ players }), events: [] });
   await expect(page.getByRole("button", { name: "Build Depot" })).toBeVisible();
 
-  await tabTo(page, "Build Depot");
-  await page.keyboard.press("Enter");
-  const base = page.getByRole("region", { name: "Base" });
-  await expect(base.getByRole("button", { name: "Place Depot at 1,-1" })).toBeFocused();
-
-  await tabTo(page, "Place Depot at 1,0");
-  await page.keyboard.press("Enter");
-  await expect(base.getByRole("button", { name: "Placing: Turn Depot" })).toBeFocused();
+  await placeDepot(page);
   // Way 1 of 3 is upright; two presses reach the third.
   await page.keyboard.press("r");
   await page.keyboard.press("r");
 
-  await tabTo(page, /^Confirm: /);
+  await tabTo(page.getByRole("button", { name: /^Confirm: / }));
   await page.keyboard.press("Enter");
   await expect.poll(server.decided).toEqual([box, { decision: "d6", option: "c-1:1,0,3" }]);
   const pending = { seat: 1, kind: "main_action" };
@@ -151,7 +135,7 @@ test("Tab goes from the decision to hand, Base, Supply, opponents, Influences an
 
   // Once round the page from the first control of the decision, by buttons only: a region that
   // scrolls may be a stop of its own.
-  await tabTo(page, "Terran Outpost: Draft");
+  await tabTo(page.getByRole("button", { name: "Terran Outpost: Draft" }));
   const seen = ["Your decision"];
   for (let press = 0; press < 80; press += 1) {
     await page.keyboard.press("Tab");
@@ -283,7 +267,7 @@ async function expectContained(page: Page, name: string | RegExp): Promise<void>
 test("a private hand takes the focus, keeps it, and gives it back on Escape", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const server = await show(page, mainActionView(), "Terran Outpost: Draft");
-  await tabTo(page, "Terran Outpost: Draft");
+  await tabTo(page.getByRole("button", { name: "Terran Outpost: Draft" }));
   await page.keyboard.press("Enter");
   await expect.poll(server.decided).toEqual([{ decision: "d2", option: "station-0:0" }]);
   server.update({
@@ -317,7 +301,7 @@ test("a card opened from the log with the keyboard keeps the focus, then gives i
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const server = await show(page, mainActionView(), "Terran Outpost: Draft");
-  await tabTo(page, "Terran Outpost: Draft");
+  await tabTo(page.getByRole("button", { name: "Terran Outpost: Draft" }));
   await page.keyboard.press("Enter");
   await expect.poll(server.decided).toEqual([{ decision: "d2", option: "station-0:0" }]);
   server.update({
@@ -333,11 +317,7 @@ test("a card opened from the log with the keyboard keeps the focus, then gives i
   });
 
   const link = page.getByRole("region", { name: "Log" }).getByRole("button", { name: "Depot" });
-  for (let press = 0; press < 80; press += 1) {
-    if (await link.evaluate((element) => element === document.activeElement)) break;
-    await page.keyboard.press("Tab");
-  }
-  await expect(link).toBeFocused();
+  await tabTo(link);
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
@@ -373,7 +353,7 @@ test("an Influence in the game opens from its name while it can be Drafted, and 
     .getByRole("region", { name: "Influences in this game" })
     .getByRole("button", { name: "Welfare" });
   const dialog = page.getByRole("dialog", { name: "Welfare" });
-  await tabTo(page, "Quarantine");
+  await tabTo(page.getByRole("button", { name: "Quarantine" }));
   await page.keyboard.press("Tab");
   await expect(name).toBeFocused();
   for (const key of ["Enter", "Space"]) {
@@ -441,11 +421,7 @@ test("a card zoomed with the space bar keeps the focus, then gives it back", asy
   const card = page.getByRole("region", { name: "Your hand" }).getByRole("button", {
     name: /Investor/,
   });
-  for (let press = 0; press < 80; press += 1) {
-    if (await card.evaluate((element) => element === document.activeElement)) break;
-    await page.keyboard.press("Tab");
-  }
-  await expect(card).toBeFocused();
+  await tabTo(card);
   await page.keyboard.press("Space");
   const name = /Investor/;
   await expect(page.getByRole("dialog", { name })).toBeVisible();
@@ -491,7 +467,7 @@ test("the other side of your Station opens from its button, keeps the focus, the
     true,
   );
 
-  await tabTo(page, label);
+  await tabTo(button);
   expect(await regionOfFocus(page)).toBe("Base");
   await page.keyboard.press("Enter");
   const name = "Shackleton";
