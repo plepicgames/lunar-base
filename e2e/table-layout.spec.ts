@@ -1,19 +1,11 @@
 import type { Page } from "@playwright/test";
 import type { GameView } from "../src/protocol/messages.ts";
 import { exchange, flip, flipOptions, target } from "./phone/choices.ts";
-import {
-  late,
-  longNames,
-  openTable,
-  six,
-  waitingOn,
-  wideNames,
-  type FakeServer,
-  type Moment,
-} from "./phone/games.ts";
+import { late, longNames, six, waitingOn, wideNames, type Moment } from "./phone/games.ts";
 import { baseCards } from "./phone/supply.ts";
 import { buildPending, player, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
+import { openTable, type FakeServer } from "./server.ts";
 
 // The picture table draws a scripted game over the real built client, with any
 // seats and any length of log.

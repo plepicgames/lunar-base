@@ -1,16 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { asking, everyKind, type Asking } from "./phone/decisions.ts";
-import {
-  NAMES,
-  late,
-  openHeld,
-  openTable,
-  waitingOn,
-  type FakeServer,
-  type Moment,
-} from "./phone/games.ts";
+import { NAMES, late, waitingOn, type Moment } from "./phone/games.ts";
 import { PHONES, SIDES, Touch, clock, stageCentre, tapOutside } from "./phone/touch.ts";
+import { openTable, openHeld, type FakeServer } from "./server.ts";
 
 // Row P3 of docs/working/mobile-take2/plan.md: every decision can be answered by taps, and only
 // a labelled button sends, once (concept, "A tap never sends by accident"). The first tests are

@@ -1,18 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { asking } from "./phone/decisions.ts";
-import {
-  ended,
-  late,
-  longNames,
-  openHeld,
-  openTable,
-  six,
-  twoPlayers,
-  watched,
-  type Moment,
-} from "./phone/games.ts";
+import { ended, late, longNames, six, twoPlayers, watched, type Moment } from "./phone/games.ts";
 import { clock } from "./phone/touch.ts";
+import { openTable, openHeld } from "./server.ts";
 import { WINDOWS } from "./windows.ts";
 
 // The result over the desktop table: it opens at who won, its two ways on are always in view, and

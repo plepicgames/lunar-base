@@ -8,17 +8,16 @@ import {
   building,
   early,
   late,
-  openTable,
   over,
   six,
   threeOrbs,
   waitingOn,
   widest,
   withPiles,
-  openLobby,
   type Moment,
 } from "./phone/games.ts";
 import { PHONES } from "./phone/touch.ts";
+import { openTable, openLobby } from "./server.ts";
 
 // The pictures a reviewer judges each row of docs/working/mobile-take2/plan.md by. They are
 // evidence for one review, not a baseline: nothing compares them. They are written to

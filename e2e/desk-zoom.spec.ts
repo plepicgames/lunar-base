@@ -17,16 +17,14 @@ import {
   ended,
   late,
   longNames,
-  openLobby,
-  openTable,
   six,
   threeOrbs,
   waitingOn,
   wideNames,
-  type FakeServer,
   type Moment,
 } from "./phone/games.ts";
 import { nineInSupply, tenModules } from "./phone/supply.ts";
+import { openTable, openLobby, type FakeServer } from "./server.ts";
 
 // The desktop table under a browser zoom of 200 % and 400 % (WCAG 1.4.4 and 1.4.10). A zoomed
 // window is a smaller one in CSS pixels, so these windows stand for it: there the table is one

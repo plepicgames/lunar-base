@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import type { GameView } from "../src/protocol/messages.ts";
 import { player, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
-import { openTable, type FakeServer } from "./phone/games.ts";
+import { openTable, type FakeServer } from "./server.ts";
 
 // Card motion against real layout: the mounted client, Chromium, 1280x720.
 // The unit tests mock fixed boxes; these watch where a moving card really is.

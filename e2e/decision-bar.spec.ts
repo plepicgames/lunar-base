@@ -3,16 +3,8 @@ import { cardName } from "../src/client/cards.ts";
 import { expect, test } from "./fixtures.ts";
 import { asking, everyKind } from "./phone/decisions.ts";
 import { flip, target } from "./phone/choices.ts";
-import {
-  building,
-  early,
-  late,
-  openTable,
-  six,
-  threeOrbs,
-  waitingOn,
-  type Moment,
-} from "./phone/games.ts";
+import { building, early, late, six, threeOrbs, waitingOn, type Moment } from "./phone/games.ts";
+import { openTable } from "./server.ts";
 
 // The decision bar keeps one height through the ordinary moments of a turn, so the Base above it
 // stands still. Only a long list of options may make it higher.

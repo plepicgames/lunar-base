@@ -6,7 +6,8 @@ import { player, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
 import { placeDepot, tabTo } from "./keys.ts";
 import { naming } from "./phone/choices.ts";
-import { openTable, type FakeServer, type Moment } from "./phone/games.ts";
+import type { Moment } from "./phone/games.ts";
+import { openTable, type FakeServer } from "./server.ts";
 
 // The table with the keyboard only, and its seven regions at the two sizes the
 // brief names and two larger ones.

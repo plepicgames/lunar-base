@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { late, openTable, withPiles, type Moment } from "./phone/games.ts";
+import { late, withPiles, type Moment } from "./phone/games.ts";
 import { Touch, stageCentre } from "./phone/touch.ts";
+import { openTable } from "./server.ts";
 
 // Row P2 of docs/working/mobile-take2/plan.md: every card can be read. A tap on a card opens the
 // reader, a swipe turns through its group, and Supply and the Discard open as sheets.

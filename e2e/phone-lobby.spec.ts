@@ -1,8 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import type { LobbyGame } from "../src/protocol/messages.ts";
 import { expect, test } from "./fixtures.ts";
-import { late, openLobby, openTable, over, waitingOn, type Moment } from "./phone/games.ts";
+import { late, over, waitingOn, type Moment } from "./phone/games.ts";
 import { PHONES, Touch, clock, middles, type Spot } from "./phone/touch.ts";
+import { openTable, openLobby } from "./server.ts";
 
 // Row P7 of docs/working/mobile-take2/plan.md: the screens outside the table on a phone, and the
 // way there. A screen that replaces another under a finger takes no touch for 700 ms, so a second

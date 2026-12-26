@@ -2,16 +2,9 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
 import { asking } from "./phone/decisions.ts";
-import {
-  building,
-  late,
-  openHeld,
-  six,
-  waitingOn,
-  type FakeServer,
-  type Moment,
-} from "./phone/games.ts";
+import { building, late, six, waitingOn, type Moment } from "./phone/games.ts";
 import { PHONES, SIDES, Touch, clock, risen, tapOutside } from "./phone/touch.ts";
+import { openHeld, type FakeServer } from "./server.ts";
 
 // Row P5 of docs/working/mobile-take2/plan.md: what a decision is about lies beside the buttons
 // that send. A choice shows its card, a target the players, a Flip its Stations as switches; a

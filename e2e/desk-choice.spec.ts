@@ -1,8 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { everyKind } from "./phone/decisions.ts";
-import { late, openHeld, type FakeServer, type Moment } from "./phone/games.ts";
+import { late, type Moment } from "./phone/games.ts";
 import { clock } from "./phone/touch.ts";
+import { openHeld, type FakeServer } from "./server.ts";
 
 // No choice of the desktop table is sent by accident: not by a press beside a dialog, and not by
 // the second press of a double click, which can land on the decision that follows.

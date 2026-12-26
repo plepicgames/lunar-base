@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
-import { ended, openTable, six, type FakeServer, type Moment } from "./phone/games.ts";
+import { ended, six, type Moment } from "./phone/games.ts";
 import { PHONES } from "./phone/touch.ts";
+import { openTable, type FakeServer } from "./server.ts";
 
 // Players may share a name: "Bot 3 (seat 2)" and "Bot 3 (seat 3)". Whatever is cut of such a name
 // on a phone, its seat is drawn whole, and what

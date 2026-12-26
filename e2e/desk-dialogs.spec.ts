@@ -1,16 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { chooseOne, defence, defer, order } from "./phone/choices.ts";
-import {
-  early,
-  ended,
-  late,
-  longNames,
-  openTable,
-  waitingOn,
-  type FakeServer,
-  type Moment,
-} from "./phone/games.ts";
+import { early, ended, late, longNames, waitingOn, type Moment } from "./phone/games.ts";
+import { openTable, type FakeServer } from "./server.ts";
 import { WINDOWS } from "./windows.ts";
 
 // The dialogs of a choice show the cards they are about, and every button of

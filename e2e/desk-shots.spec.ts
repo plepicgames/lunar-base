@@ -9,8 +9,6 @@ import {
   ended,
   late,
   longNames,
-  openLobby,
-  openTable,
   six,
   threeOrbs,
   twoPlayers,
@@ -19,6 +17,7 @@ import {
   type Moment,
 } from "./phone/games.ts";
 import { baseCut, nineInSupply, tenModules, wideBase } from "./phone/supply.ts";
+import { openTable, openLobby } from "./server.ts";
 import type { GameView } from "../src/protocol/messages.ts";
 import { priceOf } from "../src/engine/index.ts";
 import { cardName } from "../src/client/cards.ts";

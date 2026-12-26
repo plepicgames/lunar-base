@@ -6,17 +6,8 @@ import type { LobbyGame } from "../src/protocol/messages.ts";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
 import { everyKind, type Asking } from "./phone/decisions.ts";
-import {
-  building,
-  early,
-  ended,
-  late,
-  openLobby,
-  six,
-  waitingOn,
-  type FakeServer,
-  type Moment,
-} from "./phone/games.ts";
+import { building, early, ended, late, six, waitingOn, type Moment } from "./phone/games.ts";
+import { openLobby, type FakeServer } from "./server.ts";
 
 // axe-core reads every screen of the game on a phone, with a mouse, on a tablet and zoomed, and finds no
 // violation of the WCAG rules A and AA up to 2.2. There is no list of exceptions: a rule that

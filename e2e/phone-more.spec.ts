@@ -2,8 +2,9 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
 import { everyKind } from "./phone/decisions.ts";
-import { late, openHeld, over, six, waitingOn, type Moment } from "./phone/games.ts";
+import { late, over, six, waitingOn, type Moment } from "./phone/games.ts";
 import { PHONES, clock, middles, tapOutside } from "./phone/touch.ts";
+import { openHeld } from "./server.ts";
 
 // The bar, Log, More, Leave game and the result on the phone table, pressed by touch. In all but
 // the last group the page's clock is held still, so the time between two taps is exact.

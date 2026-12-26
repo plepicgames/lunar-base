@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { naming, sinceChoice } from "./phone/choices.ts";
-import { late, longNames, openTable, type Moment } from "./phone/games.ts";
+import { late, longNames, type Moment } from "./phone/games.ts";
+import { openTable } from "./server.ts";
 import { WINDOWS } from "./windows.ts";
 
 // The log of the desktop table is narrow in every window. No stop stands alone on a line, a long

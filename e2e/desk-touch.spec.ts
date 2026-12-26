@@ -8,12 +8,12 @@ import {
   ended,
   late,
   longNames,
-  openTable,
   six,
   watched,
   type Moment,
 } from "./phone/games.ts";
 import { baseCut } from "./phone/supply.ts";
+import { openTable } from "./server.ts";
 
 // The desktop table under a finger: the controls around the cards take a press on 44 x 44 px. The
 // table of a mouse keeps its look.

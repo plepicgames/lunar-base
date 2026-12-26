@@ -2,7 +2,8 @@ import type { Page } from "@playwright/test";
 import { buildView, capitalView } from "../src/client/testing/build-fixture.ts";
 import { expect, test } from "./fixtures.ts";
 import { placeDepot, tabTo } from "./keys.ts";
-import { building, openTable, threeOrbs, type Moment } from "./phone/games.ts";
+import { building, threeOrbs, type Moment } from "./phone/games.ts";
+import { openTable } from "./server.ts";
 
 // The Build interaction over the real built client, with a scripted D6 decision.
 async function showBuild(page: Page, view = buildView()) {

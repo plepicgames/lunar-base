@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { early, late, openTable, six, type Moment } from "./phone/games.ts";
+import { early, late, six, type Moment } from "./phone/games.ts";
 import { baseCut, nineInSupply, wideBase } from "./phone/supply.ts";
+import { openTable } from "./server.ts";
 
 // From 1024 px wide Supply is a column beside the Base. Nine cards are in view in every window, and
 // what is out of view is announced. The Base keeps its least size, also a wide one.

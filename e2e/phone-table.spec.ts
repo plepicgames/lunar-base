@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { early, late, openTable, six, waitingOn, type Moment } from "./phone/games.ts";
+import { early, late, six, waitingOn, type Moment } from "./phone/games.ts";
 import { Touch, stageCentre } from "./phone/touch.ts";
+import { openTable } from "./server.ts";
 
 // Row P1 of docs/working/mobile-take2/plan.md: the phone table shows a game.
 // What a tap, a swipe and a pinch do, and that none of them sends.

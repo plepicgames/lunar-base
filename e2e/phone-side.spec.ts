@@ -2,18 +2,9 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
 import { everyKind } from "./phone/decisions.ts";
-import {
-  late,
-  openHeld,
-  openLobby,
-  openTable,
-  over,
-  six,
-  waitingOn,
-  withPiles,
-  type Moment,
-} from "./phone/games.ts";
+import { late, over, six, waitingOn, withPiles, type Moment } from "./phone/games.ts";
 import { SIDES, clock, middles, risen, tapOutside } from "./phone/touch.ts";
+import { openTable, openHeld, openLobby } from "./server.ts";
 
 // A phone on its side: the Base on the left, all that is pressed on the right. The prompt's
 // buttons lie where a sheet has its title there, so each control that opens or closes something

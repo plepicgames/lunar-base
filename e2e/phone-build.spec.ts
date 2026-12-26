@@ -1,15 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { buildSelection, type Option } from "../src/client/table/build/selection.ts";
-import {
-  building,
-  openHeld,
-  threeOrbs,
-  widest,
-  type FakeServer,
-  type Moment,
-} from "./phone/games.ts";
+import { building, threeOrbs, widest, type Moment } from "./phone/games.ts";
 import { PHONES, SIDES, Touch, clock, stageCentre, tapOutside } from "./phone/touch.ts";
+import { openHeld, type FakeServer } from "./server.ts";
 
 // Row P4 of docs/working/mobile-take2/plan.md: Build on the stage. Pick a Module in the hand,
 // see its places outlined on your Base, tap one to see the Module there, turn it, confirm. In the

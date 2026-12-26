@@ -1,17 +1,9 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { exchange, flip, steal, target } from "./phone/choices.ts";
-import {
-  ended,
-  late,
-  longNames,
-  openTable,
-  six,
-  waitingOn,
-  wideNames,
-  type Moment,
-} from "./phone/games.ts";
+import { ended, late, longNames, six, waitingOn, wideNames, type Moment } from "./phone/games.ts";
 import { baseCut, nineInSupply } from "./phone/supply.ts";
+import { openTable } from "./server.ts";
 
 // A tablet held upright: the opponents lie above the Base, three in a row, and keep one height
 // whatever they are asked for, so the Base below them stands still.

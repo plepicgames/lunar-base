@@ -2,8 +2,9 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
 import { everyKind } from "./phone/decisions.ts";
-import { late, openHeld, waitingOn, type FakeServer, type Moment } from "./phone/games.ts";
+import { late, waitingOn, type Moment } from "./phone/games.ts";
 import { PHONES, Touch, clock, middles, stageCentre } from "./phone/touch.ts";
+import { openHeld, type FakeServer } from "./server.ts";
 
 // Rule 6 of the concept: updates do not move the player. A decision that follows your own choice
 // opens by itself, one that follows any other touch waits in the prompt, and a sheet that opened

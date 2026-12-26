@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { REPORT_FIELDS } from "../src/client/report.ts";
 import { buildPending, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
-import { openTable } from "./phone/games.ts";
+import { openTable } from "./server.ts";
 
 const SEED = "e2e-walking-skeleton";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

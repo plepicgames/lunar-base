@@ -2,8 +2,9 @@ import type { Page } from "@playwright/test";
 import { cardName } from "../src/client/cards.ts";
 import { expect, test } from "./fixtures.ts";
 import { asking } from "./phone/decisions.ts";
-import { building, early, late, openTable, six, threeOrbs, type Moment } from "./phone/games.ts";
+import { building, early, late, six, threeOrbs, type Moment } from "./phone/games.ts";
 import { baseCut, tenModules, wideBase } from "./phone/supply.ts";
+import { openTable } from "./server.ts";
 
 // The sizes that follow the window (src/client/table/sizing.ts): a card of the hand, the text of the
 // table, and the Base, which gets what they leave. The tags of the hand hang over the cards.
