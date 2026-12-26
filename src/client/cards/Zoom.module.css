@@ -104,7 +104,12 @@
   line-height: 1.4;
 }
 
-/* The view that stays in a small window (`data-column`). */
+/* A view that stays open in a small window (`data-column`) can be longer than the window: the wheel
+   and a press on its text are its own. */
+[data-column] .zoom[aria-modal="true"] {
+  pointer-events: auto;
+}
+
 .cover {
   position: fixed;
   z-index: 10;
@@ -131,11 +136,6 @@
     flex-direction: column;
     gap: var(--spacing-3);
     padding: var(--spacing-3);
-  }
-
-  .zoom:focus,
-  .cover + .zoom {
-    pointer-events: auto;
   }
 
   .text {

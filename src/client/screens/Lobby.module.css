@@ -119,6 +119,17 @@ form.panel .button {
   }
 }
 
+/* A zoomed window; a phone has its own rules below. A name without a space breaks. */
+@media (max-width: 760px) and (pointer: fine) {
+  .gameInfo {
+    overflow-wrap: anywhere;
+  }
+
+  .game .button {
+    flex: none;
+  }
+}
+
 /* The buttons beside a number, for a finger: a phone's field has no arrows. */
 .step {
   display: none;

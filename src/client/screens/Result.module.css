@@ -221,8 +221,9 @@
   }
 }
 
-/* Too low for a headline and buttons that stand still: the whole result scrolls. */
-@media (max-height: 400px) {
+/* Too low for a headline and buttons that stand still, or so narrow that long names and the buttons
+   leave the standings no height: the whole result scrolls. */
+@media (max-height: 440px), (max-width: 639px) {
   .backdrop {
     padding: var(--spacing-2);
   }

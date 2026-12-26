@@ -2195,18 +2195,20 @@ bar's buttons lie inside the window and no two regions overlap
 makes the window small in CSS pixels: 1440x900 becomes 720x450 or 360x225, and
 1280x1024 becomes 320x256. The whole table does not fit there. `SMALL` in
 `sizing.ts` names these windows: under 768 px wide, under 614 px high, or under
-1024 px wide and under 900 px high. A phone has its own table. In them the table has
-`data-column` and is one column in the order of the keyboard: the decision, your
+1024 px wide and under 900 px high, in pixels whatever the font of the browser. A phone
+has its own table. In them the table has `data-column` and is one column in the order of the keyboard: the decision, your
 hand, your counters, the Base, Supply, the opponents, what wins, the Influences,
 the log, then Leave game, Help and the footer. The page scrolls down and never
-sideways, and starts at the top.
+sideways. The table starts at the top; a zoom during the game keeps the control that has
+the focus in view.
 
 - The decision stays at the top while the page scrolls, and takes half of the
   height at most. When its answers are on the table a button in it goes to the first
-  of them, "Go to Supply ↓", and answers nothing. What gets the focus stops clear of
-  the bar: `useColumn` keeps `scroll-padding-top` at its height.
+  of them, "Go to Supply ↓", and answers nothing; for a Steal it
+  first shows a Base that has a Module to steal. What gets the focus stops clear of the bar: `useColumn` keeps `scroll-padding-top` at its height.
 - The cards of the hand are 64 px wide and lie side by side in as many rows as they
-  need. No name is cut and no answer is shortened.
+  need, and pass under the decision. The names of the players and the answers take the lines
+  they need.
 - The Base is 60% of the window high and at least 16rem. The wheel over it scrolls
   the page; the buttons and the + and - keys enlarge it. "View Cy's Base" brings the
   Base into view.
@@ -2214,16 +2216,18 @@ sideways, and starts at the top.
 - After the game Show result and Back to lobby stay at the foot of the window.
 - Over the table every dialog lies inside the window and scrolls. In a window under
   640 px wide or up to 400 px high the view of a card has its text first and the card
-  under it, large enough to read, and the result scrolls as a whole; an Order and a
-  Defence do so up to 300 px high. A page of the rulebook is as wide as Help, and
+  under it, large enough to read. The result scrolls as a whole under 640 px wide or up
+  to 440 px high, an Order and a Defence up to 300 px high. A page of the rulebook is as wide as Help, and
   Close stays in view.
 
 Each style sheet has its rules for the column in one place, under
-`[data-column]`. `e2e/desk-zoom.spec.ts` holds both sides of each limit, and at
-720x450, 640x512, 360x225 and 320x256 that nothing is too wide, that the decision
-stays, that Tab reaches every control and shows it, and a Draft, a Build, a Flip and
-a Steal. There too every button and the last line of each dialog can be brought into
-view.
+`[data-column]`. `e2e/desk-zoom.spec.ts` holds both sides of each limit. At
+720x450, 640x512, 360x225 and 320x256 it holds that nothing is too wide, that the
+decision stays, that Tab goes through the controls of a table with twenty cards in
+the hand and of one after the game, each in view, and that a Draft, a Build, a Flip, a
+Defence and a Steal send the right answer, by the mouse and by the keyboard; and that
+every button and the last line of the dialogs can be brought into view. These are
+windows of that size, not the zoom of a browser.
 
 **A finger.** Where the first pointer is coarse (`COARSE` in `sizing.ts`) the
 table has `data-coarse`, and the style sheets also use it for the buttons beside

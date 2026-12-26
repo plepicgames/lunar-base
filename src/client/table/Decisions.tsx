@@ -288,9 +288,11 @@ export function ChoiceDialog({ history, onHide, reopened, ...props }: DialogProp
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new decision is read from its top and moves the focus to where it goes in
   useEffect(() => {
-    if (body.current !== null) body.current.scrollTop = 0;
-    if (wide) ref.current?.focus({ preventScroll: true });
-    else ref.current?.querySelector("button")?.focus();
+    if (wide) {
+      // In a low window the dialog scrolls, and not its body.
+      for (const part of [ref.current, body.current]) if (part !== null) part.scrollTop = 0;
+      ref.current?.focus({ preventScroll: true });
+    } else ref.current?.querySelector("button")?.focus();
     // Shown again it was read before: in a small window the first answer comes into view.
     if (reopened) ref.current?.querySelector("li button")?.scrollIntoView?.({ block: "nearest" });
   }, [pending.id]);
