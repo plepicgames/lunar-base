@@ -11,20 +11,10 @@ import {
   type FakeServer,
   type Moment,
 } from "./phone/games.ts";
+import { WINDOWS } from "./windows.ts";
 
 // The dialogs of a choice show the cards they are about, and every button of
 // them can be reached, at every window of docs/working/desktop-from-phone/plan.md.
-
-const WINDOWS = [
-  { width: 1024, height: 768 },
-  { width: 1280, height: 720 },
-  { width: 1366, height: 768 },
-  { width: 1440, height: 900 },
-  { width: 1920, height: 1080 },
-  { width: 2560, height: 1440 },
-  { width: 1180, height: 820, touch: true },
-  { width: 820, height: 1180, touch: true },
-];
 
 /** The most a dialog may be wide: 42rem. */
 const WIDEST = 672;

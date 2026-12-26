@@ -112,17 +112,20 @@ export function target(moment: Moment): Moment {
   );
 }
 
-/** Flip `size` Stations, or any number of them, none included. */
-export function flip(moment: Moment, size: 1 | 2 | "any"): Moment {
-  const count = moment.view.players.length;
-  const options = Array.from({ length: 2 ** count }, (_, mask) => {
+/** What the engine offers for a Flip of `size` of `count` Stations, or of any number of them. */
+export const flipOptions = (count: number, size: 1 | 2 | "any") =>
+  Array.from({ length: 2 ** count }, (_, mask) => {
     const seats = Array.from({ length: count }, (_seat, seat) => seat).filter(
       (seat) => (mask & (1 << seat)) !== 0,
     );
     const label = seats.length === 0 ? "Flip no Stations" : `Flip ${seats.map(station).join(", ")}`;
     return { id: String(mask), label, seats };
   }).filter(({ seats }) => size === "any" || seats.length === size);
-  return asking(moment, "flip", options, `d915-${String(count)}-${String(size)}`);
+
+/** Flip `size` Stations, or any number of them, none included. */
+export function flip(moment: Moment, size: 1 | 2 | "any"): Moment {
+  const count = moment.view.players.length;
+  return asking(moment, "flip", flipOptions(count, size), `d915-${String(count)}-${String(size)}`);
 }
 
 /** Kafka's holder exchanges Stations with any other player. */

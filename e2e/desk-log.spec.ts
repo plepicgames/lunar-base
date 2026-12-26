@@ -2,20 +2,10 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { naming, sinceChoice } from "./phone/choices.ts";
 import { late, longNames, openTable, type Moment } from "./phone/games.ts";
+import { WINDOWS } from "./windows.ts";
 
 // The log of the desktop table is narrow in every window. No stop stands alone on a line, a long
 // name wraps, and the divider of your last choice moves nobody who reads older lines.
-
-const WINDOWS = [
-  { width: 1024, height: 768 },
-  { width: 1280, height: 720 },
-  { width: 1366, height: 768 },
-  { width: 1440, height: 900 },
-  { width: 1920, height: 1080 },
-  { width: 2560, height: 1440 },
-  { width: 1180, height: 820, touch: true },
-  { width: 820, height: 1180, touch: true },
-];
 
 const logOf = (page: Page) => page.getByRole("region", { name: "Log" });
 const divider = (page: Page) => logOf(page).getByText("Since your last choice");

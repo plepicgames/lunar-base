@@ -22,24 +22,13 @@ import { baseCut, nineInSupply, tenModules, wideBase } from "./phone/supply.ts";
 import type { GameView } from "../src/protocol/messages.ts";
 import { priceOf } from "../src/engine/index.ts";
 import { cardName } from "../src/client/cards.ts";
+import { WINDOWS } from "./windows.ts";
 
 // The desktop table's pictures and measures at the windows of
 // docs/working/desktop-from-phone/plan.md, for a reviewer: `npm run shots:desk`. They are evidence
 // for one review, not a baseline. They are written to test-results/desk-shots/.
 
 const FOLDER = "test-results/desk-shots";
-
-/** The windows a row is judged at. The last two are a tablet, which gets the desktop table. */
-const WINDOWS = [
-  { width: 1024, height: 768 },
-  { width: 1280, height: 720 },
-  { width: 1366, height: 768 },
-  { width: 1440, height: 900 },
-  { width: 1920, height: 1080 },
-  { width: 2560, height: 1440 },
-  { width: 1180, height: 820, touch: true },
-  { width: 820, height: 1180, touch: true },
-];
 
 /** Every decision kind is drawn at these widths only. */
 const KINDS_AT = new Set([1024, 1280, 1440]);

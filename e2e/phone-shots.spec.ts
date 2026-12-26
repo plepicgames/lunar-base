@@ -198,20 +198,6 @@ const kindOf = (name: string) => {
   return found.moment;
 };
 
-/** Twelve options of a Flip of any number of Stations, as four seats give sixteen. */
-function twelveFlips(moment: Moment): Moment {
-  const options = Array.from({ length: 12 }, (_, mask) => {
-    const seats = [0, 1, 2, 3].filter((seat) => (mask & (1 << seat)) !== 0);
-    const names = seats.map((seat) => `Player ${String(seat + 1)}'s Station`).join(", ");
-    return {
-      id: String(mask),
-      label: seats.length === 0 ? "Flip no Stations" : `Flip ${names}`,
-      seats,
-    };
-  });
-  return asking(moment, "flip", options, "d901");
-}
-
 /** A main action whose Station offers three boxes. */
 function threeBoxes(moment: Moment): Moment {
   const pending = moment.view.pending;
@@ -275,7 +261,9 @@ for (const [width, height] of SIZES) {
       await shoot(page, `sheet-3-${size}`);
       await sheet.getByRole("button", { name: "Close" }).tap();
       await page.waitForTimeout(700);
-      server.update(twelveFlips(games[1].moment));
+      // Twelve options, as four seats give sixteen.
+      const twelve = choices.flipOptions(4, "any").slice(0, 12);
+      server.update(asking(games[1].moment, "flip", twelve, "d901"));
       await expect(sheet.locator("[data-commit]").first()).toHaveAttribute("data-armed", "");
       await shoot(page, `sheet-12-${size}`);
       await sheet.getByRole("button", { name: "Close" }).tap();

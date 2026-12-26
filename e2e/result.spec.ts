@@ -13,20 +13,10 @@ import {
   type Moment,
 } from "./phone/games.ts";
 import { clock } from "./phone/touch.ts";
+import { WINDOWS } from "./windows.ts";
 
 // The result over the desktop table: it opens at who won, its two ways on are always in view, and
 // everything between them can be reached, at every window of the plan.
-
-const WINDOWS = [
-  { width: 1024, height: 768 },
-  { width: 1280, height: 720 },
-  { width: 1366, height: 768 },
-  { width: 1440, height: 900 },
-  { width: 1920, height: 1080 },
-  { width: 2560, height: 1440 },
-  { width: 1180, height: 820 },
-  { width: 820, height: 1180 },
-];
 
 const dialogOf = (page: Page) => page.getByRole("dialog", { name: "Game result" });
 const bodyOf = (page: Page) => page.getByRole("group", { name: "Standings" });

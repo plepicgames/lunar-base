@@ -62,11 +62,12 @@ export function wideBase({ view, events }: Moment): Moment {
   return { view: { ...view, players }, events };
 }
 
-/** How many cards of the fitted Base reach past an edge of what shows of it. */
-export const baseCut = (page: Page) =>
+/** The cards drawn in the Base region, and how many reach past an edge of what shows of the Base. */
+export const baseCards = (page: Page) =>
   page.evaluate(() => {
-    const area = document.querySelector('section[aria-label="Base"] [data-testid="base-viewport"]');
-    if (area === null) throw new Error("no Base");
+    const base = document.querySelector('section[aria-label="Base"]');
+    const area = base?.querySelector('[data-testid="base-viewport"]');
+    if (base === null || area == null) throw new Error("no Base");
     let { top, bottom, left, right } = area.getBoundingClientRect();
     for (let parent = area.parentElement; parent; parent = parent.parentElement) {
       const { overflowX, overflowY, display } = getComputedStyle(parent);
@@ -77,13 +78,18 @@ export const baseCut = (page: Page) =>
       left = Math.max(left, clip.left);
       right = Math.min(right, clip.right);
     }
-    return [...area.querySelectorAll('[data-testid="base-card"]')].filter((card) => {
+    const cards = [...base.querySelectorAll('[data-testid="base-card"]')];
+    const cut = cards.filter((card) => {
       const box = card.getBoundingClientRect();
       return (
         box.top < top - 1 || box.bottom > bottom + 1 || box.left < left - 1 || box.right > right + 1
       );
-    }).length;
+    });
+    return { cards: cards.length, cut: cut.length };
   });
+
+/** How many cards of the fitted Base reach past an edge of what shows of it. */
+export const baseCut = async (page: Page) => (await baseCards(page)).cut;
 
 /** Ten Modules that can be Built, each at the places of the first, for 12 Credits. */
 export function tenModules({ view, events }: Moment): Moment {

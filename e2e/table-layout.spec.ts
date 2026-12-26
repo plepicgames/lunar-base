@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { GameView } from "../src/protocol/messages.ts";
-import { exchange, flip, target } from "./phone/choices.ts";
+import { exchange, flip, flipOptions, target } from "./phone/choices.ts";
 import {
   late,
   longNames,
@@ -11,6 +11,7 @@ import {
   type FakeServer,
   type Moment,
 } from "./phone/games.ts";
+import { baseCards } from "./phone/supply.ts";
 import { buildPending, player, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
 
@@ -96,15 +97,10 @@ test("a mouse click on a candidate Module sends its D11 option", async ({ page }
   await expect.poll(server.decided).toEqual([{ decision: "steal", option: "candidate" }]);
 });
 
-/** The engine's Flip of `size` Stations among `count`. */
-function flipOf(count: number, size: 1 | 2): Partial<GameView> {
-  const options = Array.from({ length: 2 ** count }, (_, mask) => {
-    const seats = [...NAMES.keys()].filter((seat) => (mask & (1 << seat)) !== 0);
-    const stations = seats.map((seat) => `Player ${String(seat + 1)}'s Station`);
-    return { id: String(mask), label: `Flip ${stations.join(", ")}`, seats };
-  }).filter(({ seats }) => seats.length === size);
-  return { pending: { id: "flip", seat: 0, kind: "flip", options } };
-}
+/** A Flip of `size` Stations among `count`. */
+const flipOf = (count: number, size: 1 | 2): Partial<GameView> => ({
+  pending: { id: "flip", seat: 0, kind: "flip", options: flipOptions(count, size) },
+});
 
 test("a Flip by the keyboard: a chosen Station shows it and moves nothing, and the bar names the pair", async ({
   page,
@@ -1550,25 +1546,6 @@ for (const [width, height, seats] of [
   });
 }
 
-/** The cards of the Base that are not wholly in what shows of the board. */
-const cutCards = (page: Page) =>
-  page.getByRole("region", { name: "Base", exact: true }).evaluate((base) => {
-    const board = base.parentElement?.getBoundingClientRect();
-    const area = base.querySelector('[data-testid="base-viewport"]')?.getBoundingClientRect();
-    if (board === undefined || area === undefined) throw new Error("no board");
-    const cards = [...base.querySelectorAll('[data-testid="base-card"]')];
-    const cut = cards.filter((card) => {
-      const { top, bottom, left, right } = card.getBoundingClientRect();
-      return (
-        top < Math.max(board.top, area.top) - 1 ||
-        bottom > Math.min(board.bottom, area.bottom) + 1 ||
-        left < Math.max(board.left, area.left) - 1 ||
-        right > Math.min(board.right, area.right) + 1
-      );
-    });
-    return { cards: cards.length > 5, cut: cut.length };
-  });
-
 for (const [names, rename] of [
   ["short names", (name: string) => name],
   ["long names", (name: string) => `${name} Moonwalker of Tycho`.slice(0, 20)],
@@ -1594,7 +1571,11 @@ for (const [names, rename] of [
           cardId: "mod-depot",
         }));
         await showTable(page, 6, 6, "", { ...asked, players, supply });
-        await expect.poll(() => cutCards(page)).toEqual({ cards: true, cut: 0 });
+        const whole = async () => {
+          const { cards, cut } = await baseCards(page);
+          return { enough: cards > 5, cut };
+        };
+        await expect.poll(whole).toEqual({ enough: true, cut: 0 });
         const card = await page.getByTestId("base-card").first().boundingBox();
         expect(card?.width).toBeGreaterThanOrEqual(52);
       });
