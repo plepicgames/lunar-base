@@ -578,6 +578,15 @@ for (const { width, height } of ZOOMED) {
       await expect(reader).toBeVisible();
       await page.mouse.click(1, 1);
       await expect(reader).toHaveCount(0);
+      // After Escape the mouse rests on the card, which is no wish to read it again.
+      await card.click();
+      await expect(reader).toBeVisible();
+      // The browser says that the mouse left the card, and came back, when it next draws.
+      await page.waitForTimeout(300);
+      await page.keyboard.press("Escape");
+      await expect(reader).toHaveCount(0);
+      await page.waitForTimeout(800);
+      await expect(reader).toHaveCount(0);
       expect(choices(server)).toEqual([]);
     });
 

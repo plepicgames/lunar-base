@@ -20,3 +20,13 @@ export function useReading<Read>() {
   }
   return [reading, setReading] as const;
 }
+
+/** Closes the card that was opened last. */
+let closeLast: ((nothing: null) => void) | null = null;
+
+/** Opens a card to read. One that is open closes: of two, the hidden one could hold the focus. */
+export function readAlone<Read>(set: (reading: Read | null) => void, reading: NoInfer<Read>): void {
+  if (closeLast !== set) closeLast?.(null);
+  closeLast = set;
+  set(reading);
+}

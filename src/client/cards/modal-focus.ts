@@ -9,7 +9,7 @@ const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 interface Options {
-  /** Called for Escape pressed anywhere while the dialog is open. */
+  /** Called for Escape pressed anywhere while the dialog is open and no other lies on it. */
   readonly onEscape?: () => void;
   /** A selector for the control to focus when the one that had focus is gone. */
   readonly fallback?: string;
@@ -20,11 +20,12 @@ interface Options {
    * tabIndex of -1. The dialog itself is for one that is read from its top.
    */
   readonly initialFocus?: "first" | "root";
-  /** Set to false for a view that is not modal; nothing is trapped. */
-  readonly enabled?: boolean;
+  /** Set to false for a view that a hover opened: Escape closes it, and the focus is not touched. */
+  readonly modal?: boolean;
 }
 
-const MODAL = '[role="dialog"][aria-modal="true"]';
+const DIALOG = '[role="dialog"]';
+const MODAL = `${DIALOG}[aria-modal="true"]`;
 
 /**
  * The control that the last modal to close would have given the focus to, while another was still
@@ -36,8 +37,8 @@ function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
 }
 
-function isTopModal(root: HTMLElement): boolean {
-  const dialogs = document.querySelectorAll<HTMLElement>(MODAL);
+function isTop(root: HTMLElement, kind: string): boolean {
+  const dialogs = document.querySelectorAll<HTMLElement>(kind);
   return dialogs[dialogs.length - 1] === root;
 }
 
@@ -48,15 +49,15 @@ function isTopModal(root: HTMLElement): boolean {
  */
 export function useModalFocus(
   ref: RefObject<HTMLElement | null>,
-  { onEscape, fallback, owedFirst = false, initialFocus = "first", enabled = true }: Options = {},
+  { onEscape, fallback, owedFirst = false, initialFocus = "first", modal = true }: Options = {},
 ): void {
   const [before] = useState(() =>
     document.activeElement instanceof HTMLElement ? document.activeElement : null,
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs again only when `enabled` changes; the handlers read the latest callbacks through the closure of this run
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs again only when `modal` changes; the handlers read the latest callbacks through the closure of this run
   useEffect(() => {
     const root = ref.current;
-    if (!enabled || root === null) return;
+    if (root === null) return;
     // A dialog that made way for this one has by now given the focus back to its own control.
     const at = document.activeElement;
     const origin =
@@ -65,25 +66,22 @@ export function useModalFocus(
       if (initialFocus === "root") root.focus({ preventScroll: true });
       else (focusables(root)[0] ?? root).focus();
     };
-    if (isTopModal(root) && !root.contains(document.activeElement)) enter();
+    const outer = root.parentElement?.closest(MODAL);
+    if (modal && isTop(root, MODAL) && !root.contains(document.activeElement)) enter();
 
     const keepIn = (event: FocusEvent) => {
-      if (!isTopModal(root) || root.contains(event.target as Node)) return;
+      if (!isTop(root, MODAL) || root.contains(event.target as Node)) return;
       enter();
     };
     // A key is for the dialog that lay on top when it was pressed. One that closes on it must not
     // hand the same key on to the dialog under it.
     let ours = false;
     const beforeKey = () => {
-      ours = isTopModal(root);
+      ours = isTop(root, DIALOG);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (!ours || !isTopModal(root)) return;
-      if (event.key === "Escape") {
-        onEscape?.();
-        return;
-      }
-      if (event.key !== "Tab") return;
+      if (event.key === "Escape" && ours && isTop(root, DIALOG)) onEscape?.();
+      if (event.key !== "Tab" || !isTop(root, MODAL)) return;
       const stops = focusables(root);
       if (stops.length === 0) {
         event.preventDefault();
@@ -111,6 +109,8 @@ export function useModalFocus(
       document.removeEventListener("focusin", keepIn);
       document.removeEventListener("keydown", beforeKey, true);
       document.removeEventListener("keydown", onKey);
+      // One that closes together with the dialog it lies in leaves the focus to that dialog.
+      if (!modal || outer?.isConnected === false) return;
       const back = origin?.isConnected === true && origin !== document.body ? origin : null;
       const other = fallback === undefined ? null : document.querySelector<HTMLElement>(fallback);
       const debt = origin?.isConnected === false && owed?.isConnected === true ? owed : null;
@@ -119,5 +119,5 @@ export function useModalFocus(
       const kept = owed?.isConnected === true && back?.closest(MODAL) != null ? owed : back;
       owed = document.querySelector(MODAL) === null ? null : (kept ?? owed);
     };
-  }, [enabled]);
+  }, [modal]);
 }

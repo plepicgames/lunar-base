@@ -1,7 +1,16 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { chooseOne, defence, defer, order } from "./phone/choices.ts";
-import { ended, late, longNames, openTable, type FakeServer, type Moment } from "./phone/games.ts";
+import {
+  early,
+  ended,
+  late,
+  longNames,
+  openTable,
+  waitingOn,
+  type FakeServer,
+  type Moment,
+} from "./phone/games.ts";
 
 // The dialogs of a choice show the cards they are about, and every button of
 // them can be reached, at every window of docs/working/desktop-from-phone/plan.md.
@@ -301,4 +310,54 @@ test("one Escape closes only what lies on top: Help, then the choice under it", 
   await page.keyboard.press("Escape");
   await expect(dialogOf(page)).toHaveCount(0);
   await expect(showOf(page)).toBeFocused();
+});
+
+test("Escape closes Help alone over a card opened with Space, then the card", async ({ page }) => {
+  await openTable(page, await late());
+  const card = page.getByRole("region", { name: "Your hand" }).locator("[data-card]").first();
+  await card.focus();
+  await page.keyboard.press("Space");
+  await expect(dialogOf(page)).toBeFocused();
+  await page.keyboard.press("?");
+  await expect(dialogOf(page)).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(dialogOf(page)).toHaveCount(1);
+  await expect(dialogOf(page)).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Rulebook help" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(card).toBeFocused();
+});
+
+test("a card that the mouse waits on does not open over a question that comes meanwhile", async ({
+  page,
+}) => {
+  const game = await late();
+  const server = await openTable(page, waitingOn(game, 2));
+  const card = page.getByRole("region", { name: "Your hand" }).locator("[data-card]").first();
+  await card.hover();
+  // Nothing lies over the table for this one, so the mouse stays on the card.
+  server.update(game);
+  await expect(page.getByRole("region", { name: "Your decision" })).toBeVisible();
+  await page.waitForTimeout(800);
+  await expect(dialogOf(page)).toHaveCount(0);
+  await page.mouse.move(1, 1);
+  await card.hover();
+  await expect(dialogOf(page)).toBeVisible();
+});
+
+test("a card opened by a press takes the place of one opened with Space", async ({ page }) => {
+  await openTable(page, await early());
+  const card = page.getByRole("region", { name: "Supply" }).locator("[data-card]").last();
+  await card.focus();
+  await page.keyboard.press("Space");
+  await expect(dialogOf(page)).toBeFocused();
+  // The Base stands before Supply in the document, and the view of the card lets a press through.
+  await page.getByRole("button", { name: /^Look at the other side of your/ }).click();
+  await expect(dialogOf(page)).toHaveCount(1);
+  await expect(dialogOf(page).getByRole("button", { name: "Close" })).toBeVisible();
+  await expect(dialogOf(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(card).toBeFocused();
 });
