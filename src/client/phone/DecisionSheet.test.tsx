@@ -1,15 +1,17 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { GameState } from "../connection.ts";
 import type { LogEvent } from "../table/Log.tsx";
 import type { GameView } from "../../protocol/messages.ts";
 import { player, view } from "../testing/view-fixture.ts";
 import { COVER_ARM_MS } from "./commit.ts";
-import { PhoneTable } from "./PhoneTable.tsx";
+import { Table } from "../table/Table.tsx";
 
 // The decision's sheet on the phone table: what it shows, that it hides and comes back, and the
 // hand you looked at. The browser tests press the buttons by touch.
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/?shell=phone");
   vi.useFakeTimers();
   vi.stubGlobal(
     "ResizeObserver",
@@ -21,6 +23,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, "", "/");
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -36,11 +39,15 @@ const game = (kind: string, options: Options, more: Partial<GameView> = {}, id =
 function mount(first: GameView, history: readonly LogEvent[] = []) {
   const onDecide = vi.fn();
   const table = (now: GameView, events: readonly LogEvent[]) => (
-    <PhoneTable
-      game="g1"
-      view={now}
-      log={[]}
-      history={events}
+    <Table
+      game={{
+        game: "g1",
+        seq: 1,
+        view: now,
+        events: [],
+        history: events as GameState["events"],
+        log: [],
+      }}
       onDecide={onDecide}
       onLeave={vi.fn()}
     />

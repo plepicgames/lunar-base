@@ -232,6 +232,29 @@ test.describe("what a choice leaves behind", () => {
     expect(decides(server)).toHaveLength(2);
   });
 
+  test("a window that becomes a desktop does not send the choice again", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 500 });
+    const server = await openHeld(page, prompted);
+    const phone = page.locator('[data-layout="phone"]');
+    const goOn = page.getByRole("button", { name: "Go on to the Main Action" });
+    await expect(phone).toBeVisible();
+    await clock.wait(page, 400);
+    await goOn.tap();
+    await expect(goOn).toBeDisabled();
+    await page.setViewportSize({ width: 800, height: 501 });
+    await expect(phone).toHaveCount(0);
+    await goOn.tap();
+    await page.setViewportSize({ width: 800, height: 500 });
+    await expect(goOn).toBeDisabled();
+    await page.setViewportSize({ width: 800, height: 501 });
+    await expect(phone).toHaveCount(0);
+    expect(decides(server)).toHaveLength(1);
+    server.refuse("not_your_decision");
+    await expect(page.getByRole("alert")).toBeVisible();
+    await goOn.tap();
+    await expect.poll(() => decides(server).length).toBe(2);
+  });
+
   test("another game starts with nothing sent and no look opened", async ({ page }) => {
     const server = await openHeld(page, prompted);
     const goOn = page.getByRole("button", { name: "Go on to the Main Action" });

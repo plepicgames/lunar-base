@@ -5,6 +5,7 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
+import { yourDecision } from "../table/card-options.ts";
 import { ASKS, ofKind, waitingLine, withNames } from "../words/decisions.ts";
 
 type Pending = NonNullable<GameView["pending"]>;
@@ -107,15 +108,9 @@ function seatsWith(view: GameView, cards: Iterable<string>): readonly number[] {
   return [...new Set(found)].filter((seat) => seat !== view.you);
 }
 
-/** The pending decision when it asks you, with its options, else null. */
-export function yours(view: GameView): Asked | null {
-  const { pending } = view;
-  return pending !== null && "options" in pending && pending.seat === view.you ? pending : null;
-}
-
 export function decisionModel(view: GameView): DecisionModel {
   const { pending } = view;
-  const asked = yours(view);
+  const asked = yourDecision(view);
   const empty = new Map<string, readonly Choice[]>();
   if (asked === null) {
     let line: string;

@@ -10,10 +10,10 @@ import { bodyOf } from "../../src/client/phone/decision-body.ts";
 import {
   choiceOf,
   decisionModel,
-  yours,
   type Asked,
   type Option,
 } from "../../src/client/phone/decision-model.ts";
+import { yourDecision } from "../../src/client/table/card-options.ts";
 import { buildSelection } from "../../src/client/table/build/selection.ts";
 import type { ErrorMessage, GameView, ServerMessage } from "../../src/protocol/messages.ts";
 import { expect } from "../fixtures.ts";
@@ -268,6 +268,6 @@ export class Player {
 
 /** Your decision in `view`, unless it is one of `answered`. */
 export function askedOf(view: GameView | null, answered: ReadonlySet<string>): Asked | null {
-  const asked = view === null || view.result !== null ? null : yours(view);
+  const asked = view === null || view.result !== null ? null : yourDecision(view);
   return asked === null || answered.has(asked.id) ? null : asked;
 }

@@ -1,0 +1,75 @@
+// The one way a choice goes out to the server, above the choice of the table: a window that turns from one table to the other keeps what is on its way. It is sent
+// once. It may be sent again when it did not go out, when the server refused it, or when the
+// connection dropped, for then it may be lost.
+
+import { useEffect, useReducer, useRef } from "react";
+import type { ErrorMessage, GameView } from "../protocol/messages.ts";
+import { yourDecision } from "./table/card-options.ts";
+
+/** Sends one message. False says that it was not sent. */
+// biome-ignore lint/suspicious/noConfusingVoidType: a callback that returns nothing serves too
+export type Send<Args extends unknown[] = []> = (...args: Args) => boolean | void;
+
+/** Lets one message a name out at a time. */
+function useOnce(interrupted: boolean) {
+  /** The name of what is on its way. A second press may come before the next drawing. */
+  const sent = useRef<string | null>(null);
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  const release = () => {
+    sent.current = null;
+    redraw();
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the connection drops
+  useEffect(() => {
+    if (interrupted) release();
+  }, [interrupted]);
+  return {
+    sent,
+    release,
+    /** Says whether the message went out. */
+    send: (name: string, message: Send): boolean => {
+      if (interrupted || sent.current === name) return false;
+      sent.current = name;
+      if (message() === false) sent.current = null;
+      redraw();
+      return sent.current !== null;
+    },
+  };
+}
+
+export interface Sending {
+  /** The id of your pending decision, or null while nothing is asked of you. */
+  readonly decision: string | null;
+  /** Whether a choice of that decision is on its way. */
+  readonly sent: boolean;
+  /** The connection is down: nothing can be sent. */
+  readonly interrupted: boolean;
+  /** Sends `option` of `decision` if it is asked, offered and not answered. Says whether it did. */
+  readonly send: (decision: string, option: string) => boolean;
+}
+
+export function useSending(
+  view: GameView,
+  onDecide: Send<[decision: string, option: string]>,
+  interrupted: boolean,
+  /** The server's latest refusal, a new object each time, or null. */
+  refusal: ErrorMessage | null,
+): Sending {
+  const once = useOnce(interrupted);
+  const asked = view.result === null ? yourDecision(view) : null;
+  const decision = asked?.id ?? null;
+  // A stale refusal was of a decision now gone.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once for each refusal
+  useEffect(() => {
+    if (refusal !== null && refusal.code !== "stale_decision") once.release();
+  }, [refusal]);
+  return {
+    decision,
+    sent: decision !== null && once.sent.current === decision,
+    interrupted,
+    send: (id, option) =>
+      decision === id &&
+      asked?.options.some((offered) => offered.id === option) === true &&
+      once.send(id, () => onDecide(id, option)),
+  };
+}
