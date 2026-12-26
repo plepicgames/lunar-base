@@ -41,6 +41,8 @@ interface PhoneTableProps {
   /** The events themselves, in the same order: a hand you looked at is among them. */
   readonly history?: readonly LogEvent[];
   readonly sending: Sending;
+  /** The place in `log` of the first event after your last choice, or null. */
+  readonly sinceChoice: number | null;
   readonly leaving: Leaving;
 }
 
@@ -52,6 +54,7 @@ export function PhoneTable({
   log,
   history = NO_EVENTS,
   sending,
+  sinceChoice,
   leaving,
 }: PhoneTableProps) {
   const order = seatOrder(view.players.length, view.you);
@@ -231,6 +234,7 @@ export function PhoneTable({
           game={game}
           log={log}
           history={history}
+          sinceChoice={sinceChoice}
           leaving={leaving}
           model={model}
           open={ui.sheet}

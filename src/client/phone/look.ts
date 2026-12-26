@@ -5,16 +5,13 @@
 
 import { useEffect, useRef } from "react";
 import type { LogEvent } from "../table/Log.tsx";
+import { isSeenHand } from "../words/log.ts";
 import type { GroupCard } from "./ui.ts";
 
 export interface Look {
   readonly seat: number;
   readonly cards: readonly GroupCard[];
 }
-
-type Seen = Extract<LogEvent, { type: "hand_seen" }> & { readonly cards: readonly GroupCard[] };
-
-const isLook = (event: LogEvent): event is Seen => event.type === "hand_seen" && "cards" in event;
 
 interface Looking {
   /** The latest hand you looked at, or null. */
@@ -30,7 +27,7 @@ interface Looking {
  * Events that are there when the table is first drawn are old: a page loaded again opens nothing.
  */
 export function useLook(history: readonly LogEvent[], covered: boolean, open: () => void): Looking {
-  const at = history.findLastIndex(isLook);
+  const at = history.findLastIndex(isSeenHand);
   const seen = at < 0 ? undefined : history[at];
   const old = useRef(history.length);
   const fresh = at >= old.current;
@@ -41,7 +38,8 @@ export function useLook(history: readonly LogEvent[], covered: boolean, open: ()
     if (fresh) open();
   }, [history, covered]);
   return {
-    look: seen !== undefined && isLook(seen) ? { seat: seen.opponent, cards: seen.cards } : null,
+    look:
+      seen !== undefined && isSeenHand(seen) ? { seat: seen.opponent, cards: seen.cards } : null,
     current: at >= 0 && at === history.length - 1,
     fresh,
   };

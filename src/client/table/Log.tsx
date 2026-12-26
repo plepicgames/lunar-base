@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
-import { cardName } from "../cards.ts";
 import type { GameState } from "../connection.ts";
 import { Card } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { readAlone, useReading } from "../cards/reading.ts";
 import { RETURN_TO, ZoomView } from "../cards/Zoom.tsx";
-import { withNames } from "../words/decisions.ts";
-import { turnHeading } from "../words/log.ts";
+import {
+  cardsOf,
+  isSeenHand,
+  sentenceParts,
+  SINCE_CHOICE,
+  turnHeading,
+  type SeenHand,
+} from "../words/log.ts";
 import { useLogPlace } from "./log-place.ts";
 import styles from "./Log.module.css";
 
@@ -26,51 +31,9 @@ interface LogProps {
 export type LogEvent = GameState["events"][number];
 type ViewEvent = LogEvent;
 
-interface NamedCard {
-  readonly instance: string;
-  readonly cardId: string;
-}
-
-/** The cards an event names, as far as this seat was told. */
-export function cardsOf(event: ViewEvent | undefined): readonly NamedCard[] {
-  if (event === undefined) return [];
-  if ("card" in event) return [event.card];
-  if (event.type === "hand_seen" && "cards" in event) return event.cards;
-  if (event.type === "station_flipped") return event.flips.map((flip) => flip.card);
-  if (event.type === "influences_revealed") return event.cards;
-  return [];
-}
-
-/** A sentence cut at the names of `cards`: text, and each name with its card. */
-export function splitNames(
-  text: string,
-  cards: readonly NamedCard[],
-): readonly (string | { readonly name: string; readonly card: NamedCard })[] {
-  const names = cards
-    .map((card) => ({ card, name: cardName(card.cardId) }))
-    .sort((a, b) => b.name.length - a.name.length);
-  const parts = [];
-  let rest = text;
-  while (rest.length > 0) {
-    const matches = names
-      .map(({ card, name }) => ({ card, name, at: rest.indexOf(name) }))
-      .filter((match) => match.at >= 0);
-    matches.sort((a, b) => a.at - b.at || b.name.length - a.name.length);
-    if (matches.length === 0) {
-      parts.push(rest);
-      break;
-    }
-    const { card, name, at } = matches[0];
-    if (at > 0) parts.push(rest.slice(0, at));
-    parts.push({ name, card });
-    rest = rest.slice(at + name.length);
-  }
-  return parts;
-}
-
-/** A sentence cut as by `splitNames`, with the stop or comma after a name taken to its card. */
-function partsOf(text: string, event: ViewEvent | undefined) {
-  const parts = splitNames(text, cardsOf(event));
+/** A sentence cut as by `sentenceParts`, with the stop or comma after a name taken to its card. */
+function partsOf(text: string, event: ViewEvent | undefined, players: GameView["players"]) {
+  const parts = sentenceParts(text, cardsOf(event), players);
   const stopAfter = (at: number) => {
     const next = parts.at(at);
     return typeof next === "string" && /^[.,]/.test(next) ? next[0] : "";
@@ -82,9 +45,8 @@ function partsOf(text: string, event: ViewEvent | undefined) {
 }
 
 /**
- * One line: its cards are links and its players have names. The engine's own words are cut at the
- * cards first, so a player named "Depot" is never a link. A link is a box that text wraps around,
- * so the stop after it lies inside it: alone it could fall on the next line.
+ * One line: its cards are links and its players have names. A link is a box that text wraps
+ * around, so the stop after it lies inside it: alone it could fall on the next line.
  */
 function Sentence({
   text,
@@ -99,9 +61,9 @@ function Sentence({
 }) {
   return (
     <>
-      {partsOf(text, event).map((part, key) =>
+      {partsOf(text, event, players).map((part, key) =>
         typeof part === "string" ? (
-          withNames(part, players)
+          part
         ) : (
           <button
             className={styles.cardLink}
@@ -208,17 +170,12 @@ export function Log({ lines, events, players = [], you = null, sinceChoice = nul
   const region = useRef<HTMLElement>(null);
   const onScroll = useLogPlace(region, lines.length);
   const seenCount = useRef(events.length);
-  const [look, setLook] = useState<
-    | (Extract<ViewEvent, { type: "hand_seen" }> & {
-        readonly cards: readonly { readonly instance: string; readonly cardId: string }[];
-      })
-    | null
-  >(null);
+  const [look, setLook] = useState<SeenHand | null>(null);
   const { read, reader } = useCardReader();
 
   useEffect(() => {
     for (const event of events.slice(seenCount.current)) {
-      if (event.type === "hand_seen" && "cards" in event) setLook(event);
+      if (isSeenHand(event)) setLook(event);
     }
     seenCount.current = events.length;
   }, [events]);
@@ -246,7 +203,7 @@ export function Log({ lines, events, players = [], you = null, sinceChoice = nul
             return (
               <li key={index}>
                 {you !== null && index === sinceChoice && (
-                  <div className={styles.since}>Since your last choice</div>
+                  <div className={styles.since}>{SINCE_CHOICE}</div>
                 )}
                 {heading !== null ? (
                   <h4 className={styles.turn} data-turn={turn?.turn}>

@@ -531,6 +531,20 @@ for (const [width, height] of SIZES) {
       await shoot(page, `help-${size}`);
     });
 
+    test(`the Log since your last choice, at ${size}`, async ({ page }) => {
+      const asked = kinds.find(({ kind }) => kind === "agent");
+      if (asked === undefined) throw new Error("no Agent to play");
+      const [before, after] = choices.lately(asked.moment, 23);
+      const server = await openTable(page, before);
+      const go = page.getByRole("button", { name: "Go on to the Main Action" });
+      await expect(go).toHaveAttribute("data-armed", "");
+      await go.tap();
+      server.update(after);
+      await expect(page.getByRole("region", { name: "Decision", exact: true })).toBeVisible();
+      await opens(page, "Log");
+      await shoot(page, `log-since-${size}`);
+    });
+
     test(`the result, at ${size}`, async ({ page }) => {
       const server = await openTable(page, waitingOn(games[1].moment, 1));
       server.update(await over());

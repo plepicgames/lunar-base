@@ -173,9 +173,18 @@
   line-height: 14px;
 }
 
-/* Only on a phone on its side; upright the foot of a decision says it (DecisionSheet). */
+/* Rows lie under what the body shows, perhaps with none of them in view. The label has a row of its
+   own under the body, so that it covers nothing. Upright only the Log has it: the foot of a decision
+   says it there (DecisionSheet). */
 .more {
   display: none;
+  height: 20px;
+  flex: none;
+  line-height: 20px;
+}
+
+.more[data-upright] {
+  display: block;
 }
 
 .hint {
@@ -368,13 +377,8 @@ button.pile {
   .body {
     padding: 0 10px 10px 12px;
   }
-  /* Rows lie under what the body shows, perhaps with none of them in view. The label has a row of
-     its own under the body, so that it covers nothing. */
   .more {
     display: block;
-    height: 20px;
-    flex: none;
-    line-height: 20px;
   }
   .hint {
     margin-bottom: 6px;

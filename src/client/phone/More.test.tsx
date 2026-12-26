@@ -252,6 +252,61 @@ describe("the Log", () => {
     expect(top().textContent).toContain("2 of 2");
   });
 
+  test("a player named as a card is no link to it, and a tap on the name reads the first card", () => {
+    const flips = [
+      { seat: 0, card: { instance: "s0", cardId: "stn-shackleton" } },
+      { seat: 1, card: { instance: "s1", cardId: "stn-terran-outpost" } },
+    ];
+    const text = "Player 2 Flipped Shackleton and Terran Outpost.";
+    mount(view({ players: [player(0), player(1, { name: "Terran Outpost" })] }), [
+      event("station_flipped", text, { flips }),
+    ]);
+    press("Log");
+    const line = within(top()).getByRole("listitem");
+    expect(line.textContent).toBe("Terran Outpost Flipped Shackleton and Terran Outpost.");
+    const named = [...line.querySelectorAll<HTMLElement>("[data-named]")];
+    expect(named.map(({ dataset }) => dataset["named"])).toEqual(["s0", "s1"]);
+    fireEvent.click(within(line).getByRole("button"));
+    expect(within(top()).getByRole("heading", { level: 2 }).textContent).toBe("Shackleton");
+  });
+
+  test("a divider lies before what happened since your last choice", () => {
+    const options = [{ id: "a", label: "A" }];
+    const asked = view({ pending: { id: "d1", seat: 0, kind: "something_new", options } });
+    const { update } = mount(asked, history.slice(0, 1));
+    wait();
+    press("A");
+    const divided = () =>
+      within(top())
+        .getAllByRole("listitem")
+        .flatMap(({ textContent }, at) =>
+          textContent.startsWith("Since your last choice") ? [at] : [],
+        );
+    update(view({ pending: { seat: 1, kind: "draft" } }), history.slice(0, 1));
+    press("Log");
+    // Nothing has happened since.
+    expect(divided()).toEqual([]);
+    update(view(), history);
+    expect(divided()).toEqual([1]);
+    expect(within(top()).getAllByRole("listitem")[1].textContent).toBe(
+      "Since your last choiceAnn drafted Depot.",
+    );
+  });
+
+  test("the divider heads the sheet when more has happened than it holds", () => {
+    const options = [{ id: "a", label: "A" }];
+    const asked = view({ pending: { id: "d1", seat: 0, kind: "something_new", options } });
+    const { update } = mount(asked, history);
+    wait();
+    press("A");
+    const many = Array.from({ length: 250 }, () => history[2]);
+    update(view(), [...history, ...many]);
+    press("Log");
+    const lines = within(top()).getAllByRole("listitem");
+    expect(lines).toHaveLength(200);
+    expect(lines[0].textContent).toBe("Since your last choiceThe Shuttles arrived.");
+  });
+
   test("a turn that lacks its number or its seat keeps the sentence it came with", () => {
     mount(view(), [event("turn_started", "Player 1 started a turn.")]);
     press("Log");

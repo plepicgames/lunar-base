@@ -5,7 +5,7 @@
 import type { ViewEvent } from "../../src/engine/index.ts";
 import { cardName } from "../../src/client/cards.ts";
 import { asking } from "./decisions.ts";
-import type { Moment } from "./games.ts";
+import { waitingOn, type Moment } from "./games.ts";
 
 const withPlay = ({ view, events }: Moment, cardId: string): Moment => ({
   view: { ...view, play: [{ instance: "p1", cardId }] },
@@ -202,6 +202,13 @@ export const naming = (seat: number, does: string, ...cardIds: string[]): ViewEv
   cards: cardIds.map((cardId, at) => ({ instance: `n${String(at)}`, cardId })),
   text: `Player ${String(seat + 1)} ${does} ${cardIds.map((id) => cardName(id)).join(", ")}.`,
 });
+
+/** `moment` before its last `count` events, and the update that brings them while Bea decides. */
+export function lately({ view, events }: Moment, count: number): readonly [Moment, Moment] {
+  const cut = events.length - count;
+  const next = waitingOn({ view, events: events.slice(cut) }, 1);
+  return [{ view, events: events.slice(0, cut) }, next];
+}
 
 /** The update after a choice of yours: what you did, a turn of Bea's, and your next turn. */
 export function sinceChoice({ view }: Moment, id = "d930"): Moment {

@@ -25,6 +25,7 @@ interface TableSheetsProps {
   readonly game: string;
   readonly log: readonly string[];
   readonly history: readonly LogEvent[];
+  readonly sinceChoice: number | null;
   readonly model: DecisionModel;
   readonly open: SheetName | null;
   /** The sheet opened by itself. */
@@ -55,7 +56,7 @@ const settlesOf = (open: SheetName, alone: boolean): Settles => {
 
 export function TableSheets(props: TableSheetsProps) {
   const { view, model, open, alone, look, lookIsCurrent, covered, leaving, onOpen, onRead } = props;
-  const { log, history } = props;
+  const { log, history, sinceChoice } = props;
   const { asked } = model;
   const onSide = useOnSide();
   const [stations, setStations] = useState({ decision: "", seats: NONE });
@@ -88,7 +89,7 @@ export function TableSheets(props: TableSheetsProps) {
           body: <DiscardBody view={view} onRead={onRead({ kind: "discard" })} />,
         };
       case "log":
-        return logParts({ view, lines: log, events: history, onRead });
+        return logParts({ view, lines: log, events: history, sinceChoice, onRead });
       case "more":
         return moreParts({ view, game: props.game, leaving, onRead });
       case "result":
