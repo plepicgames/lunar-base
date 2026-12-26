@@ -357,8 +357,8 @@ test.describe("a phone that is turned", () => {
             .tap();
           await dialog(page).getByRole("button", { name: "Build this Module" }).tap();
           await stage(page).locator('[data-offer-cell="-3,-3"]').tap();
+          await expect(build.getByRole("status")).toContainText("J. Lagg Telescope here?");
           const says = await build.getByRole("status").innerText();
-          expect(says).toContain("J. Lagg Telescope here?");
           await turn(to);
           expect(await build.getByRole("status").innerText(), what).toBe(says);
           for (const control of await build.getByRole("button").all()) {
