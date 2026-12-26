@@ -14,7 +14,7 @@
 
 import { useReducer, useRef, useState } from "react";
 import type { GameView } from "../../protocol/messages.ts";
-import type { Sending } from "../sending.ts";
+import type { Leaving, Sending } from "../sending.ts";
 import { BUILD, useBuild } from "../table/build/Build.tsx";
 import type { LogEvent } from "../table/Log.tsx";
 import { useArrival, useEnd } from "./arrival.ts";
@@ -23,7 +23,6 @@ import { BuildBar } from "./BuildBar.tsx";
 import { ARM_MS, ArmContext, CommitContext, COVERED_MS } from "./commit.ts";
 import { decisionModel } from "./decision-model.ts";
 import { HandDock } from "./HandDock.tsx";
-import { useLeaving } from "./LeaveButton.tsx";
 import { useLook } from "./look.ts";
 import { NavBar } from "./NavBar.tsx";
 import { SeatTabs, STAGE_ID, StageHeader } from "./Players.tsx";
@@ -42,8 +41,7 @@ interface PhoneTableProps {
   /** The events themselves, in the same order: a hand you looked at is among them. */
   readonly history?: readonly LogEvent[];
   readonly sending: Sending;
-  /** Leaves the game: called after the player confirmed, or once the game is over. */
-  readonly onLeave: () => void;
+  readonly leaving: Leaving;
 }
 
 const NO_EVENTS: readonly LogEvent[] = [];
@@ -54,12 +52,11 @@ export function PhoneTable({
   log,
   history = NO_EVENTS,
   sending,
-  onLeave,
+  leaving,
 }: PhoneTableProps) {
   const order = seatOrder(view.players.length, view.you);
   const [ui, dispatch] = useReducer(uiReducer, view.you, initialUi);
   const sentBy = useRef<number | null>(null);
-  const leaving = useLeaving(onLeave, sending.interrupted);
   const model = decisionModel(view);
   const openSheet = (sheet: SheetName | null) => {
     dispatch({ type: "sheet", sheet });

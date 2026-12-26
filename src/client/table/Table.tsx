@@ -4,7 +4,14 @@ import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
 import { ResultDialog } from "../screens/Result.tsx";
 import { PhoneTable } from "../phone/PhoneTable.tsx";
 import { useShell } from "../phone/shell.ts";
-import { choiceRefusal, useSending, type Send, type Sending } from "../sending.ts";
+import {
+  choiceRefusal,
+  useLeaving,
+  useSending,
+  type Leaving,
+  type Send,
+  type Sending,
+} from "../sending.ts";
 import { distinctNames } from "../words/decisions.ts";
 import { useDeskChoice } from "./desk-choice.ts";
 import { PictureTable } from "./PictureTable.tsx";
@@ -16,7 +23,7 @@ import styles from "./Leave.module.css";
 interface TableProps {
   readonly game: GameState;
   readonly onDecide: Send<[decision: string, option: string]>;
-  readonly onLeave: () => void;
+  readonly onLeave: Send;
   /** The connection is down: what was sent on it may be lost. */
   readonly interrupted?: boolean;
   /** The server's latest refusal, of whatever it was. */
@@ -37,14 +44,15 @@ function useTitle(yours: boolean): void {
   }, [yours]);
 }
 
-interface DesktopTableProps extends Required<Pick<TableProps, "game" | "onLeave" | "refusal">> {
+interface DesktopTableProps extends Required<Pick<TableProps, "game" | "refusal">> {
   readonly view: GameView;
   readonly sending: Sending;
+  readonly leaving: Leaving;
   readonly plain: boolean;
 }
 
 /** The picture table or the plain one, with the result, Leave game and Help beside it. */
-function DesktopTable({ game, view, sending, onLeave, refusal, plain }: DesktopTableProps) {
+function DesktopTable({ game, view, sending, leaving, refusal, plain }: DesktopTableProps) {
   const [showResult, setShowResult] = useState(true);
   const { decide, guard, sinceChoice } = useDeskChoice(game, sending, refusal);
   const Chosen = plain ? PlainTable : PictureTable;
@@ -66,7 +74,7 @@ function DesktopTable({ game, view, sending, onLeave, refusal, plain }: DesktopT
           <ResultDialog
             view={view}
             history={history}
-            onBack={onLeave}
+            leaving={leaving}
             onClose={() => {
               setShowResult(false);
             }}
@@ -85,15 +93,13 @@ function DesktopTable({ game, view, sending, onLeave, refusal, plain }: DesktopT
             >
               Show result
             </button>
-            <button type="button" onClick={onLeave}>
+            <button type="button" disabled={leaving.disabled} onClick={leaving.leave}>
               Back to lobby
             </button>
           </nav>
         )
       ) : (
-        view.you !== null && (
-          <Leave onLeave={onLeave} below={!plain} interrupted={sending.interrupted} />
-        )
+        view.you !== null && <Leave leaving={leaving} below={!plain} />
       )}
       <Help view={view} />
     </div>
@@ -120,6 +126,7 @@ function GameTable({ game, onDecide, onLeave, interrupted = false, ...props }: T
   // Every table and its result show two players of one name apart.
   const view = useMemo(() => distinctNames(game.view), [game.view]);
   const sending = useSending(view, onDecide, interrupted, refusal);
+  const leaving = useLeaving(onLeave, interrupted);
   // Not while the connection is down: nothing can be answered then.
   useTitle(!phone && !interrupted && sending.decision !== null);
   if (phone) {
@@ -130,7 +137,7 @@ function GameTable({ game, onDecide, onLeave, interrupted = false, ...props }: T
         log={game.log}
         history={game.history ?? game.events}
         sending={sending}
-        onLeave={onLeave}
+        leaving={leaving}
       />
     );
   }
@@ -139,7 +146,7 @@ function GameTable({ game, onDecide, onLeave, interrupted = false, ...props }: T
       game={game}
       view={view}
       sending={sending}
-      onLeave={onLeave}
+      leaving={leaving}
       refusal={refusal}
       plain={plain}
     />

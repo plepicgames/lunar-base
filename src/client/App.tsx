@@ -11,6 +11,8 @@ import { Table } from "./table/Table.tsx";
 export function App() {
   const connection = useConnection();
   const { session } = connection;
+  const interrupted = connection.interruption !== "none";
+  const leave = () => connection.send({ type: "game.leave" });
 
   if (session === null) {
     return (
@@ -44,22 +46,13 @@ export function App() {
         onDecide={(decision, option) =>
           connection.send({ type: "game.decide", game, decision, option })
         }
-        onLeave={() => {
-          connection.send({ type: "game.leave" });
-        }}
-        interrupted={connection.interruption !== "none"}
+        onLeave={leave}
+        interrupted={interrupted}
         refusal={connection.error}
       />
     );
   } else if (open !== undefined) {
-    screen = (
-      <Waiting
-        game={open}
-        onLeave={() => {
-          connection.send({ type: "game.leave" });
-        }}
-      />
-    );
+    screen = <Waiting game={open} onLeave={leave} interrupted={interrupted} />;
   } else {
     screen = (
       <Lobby

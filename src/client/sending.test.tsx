@@ -8,7 +8,7 @@ import { PHONE_QUERY } from "./phone/shell.ts";
 import { FakeWebSocket } from "./testing/fake-socket.ts";
 import { view } from "./testing/view-fixture.ts";
 
-// One answer to a decision, whichever table shows it: each test
+// One answer to a decision and one way out of a game, whichever table shows them: each test
 // counts what reached the socket.
 
 const token = "0123456789abcdef0123456789abcdef";
@@ -61,6 +61,7 @@ const ask = (id: string): GameView =>
       ],
     },
   });
+const over = () => view({ result: { reason: "victory", winners: [1], scores: [0, 4] } });
 
 /** Long enough for every button of both tables to take a press. */
 const wait = () => {
@@ -226,5 +227,80 @@ describe.each([
     show(ask("d2"));
     pressTwice("First");
     expect(choices()).toEqual(["d1 a", "d1 b", "d2 a"]);
+  });
+
+  test("does not leave again", () => {
+    enter("/", over());
+    pressTwice("Back to lobby");
+    resize(to);
+    pressTwice("Back to lobby");
+    expect(sent("game.leave")).toHaveLength(1);
+  });
+});
+
+/** Each control that leaves: where it is, and the presses that lead to it. */
+const WAYS: readonly [string, string, GameView | null, readonly string[], string][] = [
+  ...TABLES.flatMap((address): (typeof WAYS)[number][] => [
+    [
+      `Leave game at ${address}`,
+      address,
+      ask("d1"),
+      address.includes("phone") ? ["Close", "More", "Leave game"] : ["Leave game"],
+      "Leave game",
+    ],
+    [`the result at ${address}`, address, over(), [], "Back to lobby"],
+    [`the final table at ${address}`, address, over(), ["Explore the table"], "Back to lobby"],
+  ]),
+  ["the waiting room", "/", null, [], "Leave"],
+];
+
+describe.each(WAYS)("Leaving from %s", (_, address, first, path, name) => {
+  const arrive = () => {
+    if (first !== null) enter(address, first);
+    else {
+      render(<App />);
+      connect();
+      act(() => {
+        const options = { influences: false, kickstarter: false, botBrain: "builtin" };
+        const seats = { seats: 2, bots: 0, humans: ["Ann"], humansWanted: 2 };
+        const games = [{ id: "g1", creator: "Ann", ...seats, options }];
+        FakeWebSocket.current.receive({ type: "lobby.state", games });
+      });
+    }
+    go();
+  };
+  const go = () => {
+    for (const step of path) {
+      const button = screen.queryAllByRole("button", { name: step }).at(-1);
+      if (button !== undefined) fireEvent.click(button);
+      wait();
+    }
+  };
+  const leave = () => {
+    const buttons = screen.getAllByRole("button", { name });
+    act(() => {
+      buttons.at(-1)?.click();
+      buttons.at(-1)?.click();
+    });
+    wait();
+  };
+
+  test("sends one message", () => {
+    arrive();
+    expect(sent("game.leave")).toHaveLength(0);
+    leave();
+    leave();
+    expect(sent("game.leave")).toHaveLength(1);
+  });
+
+  test("can be tried again when the socket did not take it, and then leaves once", () => {
+    arrive();
+    FakeWebSocket.current.readyState = FakeWebSocket.CLOSING;
+    leave();
+    expect(sent("game.leave")).toHaveLength(0);
+    FakeWebSocket.current.readyState = FakeWebSocket.OPEN;
+    leave();
+    leave();
+    expect(sent("game.leave")).toHaveLength(1);
   });
 });

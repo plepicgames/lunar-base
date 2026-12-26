@@ -15,7 +15,8 @@ import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import type { DecisionModel, Opens } from "./decision-model.ts";
 import { headline } from "../screens/Result.tsx";
 import { withNames } from "../words/decisions.ts";
-import { LeaveButton, type Leaving } from "./LeaveButton.tsx";
+import type { Leaving } from "../sending.ts";
+import { LeaveButton } from "./LeaveButton.tsx";
 import { usePress } from "./press.ts";
 import styles from "./phone.module.css";
 

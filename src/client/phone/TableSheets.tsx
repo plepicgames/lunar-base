@@ -10,7 +10,7 @@ import type { LogEvent } from "../table/Log.tsx";
 import { DiscardBody, Piles, SupplyBody } from "./CardGrid.tsx";
 import type { DecisionModel } from "./decision-model.ts";
 import { decisionParts } from "./DecisionSheet.tsx";
-import type { Leaving } from "./LeaveButton.tsx";
+import type { Leaving } from "../sending.ts";
 import { logParts } from "./LogSheet.tsx";
 import type { Look } from "./look.ts";
 import { moreParts } from "./MoreSheet.tsx";

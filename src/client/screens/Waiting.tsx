@@ -1,9 +1,12 @@
 import type { LobbyGame } from "../../protocol/messages.ts";
+import { useLeaving, type Send } from "../sending.ts";
 import styles from "./Waiting.module.css";
 
 interface WaitingProps {
   readonly game: LobbyGame;
-  readonly onLeave: () => void;
+  readonly onLeave: Send;
+  /** The connection is down: a leave that was sent may be lost. */
+  readonly interrupted?: boolean;
 }
 
 /**
@@ -22,7 +25,8 @@ function seatLabels(game: LobbyGame): string[] {
   ];
 }
 
-export function Waiting({ game, onLeave }: WaitingProps) {
+export function Waiting({ game, onLeave, interrupted = false }: WaitingProps) {
+  const { disabled, leave } = useLeaving(onLeave, interrupted);
   return (
     <section className={styles.panel}>
       <h2>Waiting for players</h2>
@@ -43,7 +47,7 @@ export function Waiting({ game, onLeave }: WaitingProps) {
           </li>
         ))}
       </ul>
-      <button className={styles.button} type="button" onClick={onLeave}>
+      <button className={styles.button} type="button" disabled={disabled} onClick={leave}>
         Leave
       </button>
     </section>

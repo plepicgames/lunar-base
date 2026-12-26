@@ -1804,11 +1804,9 @@ left, clear of these buttons and of "Show result" and "Back to lobby". The same 
 covers a table region or the other. Leave game opens a confirmation dialog
 with "Stay", which has the
 focus and is what Escape does, and "Leave game". Only the latter sends
-`game.leave`, once: the button is then disabled until `lobby.state` takes the
-table away. A dropped connection enables it again, because the message may be
-lost with it. What follows is the row "Leave a running game" in Lobby. The
-button shares Help's layer, so a choice dialog or the Discard pile covers it:
-the player answers or closes that first.
+`game.leave`, once (see [Sent once](#sent-once)). What follows is the row
+"Leave a running game" in Lobby. The button shares Help's layer, so a choice
+dialog or the Discard pile covers it: the player answers or closes that first.
 
 The picture table (`src/client/table/PictureTable.tsx`) lays out the regions
 below. Opponents and you share `Counters` (`src/client/table/Counters.tsx`):
@@ -1992,6 +1990,11 @@ nothing twice. Another game starts with nothing sent.
   gone), and when the connection drops, because the choice may be lost with it.
   Any other refusal, such as a late `not_in_lobby`, is not of a choice
   (`choiceRefusal`). Nothing is sent again by itself.
+- `useLeaving`: the same for `game.leave`. Every control that leaves a game is
+  disabled from the press until the server answers: "Leave game", "Back to lobby"
+  in the result and beside the final table, and "Leave" in the waiting room, which
+  has a lock of its own. When the message could not be sent, the control stays
+  enabled and an open confirmation stays open.
 - Not kept over a turn of the window, because each belongs to one table: the 250 ms
   wait of the desktop before the decision that follows a choice sent on the phone
   table, the divider "Since your last choice" in the desktop's log, and an open

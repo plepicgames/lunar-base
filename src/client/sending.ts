@@ -1,4 +1,5 @@
-// The one way a choice goes out to the server, above the choice of the table: a window that turns from one table to the other keeps what is on its way. It is sent
+// The one way a choice, and the wish to leave, go out to the server, above the choice of the
+// table: a window that turns from one table to the other keeps what is on its way. Each is sent
 // once. It may be sent again when it did not go out, when the server refused it, or when the
 // connection dropped, for then it may be lost.
 
@@ -9,6 +10,10 @@ import { yourDecision } from "./table/card-options.ts";
 /** Sends one message. False says that it was not sent. */
 // biome-ignore lint/suspicious/noConfusingVoidType: a callback that returns nothing serves too
 export type Send<Args extends unknown[] = []> = (...args: Args) => boolean | void;
+
+/** The warning of both tables before a player leaves a running game. */
+export const LEAVE_WARNING =
+  "You cannot come back to this game. If other people are still playing, a non-human player takes your seat and plays it to the end.";
 
 /** Lets one message a name out at a time. */
 function useOnce(interrupted: boolean) {
@@ -81,5 +86,20 @@ export function useSending(
       decision === id &&
       asked?.options.some((offered) => offered.id === option) === true &&
       once.send(id, () => onDecide(id, option)),
+  };
+}
+
+export interface Leaving {
+  /** It is on its way, or the connection is down. */
+  readonly disabled: boolean;
+  /** Says whether it was sent. The screen stays until the server answers. */
+  readonly leave: () => boolean;
+}
+
+export function useLeaving(onLeave: Send, interrupted: boolean): Leaving {
+  const { sent, send } = useOnce(interrupted);
+  return {
+    disabled: interrupted || sent.current !== null,
+    leave: () => send("leave", onLeave),
   };
 }

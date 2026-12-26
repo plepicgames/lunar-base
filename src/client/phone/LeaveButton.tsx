@@ -4,33 +4,14 @@
 // in the More sheet stands at the foot of the screen, and the dialog that
 // confirms it at the top, so the two presses are in two different places.
 
-import { useContext, useRef, useState } from "react";
+import { useContext, useRef } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { LEAVE_WARNING, type Leaving } from "../sending.ts";
 import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import { usePress } from "./press.ts";
 import styles from "./More.module.css";
-
-/** Leaving the game, once: the table stays until the server answers. */
-export interface Leaving {
-  /** It was sent, or the connection is down. */
-  readonly disabled: boolean;
-  readonly leave: () => void;
-}
-
-/** A dropped connection may have lost the message, so after it the player may leave again. */
-export function useLeaving(onLeave: () => void, interrupted: boolean): Leaving {
-  const [sent, setSent] = useState(false);
-  if (sent && interrupted) setSent(false);
-  return {
-    disabled: sent || interrupted,
-    leave: () => {
-      setSent(true);
-      onLeave();
-    },
-  };
-}
 
 interface LeaveButtonProps {
   readonly className?: string;
@@ -68,10 +49,7 @@ export function LeaveDialog({ leaving, onClose }: LeaveDialogProps) {
         className={styles.confirm}
       >
         <h2>Leave game?</h2>
-        <p>
-          You cannot come back to this game. If other people are still playing, a non-human player
-          takes your seat and plays it to the end.
-        </p>
+        <p>{LEAVE_WARNING}</p>
         <div className={styles.confirmButtons}>
           <button type="button" className={styles.way} onClick={onClose}>
             Stay
@@ -80,8 +58,7 @@ export function LeaveDialog({ leaving, onClose }: LeaveDialogProps) {
             className={`${styles.way} ${styles.leave}`}
             disabled={leaving.disabled}
             onPress={() => {
-              leaving.leave();
-              onClose();
+              if (leaving.leave()) onClose();
             }}
           >
             Leave game
