@@ -22,14 +22,6 @@ test.beforeAll(async () => {
   moment = await building();
 });
 
-const decides = (server: FakeServer) =>
-  server.sent
-    .filter(({ type }) => type === "game.decide")
-    .map((sent) => {
-      const { decision, option } = sent as unknown as { decision: string; option: string };
-      return { decision, option };
-    });
-
 const options = (from: Moment): readonly Option[] => {
   const { pending } = from.view;
   if (pending === null || !("options" in pending)) throw new Error("no Build");
@@ -104,7 +96,7 @@ test.describe("Build on the stage", () => {
     expected = buildSelection(all, { type: "turn" }, expected);
     await press(bar(page).getByRole("button", { name: "Confirm Build" }));
     await clock.wait(page, 450);
-    expect(decides(server)).toEqual([
+    expect(server.decided()).toEqual([
       { decision: decisionId(moment), option: expected.option?.id },
     ]);
   });
@@ -126,7 +118,7 @@ test.describe("Build on the stage", () => {
     await expect(bar(page)).toContainText("way 2 of 3");
     await preview(page).tap({ force: true });
     await clock.wait(page, 450);
-    expect(decides(server)).toEqual([]);
+    expect(server.decided()).toEqual([]);
   });
 
   test("Back steps back to the prompt, and every step has the sheet with Do not Build", async ({
@@ -162,11 +154,11 @@ test.describe("Build on the stage", () => {
     await expect(places(page)).toHaveCount(0);
     await pick(page, "Oort Dome");
     await place(page, 1, 1).tap();
-    expect(decides(server)).toEqual([]);
+    expect(server.decided()).toEqual([]);
     await other.tap();
     await press(dialog(page).getByRole("button", { name: "Do not Build" }));
     await clock.wait(page, 450);
-    expect(decides(server)).toEqual([{ decision: decisionId(moment), option: "skip" }]);
+    expect(server.decided()).toEqual([{ decision: decisionId(moment), option: "skip" }]);
   });
 
   test("on another player's Base the bar says to return, and Confirm sends nothing", async ({
@@ -181,12 +173,12 @@ test.describe("Build on the stage", () => {
     await expect(confirm).toBeDisabled();
     await clock.wait(page, 450);
     await confirm.tap({ force: true });
-    expect(decides(server)).toEqual([]);
+    expect(server.decided()).toEqual([]);
     await page.getByRole("button", { name: "Your Base" }).tap();
     await expect(bar(page)).toContainText("Oort Dome here?");
     await press(confirm);
     await clock.wait(page, 100);
-    expect(decides(server)).toHaveLength(1);
+    expect(server.decided()).toHaveLength(1);
   });
 
   test("R on a keyboard turns the Module in view, and not one that nobody sees", async ({
@@ -291,7 +283,7 @@ test.describe("the widest offer", () => {
         expect(reached.size).toBe(all.length);
         await expect(page.getByRole("heading", { level: 2 })).toHaveText("Your Base");
         await clock.wait(page, 450);
-        expect(decides(server)).toEqual([]);
+        expect(server.decided()).toEqual([]);
       });
     });
   }
@@ -380,7 +372,7 @@ test.describe("the Build bar's buttons", () => {
           await clock.wait(page, wait);
           await page.touchscreen.tap(box.x + 4, box.y + 4);
           await clock.wait(page, 450);
-          expect(decides(server)).toEqual([]);
+          expect(server.decided()).toEqual([]);
           const close = dialog(page).getByRole("button", { name: "Close" });
           if ((await close.count()) > 0) await close.tap();
           // The Module is still being placed: the second tap did not step back.
@@ -404,14 +396,14 @@ test.describe("the Build bar's buttons", () => {
           await clock.wait(page, wait);
           await page.touchscreen.tap(x, y);
           await clock.wait(page, 100);
-          expect(decides(server)).toEqual([]);
+          expect(server.decided()).toEqual([]);
           await dialog(page).getByRole("button", { name: "Close" }).tap();
         }
         await other.tap();
         await clock.wait(page, 700);
         await press(dialog(page).getByRole("button", { name: "Do not Build" }));
         await clock.wait(page, 100);
-        expect(decides(server)).toEqual([{ decision: decisionId(moment), option: "skip" }]);
+        expect(server.decided()).toEqual([{ decision: decisionId(moment), option: "skip" }]);
       });
 
       test("nothing lies within 16 px of Confirm, a tap that just misses it sends nothing, and three Orbs fit", async ({
@@ -445,7 +437,7 @@ test.describe("the Build bar's buttons", () => {
           await tapOutside(page, bar(page).getByRole("button", { name: "Confirm Build" }), side);
         }
         await clock.wait(page, 100);
-        expect(decides(server)).toEqual([]);
+        expect(server.decided()).toEqual([]);
         const cut = await bar(page).evaluate((element) => {
           const edge = element.getBoundingClientRect();
           return [...element.querySelectorAll("*")].flatMap((one) => {

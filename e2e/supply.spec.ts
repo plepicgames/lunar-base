@@ -174,12 +174,10 @@ for (const { width, height, columns, six: least, wide } of WINDOWS) {
           })
           .toBe(true);
       }
-      expect(server.sent.filter(({ type }) => type === "game.decide")).toEqual([]);
+      expect(server.decided()).toEqual([]);
       const last = moment.view.supply[15].instance;
       await supplyOf(page).locator(`[data-card="${last}"]`).click();
-      await expect
-        .poll(() => server.sent.filter(({ type }) => type === "game.decide"))
-        .toMatchObject([{ option: last }]);
+      await expect.poll(server.decided).toMatchObject([{ option: last }]);
     });
 
     test("the rules of an Influence take two lines and open its card, which answers nothing", async ({
@@ -199,7 +197,7 @@ for (const { width, height, columns, six: least, wide } of WINDOWS) {
       await page.keyboard.press("Escape");
       await expect(card).toHaveCount(0);
       await expect(rules).toBeFocused();
-      expect(server.sent.filter(({ type }) => type === "game.decide")).toEqual([]);
+      expect(server.decided()).toEqual([]);
     });
 
     test("the piles stay in sight and in place while the cards and the rules scroll", async ({

@@ -244,7 +244,7 @@ test.describe("on a phone", () => {
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).tap();
     await page.getByRole("region", { name: "Your decision" }).tap();
     await expect(title(page)).toHaveText("Your Base");
-    expect(server.sent.filter(({ type }) => type === "game.decide")).toEqual([]);
+    expect(server.decided()).toEqual([]);
   });
 });
 

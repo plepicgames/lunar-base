@@ -26,10 +26,8 @@ test.beforeAll(async () => {
   sixSeats = await six();
 });
 
-const decides = (server: FakeServer) =>
-  server.sent
-    .filter(({ type }) => type === "game.decide")
-    .map((sent) => (sent as unknown as { option: string }).option);
+/** The options that were sent. */
+const decides = (server: FakeServer) => server.decided().map(({ option }) => option);
 
 const dialog = (page: Page) => page.getByRole("dialog");
 const title = (page: Page) => dialog(page).last().getByRole("heading", { level: 2 });

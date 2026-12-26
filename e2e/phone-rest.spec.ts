@@ -24,7 +24,6 @@ test.beforeAll(async () => {
   inHand = kind("discard");
 });
 
-const decides = (server: FakeServer) => server.sent.filter(({ type }) => type === "game.decide");
 const dialog = (page: Page) => page.getByRole("dialog");
 const title = (page: Page) => dialog(page).last().getByRole("heading", { level: 2 });
 const prompt = (page: Page) => page.getByRole("region", { name: "Your decision" });
@@ -82,7 +81,7 @@ for (const [width, height] of PHONES) {
         await expect(prompt(page), where).toBeAttached();
         await press(page);
         await expect(dialog(page), where).toHaveCount(0);
-        expect(decides(server), where).toHaveLength(at + 1);
+        expect(server.decided(), where).toHaveLength(at + 1);
         // The server answers at once, long before 600 ms have passed.
         await clock.wait(page, 20);
         server.update(fresh(choices.target(four)));
@@ -123,7 +122,7 @@ for (const [width, height] of PHONES) {
         server.update(waitingOn(four, 1));
         await expect(prompt(page)).toHaveCount(0);
       }
-      expect(decides(server)).toHaveLength(3);
+      expect(server.decided()).toHaveLength(3);
     });
 
     test("a second tap on a prompt button that sends opens nothing when the turn passes", async ({
@@ -147,7 +146,7 @@ for (const [width, height] of PHONES) {
           const [{ x, y }] = await middles(sends);
           await page.touchscreen.tap(x, y);
           sent += 1;
-          await expect.poll(() => decides(server).length, what).toBe(sent);
+          await expect.poll(() => server.decided().length, what).toBe(sent);
           await clock.wait(page, 15);
           server.update(waitingOn(four, 1));
           await expect(log, what).toBeVisible();
@@ -162,7 +161,7 @@ for (const [width, height] of PHONES) {
           await expect(dialog(page)).toHaveCount(0);
         }
       }
-      expect(decides(server)).toHaveLength(sent);
+      expect(server.decided()).toHaveLength(sent);
     });
 
     test("a sheet that opened by itself takes no touch for 700 ms", async ({ page }) => {
@@ -207,7 +206,7 @@ for (const [width, height] of PHONES) {
         await expect(dialog(page)).toHaveCount(0);
         server.update(waitingOn(four, 1));
       }
-      expect(decides(server)).toEqual([]);
+      expect(server.decided()).toEqual([]);
     });
   });
 }
@@ -226,10 +225,10 @@ test.describe("what a choice leaves behind", () => {
     await expect(goOn).toBeEnabled();
     await clock.wait(page, 390);
     await goOn.tap();
-    expect(decides(server)).toHaveLength(1);
+    expect(server.decided()).toHaveLength(1);
     await clock.wait(page, 10);
     await goOn.tap();
-    expect(decides(server)).toHaveLength(2);
+    expect(server.decided()).toHaveLength(2);
   });
 
   test("a window that becomes a desktop does not send the choice again", async ({ page }) => {
@@ -248,11 +247,11 @@ test.describe("what a choice leaves behind", () => {
     await expect(goOn).toBeDisabled();
     await page.setViewportSize({ width: 800, height: 501 });
     await expect(phone).toHaveCount(0);
-    expect(decides(server)).toHaveLength(1);
+    expect(server.decided()).toHaveLength(1);
     server.refuse("not_your_decision");
     await expect(page.getByRole("alert")).toBeVisible();
     await goOn.tap();
-    await expect.poll(() => decides(server).length).toBe(2);
+    await expect.poll(() => server.decided().length).toBe(2);
   });
 
   test("another game starts with nothing sent and no look opened", async ({ page }) => {
@@ -266,7 +265,7 @@ test.describe("what a choice leaves behind", () => {
     await expect(goOn).toBeEnabled();
     await clock.wait(page, 400);
     await goOn.tap();
-    expect(decides(server)).toHaveLength(2);
+    expect(server.decided()).toHaveLength(2);
     server.update({ ...four, events: four.events.slice(0, 2) }, "g3");
     await expect(prompt(page)).toContainText("Choose a Main Action");
     server.update({ ...choices.look(four), events: choices.look(four).events.slice(-1) }, "g3");

@@ -43,9 +43,7 @@ const showOf = (page: Page) => page.getByRole("button", { name: "Show choices" }
 
 /** Every choice sent so far. Messages arrive in order: an earlier one stands before a later one. */
 const sentBy = (server: FakeServer) => () =>
-  (server.sent as readonly { type: string; decision?: string; option?: string }[])
-    .filter(({ type }) => type === "game.decide")
-    .map(({ decision = "", option = "" }) => `${decision} ${option}`);
+  server.decided().map(({ decision, option }) => `${decision} ${option}`);
 
 /** What is wrong with the open dialog, and by how much its body scrolls. */
 const look = (page: Page) =>
@@ -168,9 +166,7 @@ test("in a low window the body scrolls under the heading, and Tab stays on the b
   await page.keyboard.press("Shift+Tab");
   await expect(answersOf(page).last()).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect
-    .poll(() => server.sent.filter(({ type }) => type === "game.decide"))
-    .toMatchObject([{ option: "decline" }]);
+  await expect.poll(server.decided).toMatchObject([{ option: "decline" }]);
 });
 
 for (const [kind, asked, answer, pressed] of [

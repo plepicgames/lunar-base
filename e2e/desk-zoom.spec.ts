@@ -48,9 +48,7 @@ const decision = (page: Page) => page.getByRole("region", { name: /decision$/i }
 
 /** The choices the page sent: the decision and the option of each. */
 const choices = (server: FakeServer) =>
-  (server.sent as readonly { type: string; decision?: string; option?: string }[])
-    .filter(({ type }) => type === "game.decide")
-    .map(({ decision: asked, option }) => [asked, option]);
+  server.decided().map(({ decision: asked, option }) => [asked, option]);
 
 /** What reaches out of the window at its side, or lies on the page wider than it. */
 const tooWide = (page: Page) =>

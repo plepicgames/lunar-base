@@ -14,10 +14,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
  * sent them, so a test ends with a press that must send, and then sees all that came before it.
  */
 async function decided(server: FakeServer, last: string): Promise<readonly string[]> {
-  const all = () =>
-    (server.sent as readonly { type: string; decision?: string; option?: string }[])
-      .filter(({ type }) => type === "game.decide")
-      .map(({ decision = "", option = "" }) => `${decision} ${option}`);
+  const all = () => server.decided().map(({ decision, option }) => `${decision} ${option}`);
   await expect.poll(() => all().at(-1)).toBe(last);
   return all();
 }

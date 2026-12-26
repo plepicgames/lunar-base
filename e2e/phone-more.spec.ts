@@ -421,7 +421,7 @@ test.describe("a decision and the table's own sheets", () => {
       await expect(page.getByRole("dialog")).toHaveCount(0);
       server.update(waitingOn(four, 1));
     }
-    expect(server.sent.filter(({ type }) => type === "game.decide")).toEqual([]);
+    expect(server.decided()).toEqual([]);
   });
 
   test("one that comes while More is open waits for its tap", async ({ page }) => {
