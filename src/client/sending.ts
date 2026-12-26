@@ -3,7 +3,7 @@
 // connection dropped, for then it may be lost.
 
 import { useEffect, useReducer, useRef } from "react";
-import type { ErrorMessage, GameView } from "../protocol/messages.ts";
+import type { ErrorCode, ErrorMessage, GameView } from "../protocol/messages.ts";
 import { yourDecision } from "./table/card-options.ts";
 
 /** Sends one message. False says that it was not sent. */
@@ -48,11 +48,21 @@ export interface Sending {
   readonly send: (decision: string, option: string) => boolean;
 }
 
+const OF_A_CHOICE: ReadonlySet<ErrorCode> = new Set([
+  "not_your_decision",
+  "stale_decision",
+  "bad_option",
+]);
+
+/** The refusal when it is of a choice: a late one of something sent from the lobby is not. */
+export const choiceRefusal = (error: ErrorMessage | null): ErrorMessage | null =>
+  error !== null && OF_A_CHOICE.has(error.code) ? error : null;
+
 export function useSending(
   view: GameView,
   onDecide: Send<[decision: string, option: string]>,
   interrupted: boolean,
-  /** The server's latest refusal, a new object each time, or null. */
+  /** The server's latest refusal of a choice, a new object each time, or null. */
   refusal: ErrorMessage | null,
 ): Sending {
   const once = useOnce(interrupted);

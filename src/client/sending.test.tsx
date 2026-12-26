@@ -135,12 +135,20 @@ describe.each(TABLES)("A choice at %s", (address) => {
   test("that the socket did not take can be made again at once, and then once", () => {
     enter(address, ask("d1"));
     const socket = FakeWebSocket.current;
-    // It closes, and the page has not heard of it yet.
+    const button = screen.getByRole("button", { name: "First" });
+    // The phone asks it in a sheet, which must stay.
+    expect(button.closest('[role="dialog"]') !== null).toBe(address.includes("phone"));
+    // The socket closes, and the page has not heard of it yet.
     socket.readyState = FakeWebSocket.CLOSING;
     pressTwice("First");
     expect(choices()).toEqual([]);
+    expect(button.isConnected).toBe(true);
+    expect(button.matches(":disabled")).toBe(false);
     socket.readyState = FakeWebSocket.OPEN;
-    pressTwice("First");
+    act(() => {
+      button.click();
+      button.click();
+    });
     pressTwice("Second");
     expect(choices()).toEqual(["d1 a"]);
   });
@@ -154,6 +162,18 @@ describe.each(TABLES)("A choice at %s", (address) => {
     refuse("not_your_decision");
     pressTwice("Second");
     expect(choices()).toEqual(["d1 a", "d1 b"]);
+  });
+
+  test("stays sent when the server refuses something else", () => {
+    enter(address, ask("d1"));
+    pressTwice("First");
+    // The answer to a second press on Create game, which comes late.
+    refuse("not_in_lobby");
+    pressTwice("Second");
+    expect(choices()).toEqual(["d1 a"]);
+    show(ask("d2"));
+    pressTwice("Second");
+    expect(choices()).toEqual(["d1 a", "d2 b"]);
   });
 
   test("lost with the connection can be made again after it, once", () => {

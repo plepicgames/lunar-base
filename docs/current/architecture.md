@@ -1987,9 +1987,15 @@ them: a window that turns from one to the other before the server answers sends
 nothing twice. Another game starts with nothing sent.
 
 - `useSending`: a decision is answered once, with an option it holds. The lock
-  opens again when the choice could not be sent, when the server refused it (but
-  not as `stale_decision`: that decision is gone), and when the connection drops,
-  because the choice may be lost with it. Nothing is sent again by itself.
+  opens again when the choice could not be sent, when the server refused it
+  (`not_your_decision` or `bad_option`; after `stale_decision` that decision is
+  gone), and when the connection drops, because the choice may be lost with it.
+  Any other refusal, such as a late `not_in_lobby`, is not of a choice
+  (`choiceRefusal`). Nothing is sent again by itself.
+- Not kept over a turn of the window, because each belongs to one table: the 250 ms
+  wait of the desktop before the decision that follows a choice sent on the phone
+  table, the divider "Since your last choice" in the desktop's log, and an open
+  sheet or dialog.
 
 #### No choice by accident
 
@@ -2412,8 +2418,9 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   not name its decision, but `stale_decision` only comes after the update that
   went on from it: it takes back the last choice that seemed accepted and never
   the one on its way. A refusal and an update seen at once leave no divider. There is no divider before
-  your first choice, for a watcher or in another game. A dropped connection or a
-  replaced history takes it away until you choose again.
+  your first choice, for a watcher or in another game. A dropped connection, a
+  replaced history or a window that turns into a phone table and back takes it away
+  until you choose again.
 - Every option is a real button whose accessible name holds the engine's label, with
   player names. Where the button shows other words than the label has, the name begins with
   those, so that a player who speaks to the browser can say what they see: "Flip
