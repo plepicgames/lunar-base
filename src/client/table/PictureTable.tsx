@@ -20,6 +20,7 @@ import {
   MAIN_ACTION,
   MainActionBoxes,
   ShowChoices,
+  showBoxes,
 } from "./Decisions.tsx";
 import { FlipButtons, PanelButton, StationButton, flipHint } from "./flip/Flip.tsx";
 import { flipOf, StationsContext, type Flip } from "./flip/selection.ts";
@@ -445,6 +446,13 @@ export function PictureTable({
                 highlighted={
                   shown.seat === view.you || candidateSeats.has(shown.seat)
                     ? highlighted
+                    : undefined
+                }
+                onAsk={
+                  asked?.kind === MAIN_ACTION
+                    ? (card) => {
+                        showBoxes(root.current, card);
+                      }
                     : undefined
                 }
                 offer={shown.seat === view.you ? build?.offer : undefined}

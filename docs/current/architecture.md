@@ -1970,7 +1970,7 @@ does and, where the engine names one, the price it pays:
 | Card to discard or to Resell | "Discard", "Resell"; a Resell earns a Credit, so it shows no number |
 | Module to Build | "Build · 1"; picked, the check mark ✓ is at the foot of the card; the verb alone if its placements differ in price |
 | Module to Steal | "Steal" |
-| Card of your Base with a box of your main action | "Action"; the card is no button, the boxes are in the bar |
+| Card of your Base with a box of your main action | "Action"; the boxes are in the bar, and a click on the card, not a drag of the Base that begins on it, gives the focus, with its ring, to its first one there (`showBoxes`). It sends nothing. Tab and a screen reader pass the card |
 
 The price is the option's `price` when that is a number, and is never read
 from the label; without one the tag is the verb alone. The one zero the client

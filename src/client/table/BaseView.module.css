@@ -52,6 +52,7 @@
   box-shadow:
     0 0 0 3px var(--action),
     0 0 1rem 0.25rem var(--action);
+  cursor: pointer;
 }
 /* A cell the pending decision offers: an outline that is a button. It lies
    over the preview, so a place under the previewed card can still be picked. */

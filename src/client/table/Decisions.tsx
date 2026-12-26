@@ -75,7 +75,12 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
             {cardId === null ? (
               <ul className={styles.boxes}>{buttons}</ul>
             ) : (
-              <div role="group" aria-label={cardLabel(cardId)} className={styles.group}>
+              <div
+                role="group"
+                aria-label={cardLabel(cardId)}
+                className={styles.group}
+                data-boxes={card?.instance}
+              >
                 <Card cardId={cardId} width={20} />
                 {groups.size > 1 && <span className={styles.card}>{cardName(cardId)}</span>}
                 <ul className={styles.boxes}>{buttons}</ul>
@@ -86,6 +91,24 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
       })}
     </ul>
   );
+}
+
+/** Room for the focus ring between a box and the edge of the bar. */
+const RING = 6;
+
+/**
+ * Gives the focus to the first box of a card in the bar of `table`, with its ring also after a click.
+ * A bar with many boxes scrolls to it, also when it has the focus already. The page never does, as
+ * the browser would make it: the bar is always in view.
+ */
+export function showBoxes(table: HTMLElement | null, instance: string): void {
+  const box = table?.querySelector<HTMLElement>(`[data-boxes="${instance}"] button`);
+  const bar = box?.closest("section");
+  if (box == null || bar == null) return;
+  box.focus({ focusVisible: true, preventScroll: true });
+  const [inner, outer] = [box.getBoundingClientRect(), bar.getBoundingClientRect()];
+  bar.scrollTop +=
+    Math.min(0, inner.top - RING - outer.top) + Math.max(0, inner.bottom + RING - outer.bottom);
 }
 
 interface DialogProps extends Props {

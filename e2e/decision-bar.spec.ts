@@ -355,6 +355,98 @@ for (const { width, height } of WINDOWS) {
   });
 }
 
+for (const { width, height } of [
+  { width: 1440, height: 900 },
+  { width: 720, height: 450 },
+]) {
+  test(`a click on the glowing Station shows its first box in the bar at ${String(width)}x${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const server = await openTable(page, await early());
+    const base = page.getByRole("region", { name: "Base" });
+    // After a click on another button the browser would draw no ring by itself.
+    await base.getByRole("button", { name: "Fit Base" }).click();
+    const station = base.locator("[data-highlighted]").first();
+    await station.scrollIntoViewIfNeeded();
+    const scrolled = await page.evaluate(() => scrollY);
+    await station.click();
+    const first = page.locator("[data-boxes] button").first();
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport({ ratio: 1 });
+    expect(await first.evaluate((button) => getComputedStyle(button).outlineStyle)).toBe("solid");
+    // The bar is always in view: the page does not move under the pointer.
+    expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+    expect(server.sent.filter(({ type }) => type === "game.decide")).toEqual([]);
+  });
+}
+
+test("a drag that begins or ends on the glowing Station moves a zoomed Base and leads nowhere", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const server = await openTable(page, await early());
+  const base = page.getByRole("region", { name: "Base" });
+  for (let press = 0; press < 4; press += 1)
+    await base.getByRole("button", { name: "Zoom in" }).click();
+  const station = base.locator("[data-highlighted]").first();
+  const at = async () => {
+    const box = await station.boundingBox();
+    if (box === null) throw new Error("no Station");
+    return box;
+  };
+  const inBar = page.locator("[data-boxes] button:focus");
+  const viewport = await base.getByTestId("base-viewport").boundingBox();
+  if (viewport === null) throw new Error("no Base");
+  const before = await at();
+  // A point of the Station that is in view.
+  const x = Math.max(before.x, viewport.x) + 60;
+  const y = viewport.y + viewport.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y + 30, { steps: 8 });
+  await page.mouse.up();
+  const dragged = await at();
+  expect(dragged.x - before.x).toBeCloseTo(40, 0);
+  expect(dragged.y - before.y).toBeCloseTo(30, 0);
+  await expect(inBar).toHaveCount(0);
+  // A hand that shakes a little still clicks, and the Base stays.
+  await page.mouse.down();
+  await page.mouse.move(x + 42, y + 31);
+  await page.mouse.up();
+  await expect(page.locator("[data-boxes] button").first()).toBeFocused();
+  expect(await at()).toEqual(dragged);
+  expect(server.sent.filter(({ type }) => type === "game.decide")).toEqual([]);
+});
+
+test("a second click on the Station brings its box back into a bar that was scrolled", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const { view, events } = await early();
+  const { pending } = view;
+  if (pending === null || !("options" in pending)) throw new Error("no decision");
+  const many = Array.from({ length: 5 }, () => pending.options).flat();
+  const options = many.map((option, at) => ({
+    ...option,
+    id: String(at),
+    label: `${option.label}, Draw, Discard, Draft, Resell x2`,
+  }));
+  await openTable(page, { view: { ...view, pending: { ...pending, options } }, events });
+  const bar = page.getByRole("region", { name: "Your decision" });
+  const station = page.getByRole("region", { name: "Base" }).locator("[data-highlighted]").first();
+  const first = page.locator("[data-boxes] button").first();
+  await station.click();
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await bar.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(first).not.toBeInViewport({ ratio: 1 });
+  await station.click();
+  await expect(first).toBeFocused();
+  await expect(first).toBeInViewport({ ratio: 1 });
+});
+
 test("the focus ring of a button is whole in the lowest bar", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openTable(page, await late());

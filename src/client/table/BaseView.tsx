@@ -20,6 +20,9 @@ const TAG_LIMIT = BASE_CARD_WIDTH / CELL;
 /** How much a tag may grow against a Base drawn small: the widest then still fits its card. */
 const TAG_GROWTH = 1.9;
 
+/** A press on a marked card that moves less than this is a click, in CSS pixels. */
+const CLICK_PX = 5;
+
 /** What a pending decision offers on this Base: cells to pick and a card not yet in it. */
 /** What the preview of a Build shows, drawn by the style sheet over the card. */
 const PLACING = "Placing";
@@ -44,6 +47,11 @@ interface BaseViewProps {
   readonly scrolls?: boolean;
   /** Instances of cards to mark: a pending decision points at them. */
   readonly highlighted?: ReadonlySet<string>;
+  /**
+   * The bar holds the answers of the marked cards: a click on one goes there. The cards are no
+   * buttons, for a drag of the Base may begin on them, and Tab and a screen reader have the bar.
+   */
+  readonly onAsk?: (instance: string) => void;
   readonly offer?: Offer;
   readonly targets?: ReadonlyMap<string, { label: string; onPress: () => void }>;
   /** Whose Base this is: it lies in one row with the buttons, so that they cover no card. */
@@ -63,6 +71,7 @@ export function BaseView({
   widest = BASE_CARD_WIDTH,
   scrolls = false,
   highlighted,
+  onAsk,
   offer,
   targets,
   heading,
@@ -70,6 +79,8 @@ export function BaseView({
 }: BaseViewProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ x: number; y: number } | null>(null);
+  /** The marked card that is pressed, until the press becomes a drag of the Base. */
+  const pressed = useRef<string | null>(null);
   const [size, setSize] = useState({ width: small ? 130 : 600, height: small ? 80 : 360 });
   const [zoom, setZoom] = useState<number | null>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -209,7 +220,13 @@ export function BaseView({
           small
             ? undefined
             : (event) => {
-                if ((event.target as Element).closest("button")) return;
+                pressed.current = null;
+                const target = event.target as Element;
+                if (target.closest("button")) return;
+                if (onAsk !== undefined && event.button === 0) {
+                  const marked = target.closest<HTMLElement>("[data-highlighted]");
+                  pressed.current = marked?.dataset["card"] ?? null;
+                }
                 dragging.current = { x: event.clientX, y: event.clientY };
                 event.currentTarget.setPointerCapture(event.pointerId);
               }
@@ -223,6 +240,8 @@ export function BaseView({
                   x: event.clientX - dragging.current.x,
                   y: event.clientY - dragging.current.y,
                 };
+                if (pressed.current !== null && Math.hypot(delta.x, delta.y) < CLICK_PX) return;
+                pressed.current = null;
                 dragging.current = { x: event.clientX, y: event.clientY };
                 setPan((current) => ({ x: current.x + delta.x, y: current.y + delta.y }));
               }
@@ -239,8 +258,14 @@ export function BaseView({
             ? undefined
             : () => {
                 dragging.current = null;
+                pressed.current = null;
               }
         }
+        // After a tap the browser moves the focus here, and only then comes the click.
+        onClick={() => {
+          if (pressed.current !== null) onAsk?.(pressed.current);
+          pressed.current = null;
+        }}
         onKeyDown={
           small
             ? undefined

@@ -124,6 +124,28 @@ describe("D2 Main Action box", () => {
     expect(marked.map((card) => within(card).queryAllByRole("button"))).toEqual([[], []]);
   });
 
+  test("a press on a marked card goes to its first box in the bar and sends nothing", () => {
+    const onDecide = mount(withPending(mainAction));
+    const [station, reactor, depot] = within(
+      screen.getByRole("region", { name: "Base" }),
+    ).getAllByTestId("base-card");
+    // jsdom has no pointer capture.
+    HTMLElement.prototype.setPointerCapture = vi.fn();
+    const press = (card: HTMLElement) => {
+      fireEvent.pointerDown(card, { button: 0 });
+      fireEvent.click(card);
+    };
+    press(reactor);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(
+      "Fusion Reactor: Build, Draw, Discard",
+    );
+    press(station);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Terran Outpost: Draft");
+    press(depot);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Terran Outpost: Draft");
+    expect(onDecide).not.toHaveBeenCalled();
+  });
+
   test("nothing is highlighted while another seat decides", () => {
     mount(withPending({ seat: 1, kind: "main_action" }));
     expect(document.querySelectorAll("[data-highlighted]")).toHaveLength(0);
