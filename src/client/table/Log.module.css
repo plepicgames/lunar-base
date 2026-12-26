@@ -140,13 +140,10 @@
 }
 /* The look of the table's own options, and as high as a finger needs. */
 .close {
+  composes: option from "../styles/shared.module.css";
+
   min-width: 2.75rem;
   min-height: 2.75rem;
-  padding: var(--spacing-2) var(--spacing-3);
-  border: 2px solid var(--action);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--paper);
 }
 .dialog h2 {
   overflow-wrap: anywhere;

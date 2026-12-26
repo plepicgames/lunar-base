@@ -282,12 +282,9 @@
 
 /* An option may hold several long names: it wraps and is never cut. */
 .option {
+  composes: option from "../styles/shared.module.css";
+
   min-width: 0;
-  padding: var(--spacing-2) var(--spacing-3);
-  border: 2px solid var(--action);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--paper);
   overflow-wrap: anywhere;
 }
 .option[aria-pressed="true"] {

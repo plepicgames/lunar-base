@@ -131,17 +131,9 @@
 
 .button,
 .secondary {
-  min-height: 3rem;
-  padding: var(--spacing-2) var(--spacing-6);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--action);
-  color: var(--space-900);
-  font-weight: 700;
-}
+  composes: primary from "../styles/shared.module.css";
 
-.button:hover {
-  background: color-mix(in srgb, var(--action) 75%, var(--paper));
+  font-weight: 700;
 }
 
 .secondary {
@@ -154,14 +146,9 @@
   background: color-mix(in srgb, var(--action) 20%, transparent);
 }
 
-/* Above the table, Help and Leave game (z-index 5), like the other table dialogs. */
 .backdrop {
-  position: fixed;
-  z-index: 100;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: var(--spacing-4);
+  composes: backdrop from "../styles/shared.module.css";
+
   grid-template-rows: minmax(0, 1fr);
   background: rgb(0 0 0 / 70%);
 }

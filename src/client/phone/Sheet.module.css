@@ -334,10 +334,8 @@ button.pile {
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
-  transition: opacity 120ms;
 }
 
-.layer .option:not([data-armed]),
 .layer .option:disabled {
   opacity: 0.45;
 }

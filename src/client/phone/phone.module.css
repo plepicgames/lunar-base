@@ -619,11 +619,16 @@ button.promptText {
 .prompt .promptSend {
   border: 1.5px solid var(--paper);
   background: transparent;
+}
+
+/* A button that sends a choice (CommitButton.tsx), in the prompt, the Build bar, a sheet and the
+   reader: muted until it is armed. */
+:global([data-commit]) {
   transition: opacity 120ms;
 }
 
-.promptSend:not([data-armed]),
-.promptSend:disabled {
+:global([data-commit]):not([data-armed]),
+:global([data-commit]):disabled {
   opacity: 0.45;
 }
 
@@ -725,7 +730,6 @@ button.promptText {
   color: var(--space-900);
 }
 
-.table .buildConfirm:not([data-armed]),
 .table .buildConfirm:disabled {
   opacity: 0.45;
 }

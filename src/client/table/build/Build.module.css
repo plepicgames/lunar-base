@@ -13,11 +13,7 @@
 .button,
 .confirm,
 .skip {
-  padding: var(--spacing-2) var(--spacing-3);
-  border: 2px solid var(--action);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--paper);
+  composes: option from "../../styles/shared.module.css";
 }
 
 /* Confirm is the one button that sends the Build. */

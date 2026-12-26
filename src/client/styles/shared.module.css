@@ -1,0 +1,36 @@
+/* Looks that several modules share: a module takes one with `composes` and writes only what it
+   changes. `:where` weighs nothing, so the module's own rules win in whatever order the files come.
+   The element rules of global.css win too: a button's font is written in the module. */
+
+/* A button of the table: things you can press now have the action colour around them. */
+:where(.option) {
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 2px solid var(--action);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--paper);
+}
+
+/* The one button of a screen that goes on. */
+:where(.primary) {
+  min-height: 3rem;
+  padding: var(--spacing-2) var(--spacing-6);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--action);
+  color: var(--space-900);
+}
+:where(.primary:hover) {
+  background: color-mix(in srgb, var(--action) 75%, var(--paper));
+}
+
+/* Under a dialog that covers the table, Help and Leave game (z-index 5). */
+:where(.backdrop) {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--spacing-4);
+  background: rgb(0 0 0 / 80%);
+}
