@@ -1,8 +1,27 @@
 import { expect, test } from "vitest";
 import { player } from "../testing/view-fixture.ts";
-import { turnHeading } from "./log.ts";
+import { sentenceParts, turnHeading } from "./log.ts";
 
 const players = [player(0), player(1)];
+
+test("a sentence is cut at its cards before the players get names", () => {
+  const depot = { instance: "c1", cardId: "mod-depot" };
+  const dome = { instance: "c2", cardId: "mod-oort-dome" };
+  const named = [player(0, { name: "Oort Dome" }), player(1, { name: "Depot" })];
+  const text = "Player 1 gave Player 2 Depot and Oort Dome, then Depot.";
+  expect(sentenceParts(text, [depot, dome], named)).toEqual([
+    "Oort Dome gave Depot ",
+    { name: "Depot", card: depot },
+    " and ",
+    { name: "Oort Dome", card: dome },
+    ", then ",
+    { name: "Depot", card: depot },
+    ".",
+  ]);
+  expect(sentenceParts(text, [], named)).toEqual([
+    "Oort Dome gave Depot Depot and Oort Dome, then Depot.",
+  ]);
+});
 
 test.each([
   [0, 0, "Turn 21 · Ann (you)"],

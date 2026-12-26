@@ -2457,8 +2457,8 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   inside the link, so it never stands alone on a line; the accessible name is the
   card's. A choice dialog or the
   result that arrives closes that card. A line is cut at its
-  card names before the player names go in, so a player named "Depot" is never
-  a link to that card. A private `hand_seen`
+  card names before the player names go in (`sentenceParts` in `words/log.ts`, for
+  both tables), so a player named "Depot" is never a link to that card. A private `hand_seen`
   event that arrives while the table is open opens one dialog of the seen cards;
   a look already in restored history stays in the log without reopening it.
   It stays open over a choice that arrives with it, because it is shown once.

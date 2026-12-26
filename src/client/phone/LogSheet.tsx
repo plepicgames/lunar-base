@@ -4,9 +4,9 @@
 // was tapped, or on its first; a swipe turns through the others it names.
 
 import type { GameView } from "../../protocol/messages.ts";
-import { cardsOf, splitNames, type LogEvent } from "../table/Log.tsx";
+import type { LogEvent } from "../table/Log.tsx";
 import { withNames } from "../words/decisions.ts";
-import { turnHeading } from "../words/log.ts";
+import { cardsOf, sentenceParts, turnHeading } from "../words/log.ts";
 import type { SheetParts } from "./Sheet.tsx";
 import type { Group } from "./ui.ts";
 import styles from "./More.module.css";
@@ -22,14 +22,14 @@ interface LogProps {
   readonly onRead: (group: Group) => (instance: string) => void;
 }
 
-interface LineProps extends Pick<LogProps, "onRead"> {
+interface LineProps extends Pick<LogProps, "view" | "onRead"> {
   readonly text: string;
   readonly event: LogEvent | undefined;
 }
 
-function Line({ text, event, onRead }: LineProps) {
+function Line({ view, text, event, onRead }: LineProps) {
   const cards = cardsOf(event);
-  if (cards.length === 0) return <p>{text}</p>;
+  if (cards.length === 0) return <p>{withNames(text, view.players)}</p>;
   const open = onRead({ kind: "named", from: "Log", cards });
   return (
     <button
@@ -40,7 +40,7 @@ function Line({ text, event, onRead }: LineProps) {
         open(named?.dataset["named"] ?? cards[0].instance);
       }}
     >
-      {splitNames(text, cards).map((part, at) =>
+      {sentenceParts(text, cards, view.players).map((part, at) =>
         typeof part === "string" ? (
           part
         ) : (
@@ -69,7 +69,7 @@ function LogBody({ view, lines, events, onRead }: LogProps) {
             {heading !== null ? (
               <h3>{heading}</h3>
             ) : (
-              <Line text={withNames(line, view.players)} event={event} onRead={onRead} />
+              <Line view={view} text={line} event={event} onRead={onRead} />
             )}
           </li>
         );

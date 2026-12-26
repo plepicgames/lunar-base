@@ -1,7 +1,60 @@
 // The words of the log that both tables show (architecture, Behaviour and Phone table).
 
 import type { GameView } from "../../protocol/messages.ts";
+import { cardName } from "../cards.ts";
+import type { LogEvent } from "../table/Log.tsx";
 import { withNames } from "./decisions.ts";
+
+interface NamedCard {
+  readonly instance: string;
+  readonly cardId: string;
+}
+
+/** A private look at another player's hand. The other players are told of it without the cards. */
+export type SeenHand = Extract<LogEvent, { type: "hand_seen" }> & {
+  readonly cards: readonly NamedCard[];
+};
+
+export const isSeenHand = (event: LogEvent): event is SeenHand =>
+  event.type === "hand_seen" && "cards" in event;
+
+/** The cards an event names, as far as this seat was told. */
+export function cardsOf(event: LogEvent | undefined): readonly NamedCard[] {
+  if (event === undefined) return [];
+  if ("card" in event) return [event.card];
+  if (isSeenHand(event) || event.type === "influences_revealed") return event.cards;
+  if (event.type === "station_flipped") return event.flips.map((flip) => flip.card);
+  return [];
+}
+
+/**
+ * A sentence cut at the names of `cards`: text with the players' names in it, and each card's name
+ * with its card. The engine's own words are cut first, so a player named "Depot" is never a card.
+ */
+export function sentenceParts(
+  text: string,
+  cards: readonly NamedCard[],
+  players: GameView["players"],
+): readonly (string | { readonly name: string; readonly card: NamedCard })[] {
+  const names = cards.map((card) => ({ card, name: cardName(card.cardId) }));
+  const parts = [];
+  let rest = text;
+  while (rest.length > 0) {
+    const matches = names
+      .map(({ card, name }) => ({ card, name, at: rest.indexOf(name) }))
+      .filter((match) => match.at >= 0);
+    matches.sort((a, b) => a.at - b.at || b.name.length - a.name.length);
+    if (matches.length === 0) {
+      parts.push(withNames(rest, players));
+      break;
+    }
+    const { card, name, at } = matches[0];
+    if (at > 0) parts.push(withNames(rest.slice(0, at), players));
+    parts.push({ name, card });
+    rest = rest.slice(at + name.length);
+  }
+  return parts;
+}
 
 /**
  * Whose turn begins: "Turn 21 · Ann (you)". `you` is null for somebody who only watches. Null when
