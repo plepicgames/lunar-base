@@ -344,7 +344,7 @@ test("Escape in the Discard pile closes the reader of a card, by hover or space,
   button("View Discard pile").focus();
   press("View Discard pile");
   const card = () =>
-    within(screen.getByRole("dialog", { name: "Discard pile" })).getByRole("button", {
+    within(screen.getByRole("dialog", { name: "Discard pile · 1" })).getByRole("button", {
       name: "Fusion Reactor",
     });
   for (const open of [
@@ -357,9 +357,9 @@ test("Escape in the Discard pile closes the reader of a card, by hover or space,
     open();
     wait();
     wait();
-    expect(names()).toEqual(["Discard pile", "Fusion Reactor"]);
+    expect(names()).toEqual(["Discard pile · 1", "Fusion Reactor"]);
     pressEscape();
-    expect(names()).toEqual(["Discard pile"]);
+    expect(names()).toEqual(["Discard pile · 1"]);
     expect(document.activeElement).toBe(card());
   }
   // With only the pile open, wherever the focus is.
@@ -372,11 +372,11 @@ test("a question that closes the Discard pile and its reader gives the focus bac
   const { show } = mount(calm);
   button("View Discard pile").focus();
   press("View Discard pile");
-  const pile = within(screen.getByRole("dialog", { name: "Discard pile" }));
+  const pile = within(screen.getByRole("dialog", { name: "Discard pile · 1" }));
   const card = pile.getByRole("button", { name: "Fusion Reactor" });
   card.focus();
   fireEvent.keyDown(card, { key: " " });
-  expect(names()).toEqual(["Discard pile", "Fusion Reactor"]);
+  expect(names()).toEqual(["Discard pile · 1", "Fusion Reactor"]);
   show(ask("draft", "d2"));
   expect(names()).toEqual([]);
   expect(document.activeElement).toBe(button("View Discard pile"));

@@ -1699,7 +1699,7 @@ Beside the wordmark the footer holds the links "Report a problem" and
 | --- | --- |
 | `Card` (`src/client/cards/Card.tsx`) | Draws a catalogue id, or `back-deck`, at a pixel width with 0 to 3 quarter turns, from `/cards/w240/<id>.webp`. On a large Base the browser may take the `w591` image (`srcset`, by the drawn width and the density of the screen). The card's name is the alternative text; the Deck back is "Deck back". Height is twice the width |
 | Corners | CSS rounds them: `--card-radius-ratio` (0.06) times the width. Measured once from the cutline: 3.0 mm on 50 mm |
-| `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. Hover for 500 ms with a mouse or pen, a touch held for 500 ms, or the space bar opens a dialog with the `w591` image, the name and the printed rules, defence and footer text from `cards.json` as real text. Escape closes it and returns focus to the card; moving away or ending the press closes it. In a small window (**A small window** below) a press on a card that answers nothing opens the same view to stay, with a Close button and over a backdrop, and the wheel over a card scrolls a view that is longer than the window |
+| `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. Hover for 500 ms with a mouse or pen, a touch held for 500 ms, or the space bar opens a dialog with the `w591` image, the name and the printed rules, defence and footer text from `cards.json` as real text. Escape closes it and returns focus to the card; moving away or ending the press closes it. In a small window (**A small window** below), and in the open Discard pile in every window (`reads`), a press on a card that answers nothing opens the same view to stay, with a Close button and over a backdrop, and the wheel over a card scrolls a view that is longer than the window |
 | Data | The client imports `cards.json` for names and texts only (`src/client/cards.ts`) |
 
 ### Screens
@@ -2309,7 +2309,8 @@ and Close is 44 px high. Escape in the reader of a card of the Discard pile
 closes the reader alone and gives the focus back to that card. A choice dialog or the result that arrives closes such
 a card, which stays closed after it; a Station's other side closes for every new
 decision of yours. A card opened by the space bar has no
-backdrop, and a press beside it reaches the table.
+backdrop, and a press beside it reaches the table, but for one of the Discard pile and in a small
+window.
 `src/client/cards/modal-focus.ts` holds the rules.
 When dialogs overlap, only the last modal dialog in document order traps focus, and
 one Escape closes only the last dialog of any kind. A zoom view that a hover opened
@@ -2370,7 +2371,9 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   picked at setup.
   The Kickstarter checkbox is enabled and defaults off.
 - The Deck shows `deckTop` when public, otherwise a back. The Discard pile
-  shows its last public card and opens the complete public pile in a dialog;
+  shows its last public card and opens the complete public pile in a dialog,
+  "Discard pile · 15", the newest card first; a press on a card of it, or the space bar, opens the
+  card with a Close, in every window;
   when the list is hidden it shows a back. Public pile cards use the same zoom
   view as other cards. A hidden pile closes its dialog. Both counts come from the view in picture and plain tables.
 - Kafka (D14) marks each other Station as a button in the opponents rail;

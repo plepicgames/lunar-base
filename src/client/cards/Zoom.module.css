@@ -58,8 +58,9 @@
   pointer-events: none;
 }
 
-/* A control in a modal zoom (the log's Close) takes the pointer itself. */
-.zoom button {
+/* A view that stays open, which has a Close, takes the pointer itself: a press on it is no press
+   beside it, and the wheel scrolls one that is longer than the window. */
+.zoom:has(button) {
   pointer-events: auto;
 }
 
@@ -102,12 +103,6 @@
   margin: 0 0 var(--spacing-3);
   font-size: 1.125rem;
   line-height: 1.4;
-}
-
-/* A view that stays open in a small window (`data-column`) can be longer than the window: the wheel
-   and a press on its text are its own. */
-[data-column] .zoom[aria-modal="true"] {
-  pointer-events: auto;
 }
 
 .cover {

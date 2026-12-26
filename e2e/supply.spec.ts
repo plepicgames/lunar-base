@@ -315,17 +315,35 @@ for (const { width, height, columns, six: least, wide } of WINDOWS) {
           "none",
         );
       }
-      await cards.last().focus();
+      // The newest card, which lies on top of the pile, comes first.
+      await cards.first().focus();
       await page.keyboard.press("Space");
       // Escape closes the reader alone, and the pile only when no card of it is open.
       await fits("Artificial Intellect");
       await expect(dialog).toBeVisible();
-      await expect(cards.last()).toBeFocused();
+      await expect(cards.first()).toBeFocused();
       // A reader under the mouse leaves the focus where it was.
-      await cards.first().hover();
+      await cards.last().hover();
+      const reader = page.getByRole("dialog", { name: "Spybot.py" });
+      // It lets the pointer through to the card, which holds it open.
+      await expect(reader).toHaveCSS("pointer-events", "none");
       await fits("Spybot.py");
       await expect(dialog).toBeVisible();
-      await expect(cards.first()).toBeFocused();
+      await expect(cards.last()).toBeFocused();
+      // A press opens it to stay, with a Close that leaves the pile open.
+      await cards.last().click();
+      const rules = reader.getByText(/opponent's hand/);
+      await rules.click();
+      await reader.locator("img").click();
+      await expect(reader).toBeVisible();
+      // One that is longer than the window scrolls.
+      await rules.evaluate((text) => (text.style.minHeight = "3000px"));
+      await page.mouse.wheel(0, 400);
+      await expect.poll(() => reader.evaluate((view) => view.scrollTop)).toBeGreaterThan(0);
+      await reader.getByRole("button", { name: "Close" }).click();
+      await expect(reader).toHaveCount(0);
+      await expect(dialog).toBeVisible();
+      await expect(cards.last()).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
       await expect(page.getByRole("button", { name: "View Discard pile" })).toBeFocused();

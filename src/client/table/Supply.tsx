@@ -39,6 +39,7 @@ const SIZES: Sizes<SupplySize> = [
 const COLUMN: SupplySize = { card: 44, columns: 3 };
 const STRIP: SupplySize = { card: 44, columns: null };
 
+/** The Discard pile from its top card down. */
 function DiscardDialog({
   cards,
   onClose,
@@ -59,11 +60,11 @@ function DiscardDialog({
         className={styles.discardDialog}
         tabIndex={-1}
       >
-        <h2 id={title}>Discard pile</h2>
+        <h2 id={title}>Discard pile · {cards.length}</h2>
         <CloseButton onClose={onClose} />
         <div className={styles.discardCards}>
-          {cards.map((card) => (
-            <ZoomCard key={card.instance} cardId={card.cardId} width={90} />
+          {[...cards].reverse().map((card) => (
+            <ZoomCard key={card.instance} cardId={card.cardId} width={90} reads />
           ))}
         </div>
       </div>

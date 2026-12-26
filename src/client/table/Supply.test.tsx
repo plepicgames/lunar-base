@@ -82,3 +82,32 @@ test("a press on the rules opens the card and answers nothing; a new decision cl
   fireEvent.click(within(region).getByRole("button", { name: "Draft it" }));
   expect(onPick).toHaveBeenCalledExactlyOnceWith("s1");
 });
+
+test("the Discard pile says how many it holds, the newest first, and its reader has a Close", () => {
+  windowOf(null);
+  const discard = ["agt-spybot-py", "mod-depot"].map((cardId, at) => ({
+    instance: `x${String(at)}`,
+    cardId,
+  }));
+  render(<Supply view={view({ discard, discardCount: 2 })} options={new Map()} onPick={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "View Discard pile" }));
+  const pile = within(screen.getByRole("dialog", { name: "Discard pile · 2" }));
+  const cards = pile.getAllByRole("button").slice(1);
+  expect(cards.map((card) => within(card).getByRole("img").getAttribute("alt"))).toEqual([
+    "Depot",
+    "Spybot.py",
+  ]);
+  const reader = () => screen.queryByRole("dialog", { name: "Depot" });
+  for (const open of [
+    () => fireEvent.click(cards[0]),
+    () => fireEvent.keyDown(cards[0], { key: " " }),
+  ]) {
+    open();
+    const close = within(reader() ?? document.body).getAllByRole("button", { name: "Close" });
+    expect(close).toHaveLength(1);
+    fireEvent.click(close[0]);
+    expect(reader()).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Discard pile · 2" })).toBeTruthy();
+    expect(document.activeElement).toBe(cards[0]);
+  }
+});

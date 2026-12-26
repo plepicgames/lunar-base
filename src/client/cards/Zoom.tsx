@@ -112,11 +112,14 @@ interface ZoomCardProps extends CardProps {
   readonly pressed?: boolean;
   /** The instance id; the card's motion finds its button by it. */
   readonly instance?: string;
+  /** Set where a card is there to be read: a press opens the view to stay, in every window. */
+  readonly reads?: boolean;
 }
 
 /**
  * A card that opens its zoom view; the card is one button named by the card. In the column of a small
- * window a press on a card that does nothing else opens the view to stay, with a Close button.
+ * window, and where a card `reads`, a press on a card that does nothing else opens the view to stay,
+ * with a Close button.
  */
 export function ZoomCard({
   onPress,
@@ -126,10 +129,12 @@ export function ZoomCard({
   pressLabel,
   pressed,
   instance,
+  reads = false,
   ...card
 }: ZoomCardProps) {
   const [open, setOpen] = useReading<"waiting" | "hover" | "keyboard">();
   const small = useSize(COLUMN, false, false);
+  const toRead = reads || small;
   const trigger = useRef<HTMLButtonElement>(null);
   /** The pointer lies on the card, but has not moved there: see `holdHover`. */
   const still = useRef(false);
@@ -159,7 +164,7 @@ export function ZoomCard({
     trigger.current?.focus();
     readAlone(setOpen, "keyboard");
   };
-  const stays = small && open === "keyboard";
+  const stays = toRead && open === "keyboard";
   /** Closes the open view by hand. One that stays covered a card: a mouse at rest opens nothing. */
   const closeReader = () => {
     if (stays) holdHover();
@@ -203,7 +208,7 @@ export function ZoomCard({
         aria-label={pressLabel ?? named}
         aria-pressed={pressed}
         data-decision-option={actionLabel === undefined ? undefined : ""}
-        onClick={onPress ?? (small ? read : undefined)}
+        onClick={onPress ?? (toRead ? read : undefined)}
         onKeyDown={onKeyDown}
         onPointerEnter={onPointerEnter}
         onPointerMove={onPointerMove}

@@ -47,7 +47,7 @@ test("the normal Discard shows its top and opens the full pile", () => {
     within(screen.getByLabelText("Discard 2 cards")).getByRole("img", { name: "Spybot.py" }),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "View Discard pile" }));
-  const dialog = screen.getByRole("dialog", { name: "Discard pile" });
+  const dialog = screen.getByRole("dialog", { name: "Discard pile · 2" });
   expect(within(dialog).getByRole("img", { name: "Depot" })).toBeTruthy();
   expect(within(dialog).getByRole("img", { name: "Spybot.py" })).toBeTruthy();
   expect(within(dialog).getByRole("button", { name: "Depot" })).toBeTruthy();
@@ -63,13 +63,13 @@ test("a hidden Discard closes its dialog until the player opens it again", () =>
   });
   const { rerender } = render(<PictureTable view={visible} log={[]} onDecide={vi.fn()} />);
   fireEvent.click(screen.getByRole("button", { name: "View Discard pile" }));
-  expect(screen.getByRole("dialog", { name: "Discard pile" })).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "Discard pile · 1" })).toBeTruthy();
   rerender(
     <PictureTable view={view({ discardCount: 1, discard: [] })} log={[]} onDecide={vi.fn()} />,
   );
-  expect(screen.queryByRole("dialog", { name: "Discard pile" })).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
   rerender(<PictureTable view={visible} log={[]} onDecide={vi.fn()} />);
-  expect(screen.queryByRole("dialog", { name: "Discard pile" })).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("Welfare and Longevity targets display as 6 and 12", () => {

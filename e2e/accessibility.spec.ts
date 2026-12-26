@@ -301,7 +301,7 @@ class Tour {
       await this.read("More", under);
     } else {
       await this.readOver("a card", card, ["Runaway Bureaucracy"], "Space");
-      await this.readOver("the Discard", this.button("View Discard pile"), ["Discard pile"]);
+      await this.readOver("the Discard", this.button("View Discard pile"), [/^Discard pile · 15$/]);
     }
     const influence = this.page
       .getByRole("region", { name: "Influences in this game" })
