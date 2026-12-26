@@ -5,8 +5,8 @@ import { cardName } from "../cards.ts";
 import type { GameState } from "../connection.ts";
 import { Card } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { useReading } from "../cards/reading.ts";
-import { ZoomView } from "../cards/Zoom.tsx";
+import { readAlone, useReading } from "../cards/reading.ts";
+import { RETURN_TO, ZoomView } from "../cards/Zoom.tsx";
 import { withNames } from "../words/decisions.ts";
 import { turnHeading } from "../words/log.ts";
 import { useLogPlace } from "./log-place.ts";
@@ -119,9 +119,6 @@ function Sentence({
   );
 }
 
-const RETURN_TO =
-  '[data-focus-self], section[aria-label="Your decision"] button, section[aria-label="Your hand"] button';
-
 /** For what lies under a dialog: a press beside a button leaves the focus, so Escape is heard. */
 export function keepFocus(event: MouseEvent): void {
   if (!(event.target instanceof Element) || event.target.closest("button") === null)
@@ -193,12 +190,12 @@ export function useCardReader() {
     read: (id: string) => (event: MouseEvent<HTMLButtonElement>) => {
       // Safari gives a pressed button no focus, and the dialog returns it here.
       event.currentTarget.focus();
-      setCardId(id);
+      readAlone(setCardId, id);
     },
     close,
     reader: cardId !== null && (
       <Backdrop>
-        <ZoomView cardId={cardId} returnTo={RETURN_TO} onEscape={close}>
+        <ZoomView cardId={cardId} onEscape={close}>
           <CloseButton onClose={close} />
         </ZoomView>
       </Backdrop>

@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { chooseOne, defence, defer, order } from "./phone/choices.ts";
 import {
+  early,
   ended,
   late,
   longNames,
@@ -343,4 +344,20 @@ test("a card that the mouse waits on does not open over a question that comes me
   await page.mouse.move(1, 1);
   await card.hover();
   await expect(dialogOf(page)).toBeVisible();
+});
+
+test("a card opened by a press takes the place of one opened with Space", async ({ page }) => {
+  await openTable(page, await early());
+  const card = page.getByRole("region", { name: "Supply" }).locator("[data-card]").last();
+  await card.focus();
+  await page.keyboard.press("Space");
+  await expect(dialogOf(page)).toBeFocused();
+  // The Base stands before Supply in the document, and the view of the card lets a press through.
+  await page.getByRole("button", { name: /^Look at the other side of your/ }).click();
+  await expect(dialogOf(page)).toHaveCount(1);
+  await expect(dialogOf(page).getByRole("button", { name: "Close" })).toBeVisible();
+  await expect(dialogOf(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(card).toBeFocused();
 });

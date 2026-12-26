@@ -66,6 +66,7 @@ export function useModalFocus(
       if (initialFocus === "root") root.focus({ preventScroll: true });
       else (focusables(root)[0] ?? root).focus();
     };
+    const outer = root.parentElement?.closest(MODAL);
     if (modal && isTop(root, MODAL) && !root.contains(document.activeElement)) enter();
 
     const keepIn = (event: FocusEvent) => {
@@ -108,7 +109,8 @@ export function useModalFocus(
       document.removeEventListener("focusin", keepIn);
       document.removeEventListener("keydown", beforeKey, true);
       document.removeEventListener("keydown", onKey);
-      if (!modal) return;
+      // One that closes together with the dialog it lies in leaves the focus to that dialog.
+      if (!modal || outer?.isConnected === false) return;
       const back = origin?.isConnected === true && origin !== document.body ? origin : null;
       const other = fallback === undefined ? null : document.querySelector<HTMLElement>(fallback);
       const debt = origin?.isConnected === false && owed?.isConnected === true ? owed : null;

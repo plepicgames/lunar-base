@@ -1889,6 +1889,8 @@ Whatever is open to read makes way when something new asks for you: your next de
 the table answers, the choices shown again, or the result. This holds for a card opened from the hand,
 Supply, a Base, the log or the Influences, by a press, a hover or the space bar, and for the Discard pile.
 A hover or a held touch that still waits for its 500 ms ends too, and opens nothing over the question.
+One card is open to read at a time (`readAlone`): the next one, by a hover too, closes it. In a small
+window a mouse at rest opens no card after Close, Escape or a press beside the reader, until it moves.
 There is one rule for all of them: `useReading` in `src/client/cards/reading.ts`, which reads what
 `PictureTable` gives in `AsksYou`. An update of the same decision closes nothing. Help and Leave
 game stay open, because the player opened them on purpose, and the new choice waits under them; so does

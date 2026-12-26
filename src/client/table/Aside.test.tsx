@@ -4,6 +4,7 @@ import type { GameView } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
 import { view } from "../testing/view-fixture.ts";
 import { DESK_ARM_MS } from "./desk-choice.ts";
+import { SMALL } from "./sizing.ts";
 import { Table } from "./Table.tsx";
 
 // A decision that a dialog answers can be set aside, to look at the table before the answer.
@@ -13,6 +14,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -233,8 +235,14 @@ describe.each(READERS)("%s, opened while a choice is aside,", (_, name, space) =
   });
 });
 
+/** The browser says that the mouse is on `card`, which can have come under it by itself. */
+const enter = (card: HTMLElement) => fireEvent.pointerEnter(card, { pointerType: "mouse" });
+const moveOnto = (card: HTMLElement) => {
+  for (const clientX of [1, 2]) fireEvent.pointerMove(document.body, { clientX, clientY: 1 });
+  enter(card);
+};
 const rest = (name: string, ms: number) => {
-  fireEvent.pointerEnter(button(name), { pointerType: "mouse" });
+  moveOnto(button(name));
   act(() => {
     vi.advanceTimersByTime(ms);
   });
@@ -333,6 +341,7 @@ test("every card opened by a press gives the focus back to what was pressed", ()
 
 test("Escape in the Discard pile closes the reader of a card, by hover or space, before the pile", () => {
   mount(calm);
+  button("View Discard pile").focus();
   press("View Discard pile");
   const card = () =>
     within(screen.getByRole("dialog", { name: "Discard pile" })).getByRole("button", {
@@ -340,7 +349,9 @@ test("Escape in the Discard pile closes the reader of a card, by hover or space,
     });
   for (const open of [
     () => fireEvent.keyDown(card(), { key: " " }),
-    () => fireEvent.pointerEnter(card(), { pointerType: "mouse" }),
+    () => {
+      moveOnto(card());
+    },
   ]) {
     card().focus();
     open();
@@ -351,8 +362,96 @@ test("Escape in the Discard pile closes the reader of a card, by hover or space,
     expect(names()).toEqual(["Discard pile"]);
     expect(document.activeElement).toBe(card());
   }
+  // With only the pile open, wherever the focus is.
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  expect(names()).toEqual([]);
+  expect(document.activeElement).toBe(button("View Discard pile"));
+});
+
+test("a question that closes the Discard pile and its reader gives the focus back to the pile", () => {
+  const { show } = mount(calm);
+  button("View Discard pile").focus();
+  press("View Discard pile");
+  const pile = within(screen.getByRole("dialog", { name: "Discard pile" }));
+  const card = pile.getByRole("button", { name: "Fusion Reactor" });
+  card.focus();
+  fireEvent.keyDown(card, { key: " " });
+  expect(names()).toEqual(["Discard pile", "Fusion Reactor"]);
+  show(ask("draft", "d2"));
+  expect(names()).toEqual([]);
+  expect(document.activeElement).toBe(button("View Discard pile"));
+});
+
+test("a second card to read takes the place of the one opened with the space bar", () => {
+  const { station } = calm.players[0].base;
+  const base = { ...calm.players[0].base, station: { ...station, named: "stn-shackleton" } };
+  mount({ ...calm, players: [{ ...calm.players[0], base }, ...calm.players.slice(1)] });
+  const readWithSpace = (name: string) => {
+    button(name).focus();
+    fireEvent.keyDown(button(name), { key: " " });
+    expect(names()).toEqual([name]);
+  };
+  // The Base stands before Supply in the document, the Influences after it.
+  for (const [opener, name] of [
+    ["Look at the other side of your Station", "Shackleton"],
+    ["Welfare", "Welfare"],
+  ]) {
+    readWithSpace("Spybot.py");
+    press(opener);
+    expect(names()).toEqual([name]);
+    expect(dialog()?.contains(document.activeElement)).toBe(true);
+    pressEscape();
+    expect(names()).toEqual([]);
+    // As ever when one dialog makes way for another: the control that opened the first.
+    expect(document.activeElement).toBe(button("Spybot.py"));
+  }
+  readWithSpace("Spybot.py");
+  rest("Depot", 500);
+  expect(names()).toEqual(["Depot"]);
   pressEscape();
   expect(names()).toEqual([]);
+});
+
+test("a reader whose card leaves the table gives the focus to the hand", () => {
+  const { show } = mount(calm);
+  button("Spybot.py").focus();
+  fireEvent.keyDown(button("Spybot.py"), { key: " " });
+  show({ ...calm, supply: [] });
+  expect(names()).toEqual([]);
+  expect(document.activeElement).toBe(button("Depot"));
+});
+
+test("a reader that stays, closed by any way, does not open again under a mouse at rest", () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe = () => undefined;
+      disconnect = () => undefined;
+    },
+  );
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === SMALL,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  for (const closes of [
+    pressEscape,
+    () => {
+      press("Close");
+    },
+  ]) {
+    mount(calm);
+    press("Depot");
+    expect(names()).toEqual(["Depot"]);
+    closes();
+    // What covered the card is gone, so the browser says that the mouse came onto it.
+    enter(button("Depot"));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(names()).toEqual([]);
+    cleanup();
+  }
 });
 
 test("Help and Leave game stay open over a new choice, which waits under them", () => {
