@@ -47,9 +47,17 @@ interface HandProps {
   readonly cardWidth?: number;
   /** How much larger than 16 px the table's text is: the tags grow with it. */
   readonly text?: number;
+  /** The cards lie side by side in as many rows as they need, and none covers another. */
+  readonly wraps?: boolean;
 }
 
-export function Hand({ cards, actions, cardWidth = HAND_CARD_WIDTH, text = 1 }: HandProps) {
+export function Hand({
+  cards,
+  actions,
+  cardWidth = HAND_CARD_WIDTH,
+  text = 1,
+  wraps = false,
+}: HandProps) {
   const region = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(0);
 
@@ -69,15 +77,20 @@ export function Hand({ cards, actions, cardWidth = HAND_CARD_WIDTH, text = 1 }: 
   }, []);
 
   // Before the first measure the region has no width: lay the cards out loose.
-  const step = width === 0 ? cardWidth + GAP : fanStep(cards.length, width, cardWidth);
+  const step = width === 0 || wraps ? cardWidth + GAP : fanStep(cards.length, width, cardWidth);
   const total = cards.length === 0 ? 0 : cardWidth + step * (cards.length - 1);
   const start = Math.max(0, (width - total) / 2);
 
   return (
     <section ref={region} aria-label="Your hand" className={styles.hand}>
       <ul
-        className={styles.fan}
-        style={{ height: cardWidth * 2, "--hand-card": `${String(cardWidth)}px` } as CSSProperties}
+        className={wraps ? styles.rows : styles.fan}
+        style={
+          {
+            height: wraps ? undefined : cardWidth * 2,
+            "--hand-card": `${String(cardWidth)}px`,
+          } as CSSProperties
+        }
       >
         {cards.map((card, index) => {
           const action = actions.get(card.instance);
@@ -87,7 +100,7 @@ export function Hand({ cards, actions, cardWidth = HAND_CARD_WIDTH, text = 1 }: 
               className={styles.slot}
               data-instance={card.instance}
               data-raises=""
-              style={{ left: start + step * index, width: cardWidth }}
+              style={{ left: wraps ? undefined : start + step * index, width: cardWidth }}
             >
               <ZoomCard
                 cardId={card.cardId}

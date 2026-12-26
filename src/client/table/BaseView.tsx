@@ -41,6 +41,8 @@ interface BaseViewProps {
   readonly small?: boolean;
   /** The widest a card may be drawn to fit the Base: only one of many cards gets there. */
   readonly widest?: number;
+  /** The page scrolls: the wheel over the Base scrolls it and does not enlarge the cards. */
+  readonly scrolls?: boolean;
   /** Instances of cards to mark: a pending decision points at them. */
   readonly highlighted?: ReadonlySet<string>;
   readonly offer?: Offer;
@@ -60,6 +62,7 @@ export function BaseView({
   base,
   small = false,
   widest = BASE_CARD_WIDTH,
+  scrolls = false,
   highlighted,
   offer,
   targets,
@@ -141,7 +144,7 @@ export function BaseView({
   };
   useLayoutEffect(() => {
     const element = viewport.current;
-    if (!element || small) return;
+    if (!element || small || scrolls) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       setZoom((current) =>
@@ -152,7 +155,7 @@ export function BaseView({
     return () => {
       element.removeEventListener("wheel", onWheel);
     };
-  }, [fit, small]);
+  }, [fit, small, scrolls]);
   return (
     <div className={`${styles.view} ${small ? styles.small : ""}`}>
       {!small && (

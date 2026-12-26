@@ -458,14 +458,6 @@
   }
 }
 
-/* Under 768 px wide Help is over the corner of the opponents: the name there stays clear of it. */
-@media (max-width: 47.99rem) {
-  .opponents > :nth-child(3),
-  .opponents > :last-child:nth-child(-n + 3) {
-    --heading-end: 4rem;
-  }
-}
-
 /* From 1024 px wide the Base has the centre of the table: the opponents are a
    rail on the left, your counters lie above the log on the right. Between them
    Supply is a column at the right of the Base and the decision, and the hand
@@ -911,4 +903,113 @@
   .table[data-coarse] .decision[data-kind="build"] > ul:not([data-others]) button::after {
     inset: calc(-0.5rem - 2px) 0 calc(-0.25rem - 2px);
   }
+}
+
+/* One column in a small window (`data-column`, Column.tsx), in the order of the keyboard. The page
+   scrolls, so no part is made denser or cut to fit. These rules come last and are stronger than the
+   ones above, which also hold here. */
+.table[data-column] {
+  --foot: 3.75rem;
+  display: flex;
+  min-width: 0;
+  flex: 1 0 100%;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin-bottom: -2.75rem;
+  padding: 0 var(--spacing-2);
+}
+/* The row of Leave game and Help lies over this foot of the table: so far down the decision stays. */
+.table[data-column]::after {
+  height: 2.75rem;
+  flex: none;
+  content: "";
+}
+.table[data-column] > * {
+  flex: none;
+}
+
+/* It stays at the top, over what scrolls under it, and leaves half of the window. */
+.table[data-column] .decision {
+  --bar: 3rem;
+
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  max-height: 50vh;
+  margin-inline: calc(-1 * var(--spacing-2));
+  border-radius: 0;
+}
+.table[data-column] .decision:not([data-yours]) {
+  background: color-mix(in srgb, var(--space-700) 35%, var(--space-900));
+}
+.table[data-column] .decision[data-kind] {
+  flex-wrap: wrap;
+}
+@media (max-width: 639px) {
+  .table[data-column] .decision[data-kind="build"] > ul {
+    gap: var(--spacing-1);
+  }
+  .table[data-column] .decision[data-kind="build"] button {
+    padding-inline: var(--spacing-2);
+  }
+}
+/* A dialog in it lies over a card that is raised. */
+.table[data-column] .decision:has([role="dialog"]) {
+  z-index: 20;
+}
+.go {
+  padding: var(--spacing-1) var(--spacing-3);
+  border: 1px solid color-mix(in srgb, var(--paper) 45%, transparent);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--paper);
+}
+
+.table[data-column] .mine,
+.table[data-column] .board {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--spacing-3);
+  overflow: visible;
+}
+.table[data-column] .mine > :first-child {
+  align-self: stretch;
+}
+.table[data-column] .base {
+  flex: none;
+}
+
+/* Your counters are as wide as an opponent's panel. */
+.table[data-column] .you {
+  width: 100%;
+  max-width: 24rem;
+  padding-bottom: 0;
+}
+.table[data-column] .opponents {
+  display: grid;
+  max-height: none;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: var(--spacing-3);
+  padding: 0;
+  overflow: visible;
+}
+.table[data-column] .opponent {
+  max-height: none;
+}
+.table[data-column] .opponent > .preview {
+  height: var(--foot);
+  flex: none;
+}
+/* An answer takes the lines it needs, and the small Base beside it is as high. */
+.table[data-column] :is(.opponent[data-answers], .you) {
+  --station-lines: none;
+}
+.table[data-column] :is(.opponent[data-answers], .you) > .option {
+  height: auto;
+  min-height: var(--foot);
+}
+.table[data-column] .opponent[data-answers] > .preview {
+  height: auto;
+  flex: 0 0 4rem;
 }

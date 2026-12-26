@@ -39,6 +39,15 @@
 [data-coarse] ~ .backdrop button {
   min-height: 2.75rem;
 }
+/* In the column it ends the page, with Leave game before it. */
+[data-column] ~ .helpButton,
+[data-column] ~ [data-explore] ~ .helpButton {
+  position: relative;
+  inset: auto;
+  margin: 0 var(--spacing-2) var(--spacing-2) 0;
+  padding: 0.45rem 0.85rem;
+  font-size: 1rem;
+}
 .backdrop {
   position: fixed;
   z-index: 100;

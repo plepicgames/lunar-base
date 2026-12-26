@@ -132,3 +132,8 @@
   gap: var(--spacing-3);
   margin-bottom: var(--spacing-3);
 }
+
+/* In the column the log scrolls inside itself, lower than the window. */
+[data-column] .log {
+  max-height: min(20rem, 70vh);
+}

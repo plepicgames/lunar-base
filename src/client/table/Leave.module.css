@@ -26,6 +26,22 @@
     line-height: 1.2;
   }
 }
+/* In the column both end the page. After the game the way on stays at the foot of the window. */
+[data-column] ~ .leaveButton,
+[data-column] ~ .explore {
+  position: relative;
+  inset: auto;
+  margin: 0 var(--spacing-2) var(--spacing-2) 0;
+}
+[data-column] ~ .explore {
+  position: sticky;
+  bottom: var(--spacing-2);
+}
+[data-column] ~ .leaveButton,
+[data-column] ~ .explore button {
+  padding: 0.45rem 0.85rem;
+  font-size: 1rem;
+}
 .backdrop {
   position: fixed;
   z-index: 100;

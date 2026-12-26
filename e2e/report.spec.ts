@@ -140,7 +140,8 @@ test("at 390 px both links fit the footer and cover no control of the table", as
   const boxes: { left: number; right: number; top: number; bottom: number }[] = [];
   for (const kind of KINDS) {
     const link = reportLink(page, kind);
-    await expect(link).toBeVisible();
+    // The table is one column here and ends in the footer.
+    await link.scrollIntoViewIfNeeded();
     const measured = await link.evaluate((element) => {
       const mine = element.getBoundingClientRect();
       const footer = element.closest("footer")?.getBoundingClientRect();

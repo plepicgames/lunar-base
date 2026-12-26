@@ -1699,7 +1699,7 @@ Beside the wordmark the footer holds the links "Report a problem" and
 | --- | --- |
 | `Card` (`src/client/cards/Card.tsx`) | Draws a catalogue id, or `back-deck`, at a pixel width with 0 to 3 quarter turns, from `/cards/w240/<id>.webp`. On a large Base the browser may take the `w591` image (`srcset`, by the drawn width and the density of the screen). The card's name is the alternative text; the Deck back is "Deck back". Height is twice the width |
 | Corners | CSS rounds them: `--card-radius-ratio` (0.06) times the width. Measured once from the cutline: 3.0 mm on 50 mm |
-| `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. Hover for 500 ms with a mouse or pen, a touch held for 500 ms, or the space bar opens a dialog with the `w591` image, the name and the printed rules, defence and footer text from `cards.json` as real text. Escape closes it and returns focus to the card; moving away or ending the press closes it |
+| `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. Hover for 500 ms with a mouse or pen, a touch held for 500 ms, or the space bar opens a dialog with the `w591` image, the name and the printed rules, defence and footer text from `cards.json` as real text. Escape closes it and returns focus to the card; moving away or ending the press closes it. |
 | Data | The client imports `cards.json` for names and texts only (`src/client/cards.ts`) |
 
 ### Screens
@@ -2062,7 +2062,7 @@ with nothing chosen.
 | `BaseView` | Takes an `offer`: cells to outline, a card to preview and the placements to fit. It knows nothing of Build |
 | Plain table | Unchanged: one button per option |
 
-The table is as tall as the window and the page never scrolls. From 1,024 px
+Except in a small window (**A small window** below) the table is as tall as the window and the page never scrolls. From 1,024 px
 (64rem) wide it is as wide as the window too and has three columns, so that
 the Base, where a player builds, is the largest region:
 
@@ -2082,8 +2082,7 @@ The decision bar has one height for waiting and for every ordinary decision, so
 the Base stands still between them: 56 px, and 48 px in a window up to 800 px
 high. That holds two lines of text beside a row of buttons, which take a press
 on 44 px for a finger, and on 40 px in the bar of 48 px. It is 72 px, two rows, from 64rem to 80rem wide, up to 90rem in
-a window under 700 or over 800 px high, where Supply lies beside the bar, and
-under 48rem, because a Build needs two rows there. Only a long list of options makes the bar higher, up to a third of the
+a window under 700 or over 800 px high, where Supply lies beside the bar, and at 768 px, because a Build needs two rows there. Only a long list of options makes the bar higher, up to a third of the
 window, and then the Base gives it the room. Your own decision has an edge of 4 px at the left, a stronger ground and
 a bold first sentence (`data-yours`); while you wait the bar is quiet, and the
 words begin at the same place. `e2e/decision-bar.spec.ts` holds the height and the
@@ -2118,7 +2117,7 @@ kept free while there is none. So a choice on the panels moves neither them nor 
 72rem; the plain table and the result scroll as an ordinary page.
 
 `e2e/table-layout.spec.ts` holds the three columns at 1280x720 and 1024x768 and
-the stacked arrangement at 1000x720; the fit at 1280x720 and 1024x720 with up
+the stacked arrangement at 1000x900; the fit at 1280x720 and 1024x720 with up
 to six seats and 200 log events; and with four seats, that the Base at 1280x720
 has at least twice the 832x151 px it had in the stacked table, that the whole
 Base is on screen at 1440x900 and 1920x1080 with nothing scrolling, that the
@@ -2167,7 +2166,7 @@ and the size of the table's text; Supply uses the same function.
 
 | Window | Hand card | Text |
 | --- | --- | --- |
-| under 760 px high | 64 px | 16 px |
+| small, or under 760 px high | 64 px | 16 px |
 | 760 to 800 px high | 73 px | 16 px |
 | higher, under 80rem wide | 80 px | 16 px |
 | higher and wider | 100 px | 16 px |
@@ -2190,6 +2189,34 @@ shrink and the Base may be 5rem high. At 1280x720, 1024x768, 1440x900 and
 (Opponents, Supply, Base, Log, decision, hand, your counters) and the decision
 bar's buttons lie inside the window and no two regions overlap
 (`e2e/keyboard.spec.ts`). The zoom view shows the full card.
+
+**A small window** (`src/client/table/Column.tsx`). A browser zoom of 200 % or 400 %
+makes the window small in CSS pixels: 1440x900 becomes 720x450 or 360x225, and
+1280x1024 becomes 320x256. The whole table does not fit there. `SMALL` in
+`sizing.ts` names these windows: under 768 px wide, under 614 px high, or under
+1024 px wide and under 900 px high. A phone has its own table. In them the table has
+`data-column` and is one column in the order of the keyboard: the decision, your
+hand, your counters, the Base, Supply, the opponents, what wins, the Influences,
+the log, then Leave game, Help and the footer. The page scrolls down and never
+sideways, and starts at the top.
+
+- The decision stays at the top while the page scrolls, and takes half of the
+  height at most. When its answers are on the table a button in it goes to the first
+  of them, "Go to Supply ↓", and answers nothing. What gets the focus stops clear of
+  the bar: `useColumn` keeps `scroll-padding-top` at its height.
+- The cards of the hand are 64 px wide and lie side by side in as many rows as they
+  need. No name is cut and no answer is shortened.
+- The Base is 60% of the window high and at least 16rem. The wheel over it scrolls
+  the page; the buttons and the + and - keys enlarge it. "View Cy's Base" brings the
+  Base into view.
+- The log is at most 20rem high, or 70% of the window, and scrolls inside itself.
+- After the game Show result and Back to lobby stay at the foot of the window.
+
+Each style sheet has its rules for the column in one place, under
+`[data-column]`. `e2e/desk-zoom.spec.ts` holds both sides of each limit, and at
+720x450, 640x512, 360x225 and 320x256 that nothing is too wide, that the decision
+stays, that Tab reaches every control and shows it, and a Draft, a Build, a Flip and
+a Steal.
 
 **A finger.** Where the first pointer is coarse (`COARSE` in `sizing.ts`) the
 table has `data-coarse`, and the style sheets also use it for the buttons beside
@@ -2281,7 +2308,7 @@ follows both and stays active above them.
 `BaseView` draws the Station and Modules from each public Base. Its client-only
 `layoutOf` follows R5.3: the top cell is `(x,y)`; the bottom lies below, left,
 above or right as `q` turns from 0 to 3. The viewport fits on first display
-and after its Base changes. Drag or arrow keys pan; wheel, + and - zoom; Fit
+and after its Base changes. Drag or arrow keys pan; wheel (not in a small window), + and - zoom; Fit
 centres every card again. Whose Base it is, the zoom buttons and Fit lie in one
 row above the viewport, so they cover no card. The same view draws a small, static preview under
 each opponent's counters. Selecting that preview focuses the opponent's Base;

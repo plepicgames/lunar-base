@@ -9,8 +9,19 @@ export type Sizes<Size> = readonly (readonly [query: string, size: Size])[];
 export const LARGEST = "(min-width: 2240px) and (min-height: 1250px)";
 export const LARGE = "(min-width: 1760px) and (min-height: 1000px)";
 
-/** Under this width the opponents lie above the Base, in a row. */
-export const STACKED: Sizes<boolean> = [["(max-width: 63.99rem)", true]];
+/**
+ * A window too small to hold the whole table, as a zoom of 200 % or 400 % leaves it. The table is
+ * one column there and the page scrolls (`data-column`).
+ */
+export const SMALL =
+  "(max-width: 47.99rem), (max-height: 613.98px), (max-width: 63.99rem) and (max-height: 899.98px)";
+export const COLUMN: Sizes<boolean> = [[SMALL, true]];
+
+/** The opponents lie in rows, and your own answer has its place under your counters. */
+export const STACKED: Sizes<boolean> = [
+  ["(max-width: 63.99rem)", true],
+  [SMALL, true],
+];
 
 /** The first pointer is a finger: the controls take a press on 44 x 44 px (`data-coarse`). */
 export const COARSE: Sizes<boolean> = [["(pointer: coarse)", true]];
@@ -41,6 +52,7 @@ export function useSize<Size>(sizes: Sizes<Size>, other: Size, unknown: Size): S
  * 1920 x 1080 and 2560 x 1440 a wider card would make a Base of six players smaller.
  */
 export const HAND: Sizes<number> = [
+  [SMALL, 64],
   ["(max-height: 759px)", 64],
   ["(max-height: 800px)", 73],
   ["(max-width: 79.99rem)", 80],

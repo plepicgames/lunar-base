@@ -5,12 +5,13 @@
 // log.
 
 import type { GameView } from "../../protocol/messages.ts";
-import { useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { influenceId } from "../cards.ts";
 import { AsksYou, useReading } from "../cards/reading.ts";
 import { BaseView } from "./BaseView.tsx";
 import { BUILD, BuildBar, useBuild, type Build } from "./build/Build.tsx";
 import { cardOptions, optionCard, strandedOptions, yourDecision } from "./card-options.ts";
+import { GoToAnswers, showBase, useColumn } from "./Column.tsx";
 import { Counters } from "./Counters.tsx";
 import {
   ChoiceDialog,
@@ -103,6 +104,8 @@ interface DecisionProps extends Pick<PictureTableProps, "view" | "history" | "on
   readonly selectedStations: ReadonlySet<number>;
   readonly aside: Aside;
   readonly onAside: (aside: Aside) => void;
+  /** In the column: the way to the answers that are on the table. */
+  readonly go: ReactNode;
 }
 
 function Decision({
@@ -114,6 +117,7 @@ function Decision({
   selectedStations,
   aside,
   onAside,
+  go,
 }: DecisionProps) {
   const { pending } = view;
   const yours = yourDecision(view) !== null;
@@ -226,6 +230,7 @@ function Decision({
       data-yours={yours ? "" : undefined}
     >
       {body}
+      {go}
     </section>
   );
 }
@@ -289,6 +294,7 @@ export function PictureTable({
   const text = useSize(TEXT, 1, 1);
   const widest = useSize(BASE, BASE_CARD_WIDTH, BASE_CARD_WIDTH);
   const coarse = useSize(COARSE, false, false);
+  const column = useColumn(root);
   useCardMotion(root, events);
   const [focus, setFocus] = useState<{ during: string | undefined; seat: number | null }>({
     during: undefined,
@@ -407,6 +413,11 @@ export function PictureTable({
         },
       ]),
     );
+  /** Some answer is on the table and not in the bar. A Module that is picked shows its places. */
+  const onTable =
+    options.size + panelOptions.size + moduleOptions.length > 0 ||
+    flip !== null ||
+    (build !== null && build.name === null && build.modules.size > 0);
   const again = aside.is === "shown" ? " again" : "";
   const asks = view.result !== null ? "result" : asked === null ? null : asked.id + again;
   const table = (
@@ -417,6 +428,7 @@ export function PictureTable({
       data-layout="picture"
       // For the style sheets, also those of the buttons beside the table.
       data-coarse={coarse ? "" : undefined}
+      data-column={column ? "" : undefined}
       style={{ "--text": text } as CSSProperties}
     >
       <Decision
@@ -431,9 +443,20 @@ export function PictureTable({
           // The dialog keeps the callback it opened with, so this names no decision.
           setAside((last) => ({ ...last, is }));
         }}
+        go={
+          column && onTable && asked !== null ? (
+            <GoToAnswers kind={asked.kind} table={root} />
+          ) : null
+        }
       />
       <div className={styles.mine}>
-        <Hand cards={view.hand} actions={handActions} cardWidth={handCardWidth} text={text} />
+        <Hand
+          cards={view.hand}
+          actions={handActions}
+          cardWidth={handCardWidth}
+          text={text}
+          wraps={column}
+        />
         {me === undefined ? null : (
           <div className={styles.you}>
             <Counters
@@ -460,6 +483,7 @@ export function PictureTable({
               <BaseView
                 base={shown.base}
                 widest={widest}
+                scrolls={column}
                 heading={
                   <>
                     <div className={styles.whose}>
@@ -542,6 +566,7 @@ export function PictureTable({
                 aria-label={`View ${player.name}'s Base`}
                 onClick={() => {
                   setFocus({ during, seat: player.seat });
+                  if (column) showBase(root);
                 }}
               >
                 <BaseView base={player.base} small />
