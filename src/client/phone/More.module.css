@@ -57,16 +57,11 @@
 }
 
 /* What wins: the legend of the seat tabs' numbers. */
-.targets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
+.goal {
   margin: 0 4px 6px;
-  font-size: 14px;
 }
-
-.short {
-  display: none;
+.goal > p {
+  font-size: 14px;
 }
 
 .players {
@@ -87,6 +82,10 @@
   gap: 8px;
   margin: 0 0 3px;
   font-size: 13px;
+}
+
+.name > span {
+  flex: none;
 }
 
 .name b {
@@ -256,19 +255,6 @@
 
 .confirm button {
   font-family: inherit;
-}
-
-/* On one line, so that a short screen shows the players. */
-@media (max-height: 699px) {
-  .targets {
-    gap: 2px 14px;
-  }
-  .long {
-    display: none;
-  }
-  .short {
-    display: inline;
-  }
 }
 
 /* A phone on its side: one row of buttons leaves the room to what lies above, and the dialog that

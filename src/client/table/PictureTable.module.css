@@ -458,6 +458,18 @@
   }
 }
 
+/* On a tablet narrower than an iPad a row of four has no width for the Deck back: the hand is "Hand"
+   and its number. */
+@media (min-width: 48rem) and (max-width: 51.2rem) {
+  .opponents:has(> :nth-child(4):last-child) {
+    --hand-back: none;
+    --hand-number: static;
+    --hand-width: auto;
+    --hand-word: 0.75rem;
+    --number-size: 0.875rem;
+  }
+}
+
 /* From 1024 px wide the Base has the centre of the table: the opponents are a
    rail on the left, your counters lie above the log on the right. Between them
    Supply is a column at the right of the Base and the decision, and the hand

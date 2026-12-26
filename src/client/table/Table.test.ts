@@ -101,7 +101,7 @@ describe("Opponents strip", () => {
     expect(within(bea).getByLabelText("Credits 7 of 20").textContent).toContain("7/20");
     expect(within(bea).getByLabelText("Colonists 4 of 10").textContent).toContain("4/10");
     expect(within(bea).getByLabelText("Achievements 2 of 5").textContent).toContain("2/5");
-    expect(within(bea).getByLabelText("Cards in hand: 5").textContent).toContain("5");
+    expect(within(bea).getByLabelText("Cards in hand: 5").textContent).toBe("Hand5");
     expect(within(bea).getByRole("img", { name: "Deck back" })).toBeTruthy();
     expect(bea.textContent).toContain("human");
 

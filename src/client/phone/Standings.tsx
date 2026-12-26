@@ -5,17 +5,11 @@
 // until the end reveals them.
 
 import type { GameView } from "../../protocol/messages.ts";
-import { COUNTERS, INFLUENCES_WIN, TO_WIN, conditionsOf } from "../words/goal.ts";
+import { COUNTERS, conditionsOf, ownInfluences } from "../words/goal.ts";
 import { heardAtEnd, type Standing } from "../words/result.ts";
 import { Achievements, Badge } from "./Players.tsx";
 import { You } from "./StationSwitches.tsx";
 import styles from "./More.module.css";
-
-/** The Influences in your own hand, the only ones this view knows, or null without the option. */
-function ownInfluences(view: GameView): number | null {
-  if (!view.config.influences) return null;
-  return view.hand.filter(({ cardId }) => /^(ks-)?inf-/.test(cardId)).length;
-}
 
 interface StandingsProps {
   readonly view: GameView;
@@ -59,6 +53,7 @@ export function Standings({ view, final }: StandingsProps) {
               <b>
                 <You view={view} player={player} />
               </b>
+              {!final && player.kind === "bot" && <span>non-human</span>}
               {!final && !player.connected && player.kind === "human" && <span>away</span>}
               {won && <span className={styles.winner}>Winner</span>}
               {score !== undefined && <span className={styles.score}>score {score}</span>}
@@ -77,26 +72,5 @@ export function Standings({ view, final }: StandingsProps) {
         );
       })}
     </ul>
-  );
-}
-
-/** What wins, with the badge of each: the legend of the numbers on the seat tabs. */
-export function Targets({ view }: { readonly view: GameView }) {
-  return (
-    <p className={styles.targets}>
-      <span>{TO_WIN}</span>
-      {COUNTERS.map(([counter, name, badge]) => (
-        <span key={counter}>
-          <Badge name={badge} />
-          {view.targets[counter]} <span className={styles.long}>{name}</span>
-        </span>
-      ))}
-      {view.config.influences && (
-        <>
-          <span className={styles.long}>{INFLUENCES_WIN}</span>
-          <span className={styles.short}>or 4 Influences</span>
-        </>
-      )}
-    </p>
   );
 }

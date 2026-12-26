@@ -1,6 +1,7 @@
 // What wins, and how far a player is, in the words both tables use (rules, section 11).
 
 import type { GameView } from "../../protocol/messages.ts";
+import { cardType } from "../cards.ts";
 
 type Player = GameView["players"][number];
 
@@ -22,7 +23,6 @@ const INFLUENCES_TO_WIN = 4;
 /** The fourth way, with the Influence option only (R11.4): its number, which has a badge, and when it counts. */
 export const FOUR_INFLUENCES = `${String(INFLUENCES_TO_WIN)} Influences`;
 export const AT_TURN_END = "in your hand at the end of your turn";
-export const INFLUENCES_WIN = `or ${FOUR_INFLUENCES} ${AT_TURN_END}`;
 
 /** One way to win as far as a player is: the number against its target. */
 export interface Condition {
@@ -37,8 +37,24 @@ export interface Condition {
   readonly says: string;
 }
 
-const countOf = (player: Player, counter: (typeof COUNTERS)[number][0]): number =>
+export const countOf = (player: Player, counter: (typeof COUNTERS)[number][0]): number =>
   counter === "achievements" ? player.achievements.length : player[counter];
+
+/** By the catalogue; a card that it does not know yet goes by its id. */
+const isInfluence = (cardId: string): boolean => {
+  const type = cardType(cardId);
+  return type === undefined ? /^(ks-)?inf-/.test(cardId) : type === "influence";
+};
+
+/** The Influences in your own hand, the only ones this view knows, or null without the option. */
+export function ownInfluences({ config, hand }: GameView): number | null {
+  if (!config.influences) return null;
+  return hand.filter(({ cardId }) => isInfluence(cardId)).length;
+}
+
+/** The picture of an achievement in words. */
+export const achievementName = (achievement: string): string =>
+  `Achievement ${achievement.replaceAll("_", " ")}`;
 
 /**
  * How far a player is, against the targets of the view: the three public counters, and the

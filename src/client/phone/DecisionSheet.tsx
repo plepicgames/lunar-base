@@ -26,6 +26,7 @@ import { useOwnBox } from "./press.ts";
 import type { SheetParts } from "./Sheet.tsx";
 import { ConfirmStations, StationFace, StationSwitches, You } from "./StationSwitches.tsx";
 import { whereIs, type Group } from "./ui.ts";
+import { COUNTERS, countOf } from "../words/goal.ts";
 import { HIDE_CHOICES, ofKind } from "../words/decisions.ts";
 import { DECLINE, type CardQuestion } from "../words/question.ts";
 import styles from "./DecisionSheet.module.css";
@@ -264,21 +265,17 @@ function CardChoice({
 }
 
 function Counters({ player }: { readonly player: PlayerChoice["player"] }) {
-  const { credits, colonists, achievements } = player;
   return (
     <span className={styles.counters}>
-      <span role="img" aria-label={`${String(credits)} Credits`}>
-        <Badge name="credits" />
-        {credits}
-      </span>
-      <span role="img" aria-label={`${String(colonists)} colonists`}>
-        <Badge name="colonists" />
-        {colonists}
-      </span>
-      <span role="img" aria-label={`${String(achievements.length)} achievements`}>
-        <Badge name="scientific-achievement" />
-        {achievements.length}
-      </span>
+      {COUNTERS.map(([counter, name, badge]) => {
+        const value = countOf(player, counter);
+        return (
+          <span key={counter} role="img" aria-label={`${String(value)} ${name}`}>
+            <Badge name={badge} />
+            {value}
+          </span>
+        );
+      })}
     </span>
   );
 }

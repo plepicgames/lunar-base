@@ -113,6 +113,41 @@ describe("More", () => {
     expect(within(rows[1]).getByRole("img", { name: "Colonists 7 of 10" })).toBeDefined();
   });
 
+  test("says who is no human, and who is away", () => {
+    mount(
+      view({ players: [player(0), player(1, { kind: "bot" }), player(2, { connected: false })] }),
+    );
+    press("More");
+    const rows = within(within(top()).getByRole("list", { name: "Players" })).getAllByRole(
+      "listitem",
+    );
+    expect(rows.map((row) => /non-human|away/.exec(row.textContent)?.[0])).toEqual([
+      undefined,
+      "non-human",
+      "away",
+    ]);
+  });
+
+  test("says what wins in the desktop's sentence, and Help adds what a tie does", () => {
+    const targets = { credits: 20, colonists: 12, achievements: 6 };
+    mount(view({ ...influences, targets }));
+    press("More");
+    const goal =
+      "To win: 20 Credits, 12 colonists or 6 achievements, " +
+      "or 4 Influences in your hand at the end of your turn";
+    expect(top().querySelector("[data-goal]")?.textContent).toBe(goal);
+    press("Rules help", top());
+    const how = within(top()).getByRole("region", { name: "How to win" });
+    expect(how.textContent).toContain(goal);
+    expect(how.textContent).toContain("a tie is shared");
+  });
+
+  test("an achievement is named in words", () => {
+    mount(view({ players: [player(0, { achievements: ["cyber_head"] }), player(1)] }));
+    press("More");
+    expect(within(top()).getByRole("img", { name: "Achievement cyber head" })).toBeDefined();
+  });
+
   test("an Influence in this game opens its card, and nothing there answers", () => {
     mount(view(influences));
     press("More");

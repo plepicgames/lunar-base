@@ -7,6 +7,7 @@
 import type { GameView } from "../../protocol/messages.ts";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { influenceId } from "../cards.ts";
+import { ownInfluences } from "../words/goal.ts";
 import { AsksYou } from "../cards/reading.ts";
 import { BaseView } from "./BaseView.tsx";
 import { BUILD, BuildBar, useBuild, type Build } from "./build/Build.tsx";
@@ -458,13 +459,7 @@ export function PictureTable({
               targets={view.targets}
               label={`${me.name} (you)`}
               deciding={view.pending?.seat === me.seat}
-              influenceCount={
-                view.config.influences
-                  ? view.hand.filter(
-                      (card) => card.cardId.startsWith("inf-") || card.cardId.startsWith("ks-inf-"),
-                    ).length
-                  : undefined
-              }
+              influenceCount={ownInfluences(view)}
             />
             {stacked && mineAnswers}
           </div>
