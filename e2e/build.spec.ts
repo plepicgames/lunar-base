@@ -3,35 +3,13 @@ import { buildView, capitalView } from "../src/client/testing/build-fixture.ts";
 import { expect, test } from "./fixtures.ts";
 import { building, openTable, threeOrbs, type Moment } from "./phone/games.ts";
 
-// The Build interaction over the real built client. The spec answers the
-// socket with a scripted D6 decision and collects what the client sends.
-async function showBuild(page: Page, view = buildView()): Promise<Record<string, unknown>[]> {
-  const sent: Record<string, unknown>[] = [];
-  await page.routeWebSocket("**/ws", (socket) => {
-    socket.onMessage((raw) => {
-      const message = JSON.parse(String(raw)) as Record<string, unknown>;
-      if (message.type !== "hello") {
-        sent.push(message);
-        return;
-      }
-      socket.send(
-        JSON.stringify({
-          type: "welcome",
-          protocol: 1,
-          token: "0123456789abcdef0123456789abcdef",
-          name: "Ann",
-          jev: false,
-        }),
-      );
-      socket.send(JSON.stringify({ type: "game.update", game: "g1", seq: 1, view, events: [] }));
-    });
-  });
+// The Build interaction over the real built client, with a scripted D6 decision.
+async function showBuild(page: Page, view = buildView()) {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("./");
-  await page.getByRole("textbox", { name: "Name" }).fill("Ann");
-  await page.getByRole("button", { name: "Enter the lobby" }).click();
+  const { sent } = await openTable(page, { view, events: [] });
   await expect(page.getByRole("button", { name: /^Build / }).first()).toBeVisible();
-  return sent;
+  /** Everything the page sent after its greeting. */
+  return () => sent.filter(({ type }) => type !== "hello");
 }
 
 async function boardHeight(page: Page) {
@@ -93,12 +71,12 @@ test("Build with the mouse: Module, place, a click to turn, Confirm", async ({ p
   await expect(bar.getByRole("status")).toHaveText(
     "Depot · Price 1 Credit · forms yellow and red Orbs · way 2 of 3",
   );
-  expect(sent).toEqual([]);
+  expect(sent()).toEqual([]);
 
   const confirm = bar.getByRole("button", { name: /^Confirm: / });
   await expect(confirm).toBeInViewport({ ratio: 1 });
   await confirm.click();
-  expect(sent).toEqual([decide("c-1:1,0,2")]);
+  expect(sent()).toEqual([decide("c-1:1,0,2")]);
 });
 
 test("the report's position: the place above the Station takes Lunar Capital lying across", async ({
@@ -118,7 +96,7 @@ test("the report's position: the place above the Station takes Lunar Capital lyi
   const bar = page.getByRole("region", { name: "Your decision" });
   await expect(bar.getByRole("status")).toContainText("forms red and blue Orbs");
   await bar.getByRole("button", { name: /^Confirm: / }).click();
-  expect(sent).toEqual([decide("c-4:-1,-1,3")]);
+  expect(sent()).toEqual([decide("c-4:-1,-1,3")]);
 });
 
 // The bar is at its fullest with a preview: text, Confirm, Back and skip.
@@ -241,10 +219,10 @@ test("the Turn button by keyboard: it keeps the focus and turns, and Confirm sen
     await expect(preview).toHaveAttribute("data-turns", turns);
     await expect(turn).toBeFocused();
   }
-  expect(sent).toEqual([]);
+  expect(sent()).toEqual([]);
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
-  expect(sent).toEqual([decide("c-1:1,0,3")]);
+  expect(sent()).toEqual([decide("c-1:1,0,3")]);
 });
 
 test("Build with Tab, Enter, R and Escape only", async ({ page }) => {
@@ -272,11 +250,11 @@ test("Build with Tab, Enter, R and Escape only", async ({ page }) => {
 
   await tabTo(page, /^Confirm: /);
   await page.keyboard.press("Enter");
-  expect(sent).toEqual([decide("c-1:1,0,3")]);
+  expect(sent()).toEqual([decide("c-1:1,0,3")]);
 });
 
 test("Skip sends the skip option", async ({ page }) => {
   const sent = await showBuild(page);
   await page.getByRole("button", { name: "Do not Build", exact: true }).click();
-  expect(sent).toEqual([decide("skip")]);
+  expect(sent()).toEqual([decide("skip")]);
 });

@@ -1,7 +1,8 @@
-import type { Page, WebSocketRoute } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type { GameView } from "../src/protocol/messages.ts";
 import { player, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
+import { openTable, type FakeServer } from "./phone/games.ts";
 
 // Card motion against real layout: the mounted client, Chromium, 1280x720.
 // The unit tests mock fixed boxes; these watch where a moving card really is.
@@ -13,38 +14,11 @@ interface Frame {
 
 const card = { instance: "c-1", cardId: "mod-depot" };
 
-async function open(page: Page, first: GameView): Promise<WebSocketRoute> {
-  const held: { socket?: WebSocketRoute } = {};
-  await page.routeWebSocket("**/ws", (route) => {
-    held.socket = route;
-    route.onMessage((raw) => {
-      if ((JSON.parse(String(raw)) as { type: string }).type !== "hello") return;
-      route.send(
-        JSON.stringify({
-          type: "welcome",
-          protocol: 1,
-          token: "0123456789abcdef0123456789abcdef",
-          name: "Ann",
-          jev: false,
-        }),
-      );
-      route.send(
-        JSON.stringify({ type: "game.update", game: "g1", seq: 1, view: first, events: [] }),
-      );
-    });
-  });
+async function open(page: Page, first: GameView): Promise<FakeServer> {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("./");
-  await page.getByRole("textbox", { name: "Name" }).fill("Ann");
-  await page.getByRole("button", { name: "Enter the lobby" }).click();
+  const server = await openTable(page, { view: first, events: [] });
   await expect(page.getByRole("region", { name: "Opponents" })).toBeVisible();
-  await page.waitForFunction(() => [...document.images].every((image) => image.complete));
-  if (held.socket === undefined) throw new Error("the client never connected");
-  return held.socket;
-}
-
-function send(socket: WebSocketRoute, seq: number, state: GameView, events: unknown[]): void {
-  socket.send(JSON.stringify({ type: "game.update", game: "g1", seq, view: state, events }));
+  return server;
 }
 
 /** Sample, every frame, the ghost's box and the box of the card it is flying to. */
@@ -80,7 +54,7 @@ test("a built Module flies from the hand to the Base box it lands in, unclipped"
 }) => {
   const station = player(0).base.station;
   const orbs = player(0).base.orbs;
-  const socket = await open(
+  const server = await open(
     page,
     view({ players: [player(0), player(1)], hand: [card], supply: [], deck: 40 }),
   );
@@ -90,17 +64,17 @@ test("a built Module flies from the hand to the Base box it lands in, unclipped"
     .boundingBox();
   if (hand === null) throw new Error("no card in the hand");
   await watch(page, "c-1");
-  send(
-    socket,
-    2,
-    view({
+  server.update({
+    view: view({
       players: [player(0, { base: { station, modules: [built(1)], orbs } }), player(1)],
       hand: [],
       supply: [],
       deck: 40,
     }),
-    [{ type: "module_built", seat: 0, card, x: 1, y: 0, q: 0, cost: 1, text: "Ann builds Depot." }],
-  );
+    events: [
+      { type: "module_built", seat: 0, card, x: 1, y: 0, q: 0, cost: 1, text: "Ann builds Depot." },
+    ],
+  });
   const seen = await frames(page);
   const flying = seen.filter((frame) => frame.ghost !== null);
   expect(flying.length, "a ghost flew").toBeGreaterThan(3);
@@ -129,25 +103,25 @@ test("a built Module flies from the hand to the Base box it lands in, unclipped"
 
 test("an opponent's resold card leaves from the opponent's panel", async ({ page }) => {
   const hidden = { instance: "op-1", cardId: "mod-depot" };
-  const socket = await open(
+  const server = await open(
     page,
     view({ players: [player(0), player(1, { handSize: 3 })], hand: [], supply: [], deck: 40 }),
   );
   const panel = await page.locator('[data-seat="1"]').boundingBox();
   if (panel === null) throw new Error("no opponent panel");
   await watch(page, "op-1");
-  send(
-    socket,
-    2,
-    view({
+  server.update({
+    view: view({
       players: [player(0), player(1, { handSize: 2 })],
       hand: [],
       supply: [],
       discard: [hidden],
       deck: 40,
     }),
-    [{ type: "card_resold", seat: 1, card: hidden, text: "Bea resells Depot." }],
-  );
+    events: [
+      { type: "card_resold", seat: 1, card: hidden, credits: 1, text: "Bea resells Depot." },
+    ],
+  });
   const flying = (await frames(page)).filter((frame) => frame.ghost !== null);
   expect(flying.length, "a ghost flew").toBeGreaterThan(3);
   const first = flying[0]?.ghost;

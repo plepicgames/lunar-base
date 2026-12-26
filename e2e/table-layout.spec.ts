@@ -8,26 +8,18 @@ import {
   six,
   waitingOn,
   wideNames,
+  type FakeServer,
   type Moment,
 } from "./phone/games.ts";
 import { buildPending, player, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
 
-// The picture table draws a scripted game over the real built client: the
-// socket is answered by the spec, so the table can be shown with any seats
-// and any length of log.
+// The picture table draws a scripted game over the real built client, with any
+// seats and any length of log.
 const NAMES = ["Ann", "Bea", "Cy", "Dee", "Eve", "Flo"];
 
-async function showTable(
-  page: Page,
-  seats: number,
-  events: number,
-  query = "",
-  scripted: Partial<GameView> = {},
-  decisions: { decision: string; option: string }[] = [],
-  /** The server answers a choice by asking the same again as a new decision. */
-  again = false,
-): Promise<void> {
+/** A game of `seats` players with `events` lines in the log, and `scripted` over it. */
+function scene(seats: number, events: number, scripted: Partial<GameView> = {}): Moment {
   const state = view({
     config: { seats, influences: false, kickstarter: false },
     players: Array.from({ length: seats }, (_, seat) =>
@@ -48,89 +40,60 @@ async function showTable(
     ...scripted,
   });
   const log = Array.from({ length: events }, (_, i) => ({
-    type: "turn_started",
+    type: "turn_started" as const,
     seat: i % seats,
     turn: i + 1,
     text: `Player ${String((i % seats) + 1)} started turn ${String(i + 1)}.`,
   }));
-  await page.routeWebSocket("**/ws", (socket) => {
-    socket.onMessage((raw) => {
-      const message = JSON.parse(String(raw)) as {
-        type: string;
-        decision?: string;
-        option?: string;
-      };
-      if (message.type === "game.decide" && message.decision && message.option) {
-        decisions.push({ decision: message.decision, option: message.option });
-        const seq = decisions.length + 1;
-        const pending = { ...state.pending, id: `again-${String(seq)}` };
-        const next = { game: "g1", seq, view: { ...state, pending }, events: log.slice(-1) };
-        if (again) socket.send(JSON.stringify({ type: "game.update", ...next }));
-      }
-      if (message.type !== "hello") return;
-      socket.send(
-        JSON.stringify({
-          type: "welcome",
-          protocol: 1,
-          token: "0123456789abcdef0123456789abcdef",
-          name: "Ann",
-          jev: false,
-        }),
-      );
-      socket.send(
-        JSON.stringify({ type: "game.update", game: "g1", seq: 1, view: state, events: log }),
-      );
-    });
-  });
-  await page.goto(`./${query}`);
-  await page.getByRole("textbox", { name: "Name" }).fill("Ann");
-  await page.getByRole("button", { name: "Enter the lobby" }).click();
+  return { view: state, events: log };
+}
+
+async function showTable(
+  page: Page,
+  seats: number,
+  events: number,
+  query = "",
+  scripted: Partial<GameView> = {},
+): Promise<FakeServer> {
+  const server = await openTable(page, scene(seats, events, scripted), query);
   const ready =
     query === ""
       ? page.getByRole("region", { name: "Opponents" })
       : page.getByRole("button", { name: "Do not Build", exact: true });
   await expect(ready).toBeVisible();
-  await page.waitForFunction(() => [...document.images].every((image) => image.complete));
+  return server;
 }
 
 test("a mouse click on a candidate Module sends its D11 option", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1100 });
-  const decisions: { decision: string; option: string }[] = [];
-  await showTable(
-    page,
-    3,
-    0,
-    "",
-    {
-      players: [
-        player(0, { name: "Ann" }),
-        player(1, {
-          name: "Bea",
-          base: {
-            ...player(1).base,
-            modules: [{ instance: "candidate", cardId: "mod-depot", x: 1, y: 0, q: 0 }],
-          },
-        }),
-        player(2, { name: "Cy" }),
+  const server = await showTable(page, 3, 0, "", {
+    players: [
+      player(0, { name: "Ann" }),
+      player(1, {
+        name: "Bea",
+        base: {
+          ...player(1).base,
+          modules: [{ instance: "candidate", cardId: "mod-depot", x: 1, y: 0, q: 0 }],
+        },
+      }),
+      player(2, { name: "Cy" }),
+    ],
+    pending: {
+      id: "steal",
+      seat: 0,
+      kind: "steal_module",
+      options: [
+        {
+          id: "candidate",
+          label: "Steal Depot at 1,0 from Player 2",
+          card: "candidate",
+          target: 1,
+        },
       ],
-      pending: {
-        id: "steal",
-        seat: 0,
-        kind: "steal_module",
-        options: [
-          {
-            id: "candidate",
-            label: "Steal Depot at 1,0 from Player 2",
-            card: "candidate",
-            target: 1,
-          },
-        ],
-      },
     },
-    decisions,
-  );
+  });
   await page.getByRole("button", { name: "Steal Depot at 1,0 from Bea" }).click();
-  await expect.poll(() => decisions).toEqual([{ decision: "steal", option: "candidate" }]);
+  await expect.poll(server.decided).toEqual([{ decision: "steal", option: "candidate" }]);
 });
 
 /** The engine's Flip of `size` Stations among `count`. */
@@ -147,8 +110,7 @@ test("a Flip by the keyboard: a chosen Station shows it and moves nothing, and t
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  const decisions: { decision: string; option: string }[] = [];
-  await showTable(page, 6, 0, "", flipOf(6, 2), decisions);
+  const server = await showTable(page, 6, 0, "", flipOf(6, 2));
   const station = page.getByRole("button", { name: "Bea's Station" });
   const look = () =>
     station.evaluate((element) => {
@@ -176,7 +138,7 @@ test("a Flip by the keyboard: a chosen Station shows it and moves nothing, and t
   await expect(send).toHaveText("Flip Bea’s and Flo’s Stations");
   await send.focus();
   await page.keyboard.press("Enter");
-  await expect.poll(() => decisions).toEqual([{ decision: "flip", option: "34" }]);
+  await expect.poll(server.decided).toEqual([{ decision: "flip", option: "34" }]);
 });
 
 for (const [width, height, name] of [
@@ -500,44 +462,38 @@ for (const { width, height } of [
     page,
   }) => {
     await page.setViewportSize({ width, height });
-    const decisions: { decision: string; option: string }[] = [];
     // One word of the longest name a player can have, in the widest letter.
     const names = NAMES.map((name) => name.charAt(0) + "W".repeat(19));
     const label = (seat: number, who: (at: number) => string) =>
       `Target ${who(seat)}: Flip ${who((seat + 5) % 6)}'s Station, ${who((seat + 1) % 6)}'s Station`;
-    await showTable(
-      page,
-      6,
-      6,
-      "",
-      {
-        players: names.map((name, seat) => player(seat, { name })),
-        config: { seats: 6, influences: true, kickstarter: false },
-        influencesInGame: [
-          "Quarantine",
-          "Lunar Alliance",
-          "Entropic Cascade",
-          "Terran Embargo",
-          "Terran Crackdown",
-          "Laika's Paradise",
-          "Space Cowboy Capitalism",
-          "Runaway Bureaucracy",
-        ],
-        pending: {
-          id: "six",
-          seat: 0,
-          kind: "target",
-          options: names.map((_, seat) => ({
-            id: String(seat),
-            label: label(seat, (at) => `Player ${String(at + 1)}`),
-            target: seat,
-            seats: [(seat + 5) % 6, (seat + 1) % 6],
-          })),
-        },
-      },
-      decisions,
-      true,
-    );
+    const pending = {
+      id: "six",
+      seat: 0,
+      kind: "target",
+      options: names.map((_, seat) => ({
+        id: String(seat),
+        label: label(seat, (at) => `Player ${String(at + 1)}`),
+        target: seat,
+        seats: [(seat + 5) % 6, (seat + 1) % 6],
+      })),
+    };
+    const { view, events } = scene(6, 6, {
+      players: names.map((name, seat) => player(seat, { name })),
+      config: { seats: 6, influences: true, kickstarter: false },
+      influencesInGame: [
+        "Quarantine",
+        "Lunar Alliance",
+        "Entropic Cascade",
+        "Terran Embargo",
+        "Terran Crackdown",
+        "Laika's Paradise",
+        "Space Cowboy Capitalism",
+        "Runaway Bureaucracy",
+      ],
+      pending,
+    });
+    const server = await openTable(page, { view, events });
+    const sent: { decision: string; option: string }[] = [];
     for (const seat of names.keys()) {
       const button = page.getByRole("button", { name: label(seat, (at) => names[at]) });
       await button.scrollIntoViewIfNeeded();
@@ -548,14 +504,19 @@ for (const { width, height } of [
         label(seat, (at) => names[at]),
       );
       await button.click();
-      // The next click answers the next decision, once the mouse may.
+      // The server asks the same again. The next click answers that, once the mouse may.
+      sent.push({
+        decision: seat === 0 ? "six" : `again-${String(seat + 1)}`,
+        option: String(seat),
+      });
+      await expect.poll(server.decided).toEqual(sent);
+      const again = { ...pending, id: `again-${String(seat + 2)}` };
+      server.update({ view: { ...view, pending: again }, events: events.slice(-1) });
       const lines = page.getByRole("region", { name: "Log" }).getByRole("listitem");
       await expect(lines).toHaveCount(names.length + seat + 1);
       await expect(page.locator("[data-arming]")).toHaveCount(0);
     }
-    await expect
-      .poll(() => decisions.map(({ option }) => option))
-      .toEqual(["0", "1", "2", "3", "4", "5"]);
+    expect(server.decided()).toEqual(sent);
     const log = page.getByRole("region", { name: "Log" });
     await expect(log).toContainText(`Turn 6 · ${names[5]}`);
     for (const region of [log, page.getByRole("region", { name: "Opponents" })]) {
@@ -769,14 +730,13 @@ for (const { width, height, card, pile } of [
 
 test("a Supply card zooms and carries its option at 1440x900", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const decisions: { decision: string; option: string }[] = [];
   const pending = {
     id: "d4",
     seat: 0,
     kind: "draft",
     options: [{ id: "s0", card: "s0", label: "Draft Depot (first)" }],
   };
-  await showTable(page, 4, 0, "", { pending }, decisions);
+  const server = await showTable(page, 4, 0, "", { pending });
   const supply = page.getByRole("region", { name: "Supply" });
 
   await supply.locator('[data-card="s1"]').focus();
@@ -786,7 +746,7 @@ test("a Supply card zooms and carries its option at 1440x900", async ({ page }) 
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await supply.getByRole("button", { name: "Draft Depot (first)" }).click();
-  await expect.poll(() => decisions).toEqual([{ decision: "d4", option: "s0" }]);
+  await expect.poll(server.decided).toEqual([{ decision: "d4", option: "s0" }]);
 });
 
 /** For each tag of a region: its text, and how far its words reach over what shows of the card. */
@@ -851,8 +811,7 @@ for (const { width, height, narrow } of [
         price: at + 3,
       }));
       const pending = { id: "d1", seat: 0, kind: "agent", options };
-      const decisions: { decision: string; option: string }[] = [];
-      await showTable(page, 4, 0, "", { hand, pending }, decisions);
+      const server = await showTable(page, 4, 0, "", { hand, pending });
       const tags = await measureTags(page, "Your hand");
       expect(tags.map(({ text }) => text)).toEqual(hand.map((_, at) => `Play · ${String(at + 3)}`));
       expect(tags.map(({ drawn }) => drawn)).toEqual(hand.map((_, at) => ["Play", String(at + 3)]));
@@ -891,7 +850,7 @@ for (const { width, height, narrow } of [
       expect(top).toBe("h0");
       await page.mouse.move(1, 1);
       await first.tap({ position: { x: 10, y: 30 } });
-      await expect.poll(() => decisions).toEqual([{ decision: "d1", option: "h0" }]);
+      await expect.poll(server.decided).toEqual([{ decision: "d1", option: "h0" }]);
     });
 
     test("the zoom view of a hovered card shows its price, clear of the other controls", async ({
@@ -1081,7 +1040,6 @@ test("with six players the last opponent's target button sends its option at 128
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  const decisions: { decision: string; option: string }[] = [];
   const pending = {
     id: "d9",
     seat: 0,
@@ -1092,12 +1050,12 @@ test("with six players the last opponent's target button sends its option at 128
       target: index + 1,
     })),
   };
-  await showTable(page, 6, 0, "", { pending }, decisions);
+  const server = await showTable(page, 6, 0, "", { pending });
   await page
     .getByRole("region", { name: "Opponents" })
     .getByRole("button", { name: "Target Flo" })
     .click();
-  await expect.poll(() => decisions).toEqual([{ decision: "d9", option: "t5" }]);
+  await expect.poll(server.decided).toEqual([{ decision: "d9", option: "t5" }]);
 });
 
 /**

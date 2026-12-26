@@ -14,7 +14,7 @@ import {
   type ViewEvent,
 } from "../../src/engine/index.ts";
 import { layoutOf } from "../../src/client/table/layout.ts";
-import type { ErrorCode, GameView, LobbyGame } from "../../src/protocol/messages.ts";
+import type { ClientMessage, ErrorCode, GameView, LobbyGame } from "../../src/protocol/messages.ts";
 import { expect } from "../fixtures.ts";
 import { clock } from "./touch.ts";
 
@@ -336,13 +336,11 @@ export function waitingOn({ view, events }: Moment, seat: number): Moment {
   };
 }
 
-interface Sent {
-  readonly type: string;
-}
-
 export interface FakeServer {
   /** Everything the page sent, in order. */
-  readonly sent: Sent[];
+  readonly sent: ClientMessage[];
+  /** The choices among them. */
+  readonly decided: () => { decision: string; option: string }[];
   /** Sends the next update of the game, or of another game, as the server does after a choice. */
   readonly update: (moment: Moment, game?: string) => void;
   /** The player has no game now: the lobby with `games`, or the game among them they wait in. */
@@ -362,7 +360,9 @@ export async function openTable(page: Page, moment: Moment, query = ""): Promise
   await page.getByRole("textbox", { name: "Name" }).fill("Ann");
   // By the mouse: after a finger the table would take no touch at first (settling.ts).
   await page.getByRole("button", { name: "Enter the lobby" }).click();
-  await expect(page.locator("[data-layout]")).toBeAttached();
+  // The plain table has no layout.
+  const table = query === "?plain=1" ? 'section[aria-label="Table"]' : "[data-layout]";
+  await expect(page.locator(table)).toBeAttached();
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
   return server;
 }
@@ -385,7 +385,7 @@ export async function openLobby(page: Page, games: readonly LobbyGame[]): Promis
 
 /** The stand-in: it greets a player with `first`, a game of theirs or the open games. */
 async function standIn(page: Page, first: Moment | readonly LobbyGame[]): Promise<FakeServer> {
-  const sent: Sent[] = [];
+  const sent: ClientMessage[] = [];
   const open: { socket?: WebSocketRoute; held?: WebSocketRoute } = {};
   let latest = first;
   let dropped = false;
@@ -404,7 +404,7 @@ async function standIn(page: Page, first: Moment | readonly LobbyGame[]): Promis
   await page.routeWebSocket("**/ws", (socket) => {
     open.socket = socket;
     socket.onMessage((raw) => {
-      const received = JSON.parse(String(raw)) as Sent;
+      const received = JSON.parse(String(raw)) as ClientMessage;
       sent.push(received);
       if (received.type !== "hello") return;
       if (dropped) open.held = socket;
@@ -413,6 +413,12 @@ async function standIn(page: Page, first: Moment | readonly LobbyGame[]): Promis
   });
   return {
     sent,
+    decided: () =>
+      sent.flatMap((message) =>
+        message.type === "game.decide"
+          ? [{ decision: message.decision, option: message.option }]
+          : [],
+      ),
     update: (next, game) => {
       latest = next;
       open.socket?.send(message(next, game));
