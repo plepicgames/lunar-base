@@ -110,7 +110,7 @@ describe("More", () => {
       "Ann (you)12/200/101/5Hand 2Influences 1/4",
       "Bea3/207/100/5Hand 6",
     ]);
-    expect(within(rows[1]).getByRole("img", { name: "colonists 7 of 10" })).toBeDefined();
+    expect(within(rows[1]).getByRole("img", { name: "Colonists 7 of 10" })).toBeDefined();
   });
 
   test("an Influence in this game opens its card, and nothing there answers", () => {
@@ -351,6 +351,31 @@ describe("the end of the game", () => {
     expect(screen.getByRole("region", { name: "Decision" }).textContent).toContain("Bea wins");
     press("Show result");
     expect(within(top()).getByRole("heading", { level: 2 }).textContent).toBe("Bea wins");
+  });
+
+  test("four Influences that won are marked in the winner's row, and in no other", () => {
+    const cards = ["i1", "i2", "i3", "i4"].map((instance) => ({
+      instance,
+      cardId: "inf-quarantine",
+    }));
+    mount({ ...over, players: [player(0), player(1)] }, [{ ...reveal, cards } as LogEvent]);
+    const rows = within(within(top()).getByRole("list", { name: "Players" })).getAllByRole(
+      "listitem",
+    );
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "BeaWinnerscore 13/200/100/5Influences 4/4 ✓",
+      "Ann (you)score 03/200/100/5",
+    ]);
+    const heard = within(rows[0])
+      .getAllByRole("img")
+      .map((counter) => counter.getAttribute("aria-label"));
+    // The words of the desktop's result.
+    expect(heard).toEqual([
+      "Credits 3 of 20, not met",
+      "Colonists 0 of 10, not met",
+      "Achievements 0 of 5, not met",
+      "Influences 4 of 4, met",
+    ]);
   });
 
   test("it waits until what you read is closed", () => {
