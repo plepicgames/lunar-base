@@ -33,13 +33,14 @@ export function cardsOf(event: LogEvent | undefined): readonly NamedCard[] {
 /**
  * A sentence cut at the names of `cards`: text with the players' names in it, and each card's name
  * with its card. The engine's own words are cut first, so a player named "Depot" is never a card.
+ * Cards of one name come in the order of `cards`; the last of them may be named again.
  */
 export function sentenceParts(
   text: string,
   cards: readonly NamedCard[],
   players: GameView["players"],
 ): readonly (string | { readonly name: string; readonly card: NamedCard })[] {
-  const names = cards.map((card) => ({ card, name: cardName(card.cardId) }));
+  let names = cards.map((card) => ({ card, name: cardName(card.cardId) }));
   const parts = [];
   let rest = text;
   while (rest.length > 0) {
@@ -54,6 +55,8 @@ export function sentenceParts(
     const { card, name, at } = matches[0];
     if (at > 0) parts.push(withNames(rest.slice(0, at), players));
     parts.push({ name, card });
+    if (matches.some((match) => match.card !== card && match.name === name))
+      names = names.filter((one) => one.card !== card);
     rest = rest.slice(at + name.length);
   }
   return parts;

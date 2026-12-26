@@ -23,6 +23,17 @@ test("a sentence is cut at its cards before the players get names", () => {
   ]);
 });
 
+test("two cards of one name are told apart by their order in the event", () => {
+  const first = { instance: "c1", cardId: "mod-rover-1" };
+  const second = { instance: "c2", cardId: "mod-rover-2" };
+  const cardsIn = (text: string, cards: readonly (typeof first)[]) =>
+    sentenceParts(text, cards, []).flatMap((part) => (typeof part === "string" ? [] : [part.card]));
+  expect(cardsIn("Hand: Rover, Rover.", [first, second])).toEqual([first, second]);
+  // One card may be named twice.
+  expect(cardsIn("Rover went. Rover is gone.", [first])).toEqual([first, first]);
+  expect(cardsIn("Rover, Rover. Rover!", [first, second])).toEqual([first, second, second]);
+});
+
 test.each([
   [0, 0, "Turn 21 · Ann (you)"],
   [1, 0, "Turn 21 · Bea"],

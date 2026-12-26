@@ -6,7 +6,6 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import type { LogEvent } from "../table/Log.tsx";
-import { withNames } from "../words/decisions.ts";
 import { cardsOf, sentenceParts, SINCE_CHOICE, turnHeading } from "../words/log.ts";
 import type { SheetParts } from "./Sheet.tsx";
 import type { Group } from "./ui.ts";
@@ -32,7 +31,17 @@ interface LineProps extends Pick<LogProps, "view" | "onRead"> {
 
 function Line({ view, text, event, onRead }: LineProps) {
   const cards = cardsOf(event);
-  if (cards.length === 0) return <p>{withNames(text, view.players)}</p>;
+  const parts = sentenceParts(text, cards, view.players).map((part, at) =>
+    typeof part === "string" ? (
+      part
+    ) : (
+      // A sentence may name one card twice.
+      <span key={at} data-named={part.card.instance}>
+        {part.name}
+      </span>
+    ),
+  );
+  if (cards.length === 0) return <p>{parts}</p>;
   const open = onRead({ kind: "named", from: "Log", cards });
   return (
     <button
@@ -43,16 +52,7 @@ function Line({ view, text, event, onRead }: LineProps) {
         open(named?.dataset["named"] ?? cards[0].instance);
       }}
     >
-      {sentenceParts(text, cards, view.players).map((part, at) =>
-        typeof part === "string" ? (
-          part
-        ) : (
-          // A sentence may name one card twice.
-          <span key={at} data-named={part.card.instance}>
-            {part.name}
-          </span>
-        ),
-      )}
+      {parts}
     </button>
   );
 }

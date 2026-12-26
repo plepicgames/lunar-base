@@ -74,46 +74,55 @@ function useDragDown(onClose: () => void) {
 /**
  * The body's scroll: whether it holds more below and above what it shows, measured after each
  * render and scroll. With `fromEnd` it shows its end first, or from its `data-sheet-start` on if
- * that lies higher, and follows its end while it is there.
+ * that lies higher. From then on it follows its end as it grows, while it is there.
  */
 function useEnds(fromEnd: boolean) {
   const scroller = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
   const [above, setAbove] = useState(false);
-  const atEnd = useRef(true);
-  /** It was drawn and scrolled. Its first drawing may bring the row under the body, and is repeated. */
-  const opened = useRef(false);
+  /** How far the body could scroll when last drawn, or null until it was placed. */
+  const reach = useRef<number | null>(null);
   const touching = useRef(false);
   const panned = useRef<number | null>(null);
+  /** Says whether the label has its row under the body. */
   const measure = () => {
     const element = scroller.current;
-    if (element === null) return;
-    const left = element.scrollHeight - element.scrollTop - element.clientHeight;
-    // Exactly: a sheet that opened at its start a little before the end stays there.
-    atEnd.current = left <= 1;
-    setMore(left > MORE_PX);
-    setAbove(element.scrollTop > MORE_PX);
+    if (element === null) return false;
+    const over = element.scrollTop > MORE_PX;
+    const under = element.scrollHeight - element.scrollTop - element.clientHeight > MORE_PX;
+    setMore(under);
+    setAbove(over);
+    return over || under;
   };
   useLayoutEffect(() => {
     const element = scroller.current;
-    // Never under a finger: it would lift on another line than the one it came down on.
-    if (fromEnd && atEnd.current && !touching.current && element !== null) {
-      const start = opened.current ? null : element.querySelector("[data-sheet-start]");
+    if (element === null) return;
+    const now = element.scrollHeight - element.clientHeight;
+    const last = reach.current;
+    if (fromEnd && last === null) {
+      const start = element.querySelector("[data-sheet-start]");
       const from = start?.getBoundingClientRect().top ?? Infinity;
       const down = from - element.getBoundingClientRect().top - LABEL_PX;
-      element.scrollTop = Math.min(element.scrollHeight, element.scrollTop + down);
+      element.scrollTop = Math.min(now, element.scrollTop + down);
+    } else if (
+      fromEnd &&
+      last !== null &&
+      now !== last &&
+      last - element.scrollTop <= MORE_PX &&
+      // Never under a finger: it would lift on another line than the one it came down on.
+      !touching.current
+    ) {
+      element.scrollTop = now;
     }
-    measure();
+    // The row under the body comes with a second drawing: the body is placed once that is right.
+    if (measure() === (more || above) || last !== null) reach.current = now;
   });
   const lift = () => {
     touching.current = false;
   };
   const body = {
     ref: scroller,
-    onScroll: () => {
-      opened.current = true;
-      measure();
-    },
+    onScroll: measure,
     onTouchStart: () => {
       touching.current = true;
     },
@@ -255,7 +264,7 @@ export function Sheet(props: SheetProps) {
             {body}
           </div>
           {scrolls && (
-            <p className={styles.more} {...ends.label}>
+            <p className={styles.more} data-upright={fromEnd ? "" : undefined} {...ends.label}>
               {ends.more && "Swipe up for more ↓"}
             </p>
           )}
