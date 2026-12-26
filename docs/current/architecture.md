@@ -1917,8 +1917,11 @@ nothing.
 Two players may share a name, a person and a non-human player for example. Every
 table and its result then show the seat behind it, "Bot 2 (seat 3)",
 everywhere: `distinctNames` changes the view once, in `Table.tsx`, before the phone or the desktop table is chosen.
-On the phone `PlayerName` cuts the name before it and never the seat; in a tab with at most 95 px of
-room only a screen reader gets the word: "Bot 2 (3)". The desktop's counters
+Such a player carries the name alone too (`own`): a seat that somebody wrote in their own name is no seat.
+On the phone a line with a name uses the desktop's `NamedText` (below): the name gives way, and never its seat or what
+stands behind it, "(you)" or "’s Base · Station". In a tab with at most 95 px of
+room and in the switches of a Flip only a screen reader gets the word: "Bot 2 (3)"; `distinctNames` sees to it that this
+is no other player's name either. The desktop's counters
 never cut a name that ends in its seat. In the log, in the choice dialogs and
 in the other buttons of the decision bar a long name wraps. The buttons on the
 panels, and the one that sends the Stations you chose, keep it on one line and shorten

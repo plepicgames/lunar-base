@@ -17,13 +17,22 @@ import type { GameView } from "../../protocol/messages.ts";
 import { DECK_BACK } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { cardName, cardTexts } from "../cards.ts";
+import { NamedText } from "../table/NamedText.tsx";
 import { stationBack } from "../words/stations.ts";
 import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import type { Choice } from "./decision-model.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
 import { useOnSide } from "./shell.ts";
-import { groupCards, groupLabel, whereIs, type Group, type GroupCard, type Reading } from "./ui.ts";
+import {
+  groupCards,
+  groupLabel,
+  groupText,
+  whereIs,
+  type Group,
+  type GroupCard,
+  type Reading,
+} from "./ui.ts";
 import styles from "./Reader.module.css";
 
 const TYPES: ReadonlyMap<string, string> = new Map(
@@ -207,6 +216,7 @@ export function Reader({
     if (!gone && next !== undefined) onRead(next.instance);
   };
 
+  const type = TYPES.get(face) ?? "Card";
   return createPortal(
     <ArmContext value={COVER_ARM_MS}>
       <div
@@ -232,7 +242,15 @@ export function Reader({
           <div className={styles.titles}>
             <h2 id={titleId}>{cardName(face)}</h2>
             <p>
-              {groupLabel(view, group)} · {TYPES.get(face) ?? "Card"}
+              {group.kind === "named" ? (
+                `${group.from} · ${type}`
+              ) : (
+                <NamedText
+                  row
+                  text={`${groupText(view, group)} · ${type}`}
+                  players={view.players}
+                />
+              )}
             </p>
           </div>
           {/* On its side the text stands beside the card. Not only hidden: the focus goes in here. */}

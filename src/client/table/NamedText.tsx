@@ -39,8 +39,14 @@ function useNoGaps(words: string) {
   const root = useRef<HTMLSpanElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: other words are cut at another place
   useLayoutEffect(() => {
-    const button = root.current?.closest("button");
-    if (root.current === null || button == null || typeof ResizeObserver === "undefined") return;
+    const box = root.current?.closest("button") ?? root.current?.parentElement;
+    if (
+      root.current === null ||
+      box == null ||
+      typeof ResizeObserver === "undefined" ||
+      !("fonts" in document)
+    )
+      return;
     const runs = [...root.current.querySelectorAll<HTMLElement>("[data-run]")];
     const close = () => {
       for (const run of runs) run.style.left = "";
@@ -59,7 +65,7 @@ function useNoGaps(words: string) {
     };
     close();
     const observer = new ResizeObserver(close);
-    observer.observe(button);
+    observer.observe(box);
     document.fonts.addEventListener("loadingdone", close);
     return () => {
       observer.disconnect();
@@ -67,6 +73,19 @@ function useNoGaps(words: string) {
     };
   }, [words]);
   return root;
+}
+
+/** A seat's word, "(seat 3)", stands by itself: the narrowest places on a phone do not draw it. */
+function Key({ text }: { readonly text: string }) {
+  const [before, after] = text.split("seat ");
+  if (after === undefined) return text;
+  return (
+    <>
+      {before}
+      <span data-seat-word="">seat </span>
+      {after}
+    </>
+  );
 }
 
 interface NamedTextProps {
@@ -87,8 +106,8 @@ export function NamedText({ text, players, before = null, row = false }: NamedTe
   let first = before;
   for (const found of text.matchAll(OWNER)) {
     const [all, flip = "", number, s = "", plus = "", what = ""] = found;
-    const name = players.find(({ seat }) => seat === Number(number) - 1)?.name;
-    if (name === undefined) continue;
+    const player = players.find(({ seat }) => seat === Number(number) - 1);
+    if (player === undefined) continue;
     if (found.index > end) {
       pieces.push(
         first,
@@ -99,7 +118,7 @@ export function NamedText({ text, players, before = null, row = false }: NamedTe
       first = null;
     }
     end = found.index + all.length;
-    const { head, key, rest } = nameParts(name, names);
+    const { head, key, rest } = nameParts(player, names);
     pieces.push(
       <span key={found.index} className={styles.part}>
         <span className={styles.owner}>
@@ -113,7 +132,7 @@ export function NamedText({ text, players, before = null, row = false }: NamedTe
             </span>
             {key !== "" && (
               <span data-key="" data-run="">
-                {key}
+                <Key text={key} />
               </span>
             )}
             {rest !== "" && (
@@ -137,7 +156,7 @@ export function NamedText({ text, players, before = null, row = false }: NamedTe
     <span ref={root} className={row ? styles.row : undefined}>
       {pieces}
       {first}
-      {text.slice(end)}
+      {end < text.length && <span data-run="">{text.slice(end)}</span>}
     </span>
   );
 }

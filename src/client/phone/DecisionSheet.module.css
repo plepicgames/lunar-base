@@ -220,6 +220,11 @@ button.quiet.quiet {
   flex: 1;
 }
 
+/* "Bot 3 (1) (you)": the word would leave no room for the name. */
+.owner [data-seat-word] {
+  font-size: 0;
+}
+
 .switch[aria-checked="true"] {
   border-color: var(--action);
   background: rgb(40 190 220 / 18%);

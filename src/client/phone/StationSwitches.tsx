@@ -6,11 +6,11 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
+import { NamedText } from "../table/NamedText.tsx";
 import { flipping, stationBack } from "../words/stations.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import { mostStations, setOf, toggled, type Body, type StationSet } from "./decision-body.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
-import { PlayerName } from "./Players.tsx";
 import styles from "./DecisionSheet.module.css";
 import sheet from "./Sheet.module.css";
 
@@ -24,9 +24,10 @@ type Player = GameView["players"][number];
 export const you = (view: GameView, player: Player) =>
   player.seat === view.you ? `${player.name} (you)` : player.name;
 
-/** The same, drawn where a long name is cut. */
+/** The same, drawn where there may be no room: the name alone is cut. */
 export function You({ view, player }: { readonly view: GameView; readonly player: Player }) {
-  return <PlayerName name={player.name} after={player.seat === view.you ? " (you)" : ""} />;
+  const text = `Player ${String(player.seat + 1)}${player.seat === view.you ? " (you)" : ""}`;
+  return <NamedText row text={text} players={view.players} />;
 }
 
 /** The visible side of a player's Station, small. */

@@ -7,37 +7,11 @@
 import type { KeyboardEvent } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
-import { splitSeat } from "../words/decisions.ts";
+import { NamedText } from "../table/NamedText.tsx";
 import styles from "./phone.module.css";
 
 type Player = GameView["players"][number];
 export const STAGE_ID = "phone-stage-panel";
-
-/**
- * A name and what follows it, on one line. Where there is no room the seat that tells two players
- * of one name apart stays: what follows gives way first, then the name.
- */
-export function PlayerName({
-  name,
-  after = "",
-}: {
-  readonly name: string;
-  readonly after?: string;
-}) {
-  const [own, seat] = splitSeat(name);
-  if (seat === null) return name + after;
-  return (
-    <span className={styles.seated}>
-      <span className={styles.ellipsis}>{own}</span>
-      <span data-name-seat="">
-        {" ("}
-        <span className={styles.seatWord}>seat </span>
-        {seat})
-      </span>
-      {after !== "" && <span className={styles.ellipsis}>{after}</span>}
-    </span>
-  );
-}
 
 export function Badge({ name }: { readonly name: string }) {
   return <img className={styles.badge} src={assetUrl(`brand/badges/${name}.webp`)} alt="" />;
@@ -176,7 +150,7 @@ export function SeatTabs({ view, order, shown, candidates, onShow }: SeatTabsPro
           >
             <span className={styles.tabName}>
               <span className={styles.ellipsis}>
-                <PlayerName name={player.name} />
+                <NamedText row text={`Player ${String(seat + 1)}`} players={view.players} />
               </span>
               {you && <small> you</small>}
             </span>{" "}
@@ -212,8 +186,16 @@ export function StageHeader({
   return (
     <header className={styles.stageHead}>
       <div className={styles.headLine}>
-        <h2 className={styles.ellipsis}>
-          {mine ? "Your Base" : <PlayerName name={player.name} after="’s Base" />}
+        <h2 className={styles.ellipsis} aria-label={mine ? undefined : `${player.name}’s Base`}>
+          {mine ? (
+            "Your Base"
+          ) : (
+            <NamedText
+              row
+              text={`Player ${String(player.seat + 1)}’s Base`}
+              players={view.players}
+            />
+          )}
         </h2>
         <span className={styles.counters}>
           <span

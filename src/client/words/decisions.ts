@@ -51,40 +51,38 @@ export function waitingLine(kind: string, name: string): string {
   return `${name} ${ofKind(ASKS, kind)?.[1] ?? "is deciding"}`;
 }
 
-/** The seat that `distinctNames` puts behind a name. */
-const SEAT = / \(seat (\d+)\)$/;
-
-/** Whether a name ends in a seat, which must not be cut off. */
-export const endsInSeat = (name: string): boolean => SEAT.test(name);
-
-/** A name without its seat, and the seat's number: "Bot 2" and "3", or null when it has none. */
-export function splitSeat(name: string): readonly [own: string, seat: string | null] {
-  return [name.replace(SEAT, ""), SEAT.exec(name)?.[1] ?? null];
+/** A player as a table names them: `own` is the name alone where `distinctNames` put a seat behind it. */
+export interface Named {
+  readonly name: string;
+  readonly own?: string;
 }
 
 /**
  * The view with every name used once. A person may have the name of a "Bot 2", so players who share
- * a name, in any letter case, get their seat behind it: "Bot 2 (seat 3)". With no shared name it is
- * the same object.
+ * a name, in any letter case, get their seat behind it: "Bot 2 (seat 3)". A narrow place draws that
+ * as "Bot 2 (3)", which is no other player's name either. With no shared name it is the same object.
  */
 export function distinctNames(view: GameView): GameView {
   const { players } = view;
   const seated = new Set<number>();
-  const shown = () =>
-    players.map((player) =>
-      seated.has(player.seat)
-        ? { ...player, name: `${player.name} (seat ${String(player.seat + 1)})` }
-        : player,
-    );
+  const drawn = ({ name, seat }: { readonly name: string; readonly seat: number }) =>
+    seated.has(seat)
+      ? [`${name} (seat ${String(seat + 1)})`, `${name} (${String(seat + 1)})`]
+      : [name];
   // A longer name may be somebody's own: look again until no two are alike.
   for (;;) {
-    const names = shown().map(({ name }) => name.toLowerCase());
+    const all = players.map((player) => drawn(player).map((name) => name.toLowerCase()));
     const shared = players.filter(
       ({ seat }, at) =>
-        !seated.has(seat) && names.some((name, other) => other !== at && name === names[at]),
+        !seated.has(seat) &&
+        all.some((names, other) => other !== at && names.some((name) => all[at].includes(name))),
     );
     if (shared.length === 0) break;
     for (const { seat } of shared) seated.add(seat);
   }
-  return seated.size === 0 ? view : { ...view, players: shown() };
+  if (seated.size === 0) return view;
+  const named = players.map((player) =>
+    seated.has(player.seat) ? { ...player, name: drawn(player)[0], own: player.name } : player,
+  );
+  return { ...view, players: named };
 }

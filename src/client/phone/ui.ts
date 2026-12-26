@@ -2,6 +2,7 @@
 // to the table and never reaches the server.
 
 import type { GameView } from "../../protocol/messages.ts";
+import { withNames } from "../words/decisions.ts";
 
 /** How the Base is drawn: its scale over the fitted size, and its centre's offset in pixels. */
 export interface Camera {
@@ -136,12 +137,8 @@ export function groupCards(view: GameView, group: Group): readonly GroupCard[] {
   }
 }
 
-function nameOf(view: GameView, seat: number): string {
-  return view.players[seat]?.name ?? "A player";
-}
-
-/** The name of a group, as the reader's header shows it. */
-export function groupLabel(view: GameView, group: Group): string {
+/** What a group is called, with "Player 2" for a name, except in what a "named" one is called. */
+export function groupText(view: GameView, group: Group): string {
   switch (group.kind) {
     case "hand":
       return "Your hand";
@@ -150,12 +147,18 @@ export function groupLabel(view: GameView, group: Group): string {
     case "discard":
       return "Discard";
     case "base":
-      return group.seat === view.you ? "Your Base" : `${nameOf(view, group.seat)}’s Base`;
+      return group.seat === view.you ? "Your Base" : `Player ${String(group.seat + 1)}’s Base`;
     case "seen":
-      return `${nameOf(view, group.seat)}’s hand`;
+      return `Player ${String(group.seat + 1)}’s hand`;
     case "named":
       return group.from;
   }
+}
+
+/** The name of a group, as the reader's header shows it. */
+export function groupLabel(view: GameView, group: Group): string {
+  const text = groupText(view, group);
+  return group.kind === "named" ? text : withNames(text, view.players);
 }
 
 /** The group a card lies in now, or null when this view cannot see it. */
