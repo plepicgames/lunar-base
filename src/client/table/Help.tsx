@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
 import { useModalFocus } from "../cards/modal-focus.ts";
@@ -19,21 +18,15 @@ const readings = [
 ] as const;
 
 interface HelpDialogProps {
+  readonly view: GameView;
   readonly onClose: () => void;
   /** A selector for where the focus goes on close when its origin is gone. */
   readonly returnTo?: string;
   /** The rulings scroll on their own beside the pages, so the keyboard must reach them. */
   readonly rulingsScroll?: boolean;
-  /** What stands first, over the rulebook pages. */
-  readonly children?: ReactNode;
 }
 
-export function HelpDialog({
-  onClose,
-  returnTo,
-  rulingsScroll = false,
-  children,
-}: HelpDialogProps) {
+export function HelpDialog({ view, onClose, returnTo, rulingsScroll = false }: HelpDialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [index, setIndex] = useState(0);
@@ -68,7 +61,14 @@ export function HelpDialog({
             Close
           </button>
         </header>
-        {children}
+        <section className={styles.goal} aria-label="How to win">
+          <Goal view={view} />
+          <p>
+            The game ends as soon as somebody gets there. The achievements must all be different.
+            When several players get there together, the one who has reached the most of these goals
+            wins, and a tie is shared.
+          </p>
+        </section>
         <div className={styles.content}>
           <section className={styles.pages} aria-label="Rulebook pages">
             <img
@@ -150,6 +150,7 @@ export function Help({ view }: { readonly view: GameView }) {
       </button>
       {open && (
         <HelpDialog
+          view={view}
           rulingsScroll
           // A choice or the result can take the place of the dialog that Help was opened over. The
           // result takes the focus itself, and comes before its own buttons.
@@ -157,16 +158,7 @@ export function Help({ view }: { readonly view: GameView }) {
           onClose={() => {
             setOpen(false);
           }}
-        >
-          <section className={styles.goal} aria-label="How to win">
-            <Goal view={view} />
-            <p>
-              The game ends as soon as somebody gets there. The achievements must all be different.
-              When several players get there together, the one who has reached the most of these
-              goals wins, and a tie is shared.
-            </p>
-          </section>
-        </HelpDialog>
+        />
       )}
     </>
   );

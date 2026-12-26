@@ -13,7 +13,8 @@ import type { Leaving } from "../sending.ts";
 import { LeaveButton, LeaveDialog } from "./LeaveButton.tsx";
 import { useOwnBox } from "./press.ts";
 import type { SheetParts } from "./Sheet.tsx";
-import { Standings, Targets } from "./Standings.tsx";
+import { Goal } from "../table/Goal.tsx";
+import { Standings } from "./Standings.tsx";
 import type { Group, GroupCard } from "./ui.ts";
 import styles from "./More.module.css";
 
@@ -33,7 +34,9 @@ function MoreBody({ view, onRead }: Pick<MoreProps, "view" | "onRead">) {
   const group: Group = { kind: "named", from: "Influences in this game", cards };
   return (
     <>
-      <Targets view={view} />
+      <div className={styles.goal}>
+        <Goal view={view} />
+      </div>
       <Standings view={view} />
       {cards.length > 0 && (
         <section aria-label="Influences in this game" className={styles.influences}>
@@ -100,7 +103,7 @@ function MoreFoot({ view, game, leaving }: Omit<MoreProps, "onRead">) {
           Leave game
         </LeaveButton>
       )}
-      {over === "help" && createPortal(<HelpDialog onClose={close} />, document.body)}
+      {over === "help" && createPortal(<HelpDialog view={view} onClose={close} />, document.body)}
       {over === "leave" && <LeaveDialog leaving={leaving} onClose={close} />}
     </div>
   );

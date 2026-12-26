@@ -83,6 +83,7 @@
 }
 
 .kind,
+.handWord,
 .disconnected {
   flex: none;
   color: color-mix(in srgb, var(--paper) 85%, var(--space-900));
@@ -192,6 +193,7 @@
 }
 
 .colonists {
+  grid-area: 1 / 2;
   color: var(--blue);
 }
 
@@ -270,6 +272,7 @@
 }
 
 .value {
+  font-size: var(--number-size, inherit);
   color: var(--paper);
   font-variant-numeric: tabular-nums;
 }
@@ -288,35 +291,53 @@
   object-fit: contain;
 }
 
+/* The word stands beside the number in the grid, and over it in the roomy panel, whose width it
+   would not fit: flex-direction is for the one, grid-auto-flow for the other. In the grid it lies
+   over the free end of two columns, so that it takes no width from the Achievements below. */
 .hand {
-  position: relative;
-  display: inline-flex;
-  grid-area: 1 / 3;
+  display: var(--counters-row, flex);
+  flex: none;
+  flex-direction: column;
+  grid-area: 1 / 2 / auto / -1;
+  grid-auto-flow: column;
+  grid-template-rows: 100%;
   align-items: center;
   justify-self: end;
-  gap: var(--spacing-1);
+  column-gap: var(--spacing-1);
   height: var(--hand-height, calc(var(--hand-width, 28px) * 2));
-  border-radius: 3px;
-  overflow: hidden;
+}
+.handWord {
+  font-size: var(--hand-word, calc(0.8125rem * var(--text, 1)));
+  line-height: 1.2;
 }
 
 /* The Deck back carries its width inline: only this can draw it smaller, as
-   the dense rail does. There the back is cut too, so that the Orbs fit under it,
+   the dense rail does. It is cut, so that the Orbs fit under it,
    and its plain upper part shows behind the number. */
-.hand > :first-child {
-  align-self: flex-start;
+.handBack {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  width: var(--hand-width, 28px);
+  height: 100%;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.handBack > :first-child {
+  display: var(--hand-back, inline-block);
   --card-width: var(--hand-width, 28px) !important;
 }
 
 .handSize {
-  position: absolute;
+  position: var(--hand-number, absolute);
   inset: 0;
   display: flex;
-  width: var(--hand-width, 28px);
+  height: 100%;
   align-items: center;
   justify-content: center;
   background: color-mix(in srgb, var(--space-900) 50%, transparent);
   color: var(--paper);
+  font-size: var(--number-size, inherit);
   font-weight: 700;
   text-shadow: 0 0 4px var(--space-900);
 }

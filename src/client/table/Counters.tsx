@@ -1,15 +1,16 @@
 // One player's public counters: Credits, colonists and achievements each
-// against its target, the Orbs of the Base by colour, and the hand size as a
-// number on a Deck back. Opponents
+// against its target, the Orbs of the Base by colour, and the hand size as "Hand"
+// and a number on a Deck back. Opponents
 // and you use this one component. It draws only what the view publishes: no
 // opponent Influences, and no card of an opponent hand (architecture, Hidden information).
 
 import type { GameView } from "../../protocol/messages.ts";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { assetUrl } from "../base.ts";
 import { Card, DECK_BACK } from "../cards/Card.tsx";
 import type { Named } from "../words/decisions.ts";
-import { COUNTERS, INFLUENCES } from "../words/goal.ts";
+import { COUNTERS, INFLUENCES, achievementName, conditionsOf } from "../words/goal.ts";
+import type { Condition } from "../words/goal.ts";
 import styles from "./Counters.module.css";
 
 type Player = GameView["players"][number];
@@ -19,8 +20,8 @@ interface CountersProps {
   readonly targets: GameView["targets"];
   /** The name as the group is announced; defaults to the player's name. */
   readonly label?: string;
-  /** Present only for the owner when the Influence option is on. */
-  readonly influenceCount?: number;
+  /** Only for the owner, and only with the Influence option. */
+  readonly influenceCount?: number | null;
   /** The game waits for this player, who need not be the one whose turn it is. */
   readonly deciding?: boolean;
 }
@@ -29,10 +30,9 @@ interface CountersProps {
 const called = (text: string) => ({ role: "group", "aria-label": text, title: text }) as const;
 
 const BADGES = [...COUNTERS, INFLUENCES] as const;
-type Counted = (typeof BADGES)[number][0];
 
 /** The badge of one way to win, in the counter's own colour: beside its number, on the dial, in the goal. */
-export function Badge({ of }: { readonly of: Counted }) {
+export function Badge({ of }: { readonly of: Condition["counter"] }) {
   const file = BADGES.find(([counter]) => counter === of)?.[2] ?? of;
   return (
     <img
@@ -48,12 +48,12 @@ export function Badge({ of }: { readonly of: Counted }) {
  * The value ring. The badge in the gap at its foot says what it counts, so that it is not taken for
  * a clock.
  */
-function CreditDial({ value, target }: { readonly value: number; readonly target: number }) {
+function CreditDial({ of: { value, target, says } }: { readonly of: Condition }) {
   const limit = Math.max(target, value, 1);
   const angle = -150 + (300 * Math.max(0, value)) / limit;
   const position = (number: number) => ((-240 + (number * 300) / limit) * Math.PI) / 180;
   return (
-    <span {...called(`Credits ${String(value)} of ${String(target)}`)} className={styles.dial}>
+    <span {...called(says)} className={styles.dial}>
       <svg className={styles.dialRing} viewBox="0 0 80 80" aria-hidden="true">
         <circle cx="40" cy="40" r="35" fill="none" stroke="currentColor" strokeWidth="1" />
         {Array.from({ length: limit + 1 }, (_, number) => {
@@ -80,6 +80,19 @@ function CreditDial({ value, target }: { readonly value: number; readonly target
         <span>{value}</span>/<span>{target}</span>
       </span>
       <Badge of="credits" />
+    </span>
+  );
+}
+
+/** A number against its target, and what stands behind it. */
+function Counter({ of, children }: { readonly of: Condition; readonly children?: ReactNode }) {
+  return (
+    <span {...called(of.says)} className={`${styles.counter} ${styles[of.counter]}`}>
+      <Badge of={of.counter} />
+      <span className={styles.value}>
+        {of.value}/{of.target}
+      </span>
+      {children}
     </span>
   );
 }
@@ -114,10 +127,15 @@ export function Counters({
   player,
   targets,
   label,
-  influenceCount,
+  influenceCount = null,
   deciding = false,
 }: CountersProps) {
   const says = useId();
+  const [credits, colonists, achievements, ...influences] = conditionsOf(
+    player,
+    targets,
+    influenceCount,
+  );
   return (
     <section
       role="group"
@@ -148,51 +166,31 @@ export function Counters({
         )}
       </header>
       <div className={styles.row}>
-        <CreditDial value={player.credits} target={targets.credits} />
-        <span
-          {...called(`Colonists ${String(player.colonists)} of ${String(targets.colonists)}`)}
-          className={`${styles.counter} ${styles.colonists}`}
-        >
-          <Badge of="colonists" />
-          <span className={styles.value}>
-            {player.colonists}/{targets.colonists}
-          </span>
-        </span>
+        <CreditDial of={credits} />
+        <Counter of={colonists} />
         <span {...called(`Cards in hand: ${String(player.handSize)}`)} className={styles.hand}>
-          <Card cardId={DECK_BACK} width={28} />
-          <span className={styles.handSize}>{player.handSize}</span>
+          <span className={styles.handWord}>Hand</span>
+          <span className={styles.handBack}>
+            <Card cardId={DECK_BACK} width={28} />
+            <span className={styles.handSize}>{player.handSize}</span>
+          </span>
         </span>
         <OrbTotals orbs={player.base.orbs} />
-        <span
-          {...called(
-            `Achievements ${String(player.achievements.length)} of ${String(targets.achievements)}`,
-          )}
-          className={`${styles.counter} ${styles.achievements}`}
-        >
-          <Badge of="achievements" />
-          <span className={styles.value}>
-            {player.achievements.length}/{targets.achievements}
-          </span>
+        <Counter of={achievements}>
           <span className={styles.icons}>
             {player.achievements.map((name) => (
               <img
                 key={name}
                 className={styles.icon}
                 src={assetUrl(`brand/achievements/${name}.webp`)}
-                alt={`Achievement ${name.replace("_", " ")}`}
+                alt={achievementName(name)}
               />
             ))}
           </span>
-        </span>
-        {influenceCount === undefined ? null : (
-          <span
-            {...called(`Influences ${String(influenceCount)} of 4`)}
-            className={`${styles.counter} ${styles.influences}`}
-          >
-            <Badge of="influences" />
-            <span className={styles.value}>{influenceCount}/4</span>
-          </span>
-        )}
+        </Counter>
+        {influences.map((of) => (
+          <Counter key={of.counter} of={of} />
+        ))}
       </div>
     </section>
   );

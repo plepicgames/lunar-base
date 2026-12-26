@@ -1146,17 +1146,28 @@ async function measureRail(
           const { width, height } = part.getBoundingClientRect();
           return width > 4 && height > 4 && part.checkVisibility({ visibilityProperty: true });
         });
-      const number = section.querySelector('[aria-label^="Cards in hand"] > span:last-child');
+      const number = section.querySelector('[aria-label^="Cards in hand"] > * > span:last-child');
       if (number === null) throw new Error("no hand");
       const digits = document.createRange();
       digits.selectNodeContents(number);
       const hand = section.querySelector('[aria-label^="Cards in hand"]')?.getBoundingClientRect();
       const text = digits.getBoundingClientRect();
+      // "Hand" stands before it or over it.
+      const word = section
+        .querySelector('[aria-label^="Cards in hand"] > span')
+        ?.getBoundingClientRect();
+      if (word === undefined || hand === undefined) throw new Error("no word");
+      const wordWhole =
+        word.width > 4 &&
+        word.left >= hand.left - 1 &&
+        word.right <= hand.right + 1 &&
+        word.top >= hand.top - 1 &&
+        (word.right <= text.left || word.bottom <= text.top + 1);
       const handShown =
-        hand !== undefined &&
         text.width > 4 &&
         text.left >= hand.left - 1 &&
         text.right <= hand.right + 1 &&
+        wordWhole &&
         number.checkVisibility({ visibilityProperty: true });
       // The dial's number ends before the ticks of its ring, which begin at 31 of 40.
       const ring = section.querySelector("[data-credit-tick]")?.closest("svg");
@@ -1426,6 +1437,26 @@ for (const [seats, you, width] of [
     expect(found.covered).toEqual([]);
     expect(found.height).toBeLessThanOrEqual(360);
     expect(found.rows).toEqual(rail > 4 ? [3, rail - 3] : [rail]);
+  });
+}
+
+// Only four panels in one row are too narrow for the Deck back beside "Hand" and the number.
+for (const [width, seats, backs] of [
+  [768, 2, 2],
+  [768, 5, 1],
+  [819, 2, 2],
+  [819, 5, 1],
+] as const) {
+  test(`"Hand" and its number are whole in the panels of ${String(seats)} players at ${String(width)}x1180`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1180 });
+    const players = FIVE_ICONS.players.slice(0, seats);
+    await showTable(page, seats, 6, "", { ...FIVE_ICONS, players });
+    const panels = "section[data-seat]";
+    expect(await measureRail(page, panels)).toEqual(Array.from({ length: seats }, () => WHOLE));
+    const drawn = page.locator(`${panels} [aria-label^="Cards in hand"] img`);
+    await expect(drawn.filter({ visible: true })).toHaveCount(backs);
   });
 }
 

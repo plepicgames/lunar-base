@@ -4,10 +4,11 @@
 // named by what it draws, with words after each number for a screen reader. It only
 // shows that player's Base; nothing here sends.
 
-import type { KeyboardEvent } from "react";
+import { Fragment, type KeyboardEvent } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
 import { NamedText } from "../table/NamedText.tsx";
+import { COUNTERS, achievementName, conditionsOf, countOf } from "../words/goal.ts";
 import styles from "./phone.module.css";
 
 type Player = GameView["players"][number];
@@ -23,7 +24,7 @@ export function Achievements({ player }: { readonly player: Player }) {
       key={name}
       className={styles.achievement}
       src={assetUrl(`brand/achievements/${name}.webp`)}
-      alt={`Achievement ${name}`}
+      alt={achievementName(name)}
     />
   ));
 }
@@ -72,24 +73,19 @@ const SIGNS = {
   ),
 } as const;
 
-const BADGES = {
-  credits: "credits",
-  colonists: "colonists",
-  achievements: "scientific-achievement",
-} as const;
-
 interface CounterProps {
   readonly name: keyof typeof SIGNS;
+  readonly badge: string;
   readonly value: number;
   /** What a screen reader hears after the number. */
   readonly words: string;
 }
 
 /** A number of a seat tab with its badge, or with its sign when the tab is narrow. */
-function Counter({ name, value, words }: CounterProps) {
+function Counter({ name, badge, value, words }: CounterProps) {
   return (
     <span data-counter={name}>
-      <Badge name={BADGES[name]} />
+      <Badge name={badge} />
       <svg className={styles.sign} viewBox="0 0 10 10" aria-hidden="true">
         {SIGNS[name]}
       </svg>
@@ -129,6 +125,9 @@ export function SeatTabs({ view, order, shown, candidates, onShow }: SeatTabsPro
       {order.map((seat) => {
         const player = view.players[seat];
         const you = seat === view.you;
+        const more =
+          (seat === deciding ? ", deciding" : "") +
+          (candidates.includes(seat) ? ", has a card that answers your decision" : "");
         return (
           <button
             key={seat}
@@ -155,17 +154,17 @@ export function SeatTabs({ view, order, shown, candidates, onShow }: SeatTabsPro
               {you && <small> you</small>}
             </span>{" "}
             <span className={styles.tabCounters}>
-              <Counter name="credits" value={player.credits} words="Credits," />{" "}
-              <Counter name="colonists" value={player.colonists} words="colonists," />{" "}
-              <Counter
-                name="achievements"
-                value={player.achievements.length}
-                words={
-                  "achievements" +
-                  (seat === deciding ? ", deciding" : "") +
-                  (candidates.includes(seat) ? ", has a card that answers your decision" : "")
-                }
-              />
+              {COUNTERS.map(([counter, name, badge], at) => (
+                <Fragment key={counter}>
+                  {at > 0 && " "}
+                  <Counter
+                    name={counter}
+                    badge={badge}
+                    value={countOf(player, counter)}
+                    words={at < COUNTERS.length - 1 ? `${name},` : name + more}
+                  />
+                </Fragment>
+              ))}
             </span>
           </button>
         );
@@ -182,7 +181,6 @@ export function StageHeader({
   readonly player: Player;
 }) {
   const mine = player.seat === view.you;
-  const { targets } = view;
   return (
     <header className={styles.stageHead}>
       <div className={styles.headLine}>
@@ -198,27 +196,14 @@ export function StageHeader({
           )}
         </h2>
         <span className={styles.counters}>
-          <span
-            role="img"
-            aria-label={`Credits ${String(player.credits)} of ${String(targets.credits)}`}
-          >
-            <Badge name="credits" />
-            {player.credits}/{targets.credits}
-          </span>
-          <span
-            role="img"
-            aria-label={`Colonists ${String(player.colonists)} of ${String(targets.colonists)}`}
-          >
-            <Badge name="colonists" />
-            {player.colonists}/{targets.colonists}
-          </span>
-          <span
-            role="img"
-            aria-label={`Achievements ${String(player.achievements.length)} of ${String(targets.achievements)}`}
-          >
-            <Badge name="scientific-achievement" />
-            {player.achievements.length}/{targets.achievements}
-          </span>
+          {conditionsOf(player, view.targets, null).map(
+            ({ counter, badge, value, target, says }) => (
+              <span key={counter} role="img" aria-label={says}>
+                <Badge name={badge} />
+                {value}/{target}
+              </span>
+            ),
+          )}
         </span>
         <span className={styles.shortDetails}>
           <Orbs orbs={player.base.orbs} />
