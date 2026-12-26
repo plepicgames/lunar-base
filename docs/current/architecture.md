@@ -1441,6 +1441,7 @@ in a game without house rules every score is what the tables here say.
 | --- | --- |
 | Two goals | Scores 1,000,000 only for a change after which two public conditions are met at once, with the Credits paid, gained and stolen before it. Held Influences never make a win, because they are counted later: a first condition met or lost is worth 60, or 250 while four of them wait for the end of its turn and the card built makes it Discard nothing. Colonists and achievements beyond a target count nothing, and a Credit beyond it 1, so it goes for a second goal. An opponent's threat is the mean of its two nearest goals. The fourth Influence is worth 100 in all, or 250 as before when another goal is still met after the Draft is paid |
 | No Influence victory | Collection values are 0, 6, 9, 9, 9. It neither saves four for the end of the turn nor keeps three for a fourth |
+| A round of one more turn each (R15.5) | Nothing scores 1,000,000, for no choice ends the game: each condition met or lost is worth 60, whatever number the game needs, and four Influences 100 in all, on any turn. A Draft that makes everyone Lose Credits counts the Credit goal it costs, here and with two goals. Beyond a target it scores as with two goals |
 
 `src/bots/builtin/strength.test.ts` also plays four seeded games with the
 built-in maker in both seats: one base game and three with Influences and
@@ -1518,7 +1519,8 @@ the 255-option Choice limit follow the
 | Offline coverage | Five full prompt snapshots (Build, Draft, target, an engine-produced defence-free Spybot.py and D12 defence), narrowing/limit cases, event trimming and private-information checks |
 
 The rules digest states the goal of the game at hand, with its house rules
-(R15). It includes the four-Influence end-of-own-turn win where that counts, defence
+(R15), and in a round of one more turn each the turns left, the count at its
+end and who keeps the victory if nobody qualifies. It includes the four-Influence end-of-own-turn win where that counts, defence
 against current and later Agent actions, Discard text, Supply Draft triggers,
 Quarantine and Alliance, and simultaneous-effect ordering. D12 includes the
 public threatened action and actor; D13 includes each effect's actor and actions.

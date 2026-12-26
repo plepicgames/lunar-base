@@ -60,7 +60,7 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
     held.filter(({ def }) => def.type === "influence").length >= 4;
   const discards = (card: CardDef) =>
     (card.on_play ?? []).some(({ op }) => op === "discard" || op === "discard_hand");
-  // Nothing beyond a target counts: where two conditions are needed, a met one may be passed.
+  // Nothing beyond a target counts: where one condition is no win, a met one may be passed.
   const useful = (before: number, after: number, target: number) =>
     Math.min(target, after) - Math.min(target, before);
   const progress = (before: number, gain: number, target: number) =>
@@ -131,8 +131,8 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
             price,
             placement.orbs,
             instance,
-            // With one condition needed, Credits that reach the target end the game before the Build.
-            goals.needed === 1 ? own.credits : credits,
+            // Where one condition wins, Credits that reach the target end the game before the Build.
+            goals.single ? own.credits : credits,
           ),
         );
       }
@@ -161,7 +161,7 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
       new Set(target.achievements).size / view.targets.achievements,
       target.credits / view.targets.credits,
     ].sort((a, b) => b - a);
-    if (goals.needed === 1) return 1 + nearest[0];
+    if (goals.single) return 1 + nearest[0];
     return 1 + (Math.min(1, nearest[0]) + Math.min(1, nearest[1])) / 2;
   }
 

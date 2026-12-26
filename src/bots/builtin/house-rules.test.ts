@@ -3,6 +3,7 @@ import { expect, it, test } from "vitest";
 import { applyChoice, startGame, viewFor, type DecisionOption } from "../../engine/index.ts";
 import type { PlayerView, ViewPlayer } from "../../engine/index.ts";
 import { TURN_CAP } from "../../engine/testing/play.ts";
+import { playRound } from "../../engine/testing/extra-round.ts";
 import type { DecisionRequest } from "../maker.ts";
 import { buildPrompt } from "../jev/prompt.ts";
 import { builtinMaker, score } from "./index.ts";
@@ -203,6 +204,71 @@ test("the Jev prompt states the goal of this game", () => {
   expect(rules({ twoGoals: true })).toContain("holding 4 Influences is one more goal");
 });
 
+test("in a round of one more turn each no goal is a win, and each one counts", () => {
+  const round = { turnsLeft: 2, previousWinners: [1] };
+  const inRound = (input: DecisionRequest) => ({
+    ...input,
+    view: { ...input.view, extraRound: round },
+  });
+  const built = (colonists: number, credits: number) =>
+    score(
+      inRound(request({}, "build", { colonists, credits }, [egregore])),
+      build(egregore, credits > 20 ? 2 : 0),
+    );
+  // The goal is met, but it is no win; it is worth more than the same Build short of it.
+  expect(built(7, 3)).toBeLessThan(1_000);
+  expect(built(7, 3)).toBeGreaterThan(built(4, 3) + 40);
+  // A Build that gives up the Credits goal for colonists wins nothing.
+  expect(built(7, 21)).toBeLessThan(built(7, 23) - 40);
+  // Four Influences count at the end, also for a player who is not on turn.
+  const asked = inRound(request({}, "discard", {}, [...four, egregore]));
+  const turn = { ...asked.view.turn, seat: 1 };
+  const discard = score({ ...asked, view: { ...asked.view, turn } }, card(four[0]));
+  expect(discard).toBeGreaterThan(-1_000);
+  expect(discard).toBeLessThan(-20);
+  // Over: the view of the second result is scored as any other.
+  const over = request({}, "build", { colonists: 7 }, [egregore]);
+  const view = { ...over.view, extraRound: { ...round, turnsLeft: 0 } };
+  expect(score({ ...over, view }, build(egregore))).toBe(WIN);
+});
+
+test("on the last turn it does not give the Credits goal for a third Influence", () => {
+  const reform = "ks-inf-credit-reform";
+  const value = (credits: number) => {
+    const held = four.slice(0, 2);
+    const input = request({ kickstarter: true }, "draft", { credits }, held, [reform]);
+    const extraRound = { turnsLeft: 1, previousWinners: [0] };
+    return score({ ...input, view: { ...input.view, extraRound } }, card(reform));
+  };
+  // Drafting it costs every player 3 Credits: from 20 or 22 the goal is lost, from 23 it is not.
+  expect(value(20)).toBeLessThan(0);
+  expect(value(22)).toBeLessThan(0);
+  expect(value(23)).toBeGreaterThan(0);
+  expect(value(23) - value(22)).toBe(60);
+});
+
+test("the Jev prompt tells of the count at the end of the round", () => {
+  const rules = (config: object) => {
+    const input = request(config, "agent", {});
+    const prompt = buildPrompt({
+      ...input,
+      view: { ...input.view, extraRound: { turnsLeft: 2, previousWinners: [0, 1] } },
+      decision: { ...input.decision, options: [{ id: "go_on", label: "Go on" }] },
+    });
+    if (prompt === "too many") throw new Error("Expected a prompt");
+    return prompt.state.rules;
+  };
+  const plainRules = rules({});
+  expect(plainRules).toContain("already ended once, won by seat 0 and seat 1");
+  expect(plainRules).toContain("turns left, with the current one: 2");
+  expect(plainRules).toContain("If nobody meets a goal then");
+  expect(plainRules).toContain("for every player and not only the one on turn");
+  expect(plainRules).not.toMatch(/Win by|wins only/);
+  const all = rules({ twoGoals: true, noInfluenceVictory: true });
+  expect(all).toContain("If nobody meets at least two goals then");
+  expect(all).toContain("holding 4 Influences is no victory goal");
+});
+
 const combinations = [0, 1, 2, 3, 4, 5, 6, 7].map((bits) => ({
   ...(bits & 1 ? { twoGoals: true } : {}),
   ...(bits & 2 ? { biggerBase: true } : {}),
@@ -224,5 +290,12 @@ it.each(combinations)("two built-in players finish a game with %o", async (rules
       state = applied.state;
     }
     expect(state.result?.reason).toBe("victory");
+    // The same players go on for one more turn each.
+    const { problems } = await playRound(state, (decision, at) => {
+      const { seat } = decision;
+      const view = viewFor(at, seat);
+      return makers[seat].decide({ view, decision, seat, events: [] }, AbortSignal.abort());
+    });
+    expect(problems).toEqual([]);
   }
 });

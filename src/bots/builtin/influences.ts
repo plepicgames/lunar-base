@@ -29,9 +29,8 @@ export function influenceScorer(
    * Whether 4 Influences at the end of the own turn would win with what is met already, once the
    * own Credits are `credits`.
    */
-  const fourWin = (credits: number) =>
-    goals.influenceVictory && goals.met({ ...standing, credits }) + 1 >= goals.needed;
-  // The fourth is a win, one condition of two, or one more card to defend with.
+  const fourWin = (credits: number) => goals.fourWin({ ...standing, credits });
+  // The fourth is a win, one more condition, or one more card to defend with.
   const collection = (n: number, credits: number) =>
     (fourWin(credits)
       ? [0, 6, 15, 36, 250]
@@ -175,16 +174,20 @@ export function influenceScorer(
       (sum, action) => sum + (action.op === "each_player_loses_credits" ? action.n : 0),
       0,
     );
+    const paid = { ...standing, credits: credits - price };
+    const left = { ...paid, credits: Math.max(0, paid.credits - lost) };
     return (
-      gain(card, credits - price - lost) +
-      goals.credits(standing, credits, credits - price) +
+      gain(card, left.credits) +
+      goals.credits(standing, credits, paid.credits) +
+      // Everyone loses the same, so only a goal that goes with it counts.
+      goals.change(paid, left) +
       effects(actions, [...hand, card], afterSupply, seat, 0, credits - price).value
     );
   }
 
   /** Whether 4 Influences no longer win after this, though one can still be given up to stop it. */
   const losesPair = (after: Standing) =>
-    count(hand) > 4 && fourWin(own.credits) && goals.met(after) + 1 < goals.needed;
+    count(hand) > 4 && fourWin(own.credits) && !goals.fourWin(after);
 
   function defence(option: DecisionOption, card: CardDef | undefined): number {
     if (option.id === "decline" || !card) return 0;

@@ -2,20 +2,41 @@ import type { PlayerView, ViewCard, ViewEvent, ViewPlayer } from "../../engine/i
 import type { DecisionRequest } from "../maker.ts";
 import { narrow } from "./narrow.ts";
 
-/** The goal of this game, as the view states it: house rules change it (rules, section 15). */
-function rulesOf({ goalsNeeded, influenceVictory, config }: PlayerView): string {
+/** How this game is won, as the view states it: section 15 of the rules changes it. */
+function goalOf({ goalsNeeded, influenceVictory, extraRound }: PlayerView): string {
+  const goals = "in Credits, colonists, and distinct achievements; use targets for this game. ";
+  if (extraRound !== undefined && extraRound.turnsLeft > 0) {
+    const { turnsLeft, previousWinners } = extraRound;
+    const seats = previousWinners.map((seat) => `seat ${String(seat)}`).join(" and ");
+    const enough = goalsNeeded === 2 ? "at least two goals" : "a goal";
+    return (
+      `The game has already ended once, won by ${seats}, and now every player takes one more turn: ` +
+      `turns left, with the current one: ${String(turnsLeft)}. No goal ends the game before the last of these turns. ` +
+      "At its end, after Shuttles, all players are counted once: the most victory goals met at that moment win, and a tie shares the victory. " +
+      `If nobody meets ${enough} then, the earlier winners keep the victory. The goals are the targets ${goals}` +
+      (influenceVictory === false
+        ? "In this game holding 4 Influences is no victory goal; Influences serve only to defend and for their effects. "
+        : "With Influences enabled, holding 4 Influences is one more goal in that count, for every player and not only the one on turn. ")
+    );
+  }
   return (
-    "Lunar Base has 2–6 players. On your turn play Agents, take a Main Action, then resolve Shuttles. " +
-    "Draft takes a Supply card into your hand. Build pays Credits to place a Module in your Base; " +
-    "Orbs reduce costs and matching edges can form Orbs. Resell removes a Supply card for Credits. " +
     (goalsNeeded === 2
-      ? "Win by meeting two victory goals at the same moment; one goal alone does not end the game. The goals are the targets in Credits, colonists, and distinct achievements; use targets for this game. The player who meets the most goals at that moment wins, and players who meet equally many share the victory. "
+      ? `Win by meeting two victory goals at the same moment; one goal alone does not end the game. The goals are the targets ${goals}The player who meets the most goals at that moment wins, and players who meet equally many share the victory. `
       : "Win by reaching a victory target in Credits, colonists, or distinct achievements; use targets for this game. ") +
     (influenceVictory === false
       ? "In this game holding 4 Influences is no victory goal; Influences serve only to defend and for their effects. "
       : goalsNeeded === 2
         ? "With Influences enabled, holding 4 Influences is one more goal, counted only at the end of your own turn, after Shuttles. "
-        : "With Influences enabled, holding 4 Influences wins only at the end of your own turn, after Shuttles. ") +
+        : "With Influences enabled, holding 4 Influences wins only at the end of your own turn, after Shuttles. ")
+  );
+}
+
+function rulesOf(view: PlayerView): string {
+  return (
+    "Lunar Base has 2–6 players. On your turn play Agents, take a Main Action, then resolve Shuttles. " +
+    "Draft takes a Supply card into your hand. Build pays Credits to place a Module in your Base; " +
+    "Orbs reduce costs and matching edges can form Orbs. Resell removes a Supply card for Credits. " +
+    goalOf(view) +
     "An affected player may Discard an Influence to defend against the current and later actions of that Agent, including their own Agent. " +
     "The discarded Influence's immediate effect still resolves in full before the Agent resumes. " +
     "Drafting an Influence triggers all matching Supply effects, including its own: Runaway Bureaucracy makes the drafter Discard 2; Space Cowboy Capitalism makes them Steal 2 Credits. " +
@@ -24,7 +45,7 @@ function rulesOf({ goalsNeeded, influenceVictory, config }: PlayerView): string 
     "With Kickstarter enabled, Exchange swaps Stations in place without Flipping; Kafka requires its holder to choose another Station on flipping to Kafka. Metamorphosis exchanges the drafter's neighbours (no change with two players). " +
     "Eight of the sixteen Influences are selected when both options are enabled; their names are public in influencesInGame. " +
     "Welfare, Free Market and Longevity combine their extra Orb costs for every Influence Draft, including themselves; pay the offered price before resolving triggers. " +
-    (config.biggerBase
+    (view.config.biggerBase
       ? "Welfare and Longevity do not raise the targets of this game any further. "
       : "Welfare raises the achievement target to 6 and Longevity raises the colonist target to 12 while in Supply. ") +
     "Blood Moon lets the drafter look at an opponent's hand, then that opponent Discards all Agents. Credit Reform makes every player Lose 3 Credits on an Influence Draft. Moonstone Cops blocks Stealing Modules while in Supply. " +
