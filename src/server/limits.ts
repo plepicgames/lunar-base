@@ -7,7 +7,6 @@ import { isIP } from "node:net";
 /** The default of `LUNAR_MAX_GAMES`. */
 export const MAX_GAMES = 20;
 export const MAX_MESSAGE_BYTES = 16 * 1024;
-export const MAX_HISTORY_EVENTS = 200;
 export const MAX_TURNS = 300;
 export const TAKEOVER_DELAY_MS = 60_000;
 export const PING_INTERVAL_MS = 15_000;

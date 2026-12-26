@@ -18,6 +18,8 @@ interface PlainTableProps {
   readonly history?: readonly LogEvent[];
   /** The place in `log` of the first event after your last choice. */
   readonly sinceChoice?: number | null;
+  /** How many older events were let go. */
+  readonly dropped?: number;
   readonly onDecide: (decision: string, option: string) => void;
 }
 
@@ -112,6 +114,7 @@ export function PlainTable({
   log,
   history = [],
   sinceChoice = null,
+  dropped,
   onDecide,
 }: PlainTableProps) {
   const active = view.players.find((player) => player.seat === view.turn.seat);
@@ -142,6 +145,7 @@ export function PlainTable({
           players={view.players}
           you={view.you}
           sinceChoice={sinceChoice}
+          dropped={dropped}
         />
       </AsksYou>
     </section>

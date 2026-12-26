@@ -7,6 +7,9 @@ import type { ErrorMessage } from "../protocol/messages.ts";
 import type { GameState } from "./connection.ts";
 import type { Sending } from "./sending.ts";
 
+/** All events of the log so far, with those that were let go. */
+const countOf = ({ log, dropped = 0 }: GameState) => dropped + log.length;
+
 /** Where the log stood at your choices. */
 interface Marks {
   /** The choice that is on its way, and how many events the log had when you made it. */
@@ -34,7 +37,7 @@ function follow(
   interrupted: boolean,
   refusal: ErrorMessage | null,
 ): Marks {
-  const lines = game.log.length;
+  const lines = countOf(game);
   let { sent, accepted } = marks;
   const refused = refusal !== null && refusal !== marks.refusal;
   const wentOn = sent !== null && sent.decision !== decision;
@@ -63,7 +66,10 @@ function follow(
 interface SinceChoice {
   /** The same, and it marks the place of each choice that it sends. */
   readonly sending: Sending;
-  /** The place in `game.log` of the first event after your last accepted choice, or null. */
+  /**
+   * The place in `game.log` of the first event after your last accepted choice, or null. It is the
+   * first place after a choice older than all of them.
+   */
   readonly sinceChoice: number | null;
 }
 
@@ -73,11 +79,12 @@ export function useSinceChoice(
   /** The server's latest refusal of a choice, a new object each time, or null. */
   refusal: ErrorMessage | null,
 ): SinceChoice {
-  const lines = game.log.length;
+  const lines = countOf(game);
   const [marks, setMarks] = useState<Marks>({ sent: null, accepted: [], lines, refusal });
   // While drawing, so the divider comes with the first event after it and not a moment later.
   const now = follow(marks, game, sending.decision, sending.interrupted, refusal);
   if (now !== marks) setMarks(now);
+  const place = now.accepted.at(-1);
   return {
     sending: {
       ...sending,
@@ -87,6 +94,6 @@ export function useSinceChoice(
         return went;
       },
     },
-    sinceChoice: now.accepted.at(-1) ?? null,
+    sinceChoice: place === undefined ? null : Math.max(0, place - (game.dropped ?? 0)),
   };
 }

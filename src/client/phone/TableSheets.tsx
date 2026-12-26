@@ -34,6 +34,8 @@ interface TableSheetsProps {
   /** The latest hand you looked at, and whether nothing has happened since. */
   readonly look: Look | null;
   readonly lookIsCurrent: boolean;
+  /** How many older events were let go. */
+  readonly dropped: number;
   readonly leaving: Leaving;
   readonly onOpen: (sheet: SheetName | null) => void;
   /** The reader lies over the sheet. */
@@ -55,7 +57,7 @@ const settlesOf = (open: SheetName, alone: boolean): Settles => {
 
 export function TableSheets(props: TableSheetsProps) {
   const { view, model, open, alone, look, lookIsCurrent, covered, leaving, onOpen, onRead } = props;
-  const { log, history, sinceChoice } = props;
+  const { log, history, sinceChoice, dropped } = props;
   const { asked } = model;
   const onSide = useOnSide();
   const [chosen, onChoose] = useContext(StationsContext);
@@ -88,7 +90,7 @@ export function TableSheets(props: TableSheetsProps) {
           body: <DiscardBody view={view} onRead={onRead({ kind: "discard" })} />,
         };
       case "log":
-        return logParts({ view, lines: log, events: history, sinceChoice, onRead });
+        return logParts({ view, lines: log, events: history, sinceChoice, dropped, onRead });
       case "more":
         return moreParts({ view, game: props.game, leaving, onRead });
       case "result":

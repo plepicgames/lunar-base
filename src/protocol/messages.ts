@@ -4,6 +4,8 @@
 import { z } from "zod";
 import type { GameConfig, GameResult, PlayerView, ViewEvent, ViewPlayer } from "../engine/index.ts";
 
+/** The newest events that a seat keeps, on the server and in the page. */
+export const MAX_HISTORY_EVENTS = 200;
 export const PROTOCOL_VERSION = 1;
 
 export const ERROR_CODES = [

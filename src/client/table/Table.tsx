@@ -64,6 +64,7 @@ function DesktopTable(props: DesktopTableProps) {
         history={history}
         events={game.events}
         sinceChoice={sinceChoice}
+        dropped={game.dropped}
         onDecide={decide}
       />
       {ended ? (
@@ -137,6 +138,7 @@ function GameTable({ game, onDecide, leaving, interrupted = false, ...props }: T
           history={game.history ?? game.events}
           sending={sending}
           sinceChoice={sinceChoice}
+          dropped={game.dropped ?? 0}
           leaving={leaving}
         />
       ) : (

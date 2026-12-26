@@ -52,8 +52,10 @@ function mount(first: GameView, history: readonly LogEvent[] = []) {
         seq: 1,
         view: now,
         events: [],
-        history: events as GameState["events"],
-        log: events.map(({ text }) => text),
+        // The connection keeps the newest 200.
+        history: events.slice(-200) as GameState["events"],
+        log: events.slice(-200).map(({ text }) => text),
+        dropped: Math.max(0, events.length - 200),
       }}
       onDecide={vi.fn()}
       onLeave={onLeave}

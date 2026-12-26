@@ -10,16 +10,16 @@ import {
   type GameState,
   type ViewEvent,
 } from "../engine/index.ts";
-import type { ClientMessage, ErrorCode, GameViewResult } from "../protocol/messages.ts";
+import {
+  MAX_HISTORY_EVENTS,
+  type ClientMessage,
+  type ErrorCode,
+  type GameViewResult,
+} from "../protocol/messages.ts";
 import type { LobbyGameRoom } from "./lobby.ts";
 import type { GameLog } from "./gamelog.ts";
 import type { Session } from "./sessions.ts";
-import {
-  FINISHED_GAME_TTL_MS,
-  MAX_HISTORY_EVENTS,
-  MAX_TURNS,
-  TAKEOVER_DELAY_MS,
-} from "./limits.ts";
+import { FINISHED_GAME_TTL_MS, MAX_TURNS, TAKEOVER_DELAY_MS } from "./limits.ts";
 
 export interface RoomOptions {
   readonly state: GameState;

@@ -11,9 +11,6 @@ import type { SheetParts } from "./Sheet.tsx";
 import type { Group } from "./ui.ts";
 import styles from "./More.module.css";
 
-/** As many as the server keeps for a player who comes back. */
-const KEPT = 200;
-
 interface LogProps {
   readonly view: GameView;
   readonly lines: readonly string[];
@@ -21,6 +18,8 @@ interface LogProps {
   readonly events: readonly LogEvent[];
   /** The place in `lines` of the first event after your last choice, or null. */
   readonly sinceChoice: number | null;
+  /** How many older ones were let go. */
+  readonly dropped: number;
   readonly onRead: (group: Group) => (instance: string) => void;
 }
 
@@ -57,21 +56,17 @@ function Line({ view, text, event, onRead }: LineProps) {
   );
 }
 
-function LogBody({ view, lines, events, sinceChoice, onRead }: LogProps) {
+function LogBody({ view, lines, events, sinceChoice, dropped, onRead }: LogProps) {
   if (lines.length === 0) return <p className={styles.version}>Nothing has happened yet.</p>;
-  const first = Math.max(0, lines.length - KEPT);
-  // After a choice older than every line here, all of them are since then.
-  const since = sinceChoice === null ? null : Math.max(first, sinceChoice);
   return (
     <ol className={styles.log} aria-label="Log">
-      {lines.slice(first).map((line, step) => {
-        const at = first + step;
+      {lines.map((line, at) => {
         const event = events[at];
         const heading =
           event?.type === "turn_started" ? turnHeading(event, view.players, view.you) : null;
         return (
-          <li key={at}>
-            {at === since && (
+          <li key={dropped + at}>
+            {at === sinceChoice && (
               <div className={styles.since} data-sheet-start="">
                 {SINCE_CHOICE}
               </div>

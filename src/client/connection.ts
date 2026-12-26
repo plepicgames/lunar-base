@@ -5,6 +5,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { socketUrl, tokenKey } from "./base.ts";
 import {
+  MAX_HISTORY_EVENTS,
   PROTOCOL_VERSION,
   RESTART_CLOSE_CODE,
   serverMessageSchema,
@@ -35,10 +36,12 @@ export interface GameState {
   readonly view: Message<"game.update">["view"];
   /** The events of the latest update only. */
   readonly events: Message<"game.update">["events"];
-  /** Seat-projected event history, with private fields only for this seat. */
+  /** The newest events up to now, at most 200, with private fields only for this seat. */
   readonly history?: Message<"game.update">["events"];
-  /** One sentence per event of this game since the client joined it, oldest first. */
+  /** One sentence for each of them, oldest first. */
   readonly log: readonly string[];
+  /** How many older ones were let go. The place of an event plus this never changes. */
+  readonly dropped?: number;
 }
 
 export interface ConnectionState {
@@ -159,8 +162,11 @@ export function createConnection(): Connection {
         const current = state.game;
         if (current?.game === message.game && message.seq < current.seq) return;
         retryCount = 0;
-        const prior = fullHistoryOnNextUpdate ? null : current;
+        const prior = fullHistoryOnNextUpdate || current?.game !== message.game ? null : current;
         fullHistoryOnNextUpdate = false;
+        const history = [...(prior?.history ?? []), ...message.events];
+        const log = [...(prior?.log ?? []), ...message.events.map((event) => event.text)];
+        const over = Math.max(0, history.length - MAX_HISTORY_EVENTS);
         set({
           ...state,
           interruption: "none",
@@ -170,14 +176,9 @@ export function createConnection(): Connection {
             seq: message.seq,
             view: message.view,
             events: message.events,
-            history: [
-              ...(prior?.game === message.game ? (prior.history ?? []) : []),
-              ...message.events,
-            ],
-            log: [
-              ...(prior?.game === message.game ? prior.log : []),
-              ...message.events.map((event) => event.text),
-            ],
+            history: history.slice(over),
+            log: log.slice(over),
+            dropped: (prior?.dropped ?? 0) + over,
           },
         });
         return;

@@ -43,6 +43,8 @@ interface PhoneTableProps {
   readonly sending: Sending;
   /** The place in `log` of the first event after your last choice, or null. */
   readonly sinceChoice: number | null;
+  /** How many older events were let go. */
+  readonly dropped: number;
   readonly leaving: Leaving;
 }
 
@@ -55,6 +57,7 @@ export function PhoneTable({
   history = NO_EVENTS,
   sending,
   sinceChoice,
+  dropped,
   leaving,
 }: PhoneTableProps) {
   const order = seatOrder(view.players.length, view.you);
@@ -65,7 +68,7 @@ export function PhoneTable({
     dispatch({ type: "sheet", sheet });
   };
   const covered = ui.sheet !== null || ui.reader !== null;
-  const { look, current, fresh } = useLook(history, covered, () => {
+  const { look, current, fresh } = useLook(history, dropped, covered, () => {
     dispatch({ type: "sheet", sheet: "seen", alone: true });
   });
   useEnd(view.result !== null, covered || fresh, () => {
@@ -235,6 +238,7 @@ export function PhoneTable({
           log={log}
           history={history}
           sinceChoice={sinceChoice}
+          dropped={dropped}
           leaving={leaving}
           model={model}
           open={ui.sheet}

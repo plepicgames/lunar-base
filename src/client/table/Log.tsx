@@ -26,6 +26,8 @@ interface LogProps {
   readonly you?: number | null;
   /** The place in `lines` of the first event after your last choice. */
   readonly sinceChoice?: number | null;
+  /** How many older lines were let go. */
+  readonly dropped?: number;
 }
 
 export type LogEvent = GameState["events"][number];
@@ -166,19 +168,20 @@ export function useCardReader() {
 }
 
 /** The visible, seat-projected event history. */
-export function Log({ lines, events, players = [], you = null, sinceChoice = null }: LogProps) {
+export function Log(props: LogProps) {
+  const { lines, events, players = [], you = null, sinceChoice = null, dropped = 0 } = props;
   const region = useRef<HTMLElement>(null);
-  const { onScroll, away, toEnd } = useLogPlace(region, lines.length);
-  const seenCount = useRef(events.length);
+  const { onScroll, away, toEnd } = useLogPlace(region, dropped + lines.length);
+  const seenCount = useRef(dropped + events.length);
   const [look, setLook] = useState<SeenHand | null>(null);
   const { read, reader } = useCardReader();
 
   useEffect(() => {
-    for (const event of events.slice(seenCount.current)) {
+    for (const event of events.slice(Math.max(0, seenCount.current - dropped))) {
       if (isSeenHand(event)) setLook(event);
     }
-    seenCount.current = events.length;
-  }, [events]);
+    seenCount.current = dropped + events.length;
+  }, [events, dropped]);
 
   const name =
     look === null
@@ -201,7 +204,7 @@ export function Log({ lines, events, players = [], you = null, sinceChoice = nul
             const turn = event?.type === "turn_started" ? event : null;
             const heading = turn === null ? null : turnHeading(turn, players, you);
             return (
-              <li key={index}>
+              <li key={dropped + index}>
                 {you !== null && index === sinceChoice && (
                   <div className={styles.since}>{SINCE_CHOICE}</div>
                 )}

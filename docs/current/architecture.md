@@ -1815,8 +1815,7 @@ with player names;
 a press sends `game.decide` with the game, decision and option ids, through the
 guard of [No choice by accident](#no-choice-by-accident). Another
 seat's decision shows as a line naming that player and the kind. The log
-keeps one line per event for every update since the client joined the
-game (`GameState.log`), as on the picture table. The Result screen (`src/client/screens/Result.tsx`)
+keeps one line per event, for the newest 200 events (`GameState.log`), as on the picture table. The Result screen (`src/client/screens/Result.tsx`)
 names the winner or winners at its top and shows a row a player, the winners
 first and then the others, each in seat order: "Winner", the engine's score
 and the three public conditions against the view's `targets`, "Credits 6/20",
@@ -2548,7 +2547,11 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   went on from it: it takes back the last choice that seemed accepted and never
   the one on its way. A refusal and an update seen at once leave no divider. There is no divider before
   your first choice, for a watcher or in another game. A dropped connection or a
-  replaced history takes it away until you choose again.
+  replaced history takes it away until you choose again. When the event it lies at
+  is let go, it heads the log.
+- The page keeps the newest 200 events of a game (`MAX_HISTORY_EVENTS`), as many as the
+  server sends on a resume, for a game may go on again and again. `GameState.dropped`
+  counts the older ones, so that the place of an event plus this number never changes.
 - Every option is a real button whose accessible name holds the engine's label, with
   player names. Where the button shows other words than the label has, the name begins with
   those, so that a player who speaks to the browser can say what they see: "Flip

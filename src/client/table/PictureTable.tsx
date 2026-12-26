@@ -52,6 +52,8 @@ interface PictureTableProps {
   readonly events?: readonly LogEvent[];
   /** The place in `log` of the first event after your last choice. */
   readonly sinceChoice?: number | null;
+  /** How many older events were let go. */
+  readonly dropped?: number;
   readonly onDecide: (decision: string, option: string) => void;
 }
 
@@ -236,6 +238,7 @@ export function PictureTable({
   history = [],
   events = NO_EVENTS,
   sinceChoice = null,
+  dropped = 0,
   onDecide,
 }: PictureTableProps) {
   const root = useRef<HTMLElement>(null);
@@ -276,7 +279,7 @@ export function PictureTable({
   // the one that is open: it is over once somebody else decides, something else, or after an event.
   const during =
     view.you === null
-      ? [view.pending?.seat, view.pending?.kind, history.length].join(" ")
+      ? [view.pending?.seat, view.pending?.kind, dropped + history.length].join(" ")
       : asked?.id;
   const focusedSeat = focus.during === during ? focus.seat : null;
   const effectiveFocus = focusedSeat ?? firstCandidate;
@@ -529,6 +532,7 @@ export function PictureTable({
           players={view.players}
           you={view.you}
           sinceChoice={sinceChoice}
+          dropped={dropped}
         />
       </div>
     </section>

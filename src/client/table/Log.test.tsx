@@ -255,6 +255,24 @@ test("one divider lies before the first event after your last choice, and moves 
   expect(divided()).toEqual([]);
 });
 
+test("a line stays the same element when older ones are let go", () => {
+  const events = [turn(1), drawn("One."), drawn("Two."), drawn("Three.")];
+  const log = (from: number, to: number) => (
+    <Log
+      lines={events.slice(from, to).map(({ text }) => text)}
+      events={events.slice(from, to)}
+      dropped={from}
+    />
+  );
+  const { rerender } = render(log(0, 3));
+  const before = screen.getAllByRole("listitem");
+  rerender(log(1, 4));
+  const after = screen.getAllByRole("listitem");
+  expect(after.slice(0, 2)).toEqual(before.slice(1));
+  expect(after[0]).toBe(before[1]);
+  expect(after[2].textContent).toBe("Three.");
+});
+
 test.each([
   ["Ann built Depot.", ["mod-depot"], ["Depot."]],
   ["Ann showed Depot, Oort Dome.", ["mod-depot", "mod-oort-dome"], ["Depot,", "Oort Dome."]],

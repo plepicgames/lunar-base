@@ -26,15 +26,21 @@ interface Looking {
  * The latest look among the events you were sent, and `open` called once for each that arrives.
  * Events that are there when the table is first drawn are old: a page loaded again opens nothing.
  */
-export function useLook(history: readonly LogEvent[], covered: boolean, open: () => void): Looking {
+export function useLook(
+  history: readonly LogEvent[],
+  /** How many older events were let go. */
+  dropped: number,
+  covered: boolean,
+  open: () => void,
+): Looking {
   const at = history.findLastIndex(isSeenHand);
   const seen = at < 0 ? undefined : history[at];
-  const old = useRef(history.length);
-  const fresh = at >= old.current;
+  const old = useRef(dropped + history.length);
+  const fresh = at >= 0 && dropped + at >= old.current;
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs for new events, and when what lay over the table closes
   useEffect(() => {
     if (fresh && covered) return;
-    old.current = history.length;
+    old.current = dropped + history.length;
     if (fresh) open();
   }, [history, covered]);
   return {
