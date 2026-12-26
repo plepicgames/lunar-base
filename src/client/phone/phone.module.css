@@ -696,11 +696,15 @@ button.promptText {
   line-height: 1.25;
 }
 
+/* A long Module name gives way, and never what to do. */
 .buildText strong {
-  overflow: hidden;
+  display: flex;
   font-size: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre;
+}
+
+.buildText strong > :last-child {
+  flex: none;
 }
 
 /* A line that is too long breaks between its parts, never inside one. */

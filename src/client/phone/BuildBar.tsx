@@ -43,7 +43,7 @@ export function BuildBar({ view, build, overflow, onRead, onList }: BuildBarProp
   const turn = build.offer?.onPreview;
   // Out of view there is no place to tap or to judge, so nothing turns and nothing sends.
   const does = option === null ? ": tap a place" : " here?";
-  const title = name + (away ? ": return to your Base" : does);
+  const says = away ? ": return to your Base" : does;
   let parts: readonly string[];
   if (option === null) {
     const count = `${String(cells.length)} ${cells.length === 1 ? "place" : "places"}`;
@@ -68,7 +68,10 @@ export function BuildBar({ view, build, overflow, onRead, onList }: BuildBarProp
           <PhoneCard cardId={cardIdOf(view, module) ?? module} width={44} />
         </button>
         <p role="status" className={styles.buildText}>
-          <strong>{title}</strong>
+          <strong>
+            <span className={styles.ellipsis}>{name}</span>
+            <span>{says}</span>
+          </strong>
           <span>
             {parts.map((part, at) => (
               <span key={part}>{at === parts.length - 1 ? part : `${part} · `}</span>
