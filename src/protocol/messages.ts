@@ -88,12 +88,16 @@ const gameDecide = z.strictObject({
   option: id,
 });
 
+/** One more turn each. `turn` is the turn the game ended on, so a late press starts no other round. */
+const gameContinue = z.strictObject({ type: z.literal("game.continue"), game: id, turn: count });
+
 export const clientMessageSchema = z.discriminatedUnion("type", [
   hello,
   lobbyCreate,
   lobbyJoin,
   gameLeave,
   gameDecide,
+  gameContinue,
 ]);
 /** A message as the server handles it: defaults are filled in. */
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
@@ -164,6 +168,9 @@ const view: z.ZodType<GameView> = z.strictObject({
     step: z.enum(["agent", "main_action", "shuttle"]),
   }),
   targets: z.strictObject({ credits: z.int(), colonists: z.int(), achievements: z.int() }),
+  // Sent only once a game went on after its end, so that a page from before
+  // this field keeps every other game.
+  extraRound: z.strictObject({ turnsLeft: count, previousWinners: z.array(seat) }).optional(),
   goalsNeeded: z.literal(2).optional(),
   influenceVictory: z.literal(false).optional(),
   config: z.strictObject({

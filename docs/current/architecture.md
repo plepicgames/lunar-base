@@ -987,6 +987,7 @@ client keeps no rules and cannot drift; reconnecting is the same message.
 | `lobby.join` | `game` | Take the next free human seat of an open game |
 | `game.leave` | | Leave. In an open game the seat is freed; in a running game a bot takes it for good; after the result the session returns to the lobby |
 | `game.decide` | `game`, `decision`, `option` | Answer the pending decision |
+| `game.continue` | `game`, `turn` | After a victory: one more turn each (R15.5). `turn` is the number of the turn on which the game ended |
 
 | From server | Fields | Meaning |
 | --- | --- | --- |
@@ -1006,6 +1007,10 @@ the reason the game ended: `victory` or `step_limit` from the engine,
 `turn_limit` or `engine_error` from the room; only `victory` has winners. `seq` grows with
 every update; a client ignores an older one. A `game.decide` with an old
 `decision` id gets `stale_decision`, so a double click cannot answer twice.
+A `game.continue` counts only while a victory on its `turn` stands. The first
+press goes on for everyone; every other one, a second player's or one that
+comes after the next end, is ignored without an error. Someone who only
+watches gets `not_your_decision`.
 
 The house rules did not change the protocol version either. Their fields are
 sent only in a game that has them (`goalsNeeded`, `influenceVictory` and the
@@ -1020,6 +1025,11 @@ discards the unknown message, as it discards every frame that does not parse.
 It then treats the close as a drop: it shows the Reconnecting banner and
 retries until the new server answers, which refuses the old token, and it
 returns to the Name screen with the game-lost sentence.
+
+One more turn each did not change the version either. `view.extraRound` is
+sent only once a game went on after its end, so a page from before it plays
+every other game. Such a page drops the updates of a game that goes on: it
+keeps showing the result and must be reloaded.
 
 `src/protocol/messages.ts` fixes what the tables leave open:
 
@@ -1047,6 +1057,7 @@ returns to the Name screen with the game-lost sentence.
 | Creator leaves an open game | The game is closed; the others return to the lobby. A later join of that ID gets `game_not_found` |
 | Leave a running game | The seat becomes a connected non-human seat with the same name and a built-in maker, regardless of `botBrain`. The session returns to the lobby and cannot resume that seat. The room is dropped when its last human participant leaves (including the watching creator of an all-bot game) |
 | End | The result stays on screen. A finished game is dropped when its last human leaves, or after 10 minutes |
+| One more turn each | After a victory any seated player's `game.continue` starts the round (R15.5); a watcher's does not. The room clears the 10-minute timer and both results, and starts it anew at the next end, also when that is an error in the engine; no turns are left beside a final result. A seat whose player left or expired after the end becomes a non-human seat for good, as in a running game. A player who is only away keeps the seat with what is left of the 60 seconds. The round ends by itself, so the 300-turn limit does not stop it; the step budget of each turn still holds. The next result offers it again. The room keeps no more history for it than for any game |
 | Limits | 20 games at a time, or `LUNAR_MAX_GAMES`. One visitor address creates at most 10 games in an hour, or `LUNAR_MAX_NEW_GAMES_PER_HOUR`. A game that passes 300 turns is ended with no winner (Q40). A turn that passes the engine's step budget ends the game with no winner (Q42) |
 
 The game cap includes open, running, and finished rooms. A create request at
@@ -1073,7 +1084,7 @@ the last participant goes.
 The 30-minute clock starts at disconnect. Resuming cancels it. A running room
 keeps its disconnected seated sessions; a watcher without a seat expires on
 schedule. When the room ends, a seated session already absent for 30 minutes
-expires immediately. Expiry removes an open-game seat or a room membership and
+expires immediately, before one more turn each can be asked for. Expiry removes an open-game seat or a room membership and
 frees the name and token. The limits named in the Lobby and Reconnect contracts,
 including protocol message size, history size, take-over delay, and ping interval,
 are defined in `src/server/limits.ts`, beside the
@@ -1133,8 +1144,8 @@ environment and listens.
 | `transport` | Wraps a `ws` socket as `Connection` (`send`, `onMessage`, `close`). A second, in-memory `Connection` serves the tests |
 | `sessions` | Token to session: name, connection, game and seat |
 | `lobby` | Open games, create, join, leave, the lobby broadcast |
-| `room` | One game: engine state, seat table, decision makers, one event history per seat. Applies choices one at a time from a queue, sends updates, asks a bot when a bot's seat must decide, runs the disconnect and turn limits, and ends the game if the engine throws |
-| `gamelog` | Appends a header and every choice to `<id>.jsonl` in the log directory, and deletes old logs. `npm run replay -- <file>` replays a log through the engine. The file holds the seed: it is a debugging aid for the person who runs the server, not for players |
+| `room` | One game: engine state, seat table, decision makers, one event history per seat. Applies choices one at a time from a queue, sends updates, asks a bot when a bot's seat must decide, runs the disconnect and turn limits, goes on after a victory when a player asks, and ends the game if the engine throws |
+| `gamelog` | Appends a header, every choice and each time the game went on after its end to `<id>.jsonl` in the log directory, and deletes old logs. `npm run replay -- <file>` replays a log through the engine. The file holds the seed: it is a debugging aid for the person who runs the server, not for players |
 | `static` | Serves `dist/client` with `sirv` below the base path. The bare base redirects to `<base>/` with 308. A path outside the base, or one that names no file, is 404 |
 | `base-path` | Checks and normalises `LUNAR_BASE_PATH` |
 | `limits` | The constants of the Lobby and Reconnect contracts. Reads and checks the five limit settings and the Jev budget setting, decides whether an `Origin` is allowed, names the visitor address of a request, and counts connections and new games per address |

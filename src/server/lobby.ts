@@ -229,6 +229,7 @@ export function createLobby(options: LobbyOptions): Lobby {
           leave(session);
           break;
         case "game.decide":
+        case "game.continue":
         case "hello":
           break;
       }

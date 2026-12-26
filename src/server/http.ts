@@ -191,7 +191,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         onEmpty: () => {
           rooms.delete(game.id);
         },
-        onFinished: (session) => {
+        onRunningChange: (session) => {
           sessions.refresh(session);
         },
         log: options.log,

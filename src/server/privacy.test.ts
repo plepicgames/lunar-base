@@ -140,6 +140,7 @@ async function play(config: GameConfig, bots: number, seed: string): Promise<Pla
         gameLog: {
           path: "memory",
           choice: (choice) => choices.push(structuredClone(choice)),
+          continued() {},
           close() {},
         },
         onLeave: (session) => {

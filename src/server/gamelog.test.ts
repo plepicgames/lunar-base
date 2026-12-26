@@ -111,7 +111,8 @@ test("replays a game that went on after its victory, and refuses a wrong continu
   const first = state;
   const inputs = lines();
   const turn = first.turn.number;
-  appendFileSync(log.path, `${JSON.stringify({ continue: turn })}\n`);
+  log.continued(turn);
+  expect(readFileSync(log.path, "utf8")).toMatch(/\n\{"continue":\d+\}\n$/);
   state = continueGame(first).state;
   expect(replayFile(log.path).state).toEqual(state);
   toTheEnd();

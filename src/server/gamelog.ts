@@ -71,6 +71,8 @@ export function refuseLinkedLogDirectory(directory: string): void {
 export interface GameLog {
   readonly path: string;
   choice(choice: Choice, by: DecidedBy | "human"): void;
+  /** The game that ended on `turn` goes on for one more turn each. */
+  continued(turn: number): void;
   /** The game is over and gone: its log may now be deleted when it is old enough. */
   close(): void;
 }
@@ -86,7 +88,7 @@ export interface GameLogOptions {
 }
 
 /**
- * Server-only record of the seed and accepted choices. Never send it to a client.
+ * Server-only record of the seed, the accepted choices and each time a game went on after its end. Never send it to a client.
  * It holds seat numbers only: no name, session token or address.
  */
 export function createGameLog(
@@ -114,16 +116,22 @@ export function createGameLog(
     writable = false;
     log(`game=${id} gamelog_write_error path=${path}`);
   }
+  function append(line: object): void {
+    if (!writable) return;
+    try {
+      appendFileSync(path, `${JSON.stringify(line)}\n`);
+    } catch {
+      writable = false;
+      log(`game=${id} gamelog_write_error path=${path}`);
+    }
+  }
   return {
     path,
     choice({ seat, decision, option }, by) {
-      if (!writable) return;
-      try {
-        appendFileSync(path, `${JSON.stringify({ seat, decision, option, by })}\n`);
-      } catch {
-        writable = false;
-        log(`game=${id} gamelog_write_error path=${path}`);
-      }
+      append({ seat, decision, option, by });
+    },
+    continued(turn) {
+      append({ continue: turn });
     },
     close() {
       open?.delete(id);

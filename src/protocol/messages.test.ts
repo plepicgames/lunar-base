@@ -87,6 +87,11 @@ const clientCases: Record<ClientMessage["type"], Case> = {
   "lobby.join": { valid: { type: "lobby.join", game: "g1" }, missing: "game", wrong: { game: 1 } },
   // game.leave has no field but its type.
   "game.leave": { valid: { type: "game.leave" }, missing: "type", wrong: { type: 7 } },
+  "game.continue": {
+    valid: { type: "game.continue", game: "g1", turn: 37 },
+    missing: "turn",
+    wrong: { turn: "37" },
+  },
   "game.decide": {
     valid: { type: "game.decide", game: "g1", decision: "d3", option: "c12:0" },
     missing: "option",
@@ -293,6 +298,12 @@ describe("game.update view", () => {
     };
     expect(serverMessageSchema.parse({ ...update, view })).toEqual({ ...update, view });
     expect(withView({ ...view, deckTop: { instance: "c999" } }).success).toBe(false);
+    const extraRound = { turnsLeft: 2, previousWinners: [1] };
+    expect(serverMessageSchema.parse({ ...update, view: { ...view, extraRound } })).toEqual({
+      ...update,
+      view: { ...view, extraRound },
+    });
+    expect(withView({ ...view, extraRound: { ...extraRound, lastTurn: 9 } }).success).toBe(false);
     expect(withView({ ...view, discardCount: -1 }).success).toBe(false);
   });
 

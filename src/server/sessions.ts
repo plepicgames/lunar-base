@@ -73,7 +73,12 @@ export function createSessions(options: SessionsOptions): Sessions {
     clearExpiry(session);
     if (session.connection || session.disconnectedAt === null || options.isRunning?.(session))
       return;
-    const remaining = Math.max(0, IDLE_SESSION_TTL_MS - (Date.now() - session.disconnectedAt));
+    const remaining = IDLE_SESSION_TTL_MS - (Date.now() - session.disconnectedAt);
+    // At once and not by a timer: the finished game may go on before that would run.
+    if (remaining <= 0) {
+      drop(session.token);
+      return;
+    }
     const timer = setTimeout(() => {
       expiryTimers.delete(session);
       if (session.connection || options.isRunning?.(session)) return;
