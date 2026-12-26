@@ -5,11 +5,18 @@
 
 import { useEffect, useId, useRef } from "react";
 import type { GameView } from "../../protocol/messages.ts";
-import { cardName, cardTexts } from "../cards.ts";
+import { cardName } from "../cards.ts";
 import { Card, cardLabel } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { HIDE_CHOICES, withNames } from "../words/decisions.ts";
-import { DEFENCE_NOTE, declineLast, defenceTitle } from "../words/defence.ts";
+import {
+  cardQuestion,
+  DECLINE,
+  defenceTitle,
+  effectsOf,
+  type CardQuestion,
+  type Effect,
+} from "../words/question.ts";
 import { cardIdOf } from "./card-options.ts";
 import styles from "./Decisions.module.css";
 import { useArming } from "./desk-choice.ts";
@@ -99,51 +106,38 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
   );
 }
 
-interface ChoiceProps extends Props {
+interface DialogProps extends Props {
   /** What this seat was told, oldest first: it names a card that has just left the table. */
   readonly history?: readonly LogEvent[];
-}
-
-interface DialogProps extends ChoiceProps {
   /** Sets the decision aside. Escape does the same. */
   readonly onHide: () => void;
   /** Opened by "Show choices": the second press of a double click must answer nothing. */
   readonly reopened: boolean;
 }
 
-type Asks = Pick<Props, "view" | "pending">;
-
-/** The card that the options name: the one a D3 or D7 is about. */
-function subjectOf({ view, pending }: Asks): string | null {
-  const instance = pending.options.map(cardOf).find((card) => card !== null) ?? null;
-  return instance === null ? null : cardIdOf(view, instance);
-}
-
-function titleOf({ view, pending }: Asks): string {
+function titleOf(view: GameView, pending: Asked, cardId: string | null): string {
   if (pending.kind === "order") return "Order immediate effects";
-  const defence = pending.kind === "defence";
   const played = defenceTitle(view, pending);
   if (played !== null) return played;
-  const cardId = defence ? view.play.at(-1)?.cardId : subjectOf({ view, pending });
-  const title = defence
-    ? "Defend against Agent"
-    : pending.kind === "defer"
-      ? "Resolve the text now or later"
-      : "Choose one";
-  return cardId == null ? title : `${title}: ${cardLabel(cardId)}`;
+  const title =
+    pending.kind === "defence"
+      ? "Defend against Agent"
+      : pending.kind === "defer"
+        ? "Resolve the text now or later"
+        : "Choose one";
+  return cardId === null ? title : `${title}: ${cardLabel(cardId)}`;
 }
 
 interface AnswerProps extends Props {
   readonly option: Option;
-  readonly className?: string;
 }
 
 /** The button that sends one option. */
-function Answer({ view, pending, onDecide, option, className = styles.option }: AnswerProps) {
+function Answer({ view, pending, onDecide, option }: AnswerProps) {
   return (
     <button
       type="button"
-      className={className}
+      className={styles.option}
       onClick={() => {
         onDecide(pending.id, option.id);
       }}
@@ -153,120 +147,69 @@ function Answer({ view, pending, onDecide, option, className = styles.option }: 
   );
 }
 
+interface BodyProps extends Props {
+  /** The id of what describes the dialog: a screen reader says it with the title. */
+  readonly saysId: string;
+}
+
 /** D13: each effect with its card and what it does, in the engine's order. */
-function Effects({ history = [], ...props }: ChoiceProps) {
-  const { view, pending } = props;
-  /** A card drafted into another hand is nowhere on the table: its event still names it. */
-  const drafted = (instance: string) =>
-    history.flatMap((event) =>
-      event.type === "card_drafted" && event.card.instance === instance ? [event.card.cardId] : [],
-    )[0] ?? null;
+function Effects({
+  saysId,
+  effects,
+  ...props
+}: BodyProps & { readonly effects: readonly Effect[] }) {
   return (
     <>
-      <p>Which effect resolves next?</p>
+      <p id={saysId}>Which effect resolves next?</p>
       <ul className={styles.effects} aria-label="Effects">
-        {pending.options.map((option) => {
-          const instance = cardOf(option);
-          const cardId = instance === null ? null : (cardIdOf(view, instance) ?? drafted(instance));
-          const other = view.players.find(
-            ({ seat }) => seat === option.actor && seat !== pending.seat,
-          );
-          return (
-            <li key={option.id} className={styles.about}>
-              {cardId !== null && (
-                <span className={styles.effectCard}>
-                  <Card cardId={cardId} width={80} />
-                </span>
-              )}
-              <div className={styles.text}>
-                {cardId !== null && (
-                  <>
-                    <h3>{cardLabel(cardId)}</h3>
-                    <p>{cardTexts(cardId)[0]}</p>
-                  </>
-                )}
-                {other !== undefined && <p>{other.name} resolves this effect.</p>}
-                <Answer {...props} option={option} />
-              </div>
-            </li>
-          );
-        })}
+        {effects.map(({ option, cardId, text, resolver }) => (
+          <li key={option.id} className={styles.about}>
+            {cardId !== null && (
+              <span className={styles.effectCard}>
+                <Card cardId={cardId} width={80} />
+              </span>
+            )}
+            <div className={styles.text}>
+              {cardId !== null && <h3>{cardLabel(cardId)}</h3>}
+              {text !== null && <p>{text}</p>}
+              {resolver !== null && <p>{resolver}</p>}
+              <Answer {...props} option={option} />
+            </div>
+          </li>
+        ))}
       </ul>
     </>
   );
 }
 
-/**
- * The actions that affect the one player who was chosen for them (`affectedBy` of the engine). A
- * Flip or a Discard of each opponent also reaches players whom nobody targeted: Double Agent Flips
- * the neighbours of its target.
- */
-const TARGETS_YOU: ReadonlySet<unknown> = new Set([
-  "steal_credits",
-  "steal_module",
-  "opponent_resells",
-  "target_discards",
-  "that_opponent_discards",
-  "look_at_opponent_hand",
-]);
-
-/** The engine says which action a defence is against, and asks only a player whom it affects. */
-function targetsYou({ options }: Asked): boolean {
-  return options.some(
-    ({ action }) =>
-      typeof action === "object" &&
-      action !== null &&
-      "op" in action &&
-      TARGETS_YOU.has(action["op"]),
-  );
-}
-
-/** D12: the Agent in play with its printed actions, and "Do not defend" apart from the rest. */
-function Defence(props: Props) {
-  const { view, pending } = props;
-  const agent = view.play.at(-1)?.cardId ?? null;
-  const actions = agent === null ? undefined : cardTexts(agent)[0];
+/** D3, D7 and D12: the card in question with its text, and "Do not defend" apart from the rest. */
+function OneCard({ saysId, question, ...props }: BodyProps & { readonly question: CardQuestion }) {
+  const { cardId, warning, texts, note, options } = question;
   return (
     <div className={styles.about}>
-      {agent !== null && (
-        <span className={styles.agentCard}>
-          <Card cardId={agent} width={120} />
+      {cardId !== null && (
+        <span className={styles.oneCard}>
+          <Card cardId={cardId} width={120} />
         </span>
       )}
       <div className={styles.text}>
-        {targetsYou(pending) && (
-          <p>
-            <strong>You are a target.</strong>
-          </p>
-        )}
-        <p>{actions ?? "An Agent action is about to affect you or your Base."}</p>
-        <p>{DEFENCE_NOTE}</p>
+        <div id={saysId} className={styles.says}>
+          {warning !== null && (
+            <p>
+              <strong>{warning}</strong>
+            </p>
+          )}
+          {[...texts, note].map((line) => line !== null && <p key={line}>{line}</p>)}
+        </div>
         <ul className={styles.choices}>
-          {declineLast(pending.options).map((option) => (
-            <li key={option.id} className={option.id === "decline" ? styles.apart : undefined}>
+          {options.map((option) => (
+            <li key={option.id} className={option.id === DECLINE ? styles.apart : undefined}>
               <Answer {...props} option={option} />
             </li>
           ))}
         </ul>
       </div>
     </div>
-  );
-}
-
-/** D3 and D7: the card in question and one button per option. */
-function OneCard(props: Props) {
-  const cardId = subjectOf(props);
-  return (
-    <>
-      {cardId === null ? null : <Card cardId={cardId} width={160} />}
-      <ul className={styles.choices}>
-        {props.pending.options.map((option) => (
-          <li key={option.id}>
-            <Answer {...props} option={option} />
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }
 
@@ -278,21 +221,22 @@ const READ_FIRST: ReadonlySet<string> = new Set(["defence", "order"]);
  * its key: where the focus goes in is fixed when it opens.
  */
 export function ChoiceDialog({ history, onHide, reopened, ...props }: DialogProps) {
-  const { pending } = props;
+  const { view, pending } = props;
+  const question = pending.kind === "order" ? null : cardQuestion(view, pending, history);
   const ref = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const wide = READ_FIRST.has(pending.kind);
+  const saysId = useId();
+  const readFirst = READ_FIRST.has(pending.kind);
   const arming = useArming<HTMLDivElement>(reopened);
-  useModalFocus(ref, { initialFocus: wide ? "root" : "first", onEscape: onHide });
+  useModalFocus(ref, { initialFocus: readFirst ? "root" : "first", onEscape: onHide });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new decision is read from its top and moves the focus to where it goes in
   useEffect(() => {
-    if (wide) {
-      // In a low window the dialog scrolls, and not its body.
-      for (const part of [ref.current, body.current]) if (part !== null) part.scrollTop = 0;
-      ref.current?.focus({ preventScroll: true });
-    } else ref.current?.querySelector("button")?.focus();
+    // In a low window the dialog scrolls, and not its body.
+    for (const part of [ref.current, body.current]) if (part !== null) part.scrollTop = 0;
+    if (readFirst) ref.current?.focus({ preventScroll: true });
+    else ref.current?.querySelector("button")?.focus();
     // Shown again it was read before: in a small window the first answer comes into view.
     if (reopened) ref.current?.querySelector("li button")?.scrollIntoView?.({ block: "nearest" });
   }, [pending.id]);
@@ -304,24 +248,21 @@ export function ChoiceDialog({ history, onHide, reopened, ...props }: DialogProp
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        tabIndex={wide ? -1 : undefined}
-        data-focus-self={wide ? "" : undefined}
-        className={wide ? `${styles.dialog} ${styles.wide}` : styles.dialog}
+        aria-describedby={saysId}
+        tabIndex={readFirst ? -1 : undefined}
+        data-focus-self={readFirst ? "" : undefined}
+        className={styles.dialog}
       >
         <h2 id={titleId} className={styles.title}>
-          {titleOf(props)}
+          {titleOf(view, pending, question?.cardId ?? null)}
         </h2>
-        {wide ? (
-          <div ref={body} className={styles.body}>
-            {pending.kind === "order" ? (
-              <Effects {...props} history={history} />
-            ) : (
-              <Defence {...props} />
-            )}
-          </div>
-        ) : (
-          <OneCard {...props} />
-        )}
+        <div ref={body} className={styles.body}>
+          {question === null ? (
+            <Effects {...props} saysId={saysId} effects={effectsOf(view, pending, history)} />
+          ) : (
+            <OneCard {...props} saysId={saysId} question={question} />
+          )}
+        </div>
         <button type="button" className={styles.hide} onClick={onHide}>
           {HIDE_CHOICES}
         </button>

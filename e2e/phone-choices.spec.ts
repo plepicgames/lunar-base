@@ -119,10 +119,13 @@ test.describe("the order of two cards", () => {
           ["ks-inf-blood-moon", "inf-space-cowboy-capitalism"],
         ];
         const server = await openHeld(page, waitingOn(four, 1));
-        for (const pair of pairs) {
-          await arrive(page, server, choices.order(four, pair));
+        // The third time Bea resolves both.
+        for (const [at, pair] of [...pairs, pairs[0]].entries()) {
+          await arrive(page, server, choices.order(four, pair, at === 2 ? 1 : 0));
           const rows = dialog(page).getByRole("list", { name: "Cards" }).getByRole("listitem");
           await expect(rows).toHaveCount(2);
+          const said = rows.filter({ hasText: "Bea resolves this effect." });
+          await expect(said).toHaveCount(at === 2 ? 2 : 0);
           await risen(dialog(page));
           await clock.wait(page, 700);
           for (const row of await rows.all()) await expect(row).toBeInViewport({ ratio: 1 });

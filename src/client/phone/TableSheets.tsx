@@ -97,6 +97,7 @@ export function TableSheets(props: TableSheetsProps) {
         return decisionParts({
           view,
           asked,
+          history,
           chosen: stations.decision === asked?.id ? stations.seats : NONE,
           onChoose: (seats) => {
             setStations({ decision: asked?.id ?? "", seats });

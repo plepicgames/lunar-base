@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures.ts";
 import { chooseOne, defence, defer, order } from "./phone/choices.ts";
 import { ended, late, longNames, openTable, type FakeServer, type Moment } from "./phone/games.ts";
 
-// The dialogs of an order and of a defence show the cards they are about, and every button of
+// The dialogs of a choice show the cards they are about, and every button of
 // them can be reached, at every window of docs/working/desktop-from-phone/plan.md.
 
 const WINDOWS = [
@@ -74,7 +74,7 @@ for (const { width, height, touch = false } of WINDOWS) {
   test.describe(`${String(width)}x${String(height)}`, () => {
     test.use({ viewport: { width, height }, hasTouch: touch });
 
-    test("an order and a defence are whole, with their cards", async ({ page }) => {
+    test("every dialog of a choice is whole, with its cards", async ({ page }) => {
       const game = await late();
       const server = await openTable(page, order(game));
       const show = async (moment: Moment, title: string | RegExp) => {
@@ -91,6 +91,17 @@ for (const { width, height, touch = false } of WINDOWS) {
       await expect(buttons.last()).toHaveText("Do not defend");
       expect(await look(page)).toEqual({ faults: [], scrolls: 0 });
       await reachable(page);
+
+      for (const [moment, title] of [
+        [chooseOne(game), "Choose one: Solicitor"],
+        [defer(game), "Resolve the text now or later: Experimental Borehole"],
+      ] as const) {
+        await show(moment, title);
+        await expect(dialogOf(page).getByRole("img")).toHaveCount(1);
+        await expect(dialogOf(page)).toContainText("On playing this card");
+        expect(await look(page)).toEqual({ faults: [], scrolls: 0 });
+        await reachable(page);
+      }
 
       // Four Influences and a name of 20 letters: the body may scroll, nothing is lost.
       await show(longNames(defence(game, MORE)), /^Bea .* played Double Agent$/);

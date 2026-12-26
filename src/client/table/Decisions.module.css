@@ -64,7 +64,8 @@
   text-align: left;
 }
 
-/* A dialog over the table: the decision cannot be missed and is not a page. */
+/* A dialog over the table: the decision cannot be missed and is not a page. The heading stands
+   still and the body under it scrolls when the window is too low. */
 .backdrop {
   position: fixed;
   z-index: 20;
@@ -77,46 +78,24 @@
 
 .dialog {
   display: flex;
-  max-width: min(32rem, calc(100vw - var(--spacing-8)));
+  width: min(42rem, calc(100vw - var(--spacing-8)));
   max-height: calc(100vh - var(--spacing-8));
   flex-direction: column;
-  align-items: center;
   gap: var(--spacing-3);
   padding: var(--spacing-4);
   border: 2px solid var(--action);
   border-radius: var(--radius-sm);
   background: var(--space-700);
-  overflow-y: auto;
-}
-
-.title {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.choices {
-  width: 100%;
-}
-
-.choices .option {
-  width: 100%;
-}
-
-/* An order and a defence show cards with their text: the heading stands still
-   and the body under it scrolls when the window is too low. */
-.wide {
-  width: min(42rem, calc(100vw - var(--spacing-8)));
-  max-width: none;
-  align-items: stretch;
   overflow: hidden;
 }
 
 /* It has the focus when it opens; its border shows where that is. */
-.wide:focus {
+.dialog:focus {
   outline: none;
 }
 
-.wide .title {
+.title {
+  margin: 0;
   font-size: 1.25rem;
   overflow-wrap: anywhere;
 }
@@ -152,11 +131,6 @@
   min-height: 2.75rem;
 }
 
-/* For a finger every answer in a dialog is as high as those. */
-[data-coarse] .dialog .option {
-  min-height: 2.75rem;
-}
-
 .effects {
   display: flex;
   flex-direction: column;
@@ -171,6 +145,11 @@
   display: flex;
   align-items: flex-start;
   gap: var(--spacing-4);
+}
+
+/* The lines that describe the dialog, laid out as lines of the column. */
+.says {
+  display: contents;
 }
 
 .text {
@@ -209,36 +188,30 @@
     --card-width: 64px !important;
   }
 
-  .agentCard > span {
+  .oneCard > span {
     --card-width: 100px !important;
   }
 }
 
-/* In the column of a small window the cards are smaller. */
-[data-column] .dialog > [data-rotation] {
-  --card-width: clamp(4rem, 18vh, 10rem) !important;
-}
-
-[data-column] .agentCard > span {
+/* In the column of a small window the card is smaller. */
+[data-column] .oneCard > span {
   --card-width: 4rem !important;
 }
 
 /* Too low for a heading that stands still: the whole dialog scrolls, nearly as high as the window. */
 @media (max-height: 300px) {
   .dialog {
-    max-height: calc(100vh - var(--spacing-4));
-  }
-
-  .wide {
     display: block;
+    max-height: calc(100vh - var(--spacing-4));
+    padding: var(--spacing-3);
     overflow-y: auto;
   }
 
-  .wide > :not(:first-child) {
+  .dialog > :not(:first-child) {
     margin: var(--spacing-3) 0 0;
   }
 
-  .wide > button {
+  .dialog > button {
     width: 100%;
   }
 
