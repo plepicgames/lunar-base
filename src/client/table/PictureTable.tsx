@@ -5,7 +5,7 @@
 // log.
 
 import type { GameView } from "../../protocol/messages.ts";
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useContext, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { influenceId } from "../cards.ts";
 import { ownInfluences } from "../words/goal.ts";
 import { AsksYou } from "../cards/reading.ts";
@@ -22,14 +22,8 @@ import {
   ShowChoices,
   boxCards,
 } from "./Decisions.tsx";
-import {
-  FlipButtons,
-  PanelButton,
-  StationButton,
-  flipAsks,
-  flipOf,
-  type Flip,
-} from "./flip/Flip.tsx";
+import { FlipButtons, PanelButton, StationButton, flipAsks } from "./flip/Flip.tsx";
+import { flipOf, StationsContext, type Flip } from "./flip/selection.ts";
 import { Goal } from "./Goal.tsx";
 import { Hand, type HandAction } from "./Hand.tsx";
 import { Log, useCardReader, type LogEvent } from "./Log.tsx";
@@ -286,14 +280,11 @@ export function PictureTable({
     during: undefined,
     seat: null,
   });
-  const [selection, setSelection] = useState<{
-    decision: string | undefined;
-    seats: ReadonlySet<number>;
-  }>({ decision: undefined, seats: new Set() });
   const me = view.players.find((player) => player.seat === view.you);
   const opponents = view.players.filter((player) => player.seat !== view.you);
   const options = cardOptions(view);
   const asked = yourDecision(view);
+  const [selectedStations, chooseStations] = useContext(StationsContext);
   // Whatever else is asked, or nothing, ends it: the next dialog opens by itself.
   const askedId = view.result === null ? asked?.id : undefined;
   const [aside, setAside] = useState<{ during: string | undefined; is: Aside }>({
@@ -316,7 +307,6 @@ export function PictureTable({
       .filter((seat): seat is number => typeof seat === "number"),
   );
   const firstCandidate = view.players.find((player) => candidateSeats.has(player.seat))?.seat;
-  const selectedStations = selection.decision === asked?.id ? selection.seats : new Set<number>();
   // The Base you press stays until your next decision. A watcher has none, and is not told the id of
   // the one that is open: it is over once somebody else decides, something else, or after an event.
   const during =
@@ -351,9 +341,7 @@ export function PictureTable({
         chosen={selectedStations}
         player={player}
         onDecide={onDecide}
-        onChoose={(seats) => {
-          setSelection({ decision: asked?.id, seats });
-        }}
+        onChoose={chooseStations}
       />
     );
   /** What the panel of this player answers, or null. */

@@ -1,73 +1,21 @@
-// A Flip on the picture table (architecture, Screens): what the engine's options let you choose,
-// a button for each Station on its player's panel, and the bar's button that sends the Stations
+// A Flip on the picture table (architecture, Screens): a button for each Station on its player's panel, and the bar's button that sends the Stations
 // chosen. Where every option Flips one Station, the panel's button sends it and the bar has none.
 
 import type { GameView } from "../../../protocol/messages.ts";
 import { cardName } from "../../cards.ts";
-import type { yourDecision } from "../card-options.ts";
+import type { Option } from "../card-options.ts";
 import { withNames } from "../../words/decisions.ts";
 import { nameShowing } from "../../words/names.ts";
 import { flipping, stationBack } from "../../words/stations.ts";
 import table from "../PictureTable.module.css";
 import { NamedText } from "../NamedText.tsx";
 import styles from "./Flip.module.css";
+import { isFull, seatsOf, setOf, toChoose, toggled, type Flip } from "./selection.ts";
 
-type Asked = NonNullable<ReturnType<typeof yourDecision>>;
-type Option = Asked["options"][number];
 type Player = GameView["players"][number];
-
-/** An option and the seats whose Stations it Flips. */
-interface StationSet {
-  readonly option: Option;
-  readonly seats: readonly number[];
-}
-
-export interface Flip {
-  readonly decision: string;
-  readonly sets: readonly StationSet[];
-  /** Options that no set of Stations on the table stands for: buttons in the bar. */
-  readonly others: readonly Option[];
-  /** The seats that an option names. */
-  readonly offered: ReadonlySet<number>;
-  /** The fewest and the most Stations that one option Flips. */
-  readonly fewest: number;
-  readonly most: number;
-}
-
-/** The seats of an option, or null when it does not list seats of this game. */
-function seatsOf({ seats }: Option, players: GameView["players"]): readonly number[] | null {
-  if (!Array.isArray(seats)) return null;
-  const known = seats.filter((seat): seat is number => players.some((p) => p.seat === seat));
-  return known.length === seats.length ? [...new Set(known)] : null;
-}
-
-/** What your Flip offers, or null when that is not what is asked of you. */
-export function flipOf(view: GameView, asked: Asked | null): Flip | null {
-  if (asked?.kind !== "flip") return null;
-  const sets: StationSet[] = [];
-  const others: Option[] = [];
-  for (const option of asked.options) {
-    const seats = seatsOf(option, view.players);
-    if (seats === null) others.push(option);
-    else sets.push({ option, seats });
-  }
-  const sizes = sets.map(({ seats }) => seats.length);
-  return {
-    decision: asked.id,
-    sets,
-    others,
-    offered: new Set(sets.flatMap(({ seats }) => seats)),
-    fewest: Math.min(...sizes),
-    most: Math.max(...sizes),
-  };
-}
 
 /** Every option Flips one Station: a press on the Station is the whole answer. */
 const sendsAtOnce = ({ fewest, most }: Flip) => fewest === 1 && most === 1;
-
-/** The set of exactly these Stations, or undefined when no option Flips them. */
-const setOf = ({ sets }: Flip, chosen: ReadonlySet<number>) =>
-  sets.find(({ seats }) => seats.length === chosen.size && seats.every((seat) => chosen.has(seat)));
 
 /** The bar's words: what is asked, and what there is to know about it. */
 export function flipAsks(
@@ -78,13 +26,10 @@ export function flipAsks(
   if (sendsAtOnce(flip)) {
     return ["Choose a Station to Flip.", "Use the highlighted player panels."];
   }
-  if (flip.fewest === 2 && flip.most === 2) {
-    if (chosen.size === 0) return ["Choose two Stations to Flip."];
-    return [
-      chosen.size === 1 ? "Choose one more Station to Flip." : "Two Stations chosen to Flip.",
-    ];
+  if (flip.fewest === 2 && chosen.size === 2 && flip.most === 2) {
+    return ["Two Stations chosen to Flip."];
   }
-  const ask = "Choose Stations to Flip.";
+  const ask = `${toChoose(flip, chosen)} to Flip.`;
   return flip.fewest === 0 ? [ask, "You may choose none."] : [ask];
 }
 
@@ -99,11 +44,9 @@ interface FlipProps {
 function SendStations({ view, flip, chosen, onDecide }: FlipProps) {
   const set = setOf(flip, chosen);
   if (set === undefined) {
-    const two = flip.fewest === 2 && flip.most === 2;
-    const ask = chosen.size === 1 ? "Choose one more Station" : "Choose two Stations";
     return (
       <button type="button" className={`${table.option} ${styles.send}`} disabled>
-        {two ? ask : "Choose Stations"}
+        {toChoose(flip, chosen)}
       </button>
     );
   }
@@ -225,9 +168,7 @@ export function StationButton({
       onDecide(flip.decision, alone.option.id);
       return;
     }
-    const next = new Set(chosen);
-    if (!next.delete(seat)) next.add(seat);
-    onChoose(next);
+    onChoose(toggled(flip, chosen, seat));
   };
   const name = withNames(label, view.players);
   const you = seat === view.you ? "You: " : "";
@@ -239,7 +180,7 @@ export function StationButton({
       className={`${table.option} ${styles.station}`}
       aria-label={`${you}${name}: ${front} → ${turned}`}
       aria-pressed={alone === undefined ? on : undefined}
-      disabled={alone === undefined && !on && chosen.size >= flip.most}
+      disabled={alone === undefined && !on && isFull(flip, chosen)}
       title={name}
       onClick={press}
     >

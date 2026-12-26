@@ -24,7 +24,8 @@ export interface CardOption {
 }
 
 type Pending = NonNullable<GameView["pending"]>;
-type Asked = Extract<Pending, { options: unknown }>;
+export type Asked = Extract<Pending, { options: unknown }>;
+export type Option = Asked["options"][number];
 
 /** Your pending decision when it asks you, else null. */
 export function yourDecision(view: GameView): Asked | null {

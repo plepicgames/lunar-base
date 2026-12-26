@@ -6,7 +6,7 @@ import { TOKEN_KEY, type GameState } from "./connection.ts";
 import { COVER_ARM_MS } from "./phone/commit.ts";
 import { PHONE_QUERY } from "./phone/shell.ts";
 import { FakeWebSocket } from "./testing/fake-socket.ts";
-import { view } from "./testing/view-fixture.ts";
+import { player, view } from "./testing/view-fixture.ts";
 
 // One answer to a decision and one way out of a game, whichever table shows them: each test
 // counts what reached the socket.
@@ -248,6 +248,41 @@ describe.each([
     expect(divided()).toEqual(["Since your last choiceTwo."]);
     resize(from);
     expect(divided()).toEqual(["Since your last choiceTwo."]);
+  });
+
+  test("keeps the Stations chosen for a Flip, there and back", () => {
+    const sets = ["0+1", "0+2", "1+2"];
+    const options = sets.map((id) => ({ id, label: "Flip", seats: id.split("+").map(Number) }));
+    const players = [0, 1, 2].map((seat) => player(seat, { name: ["Ann", "Bea", "Cy"][seat] }));
+    const flip = (id: string) => view({ players, pending: { id, seat: 0, kind: "flip", options } });
+    const opened = () => {
+      const opens = screen.queryByRole("button", { name: "Choose…" });
+      if (screen.queryByRole("dialog") === null && opens !== null) fireEvent.click(opens);
+      wait();
+    };
+    const choose = (name: string) => {
+      const [role, says] =
+        shell() === 500 ? ["switch", `Flip ${name}`] : ["button", `${name}'s Station: `];
+      fireEvent.click(screen.getByRole(role, { name: new RegExp(`^(You: )?${says}`) }));
+      wait();
+    };
+    const more = () => screen.queryByRole("button", { name: "Choose one more Station" });
+    enter("/", flip("d1"));
+    opened();
+    choose("Bea");
+    for (const height of [to, from, to]) {
+      resize(height);
+      expect(shell()).toBe(height);
+      opened();
+      expect(more()).not.toBeNull();
+    }
+    choose("Cy");
+    fireEvent.click(screen.getByRole("button", { name: /lip Bea’s and Cy’s Stations/ }));
+    expect(choices()).toEqual(["d1 1+2"]);
+    show(flip("d2"));
+    opened();
+    expect(more()).toBeNull();
+    expect(screen.getByRole("button", { name: "Choose two Stations" })).toBeDefined();
   });
 
   test("does not leave again", () => {

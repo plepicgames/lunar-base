@@ -1,11 +1,12 @@
 // The sheet that lies over the phone table, one at a time (architecture, Phone
 // table, Sheets): Supply, the Discard, the Log, More, your decision, a hand you
 // looked at, or the result. The reader lies over it. One `Sheet` stays mounted
-// while they change. It keeps the Stations switched on for a Flip, so that
-// hiding the sheet to look at the table loses nothing.
+// while they change. The Stations switched on for a Flip are kept above it, so
+// that hiding the sheet to look at the table loses nothing.
 
-import { useState } from "react";
+import { useContext } from "react";
 import type { GameView } from "../../protocol/messages.ts";
+import { StationsContext } from "../table/flip/selection.ts";
 import type { LogEvent } from "../table/Log.tsx";
 import { DiscardBody, Piles, SupplyBody } from "./CardGrid.tsx";
 import type { DecisionModel } from "./decision-model.ts";
@@ -41,8 +42,6 @@ interface TableSheetsProps {
   readonly onRead: (group: Group) => (instance: string) => void;
 }
 
-const NONE: ReadonlySet<number> = new Set();
-
 /**
  * These lie over the button that opens them, or over the table's own, and lead out of the game: a
  * second tap on what opened them, or on what closed the reader over them, does nothing.
@@ -59,7 +58,7 @@ export function TableSheets(props: TableSheetsProps) {
   const { log, history, sinceChoice } = props;
   const { asked } = model;
   const onSide = useOnSide();
-  const [stations, setStations] = useState({ decision: "", seats: NONE });
+  const [chosen, onChoose] = useContext(StationsContext);
   const close = () => {
     onOpen(null);
   };
@@ -99,10 +98,8 @@ export function TableSheets(props: TableSheetsProps) {
           view,
           asked,
           history,
-          chosen: stations.decision === asked?.id ? stations.seats : NONE,
-          onChoose: (seats) => {
-            setStations({ decision: asked?.id ?? "", seats });
-          },
+          chosen,
+          onChoose,
           // On its side the sheet lies beside the Base: Close alone hides it, and no row is lost.
           hides: model.autoOpen && !onSide,
           onSide,
