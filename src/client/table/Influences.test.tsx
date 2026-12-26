@@ -1,11 +1,17 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import type { GameState } from "../connection.ts";
+import { COVER_ARM_MS } from "../phone/commit.ts";
 import { player, view } from "../testing/view-fixture.ts";
 import { PictureTable } from "./PictureTable.tsx";
 import { Table } from "./Table.tsx";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/");
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const held = [
   { instance: "i1", cardId: "inf-quarantine" },
@@ -34,6 +40,38 @@ function mount(
     />,
   );
   return onDecide;
+}
+
+/**
+ * A question tells the same on the desktop and on the phone: `check` reads it on each. Every option
+ * has a button there, and the first one is sent. Only the history holds `events`.
+ */
+function onBoth(
+  gameView: ReturnType<typeof view>,
+  check: (dialog: HTMLElement) => void,
+  events: GameState["events"] = [],
+) {
+  const { pending } = gameView;
+  if (pending === null || !("options" in pending)) throw new Error("nothing is asked");
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  for (const shell of ["desktop", "phone"]) {
+    window.history.replaceState(null, "", `/?shell=${shell}`);
+    const onDecide = mount(gameView, events, []);
+    act(() => vi.advanceTimersByTime(COVER_ARM_MS));
+    const dialog = screen.getByRole("dialog");
+    check(dialog);
+    const [first] = pending.options.map(({ label }) => within(dialog).getByText(label));
+    fireEvent.click(first);
+    expect(onDecide.mock.calls, shell).toEqual([[pending.id, pending.options[0].id]]);
+    cleanup();
+  }
 }
 
 const config = { seats: 2, influences: true, kickstarter: false };
@@ -120,8 +158,29 @@ test.each([
   ["discard", false],
   ["something_new", false],
 ])("D12 against %s says that you are a target: %s", (op, said) => {
-  mount(defending(1, [SPYBOT], op));
-  expect(screen.queryByText("You are a target.") !== null).toBe(said);
+  // With no Agent in play the rest is still said.
+  for (const play of [[SPYBOT], []])
+    onBoth(defending(1, play, op), (dialog) => {
+      expect(screen.queryByText("You are a target.") !== null).toBe(said);
+      expect(within(dialog).queryAllByRole("img")).toHaveLength(play.length);
+      const does = play.length > 0 ? /Look at an opponent's hand/ : /An Agent action is about/;
+      expect(dialog.textContent).toMatch(does);
+      expect(dialog.textContent).toContain("You may defend with an Influence from your hand.");
+    });
+});
+
+test.each(["choose_one", "defer"])("%s says what the card says", (kind) => {
+  // Any of the options may name the card.
+  const options = ["Now", "Later"].map((label, at) => ({ id: label, label, card: at && "a1" }));
+  onBoth(view({ play: [SPYBOT], pending: { id: "d3", seat: 0, kind, options } }), (dialog) => {
+    expect(within(dialog).getByRole("img", { name: "Spybot.py" })).toBeTruthy();
+    expect(dialog.textContent).toMatch(/Look at an opponent's hand/);
+    // On the phone that is Close, above the text. On the desktop it is an answer under the text.
+    const [first] = within(dialog).getAllByRole("button");
+    expect(document.activeElement).toBe(first);
+    const told = document.getElementById(dialog.getAttribute("aria-describedby") ?? "");
+    if (first.textContent === "Now") expect(told?.textContent).toMatch(/^On playing.*a card\]$/);
+  });
 });
 
 const COWBOY = { instance: "o1", cardId: "inf-space-cowboy-capitalism" };
@@ -179,14 +238,16 @@ test.each([0, 1])("D13 shows each card with its effect, and choice %i sends its 
 });
 
 test("D13 names another player who resolves an effect, and nobody it does not know", () => {
-  mount(
-    ordering([
-      { ...PAIR[0], actor: 1 },
-      { ...PAIR[1], actor: 5 },
-    ]),
-  );
-  expect(rows()[0].textContent).toContain("Bea resolves this effect.");
-  expect(rows()[1].textContent).not.toContain("resolves this effect");
+  const cards = [
+    { ...PAIR[0], actor: 1 },
+    { ...PAIR[1], actor: 5 },
+    { instance: "yours", name: "Quarantine", actor: 0 },
+  ];
+  onBoth(ordering(cards), () => {
+    expect(rows()[0].textContent).toContain("Bea resolves this effect.");
+    expect(rows()[1].textContent).not.toContain("resolves this effect");
+    expect(rows()[2].textContent).not.toContain("resolves this effect");
+  });
 });
 
 test("D13 finds a card that was just drafted, and a lost one keeps its button", () => {
@@ -196,16 +257,19 @@ test("D13 finds a card that was just drafted, and a lost one keeps its button", 
     card: BUREAUCRACY,
     text: "Player 2 drafted Runaway Bureaucracy.",
   } as const;
-  const onDecide = mount(
-    ordering([{ instance: "gone", name: "Quarantine" }, PAIR[1]], { supply: [] }),
-    [drafted],
-    // The draft was an update ago: only the history still names the card.
-    [],
-  );
-  expect(within(rows()[0]).queryByRole("img")).toBeNull();
-  expect(within(rows()[1]).getByRole("img", { name: "Runaway Bureaucracy" })).toBeTruthy();
-  fireEvent.click(within(rows()[0]).getByRole("button", { name: "Resolve Quarantine next" }));
-  expect(onDecide).toHaveBeenCalledExactlyOnceWith("d13", "0");
+  const lost = { instance: "gone", name: "Quarantine", actor: 1 };
+  const check = () => {
+    expect(rows()[0].textContent).toBe("Bea resolves this effect.Resolve Quarantine next");
+    expect(within(rows()[0]).queryByRole("img")).toBeNull();
+    expect(within(rows()[1]).getByRole("img", { name: "Runaway Bureaucracy" })).toBeTruthy();
+    expect(rows()[1].textContent).toMatch(/Discards two cards immediately/);
+  };
+  // The draft was an update ago: only the history still names the card.
+  onBoth(ordering([lost, PAIR[1]], { supply: [] }), check, [drafted]);
+  onBoth(ordering([lost, PAIR[1]]), check);
+  onBoth(ordering([lost, { ...PAIR[1], instance: "gone too" }]), () => {
+    expect(screen.queryByRole("dialog")?.querySelector("img")).toBeNull();
+  });
 });
 
 test("D13 asked again shows what is left, from its top and with the focus on no button", () => {

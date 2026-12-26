@@ -147,11 +147,20 @@ function Answer({ view, pending, onDecide, option }: AnswerProps) {
   );
 }
 
+interface BodyProps extends Props {
+  /** The id of what describes the dialog: a screen reader says it with the title. */
+  readonly saysId: string;
+}
+
 /** D13: each effect with its card and what it does, in the engine's order. */
-function Effects({ effects, ...props }: Props & { readonly effects: readonly Effect[] }) {
+function Effects({
+  saysId,
+  effects,
+  ...props
+}: BodyProps & { readonly effects: readonly Effect[] }) {
   return (
     <>
-      <p>Which effect resolves next?</p>
+      <p id={saysId}>Which effect resolves next?</p>
       <ul className={styles.effects} aria-label="Effects">
         {effects.map(({ option, cardId, text, resolver }) => (
           <li key={option.id} className={styles.about}>
@@ -174,7 +183,7 @@ function Effects({ effects, ...props }: Props & { readonly effects: readonly Eff
 }
 
 /** D3, D7 and D12: the card in question with its text, and "Do not defend" apart from the rest. */
-function OneCard({ question, ...props }: Props & { readonly question: CardQuestion }) {
+function OneCard({ saysId, question, ...props }: BodyProps & { readonly question: CardQuestion }) {
   const { cardId, warning, texts, note, options } = question;
   return (
     <div className={styles.about}>
@@ -184,15 +193,14 @@ function OneCard({ question, ...props }: Props & { readonly question: CardQuesti
         </span>
       )}
       <div className={styles.text}>
-        {warning !== null && (
-          <p>
-            <strong>{warning}</strong>
-          </p>
-        )}
-        {texts.map((paragraph) => (
-          <p key={paragraph}>{paragraph}</p>
-        ))}
-        {note !== null && <p>{note}</p>}
+        <div id={saysId} className={styles.says}>
+          {warning !== null && (
+            <p>
+              <strong>{warning}</strong>
+            </p>
+          )}
+          {[...texts, note].map((line) => line !== null && <p key={line}>{line}</p>)}
+        </div>
         <ul className={styles.choices}>
           {options.map((option) => (
             <li key={option.id} className={option.id === DECLINE ? styles.apart : undefined}>
@@ -218,6 +226,7 @@ export function ChoiceDialog({ history, onHide, reopened, ...props }: DialogProp
   const ref = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const saysId = useId();
   const readFirst = READ_FIRST.has(pending.kind);
   const arming = useArming<HTMLDivElement>(reopened);
   useModalFocus(ref, { initialFocus: readFirst ? "root" : "first", onEscape: onHide });
@@ -239,6 +248,7 @@ export function ChoiceDialog({ history, onHide, reopened, ...props }: DialogProp
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={saysId}
         tabIndex={readFirst ? -1 : undefined}
         data-focus-self={readFirst ? "" : undefined}
         className={styles.dialog}
@@ -248,9 +258,9 @@ export function ChoiceDialog({ history, onHide, reopened, ...props }: DialogProp
         </h2>
         <div ref={body} className={styles.body}>
           {question === null ? (
-            <Effects {...props} effects={effectsOf(view, pending, history)} />
+            <Effects {...props} saysId={saysId} effects={effectsOf(view, pending, history)} />
           ) : (
-            <OneCard {...props} question={question} />
+            <OneCard {...props} saysId={saysId} question={question} />
           )}
         </div>
         <button type="button" className={styles.hide} onClick={onHide}>

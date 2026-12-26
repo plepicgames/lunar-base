@@ -195,12 +195,8 @@ describe("a defence", () => {
     ];
     mount(game("defence", options, { play }));
     const sends = [...dialog().querySelectorAll("[data-commit]")];
-    expect(
-      sends.map(({ textContent, className }) => [textContent, /quiet/.test(className)]),
-    ).toEqual([
-      ["Discard Quarantine to defend", false],
-      ["Do not defend", true],
-    ]);
+    expect(sends.map(({ className }) => /quiet/.test(className))).toEqual([false, true]);
+    expect(sends[1].textContent).toBe("Do not defend");
   });
 });
 

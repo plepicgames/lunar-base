@@ -77,22 +77,14 @@ describe("bodyOf", () => {
   });
 
   test("an order and a defence that lack their card keep every option and what else is known", () => {
-    const [found, lost] = ["m-depot", "zz"].map((card, at) => ({
-      id: String(at),
-      label: `Resolve ${card} next`,
-      card,
-      actor: 1,
-    }));
+    const found = { id: "0", label: "Resolve Depot next", card: "m-depot", actor: 1 };
+    const lost = { ...found, id: "1", card: "zz" };
+    const resolver = "Bea resolves this effect.";
     expect(bodyOf(view(), asked("order", [found, lost]))).toMatchObject({
       kind: "cards",
       items: [
-        { cardId: "mod-depot", resolver: "Bea resolves this effect.", choice: { option: "0" } },
-        {
-          cardId: null,
-          text: null,
-          resolver: "Bea resolves this effect.",
-          choice: { option: "1" },
-        },
+        { cardId: "mod-depot", resolver, choice: { option: "0" } },
+        { cardId: null, text: null, resolver, choice: { option: "1" } },
       ],
     });
     expect(bodyOf(view(), asked("defence", [{ ...lost, id: "decline" }]))).toMatchObject({

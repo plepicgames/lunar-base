@@ -113,19 +113,19 @@ test.describe("the order of two cards", () => {
       test("shows both cards and both buttons whole, and a tap reads the full text", async ({
         page,
       }) => {
-        const pair = ["inf-space-cowboy-capitalism", "inf-runaway-bureaucracy"];
-        const asked = [
-          choices.order(four, pair),
+        const pairs = [
+          ["inf-space-cowboy-capitalism", "inf-runaway-bureaucracy"],
           // The longest text of an Influence that acts at once.
-          choices.order(four, ["ks-inf-blood-moon", "inf-space-cowboy-capitalism"]),
-          // Bea drafted: she resolves both.
-          choices.order(four, pair, 1),
+          ["ks-inf-blood-moon", "inf-space-cowboy-capitalism"],
         ];
         const server = await openHeld(page, waitingOn(four, 1));
-        for (const moment of asked) {
-          await arrive(page, server, moment);
+        // The third time Bea resolves both.
+        for (const [at, pair] of [...pairs, pairs[0]].entries()) {
+          await arrive(page, server, choices.order(four, pair, at === 2 ? 1 : 0));
           const rows = dialog(page).getByRole("list", { name: "Cards" }).getByRole("listitem");
           await expect(rows).toHaveCount(2);
+          const said = rows.filter({ hasText: "Bea resolves this effect." });
+          await expect(said).toHaveCount(at === 2 ? 2 : 0);
           await risen(dialog(page));
           await clock.wait(page, 700);
           for (const row of await rows.all()) await expect(row).toBeInViewport({ ratio: 1 });

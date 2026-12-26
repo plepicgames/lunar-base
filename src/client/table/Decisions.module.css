@@ -147,6 +147,11 @@
   gap: var(--spacing-4);
 }
 
+/* The lines that describe the dialog, laid out as lines of the column. */
+.says {
+  display: contents;
+}
+
 .text {
   display: flex;
   min-width: 0;

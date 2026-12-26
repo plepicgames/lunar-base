@@ -53,10 +53,11 @@ function targetsYou({ options }: Asked): boolean {
 /** The card an option names, or null. One drafted into another hand is named by its public event. */
 function cardOf(view: GameView, { card }: Option, history: History): string | null {
   if (typeof card !== "string") return null;
-  const drafted = history.find(
-    (event) => event.type === "card_drafted" && event.card.instance === card,
-  );
-  return cardIdOf(view, card) ?? (drafted?.type === "card_drafted" ? drafted.card.cardId : null);
+  const shown = cardIdOf(view, card);
+  if (shown !== null) return shown;
+  for (const event of history)
+    if (event.type === "card_drafted" && event.card.instance === card) return event.card.cardId;
+  return null;
 }
 
 /** What a defence, "Choose one" or "Now or later" is about. */
@@ -75,8 +76,8 @@ export interface CardQuestion {
 export function cardQuestion(view: GameView, asked: Asked, history: History = []): CardQuestion {
   const { kind, options } = asked;
   if (kind !== "defence") {
-    const found = options.map((option) => cardOf(view, option, history));
-    const cardId = found.find((card) => card !== null) ?? null;
+    let cardId: string | null = null;
+    for (const option of options) cardId ??= cardOf(view, option, history);
     const texts = cardId === null ? [] : cardTexts(cardId);
     return { cardId, warning: null, texts, note: null, options };
   }

@@ -27,14 +27,13 @@ import type { SheetParts } from "./Sheet.tsx";
 import { ConfirmStations, StationFace, StationSwitches, You } from "./StationSwitches.tsx";
 import { whereIs, type Group } from "./ui.ts";
 import { HIDE_CHOICES, ofKind } from "../words/decisions.ts";
-import { DECLINE } from "../words/question.ts";
+import { DECLINE, type CardQuestion } from "../words/question.ts";
 import styles from "./DecisionSheet.module.css";
 import sheet from "./Sheet.module.css";
 
 interface DecisionSheetProps {
   readonly view: GameView;
   readonly asked: Asked | null;
-  /** What you were told, oldest first. */
   readonly history: GameState["events"];
   /** The Stations switched on, kept by the table while the sheet is hidden. */
   readonly chosen: ReadonlySet<number>;
@@ -213,44 +212,48 @@ function OrderCard({ view, option, cardId, text, onRead }: OrderCardProps) {
   );
 }
 
+type CardAndTextProps = Pick<ContentProps, "onRead"> & Omit<CardQuestion, "options">;
+
 /** A card and its printed text as real text. A tap on the card reads that one card at full size. */
+function CardAndText({ cardId, warning, texts, note, onRead }: CardAndTextProps) {
+  return (
+    <div className={styles.card}>
+      {cardId !== null && (
+        <button
+          type="button"
+          className={styles.face}
+          aria-label={`Read ${cardName(cardId)}`}
+          aria-haspopup="dialog"
+          onClick={() => {
+            const cards = [{ instance: cardId, cardId }];
+            onRead({ kind: "named", from: "Your decision", cards })(cardId);
+          }}
+        >
+          <PhoneCard cardId={cardId} large />
+        </button>
+      )}
+      <div className={styles.text}>
+        <div className={styles.heading}>
+          {cardId !== null && <h3>{cardName(cardId)}</h3>}
+          {warning !== null && <strong>{warning}</strong>}
+        </div>
+        {texts.map((paragraph) => (
+          <p key={paragraph}>{paragraph}</p>
+        ))}
+        {note !== null && <p className={styles.note}>{note}</p>}
+      </div>
+    </div>
+  );
+}
+
 function CardChoice({
-  cardId,
-  warning,
-  texts,
-  note,
   choices,
-  onRead,
   onSent,
+  ...about
 }: Extract<Body, { kind: "card" }> & Pick<ContentProps, "onRead" | "onSent">) {
   return (
     <div className={styles.choice}>
-      <div className={styles.card}>
-        {cardId !== null && (
-          <button
-            type="button"
-            className={styles.face}
-            aria-label={`Read ${cardName(cardId)}`}
-            aria-haspopup="dialog"
-            onClick={() => {
-              const cards = [{ instance: cardId, cardId }];
-              onRead({ kind: "named", from: "Your decision", cards })(cardId);
-            }}
-          >
-            <PhoneCard cardId={cardId} large />
-          </button>
-        )}
-        <div className={styles.text}>
-          <div className={styles.heading}>
-            {cardId !== null && <h3>{cardName(cardId)}</h3>}
-            {warning !== null && <strong>{warning}</strong>}
-          </div>
-          {texts.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-          {note !== null && <p className={styles.note}>{note}</p>}
-        </div>
-      </div>
+      <CardAndText {...about} />
       <section className={sheet.options} aria-label="Options">
         {choices.map((choice) => (
           <Send key={`${choice.decision}:${choice.option}`} choice={choice} onSent={onSent} />

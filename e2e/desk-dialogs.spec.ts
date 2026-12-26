@@ -92,17 +92,13 @@ for (const { width, height, touch = false } of WINDOWS) {
       expect(await look(page)).toEqual({ faults: [], scrolls: 0 });
       await reachable(page);
 
-      for (const [moment, title, text] of [
-        [chooseOne(game), "Choose one: Solicitor", "do one of the following"],
-        [
-          defer(game),
-          "Resolve the text now or later: Experimental Borehole",
-          "On playing this card",
-        ],
+      for (const [moment, title] of [
+        [chooseOne(game), "Choose one: Solicitor"],
+        [defer(game), "Resolve the text now or later: Experimental Borehole"],
       ] as const) {
         await show(moment, title);
         await expect(dialogOf(page).getByRole("img")).toHaveCount(1);
-        await expect(dialogOf(page)).toContainText(text);
+        await expect(dialogOf(page)).toContainText("On playing this card");
         expect(await look(page)).toEqual({ faults: [], scrolls: 0 });
         await reachable(page);
       }
