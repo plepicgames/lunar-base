@@ -39,6 +39,23 @@
   text-underline-offset: 0.18em;
 }
 
+/* What happened since your last choice begins here: a small label in a thin rule. */
+.since {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  color: color-mix(in srgb, var(--paper) 80%, var(--space-900));
+  font-size: 13px;
+}
+
+.since::before,
+.since::after {
+  flex: 1;
+  border-top: 1px solid currentcolor;
+  content: "";
+}
+
 /* What wins: the legend of the seat tabs' numbers. */
 .targets {
   display: flex;

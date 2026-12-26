@@ -2006,10 +2006,12 @@ nothing twice. Another game starts with nothing sent.
   while a leave is on its way cannot be left twice; it opens when you are in no game
   or in another. When the message could not be sent, the control stays
   enabled and an open confirmation stays open.
+- `useSinceChoice` (`src/client/since-choice.ts`) lies there too. It marks the place
+  of each choice in the log, so the divider "Since your last choice" of both tables
+  stays where it is when the window turns from one table to the other.
 - Not kept over a turn of the window, because each belongs to one table: the 250 ms
   wait of the desktop before the decision that follows a choice sent on the phone
-  table, the divider "Since your last choice" in the desktop's log, and an open
-  sheet or dialog.
+  table, and an open sheet or dialog.
 
 #### No choice by accident
 
@@ -2464,17 +2466,16 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   It stays open over a choice that arrives with it, because it is shown once.
   Closing the dialog leaves its sentence in the log. A public `hand_seen`
   event has no card list or dialog.
-- A divider in the log, "Since your last choice", lies before the first event
+- A divider in the log of both tables, "Since your last choice", lies before the first event
   after the last choice of yours that the server accepted (`sinceChoice` of
-  `useDeskChoice`). No event says that a choice was accepted: the hook keeps the
+  `useSinceChoice`). No event says that a choice was accepted: the hook keeps the
   length of the log when a choice is sent, and uses it once the game goes on from
   that decision. A refused choice leaves the divider where it was. A refusal does
   not name its decision, but `stale_decision` only comes after the update that
   went on from it: it takes back the last choice that seemed accepted and never
   the one on its way. A refusal and an update seen at once leave no divider. There is no divider before
-  your first choice, for a watcher or in another game. A dropped connection, a
-  replaced history or a window that turns into a phone table and back takes it away
-  until you choose again.
+  your first choice, for a watcher or in another game. A dropped connection or a
+  replaced history takes it away until you choose again.
 - Every option is a real button whose accessible name holds the engine's label, with
   player names. Where the button shows other words than the label has, the name begins with
   those, so that a player who speaks to the browser can say what they see: "Flip
@@ -2521,7 +2522,7 @@ Safari or a real phone.
 | Rest | When your decision arrives and the table is at rest (no finger down, no sheet or reader open, and the last touch either 600 ms old or the press that sent your own choice, which `CommitButton` and `arrival.ts` know by the time stamp of its `pointerdown`), a decision of a sheet opens its sheet, Steal a Module shows the first Base that holds a candidate, and any other shows your Base. Otherwise nothing moves, the prompt pulses three times (an outline with reduced motion) and waits for a tap. `atRest` in `ui.ts` is the one place of this rule |
 | Hand | `HandDock`: your cards in a row that scrolls sideways and never overlaps: the top 92 px of each card at 70 px wide, its name as text under it. A row that fits is centred; one that scrolls starts at its first card. "Swipe for more" shows when the row holds more than it shows. While cards answer your decision and none of them is in view, a button at the edge of the row, "Pick →" or "← Pick", says on which side the nearest lies; a tap on it scrolls there and sends nothing. The row never scrolls to it by itself, because a card would move under a finger. Each card is a button that opens the reader. A card that answers your decision glows and carries "Pick", in Supply too. The label of its button is the card's name; "Pick" is a status beside it, `aria-hidden`, and the name says it after the label: "Investor, Pick: answers your decision". A watcher reads "You are watching" there. A row at its first card stays there when cards come, so a new first card is not left out of view by the browser's snapping |
 | Bar | `NavBar`: Supply and Discard with their counts, Log and More, four buttons of one width. The label of a button is its word; the count over it is a status, `aria-hidden`, and the name says it after the label: "Supply, 5 cards". Each opens its sheet, and none sends. For 400 ms after the reader closes the bar takes no tap, because the reader's lower Close lies over it on a phone on its side; the keyboard works |
-| Log | `LogSheet`: the newest 200 sentences with player names for "Player N", oldest first, under a heading for each turn. It opens at the newest line and follows it, until you scroll away or while a finger is down. A sentence that names a card is one button as wide as the sheet: it opens the reader on the name that was tapped, or on its first card, and a swipe turns through the others it names |
+| Log | `LogSheet`: the newest 200 sentences with player names for "Player N", oldest first, under a heading for each turn. The divider "Since your last choice" lies in it as in the desktop's log; after more than 200 events it heads the sheet. The sheet opens at the divider when more has happened since than it can show, with "↑ more above" over it, and at the newest line otherwise. At its end it follows the newest line, until you scroll away or while a finger is down. A sentence that names a card is one button as wide as the sheet: it opens the reader on the name that was tapped, or on its first card, and a swipe turns through the others it names |
 | More | `MoreSheet`, titled "Game": what wins, with the badge of each number, which is the legend of the signs on narrow tabs; a row for each player with the three counters against their targets, the achievements and the hand size, and for you how many Influences you hold, which no row says of another player; under 700 px of height the legend is one line; the Influences in this game, each a button that reads the card; the turn and the version. At its foot, always in one place: "Rules help" (the desktop's Help dialog over the whole screen, with buttons for a finger), "Report a problem" and "Suggest a change" with the desktop's fields, and "Leave game". The page's footer is hidden under the phone table |
 | Leave | `LeaveButton` has the guard of `CommitButton` (`usePress` in `press.ts`) and waits 700 ms wherever it lies. "Leave game" at the foot of More opens a dialog at the top of the screen with "Stay", which has the focus, and "Leave game", which sends `game.leave` once; so leaving takes two presses in two places. A dropped connection holds both and lets you leave again after it. A watcher has no Leave game. After the end "Back to lobby" leaves with one press |
 | Result | `ResultSheet` opens by itself once, as soon as no sheet or reader is open and no seen hand waits, also when a finished game is loaded again. The title says who won; a row for each player, the winners first, shows the score and the counters, a met target with a border and "✓"; the winner's Influences show as cards when they won the game. "Explore the table" closes it and the prompt opens it again. "Back to lobby" is in both |
@@ -2564,7 +2565,7 @@ follows a choice sent from the prompt, a sheet or the reader opens by itself, on
 other touch pulses, a second tap on a prompt's button opens nothing when the turn passes, and a sheet that opened by itself takes no tap at 60, 350 or 690 ms. It also
 sends again after a refusal and in another game.
 `e2e/phone-more.spec.ts` double-taps every control of the bar, the Log and More, leaves a game with
-two presses, taps the bar where the reader closed, opens Help, reads a card from the Log, checks that no opponent's Influences show before
+two presses, taps the bar where the reader closed, opens Help, reads a card from the Log, opens the Log at the divider of your last choice, checks that no opponent's Influences show before
 the result, and reads, closes, reopens and leaves the result.
 `e2e/phone-side.spec.ts` covers a phone on its side at 844x390 and 750x340: what lies in which
 column, a double tap on each control that opens or closes a sheet or the reader over a prompt that

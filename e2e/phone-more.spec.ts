@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
+import { everyKind } from "./phone/decisions.ts";
 import { late, openHeld, over, six, waitingOn, type Moment } from "./phone/games.ts";
 import { PHONES, clock, middles, tapOutside } from "./phone/touch.ts";
 
@@ -9,9 +10,13 @@ import { PHONES, clock, middles, tapOutside } from "./phone/touch.ts";
 
 let four: Moment;
 let ended: Moment;
+let agent: Moment;
 test.beforeAll(async () => {
   four = await late();
   ended = await over();
+  const asked = everyKind(four).find(({ kind }) => kind === "agent");
+  if (asked === undefined) throw new Error("no Agent to play");
+  agent = asked.moment;
 });
 
 const dialog = (page: Page) => page.getByRole("dialog").last();
@@ -223,6 +228,38 @@ for (const [width, height] of PHONES) {
       await expect(title(page)).toHaveText("Log");
       await expect(lines.last()).toBeInViewport({ ratio: 1 });
     });
+
+    // Twenty-three events are a round of the table; six fit every sheet.
+    for (const count of [23, 6]) {
+      test(`the Log opens where the ${String(count)} events since your last choice begin`, async ({
+        page,
+      }) => {
+        const [before, after] = choices.lately(agent, count);
+        const server = await openHeld(page, before);
+        await clock.wait(page, 700);
+        await page.getByRole("button", { name: "Go on to the Main Action" }).tap();
+        server.update(after);
+        await expect(page.getByRole("region", { name: "Decision", exact: true })).toBeVisible();
+        await clock.wait(page, 700);
+        await bar(page).getByRole("button", { name: "Log" }).tap();
+        await expect(title(page)).toHaveText("Log");
+        const divider = dialog(page).getByText("Since your last choice");
+        await expect(divider).toBeInViewport({ ratio: 1 });
+        const lines = dialog(page).getByRole("listitem");
+        const heading = await dialog(page).locator("header").boundingBox();
+        const top = (await divider.boundingBox())?.y ?? NaN;
+        const under = top - (heading?.y ?? NaN) - (heading?.height ?? NaN);
+        // The label "more above" lies there, 24 px high.
+        expect(under).toBeGreaterThanOrEqual(23);
+        const end = await lines.last().evaluate((line) => {
+          const body = line.closest("ol")?.parentElement;
+          return body == null ? NaN : body.scrollHeight - body.scrollTop - body.clientHeight;
+        });
+        // At the top of the sheet, or the sheet is at its end.
+        if (end > 1) expect(under).toBeLessThanOrEqual(25);
+        else await expect(lines.last()).toBeInViewport({ ratio: 1 });
+      });
+    }
 
     test("an opponent's Influences never show before the result", async ({ page }) => {
       const server = await openHeld(page, waitingOn(four, 1));

@@ -6,7 +6,14 @@ import { Card } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { readAlone, useReading } from "../cards/reading.ts";
 import { RETURN_TO, ZoomView } from "../cards/Zoom.tsx";
-import { cardsOf, isSeenHand, sentenceParts, turnHeading, type SeenHand } from "../words/log.ts";
+import {
+  cardsOf,
+  isSeenHand,
+  sentenceParts,
+  SINCE_CHOICE,
+  turnHeading,
+  type SeenHand,
+} from "../words/log.ts";
 import { useLogPlace } from "./log-place.ts";
 import styles from "./Log.module.css";
 
@@ -196,7 +203,7 @@ export function Log({ lines, events, players = [], you = null, sinceChoice = nul
             return (
               <li key={index}>
                 {you !== null && index === sinceChoice && (
-                  <div className={styles.since}>Since your last choice</div>
+                  <div className={styles.since}>{SINCE_CHOICE}</div>
                 )}
                 {heading !== null ? (
                   <h4 className={styles.turn} data-turn={turn?.turn}>

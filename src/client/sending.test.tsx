@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ErrorCode, GameView } from "../protocol/messages.ts";
 import { App } from "./App.tsx";
-import { TOKEN_KEY } from "./connection.ts";
+import { TOKEN_KEY, type GameState } from "./connection.ts";
 import { COVER_ARM_MS } from "./phone/commit.ts";
 import { PHONE_QUERY } from "./phone/shell.ts";
 import { FakeWebSocket } from "./testing/fake-socket.ts";
@@ -70,10 +70,10 @@ const wait = () => {
   });
 };
 let seq = 0;
-function show(next: GameView, game = "g1") {
+function show(next: GameView, game = "g1", events: GameState["events"] = []) {
   act(() => {
     seq += 1;
-    FakeWebSocket.current.receive({ type: "game.update", game, seq, view: next, events: [] });
+    FakeWebSocket.current.receive({ type: "game.update", game, seq, view: next, events });
   });
   wait();
 }
@@ -227,6 +227,27 @@ describe.each([
     show(ask("d2"));
     pressTwice("First");
     expect(choices()).toEqual(["d1 a", "d1 b", "d2 a"]);
+  });
+
+  test("keeps the divider of the log at your last choice", () => {
+    const events = (...texts: string[]) =>
+      texts.map((text) => ({ type: "card_drawn" as const, seat: 1, text }));
+    const divided = () => {
+      if (shell() === 500) fireEvent.click(screen.getByRole("button", { name: "Log" }));
+      return screen
+        .getAllByRole("listitem")
+        .map(({ textContent }) => textContent)
+        .filter((text) => text.startsWith("Since your last choice"));
+    };
+    enter("/", ask("d1"));
+    show(ask("d1"), "g1", events("One."));
+    pressTwice("First");
+    // It is still on its way while the window turns.
+    resize(to);
+    show(view(), "g1", events("Two.", "Three."));
+    expect(divided()).toEqual(["Since your last choiceTwo."]);
+    resize(from);
+    expect(divided()).toEqual(["Since your last choiceTwo."]);
   });
 
   test("does not leave again", () => {

@@ -5,6 +5,9 @@ import { cardName } from "../cards.ts";
 import type { LogEvent } from "../table/Log.tsx";
 import { withNames } from "./decisions.ts";
 
+/** The divider before the first event after your last choice. */
+export const SINCE_CHOICE = "Since your last choice";
+
 interface NamedCard {
   readonly instance: string;
   readonly cardId: string;

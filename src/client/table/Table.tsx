@@ -5,6 +5,7 @@ import { ResultDialog } from "../screens/Result.tsx";
 import { PhoneTable } from "../phone/PhoneTable.tsx";
 import { useShell } from "../phone/shell.ts";
 import { choiceRefusal, useSending, type Leaving, type Send, type Sending } from "../sending.ts";
+import { useSinceChoice } from "../since-choice.ts";
 import { distinctNames } from "../words/decisions.ts";
 import { useDeskChoice } from "./desk-choice.ts";
 import { PictureTable } from "./PictureTable.tsx";
@@ -37,17 +38,19 @@ function useTitle(yours: boolean): void {
   }, [yours]);
 }
 
-interface DesktopTableProps extends Required<Pick<TableProps, "game" | "refusal">> {
+interface DesktopTableProps extends Pick<TableProps, "game"> {
   readonly view: GameView;
   readonly sending: Sending;
+  readonly sinceChoice: number | null;
   readonly leaving: Leaving;
   readonly plain: boolean;
 }
 
 /** The picture table or the plain one, with the result, Leave game and Help beside it. */
-function DesktopTable({ game, view, sending, leaving, refusal, plain }: DesktopTableProps) {
+function DesktopTable(props: DesktopTableProps) {
+  const { game, view, sending, sinceChoice, leaving, plain } = props;
   const [showResult, setShowResult] = useState(true);
-  const { decide, guard, sinceChoice } = useDeskChoice(game, sending, refusal);
+  const { decide, guard } = useDeskChoice(sending);
   const Chosen = plain ? PlainTable : PictureTable;
   const history = game.history ?? game.events;
   const ended = view.result !== null;
@@ -118,7 +121,8 @@ function GameTable({ game, onDecide, leaving, interrupted = false, ...props }: T
   const phone = useShell() === "phone" && !plain;
   // Every table and its result show two players of one name apart.
   const view = useMemo(() => distinctNames(game.view), [game.view]);
-  const sending = useSending(view, onDecide, interrupted, refusal);
+  const once = useSending(view, onDecide, interrupted, refusal);
+  const { sending, sinceChoice } = useSinceChoice(game, once, refusal);
   // Not while the connection is down: nothing can be answered then.
   useTitle(!phone && !interrupted && sending.decision !== null);
   if (phone) {
@@ -129,6 +133,7 @@ function GameTable({ game, onDecide, leaving, interrupted = false, ...props }: T
         log={game.log}
         history={game.history ?? game.events}
         sending={sending}
+        sinceChoice={sinceChoice}
         leaving={leaving}
       />
     );
@@ -138,8 +143,8 @@ function GameTable({ game, onDecide, leaving, interrupted = false, ...props }: T
       game={game}
       view={view}
       sending={sending}
+      sinceChoice={sinceChoice}
       leaving={leaving}
-      refusal={refusal}
       plain={plain}
     />
   );
