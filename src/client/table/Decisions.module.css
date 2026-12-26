@@ -22,7 +22,7 @@
 /* Which card a group is of, where there are two. */
 .card {
   min-width: 0;
-  font-size: calc(0.875rem * var(--text, 1));
+  font-size: calc(var(--type-label) * var(--text, 1));
   overflow-wrap: anywhere;
 }
 
@@ -124,7 +124,7 @@
 
 .body .option {
   width: 100%;
-  min-height: 2.75rem;
+  min-height: var(--touch);
 }
 
 .effects {
@@ -162,13 +162,13 @@
 }
 
 .apart .option {
-  border-color: color-mix(in srgb, var(--paper) 45%, transparent);
+  border-color: var(--outline-quiet);
 }
 
 /* It answers nothing: dashed as on the phone, and apart from the answers. It keeps its height and
    its place when the answers scroll. */
 .hide {
-  min-height: 2.75rem;
+  min-height: var(--touch);
   flex: none;
   align-self: stretch;
   margin-top: var(--spacing-1);

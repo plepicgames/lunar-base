@@ -223,7 +223,7 @@
 .reader .send,
 .reader .step {
   min-height: 52px;
-  border: 1.5px solid rgb(247 244 236 / 55%);
+  border: 1.5px solid var(--outline-phone);
   border-radius: 14px;
   background: transparent;
   font-size: 17px;

@@ -109,13 +109,13 @@
   position: fixed;
   z-index: 10;
   inset: 0;
-  background: rgb(0 0 0 / 65%);
+  background: var(--scrim-reader);
 }
 
 .close {
   composes: option from "../styles/shared.module.css";
 
-  min-height: 2.75rem;
+  min-height: var(--touch);
 }
 
 /* Too narrow or too low for a card beside its text: the text comes first, then the card at a size

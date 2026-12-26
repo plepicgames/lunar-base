@@ -337,7 +337,7 @@ button.pile {
 }
 
 .layer .option:disabled {
-  opacity: 0.45;
+  opacity: var(--muted);
 }
 
 /* A phone on its side: the sheet is the right column, over the prompt, the hand and the bar, and

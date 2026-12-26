@@ -38,7 +38,7 @@
 }
 
 .side {
-  font-size: var(--station-side, calc(0.8125rem * var(--text, 1)));
+  font-size: var(--station-side, calc(var(--type-small) * var(--text, 1)));
   font-weight: 400;
 }
 

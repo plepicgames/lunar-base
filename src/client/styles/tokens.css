@@ -20,6 +20,25 @@
   --radius-md: 1rem;
   --radius-lg: 1.5rem;
 
+  /* The small text: headings and names, then what stands beside them, then marks on cards and
+     counters. The table multiplies them by its own `--text`. */
+  --type-label: 0.875rem;
+  --type-small: 0.8125rem;
+  --type-caption: 0.75rem;
+
+  /* The height that a finger needs. */
+  --touch: 2.75rem;
+
+  /* The outline of a button that is not the way on; the phone's is stronger. */
+  --outline-quiet: color-mix(in srgb, var(--paper) 45%, transparent);
+  --outline-phone: rgb(247 244 236 / 55%);
+
+  /* The ground under cards that you read on the desktop. The dialogs' grounds are darker. */
+  --scrim-reader: rgb(0 0 0 / 65%);
+
+  /* A button that takes no press yet. */
+  --muted: 0.45;
+
   /* Card corner radius over card width: 3.0 mm on a 50 mm card (evidence
      2026-10-10-card-corner-radius.md). */
   --card-radius-ratio: 0.06;

@@ -79,7 +79,7 @@
   white-space: normal;
 }
 .heading[data-name-seat] > .kind {
-  font-size: var(--twin-kind, calc(0.8125rem * var(--text, 1)));
+  font-size: var(--twin-kind, calc(var(--type-small) * var(--text, 1)));
 }
 
 .kind,
@@ -87,7 +87,7 @@
 .disconnected {
   flex: none;
   color: color-mix(in srgb, var(--paper) 85%, var(--space-900));
-  font-size: calc(0.8125rem * var(--text, 1));
+  font-size: calc(var(--type-small) * var(--text, 1));
   white-space: nowrap;
 }
 
@@ -173,7 +173,7 @@
   top: 24%;
   line-height: 1.2;
   color: var(--paper);
-  font-size: var(--dial-text, calc(0.75rem * var(--text, 1)));
+  font-size: var(--dial-text, calc(var(--type-caption) * var(--text, 1)));
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
@@ -213,7 +213,7 @@
   grid-area: 2 / 2 / auto / -1;
   grid-template-columns: repeat(4, minmax(max-content, 1fr));
   gap: 3px;
-  font-size: var(--orbs-size, calc(0.875rem * var(--text, 1)));
+  font-size: var(--orbs-size, calc(var(--type-label) * var(--text, 1)));
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
@@ -233,7 +233,7 @@
   border-radius: 50%;
   background: var(--paper);
   color: var(--space-900);
-  font-size: calc(0.75rem * var(--text, 1));
+  font-size: calc(var(--type-caption) * var(--text, 1));
   font-weight: 700;
   place-items: center;
 }
@@ -307,7 +307,7 @@
   height: var(--hand-height, calc(var(--hand-width, 28px) * 2));
 }
 .handWord {
-  font-size: var(--hand-word, calc(0.8125rem * var(--text, 1)));
+  font-size: var(--hand-word, calc(var(--type-small) * var(--text, 1)));
   line-height: 1.2;
 }
 

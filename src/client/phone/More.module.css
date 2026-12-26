@@ -185,7 +185,7 @@
   align-items: center;
   justify-content: center;
   padding: 4px 10px;
-  border: 1.5px solid rgb(247 244 236 / 55%);
+  border: 1.5px solid var(--outline-phone);
   border-radius: 12px;
   background: transparent;
   color: inherit;
@@ -212,7 +212,7 @@
 .lobby:not([data-armed]),
 .leave:disabled,
 .lobby:disabled {
-  opacity: 0.45;
+  opacity: var(--muted);
 }
 
 /* Leave game asks once more at the top of the screen, away from the button that was pressed. */

@@ -629,7 +629,7 @@ button.promptText {
 
 :global([data-commit]):not([data-armed]),
 :global([data-commit]):disabled {
-  opacity: 0.45;
+  opacity: var(--muted);
 }
 
 /* Placing a Module: the Build bar takes the room of the prompt and the hand, which keep it,
@@ -709,7 +709,7 @@ button.promptText {
 .table .buildList {
   height: 46px;
   padding: 0 14px;
-  border: 1.5px solid rgb(247 244 236 / 55%);
+  border: 1.5px solid var(--outline-phone);
   border-radius: 14px;
   background: transparent;
   font-size: 15px;
@@ -731,7 +731,7 @@ button.promptText {
 }
 
 .table .buildConfirm:disabled {
-  opacity: 0.45;
+  opacity: var(--muted);
 }
 
 /* At the left, so that nothing lies under Confirm. */

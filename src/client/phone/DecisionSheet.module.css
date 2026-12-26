@@ -110,7 +110,7 @@ button.card {
 
 /* The option that does nothing, such as "Do not defend": an outline, not filled. */
 button.quiet.quiet {
-  border: 1.5px solid rgb(247 244 236 / 55%);
+  border: 1.5px solid var(--outline-phone);
   background: transparent;
   color: inherit;
 }

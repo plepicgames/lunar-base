@@ -35,7 +35,7 @@
   padding-left: var(--spacing-2);
 }
 .skip {
-  border-color: color-mix(in srgb, var(--paper) 45%, transparent);
+  border-color: var(--outline-quiet);
 }
 
 /* The parts of a status wrap whole. Each brings the point before it, and at the start of a line that

@@ -1684,8 +1684,13 @@ Typeface: Outfit (variable, OFL-1.1), shipped with the game through
 shipped: its web font licence covers websites and names games as a
 separate licence (Q41). The card images already carry the brand lettering.
 
-`src/client/styles/tokens.css` owns the ten colours and shared spacing and
-radius scales. `global.css` loads Outfit locally and sets the page defaults.
+`src/client/styles/tokens.css` owns the ten colours, the shared spacing and
+radius scales, the three small text sizes, the height a finger needs
+(`--touch`), the outline of a quiet button, the ground under a card reader and
+the opacity of a button that takes no press yet. A value gets a name there
+when several rules use it with one meaning. `shared.module.css` beside it
+holds the looks that several modules take with `composes`. `global.css` loads
+Outfit locally and sets the page defaults.
 Paper body text has at least 4.5:1 contrast on each of the three space colours.
 Available plain controls glow on hover and keyboard focus; card buttons keep their legal or selected highlight, and disabled buttons are muted.
 The Shell uses the hero nebula and logo for Name, Lobby and Waiting; the

@@ -3,7 +3,7 @@
   --badge-size: 1.25em;
 
   margin: 0;
-  font-size: calc(0.8125rem * var(--text, 1));
+  font-size: calc(var(--type-small) * var(--text, 1));
   line-height: 1.35;
   text-wrap: pretty;
 }

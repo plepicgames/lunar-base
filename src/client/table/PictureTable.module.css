@@ -72,7 +72,7 @@
   min-width: 0;
   align-items: baseline;
   gap: var(--spacing-1);
-  font-size: calc(0.875rem * var(--text, 1));
+  font-size: calc(var(--type-label) * var(--text, 1));
 }
 .whose > .heading {
   margin: 0;
@@ -88,7 +88,7 @@
   border-radius: var(--radius-sm);
   background: var(--space-900);
   color: var(--paper);
-  font-size: calc(0.875rem * var(--text, 1));
+  font-size: calc(var(--type-label) * var(--text, 1));
 }
 
 .board {
@@ -153,7 +153,7 @@
 
 .heading {
   margin: 0 0 var(--spacing-1);
-  font-size: calc(0.875rem * var(--text, 1));
+  font-size: calc(var(--type-label) * var(--text, 1));
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -754,7 +754,7 @@
   row-gap: 0;
 }
 .table[data-coarse] .influences li {
-  min-height: 2.75rem;
+  min-height: var(--touch);
 }
 /* A button in the rail that is lower than 44 px takes the press on the counters above it too, which
    answer nothing. The answers are drawn that high where the rail has the room for six of them. */
@@ -765,15 +765,15 @@
 .table[data-coarse] .opponents button::after {
   position: absolute;
   inset: auto 0 0;
-  height: calc(2.75rem - 1px);
+  height: calc(var(--touch) - 1px);
   content: "";
 }
 .table[data-coarse] .opponent[data-answers] > .preview {
-  flex-basis: 2.75rem;
+  flex-basis: var(--touch);
 }
 @media (min-height: 801px) {
   .table[data-coarse] .opponent[data-answers] > button {
-    min-height: 2.75rem;
+    min-height: var(--touch);
   }
 }
 /* In a lower window an answer of one line would look too thin to press. */
@@ -784,12 +784,12 @@
 }
 /* Your own answer stands alone at the top of the rail, with no counters above it. */
 .table[data-coarse] .opponent > .option:only-child {
-  min-height: 2.75rem;
+  min-height: var(--touch);
 }
 /* The buttons of the decision bar are as high as a bar of one row allows. In a higher bar they may
    have the second row: there the press reaches over the end of the sentence and the padding. */
 .table[data-coarse] .decision > ul button {
-  min-height: min(2.75rem, var(--bar) - 0.5rem);
+  min-height: min(var(--touch), var(--bar) - 0.5rem);
 }
 /* The rail is wider by what the small Base beside an answer is. The Base gives up some width and
    padding for it, and from 1152 px your counters and the log some width. */
@@ -838,7 +838,7 @@
    beside the buttons. */
 @media (max-width: 99.99rem) {
   .decision[data-kind="build"] > p {
-    font-size: 0.875rem;
+    font-size: var(--type-label);
     line-height: 1rem;
   }
 }
@@ -938,7 +938,7 @@
 }
 .go {
   padding: var(--spacing-1) var(--spacing-3);
-  border: 1px solid color-mix(in srgb, var(--paper) 45%, transparent);
+  border: 1px solid var(--outline-quiet);
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--paper);
