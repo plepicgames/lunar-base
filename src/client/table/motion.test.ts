@@ -64,7 +64,7 @@ function game(gameView: GameView, events: Events = [], seq = 1): GameState {
 
 function mount(first: GameView) {
   const onDecide = vi.fn();
-  const props = { onDecide, onLeave: vi.fn() };
+  const props = { onDecide, leaving: { disabled: false, leave: vi.fn() } };
   const screenRender = render(createElement(Table, { game: game(first), ...props }));
   const update = (next: GameView, events: Events, seq = 2) => {
     screenRender.rerender(createElement(Table, { game: game(next, events, seq), ...props }));

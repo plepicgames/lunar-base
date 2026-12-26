@@ -11,7 +11,7 @@ const mount = (over: Partial<GameView> = {}) =>
     <Table
       game={{ game: "g1", seq: 1, view: view(over), events: [], log: [] }}
       onDecide={vi.fn()}
-      onLeave={vi.fn()}
+      leaving={{ disabled: false, leave: vi.fn() }}
     />,
   );
 const influences = { seats: 2, influences: true, kickstarter: false };

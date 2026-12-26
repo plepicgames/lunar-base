@@ -6,11 +6,22 @@ import { Shell } from "./Shell.tsx";
 import { Lobby } from "./screens/Lobby.tsx";
 import { Name } from "./screens/Name.tsx";
 import { Waiting } from "./screens/Waiting.tsx";
+import { useLeaving } from "./sending.ts";
 import { Table } from "./table/Table.tsx";
 
 export function App() {
   const connection = useConnection();
   const { session } = connection;
+  const interrupted = connection.interruption !== "none";
+  const open = connection.lobby?.find(
+    ({ humans }) => session !== null && humans.includes(session.name),
+  );
+  // Above the waiting room and the table: a game may start while a leave is on its way.
+  const leaving = useLeaving(
+    connection.game?.game ?? open?.id ?? null,
+    () => connection.send({ type: "game.leave" }),
+    interrupted,
+  );
 
   if (session === null) {
     return (
@@ -31,7 +42,6 @@ export function App() {
     );
   }
 
-  const open = connection.lobby?.find((game) => game.humans.includes(session.name));
   let screen;
   let report: ReportContext | undefined;
   if (connection.game !== null) {
@@ -44,22 +54,13 @@ export function App() {
         onDecide={(decision, option) =>
           connection.send({ type: "game.decide", game, decision, option })
         }
-        onLeave={() => {
-          connection.send({ type: "game.leave" });
-        }}
-        interrupted={connection.interruption !== "none"}
+        leaving={leaving}
+        interrupted={interrupted}
         refusal={connection.error}
       />
     );
   } else if (open !== undefined) {
-    screen = (
-      <Waiting
-        game={open}
-        onLeave={() => {
-          connection.send({ type: "game.leave" });
-        }}
-      />
-    );
+    screen = <Waiting game={open} leaving={leaving} />;
   } else {
     screen = (
       <Lobby

@@ -4,6 +4,7 @@ import type { GameState } from "../connection.ts";
 import { Card } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { holdHover } from "../cards/still-pointer.ts";
+import type { Leaving } from "../sending.ts";
 import { useArming } from "../table/desk-choice.ts";
 import { assetUrl } from "../base.ts";
 import styles from "./Result.module.css";
@@ -12,7 +13,7 @@ type History = GameState["events"];
 
 interface ResultProps {
   readonly view: GameView;
-  readonly onBack: () => void;
+  readonly leaving: Leaving;
   readonly history?: History;
   /** Closes the result so the player can look at the final table. */
   readonly onExplore?: () => void;
@@ -151,7 +152,7 @@ function Revealed({ view, history }: { readonly view: GameView; readonly history
 }
 
 /** Who won stays above and the ways on stay below; only what is between them scrolls. */
-export function Result({ view, history = [], onBack, onExplore, headlineId }: ResultProps) {
+export function Result({ view, history = [], leaving, onExplore, headlineId }: ResultProps) {
   const { result } = view;
   if (result === null) return null;
   const won = ({ seat }: Player) => Number(result.winners.includes(seat));
@@ -188,7 +189,12 @@ export function Result({ view, history = [], onBack, onExplore, headlineId }: Re
             Explore the table
           </button>
         )}
-        <button className={styles.button} type="button" onClick={onBack}>
+        <button
+          className={styles.button}
+          type="button"
+          disabled={leaving.disabled}
+          onClick={leaving.leave}
+        >
           Back to lobby
         </button>
       </footer>

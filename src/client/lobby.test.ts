@@ -187,22 +187,22 @@ describe("Waiting screen", () => {
     render(
       createElement(Waiting, {
         game: game({ options: { influences: true, kickstarter: false, botBrain: "builtin" } }),
-        onLeave: vi.fn(),
+        leaving: { disabled: false, leave: vi.fn() },
       }),
     );
     expect(screen.getByText(/Influences: on/)).toBeTruthy();
   });
   test("lists each seat as taken, free or non-human", () => {
-    render(createElement(Waiting, { game: game(), onLeave: vi.fn() }));
+    render(createElement(Waiting, { game: game(), leaving: { disabled: false, leave: vi.fn() } }));
     const seats = screen.getAllByRole("listitem").map((item) => item.textContent);
     expect(seats).toEqual(["Bea: taken", "Non-human", "Free", "Free"]);
   });
 
-  test("Leave calls onLeave", () => {
-    const onLeave = vi.fn();
-    render(createElement(Waiting, { game: game(), onLeave }));
+  test("Leave leaves", () => {
+    const leaving = { disabled: false, leave: vi.fn() };
+    render(createElement(Waiting, { game: game(), leaving }));
     fireEvent.click(screen.getByRole("button", { name: "Leave" }));
-    expect(onLeave).toHaveBeenCalledOnce();
+    expect(leaving.leave).toHaveBeenCalledOnce();
   });
 });
 

@@ -74,7 +74,7 @@ function mount(first: GameView) {
         log: events.map(({ text }) => text),
       }}
       onDecide={onDecide}
-      onLeave={vi.fn()}
+      leaving={{ disabled: false, leave: vi.fn() }}
     />
   );
   const { rerender } = render(table(first, "g1"));

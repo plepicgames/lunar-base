@@ -130,7 +130,7 @@ describe("two players with one name", () => {
       events: [],
       log,
     };
-    render(<Table game={game} onDecide={onDecide} onLeave={vi.fn()} />);
+    render(<Table game={game} onDecide={onDecide} leaving={{ disabled: false, leave: vi.fn() }} />);
     return onDecide;
   };
 

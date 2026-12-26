@@ -118,6 +118,7 @@ describe("Plain table", () => {
 });
 
 describe("Result screen", () => {
+  const leaving = { disabled: false, leave: vi.fn() };
   const ended = (
     reason: "victory" | "step_limit" | "engine_error",
     winners: number[],
@@ -137,7 +138,7 @@ describe("Result screen", () => {
       }));
 
   test("a victory has a row a player with the score and each counter against its target", () => {
-    render(createElement(Result, { view: ended("victory", [0], [1, 0]), onBack: vi.fn() }));
+    render(createElement(Result, { view: ended("victory", [0], [1, 0]), leaving }));
     expect(screen.getByRole("heading", { name: "Ann wins" })).toBeTruthy();
     const [ann, bea] = rows();
     expect(ann).toEqual({
@@ -160,7 +161,7 @@ describe("Result screen", () => {
       createElement(Result, {
         view: ended("victory", [0], [1, 0], players),
         history,
-        onBack: vi.fn(),
+        leaving,
       }),
     );
     const [ann, bea] = rows();
@@ -180,7 +181,7 @@ describe("Result screen", () => {
       createElement(Result, {
         view: ended("victory", [1], [1, 2], players),
         history,
-        onBack: vi.fn(),
+        leaving,
       }),
     );
     expect(rows().map((row) => row.text.replace(/.*Achievements 0\/5/, ""))).toEqual([
@@ -195,7 +196,7 @@ describe("Result screen", () => {
     render(
       createElement(Result, {
         view: ended("victory", [3, 1], [0, 2, 1, 2], players),
-        onBack: vi.fn(),
+        leaving,
       }),
     );
     expect(rows().map(({ text }) => text.replace(/Credits.*/, ""))).toEqual([
@@ -215,7 +216,7 @@ describe("Result screen", () => {
           [1, 1],
           [player(0, { credits: 20 }), player(1, { credits: 21 })],
         ),
-        onBack: vi.fn(),
+        leaving,
       }),
     );
     expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("Ann and Bea");
@@ -233,7 +234,7 @@ describe("Result screen", () => {
             player(1, { credits: 2, achievements: ["a", "b", "c", "d", "e"] }),
           ],
         ),
-        onBack: vi.fn(),
+        leaving,
       }),
     );
     expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("Ann and Bea");
@@ -248,19 +249,19 @@ describe("Result screen", () => {
 
   test("a turn_limit result says the game was stopped without naming a winner", () => {
     const game = view({ result: { reason: "turn_limit", winners: [], scores: [0, 0] } });
-    render(createElement(Result, { view: game, onBack: vi.fn() }));
+    render(createElement(Result, { view: game, leaving }));
     expect(screen.getByRole("heading", { level: 2 }).textContent).toMatch(/stopped/i);
     expect(screen.queryByText(/wins|winner/i)).toBeNull();
   });
 
   test("a step_limit result says the game was stopped and names no winner", () => {
-    render(createElement(Result, { view: ended("step_limit", [], [0, 0]), onBack: vi.fn() }));
+    render(createElement(Result, { view: ended("step_limit", [], [0, 0]), leaving }));
     expect(screen.getByRole("heading", { level: 2 }).textContent).toMatch(/stopped/i);
     expect(screen.queryByText(/wins|winner/i)).toBeNull();
   });
 
   test("a game that an error stopped says so, names no winner and still has its rows", () => {
-    render(createElement(Result, { view: ended("engine_error", [], [1, 0]), onBack: vi.fn() }));
+    render(createElement(Result, { view: ended("engine_error", [], [1, 0]), leaving }));
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
       "The game was stopped by an error. Nobody won.",
     );
@@ -268,11 +269,10 @@ describe("Result screen", () => {
     expect(rows()).toHaveLength(2);
   });
 
-  test("Back to lobby calls onBack", () => {
-    const onBack = vi.fn();
-    render(createElement(Result, { view: ended("victory", [0], [1, 0]), onBack }));
+  test("Back to lobby leaves", () => {
+    render(createElement(Result, { view: ended("victory", [0], [1, 0]), leaving }));
     fireEvent.click(screen.getByRole("button", { name: "Back to lobby" }));
-    expect(onBack).toHaveBeenCalledOnce();
+    expect(leaving.leave).toHaveBeenCalledOnce();
   });
 });
 

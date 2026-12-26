@@ -20,7 +20,7 @@ afterEach(() => {
 function mount(gameView: View) {
   const onDecide = vi.fn();
   const game: GameState = { game: "g1", seq: 1, view: gameView, events: [], log: [] };
-  render(createElement(Table, { game, onDecide, onLeave: vi.fn() }));
+  render(createElement(Table, { game, onDecide, leaving: { disabled: false, leave: vi.fn() } }));
   return onDecide;
 }
 
@@ -243,7 +243,7 @@ describe("Card tags", () => {
       createElement(Table, {
         game: { game: "g1", seq: 1, view: gameView, events: [], log: [] },
         onDecide: vi.fn(),
-        onLeave: vi.fn(),
+        leaving: { disabled: false, leave: vi.fn() },
       });
     const { rerender } = render(show(view({ hand, pending: asked("a", { price: 2 }) })));
     expect(tags("Your hand")[0]).toEqual(["h-1", "Play · 2"]);

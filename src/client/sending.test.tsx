@@ -8,7 +8,7 @@ import { PHONE_QUERY } from "./phone/shell.ts";
 import { FakeWebSocket } from "./testing/fake-socket.ts";
 import { view } from "./testing/view-fixture.ts";
 
-// One answer to a decision, whichever table shows it: each test
+// One answer to a decision and one way out of a game, whichever table shows them: each test
 // counts what reached the socket.
 
 const token = "0123456789abcdef0123456789abcdef";
@@ -61,6 +61,7 @@ const ask = (id: string): GameView =>
       ],
     },
   });
+const over = () => view({ result: { reason: "victory", winners: [1], scores: [0, 4] } });
 
 /** Long enough for every button of both tables to take a press. */
 const wait = () => {
@@ -226,5 +227,133 @@ describe.each([
     show(ask("d2"));
     pressTwice("First");
     expect(choices()).toEqual(["d1 a", "d1 b", "d2 a"]);
+  });
+
+  test("does not leave again", () => {
+    enter("/", over());
+    pressTwice("Back to lobby");
+    resize(to);
+    pressTwice("Back to lobby");
+    expect(sent("game.leave")).toHaveLength(1);
+  });
+});
+
+/** The waiting room of `id`, which lacks a player besides Ann; with no id the lobby, with no game. */
+function lobby(id?: string) {
+  act(() => {
+    const options = { influences: false, kickstarter: false, botBrain: "builtin" };
+    const seats = { seats: 2, bots: 0, humans: ["Ann"], humansWanted: 2 };
+    const games = id === undefined ? [] : [{ id, creator: "Ann", ...seats, options }];
+    FakeWebSocket.current.receive({ type: "lobby.state", games });
+  });
+  wait();
+}
+
+/** Each control that leaves: where it is, and the presses that lead to it. */
+const WAYS: readonly [string, string, GameView | null, readonly string[], string][] = [
+  ...TABLES.flatMap((address): (typeof WAYS)[number][] => [
+    [
+      `Leave game at ${address}`,
+      address,
+      ask("d1"),
+      address.includes("phone") ? ["Close", "More", "Leave game"] : ["Leave game"],
+      "Leave game",
+    ],
+    [`the result at ${address}`, address, over(), [], "Back to lobby"],
+    [`the final table at ${address}`, address, over(), ["Explore the table"], "Back to lobby"],
+  ]),
+  ["the waiting room", "/", null, [], "Leave"],
+];
+
+describe.each(WAYS)("Leaving from %s", (_, address, first, path, name) => {
+  const arrive = () => {
+    if (first !== null) enter(address, first);
+    else {
+      render(<App />);
+      connect();
+      lobby("g1");
+    }
+    go();
+  };
+  const go = () => {
+    for (const step of path) {
+      const button = screen.queryAllByRole("button", { name: step }).at(-1);
+      if (button !== undefined) fireEvent.click(button);
+      wait();
+    }
+  };
+  const leave = () => {
+    const buttons = screen.getAllByRole("button", { name });
+    act(() => {
+      buttons.at(-1)?.click();
+      buttons.at(-1)?.click();
+    });
+    wait();
+  };
+
+  test("sends one message", () => {
+    arrive();
+    expect(sent("game.leave")).toHaveLength(0);
+    leave();
+    leave();
+    expect(sent("game.leave")).toHaveLength(1);
+  });
+
+  test("can be tried again when the socket did not take it, and then leaves once", () => {
+    arrive();
+    const button = screen.getAllByRole("button", { name }).at(-1) as HTMLElement;
+    const dialog = button.closest('[role="dialog"]');
+    if (name === "Leave game") expect(dialog?.textContent).toContain("You cannot come back");
+    FakeWebSocket.current.readyState = FakeWebSocket.CLOSING;
+    leave();
+    expect(sent("game.leave")).toHaveLength(0);
+    // What asked stays, and the same control takes the next press.
+    expect(button.isConnected).toBe(true);
+    expect(button.matches(":disabled")).toBe(false);
+    FakeWebSocket.current.readyState = FakeWebSocket.OPEN;
+    act(() => {
+      button.click();
+      button.click();
+    });
+    wait();
+    expect(sent("game.leave")).toHaveLength(1);
+    leave();
+    expect(sent("game.leave")).toHaveLength(1);
+  });
+});
+
+describe.each(TABLES)("Leaving the waiting room as the game starts at %s", (address) => {
+  const leaveTable = () => {
+    for (const step of ["Close", "More", "Leave game", "Leave game"]) {
+      const button = screen.queryAllByRole("button", { name: step }).at(-1);
+      if (button !== undefined) act(() => button.click());
+      wait();
+    }
+  };
+  const waiting = () => {
+    window.history.replaceState(null, "", address);
+    render(<App />);
+    connect();
+    lobby("g1");
+    pressTwice("Leave");
+  };
+
+  test("sends no second leave from the table, and the next game can be left", () => {
+    waiting();
+    show(ask("d1"));
+    leaveTable();
+    expect(sent("game.leave")).toHaveLength(1);
+    lobby();
+    show(ask("d1"), "g2");
+    leaveTable();
+    expect(sent("game.leave")).toHaveLength(2);
+  });
+
+  test("the same game joined again can be left again", () => {
+    waiting();
+    lobby();
+    lobby("g1");
+    pressTwice("Leave");
+    expect(sent("game.leave")).toHaveLength(2);
   });
 });

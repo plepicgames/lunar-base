@@ -30,7 +30,7 @@ function mount(
         log: events.map((e) => e.text),
       }}
       onDecide={onDecide}
-      onLeave={vi.fn()}
+      leaving={{ disabled: false, leave: vi.fn() }}
     />,
   );
   return onDecide;
