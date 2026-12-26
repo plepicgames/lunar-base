@@ -212,17 +212,17 @@ describe("Build: the bar before Confirm", () => {
     expect(bar().textContent).not.toContain("Price");
 
     fireEvent.click(base().getByRole("button", { name: "Place Depot at 1,0" }));
-    expect(status()).toBe("Depot · Price 1 Credit · forms a yellow Orb · Turn 1 of 3");
+    expect(status()).toBe("Depot · Price 1 Credit · forms a yellow Orb · way 1 of 3");
 
     key("r");
-    expect(status()).toBe("Depot · Price 1 Credit · forms yellow and red Orbs · Turn 2 of 3");
+    expect(status()).toBe("Depot · Price 1 Credit · forms yellow and red Orbs · way 2 of 3");
     expect(onDecide).not.toHaveBeenCalled();
   });
 
   test("the price is the option's own, whatever the Module", () => {
     mount();
     pick("Fusion Reactor", "-1,0");
-    expect(status()).toBe("Fusion Reactor · Price 2 Credits · forms a red Orb · Turn 1 of 1");
+    expect(status()).toBe("Fusion Reactor · Price 2 Credits · forms a red Orb · way 1 of 1");
     expect(
       within(bar()).getByRole("button", {
         name: "Confirm: Build Fusion Reactor at -1,0 upside down, pay 2",
@@ -272,9 +272,9 @@ describe("Build: the controls of the bar", () => {
     inBar("Turn").focus();
     const seen = [1, 2, 3, 4, 5].map(() => {
       enter();
-      return status()?.slice(-11);
+      return status()?.slice(-10);
     });
-    expect(seen).toEqual([2, 3, 4, 5, 1].map((turn) => `Turn ${String(turn)} of 5`));
+    expect(seen).toEqual([2, 3, 4, 5, 1].map((turn) => `way ${String(turn)} of 5`));
     expect(document.activeElement).toBe(inBar("Turn"));
   });
 
@@ -292,9 +292,9 @@ describe("Build: the controls of the bar", () => {
     ];
     mount(buildView({ pending: { id: "d6", seat: 0, kind: "build", options } }));
     pick("Depot", "1,0");
-    expect(status()).toBe("Depot · Price 0 Credits · forms no Orb · Turn 1 of 2");
+    expect(status()).toBe("Depot · Price 0 Credits · forms no Orb · way 1 of 2");
     fireEvent.click(inBar("Turn"));
-    expect(status()).toBe("Depot · Price 0 Credits · forms 2 red Orbs · Turn 2 of 2");
+    expect(status()).toBe("Depot · Price 0 Credits · forms 2 red Orbs · way 2 of 2");
   });
 
   test("an option nobody knows keeps its button before Do not Build", () => {
@@ -371,25 +371,25 @@ describe("Build: a place is any cell a placement covers", () => {
   test("the bar counts the placements that cover the place", () => {
     mount(capitalView());
     pick("Lunar Capital", "-1,-1");
-    expect(status()).toContain("Turn 1 of 5");
+    expect(status()).toContain("way 1 of 5");
 
     key("r");
     key("r");
     key("r");
-    expect(status()).toContain("Turn 4 of 5");
+    expect(status()).toContain("way 4 of 5");
     // The Module moved up; the place it covers did not.
     expect(lies()).toEqual(["-1", "-2", "1", "0"]);
 
     fireEvent.click(within(bar()).getByRole("button", { name: "Back" }));
     fireEvent.click(base().getByRole("button", { name: "Place Lunar Capital at -1,-2" }));
-    expect(status()).toContain("Turn 1 of 2");
+    expect(status()).toContain("way 1 of 2");
   });
 
   test("the report's position: the place above the Station previews Lunar Capital lying across", () => {
     const onDecide = mount(capitalView());
     pick("Lunar Capital", "0,-1");
     expect(lies()).toEqual(["-1", "-1", "2", "3"]);
-    expect(status()).toContain("forms red and blue Orbs · Turn 1 of 1");
+    expect(status()).toContain("forms red and blue Orbs · way 1 of 1");
 
     fireEvent.click(
       within(bar()).getByRole("button", {

@@ -141,11 +141,11 @@ describe("BuildBar", () => {
     expect(status()).toContain("Depot here?");
     expect(status()).toContain("Price 1 Credit");
     expect(status()).toContain("forms a yellow Orb");
-    expect(status()).toContain("turn 1 of 2");
+    expect(status()).toContain("way 1 of 2");
     arm();
     tap(button(/^Turn/));
     expect(status()).toContain("forms no Orb");
-    expect(status()).toContain("turn 2 of 2");
+    expect(status()).toContain("way 2 of 2");
     expect(onDecide).not.toHaveBeenCalled();
   });
 
@@ -165,7 +165,7 @@ describe("BuildBar", () => {
     pickModule();
     pickCell(3, 3);
     expect(status()).toContain("forms red and blue Orbs");
-    expect(status()).toContain("turn 1 of 1");
+    expect(status()).toContain("way 1 of 1");
     arm();
     expect(button(/^Turn/)).toHaveProperty("disabled", true);
     pickCell(0, 1);
@@ -247,7 +247,7 @@ describe("BuildBar", () => {
     expect(parts.map((part) => part.textContent)).toEqual([
       "Price 12 Credits · ",
       "forms yellow, red and blue Orbs · ",
-      "turn 1 of 1",
+      "way 1 of 1",
     ]);
     pickCell(8, 8);
     expect(status()).toContain("forms 2 red Orbs");

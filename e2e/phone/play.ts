@@ -257,7 +257,7 @@ export class Player {
     picked = buildSelection(asked.options, { type: "cell", x, y }, picked);
     const count = String(picked.turns.length);
     for (let turn = 1; ; turn += 1) {
-      await expect(bar).toContainText(`turn ${String(turn)} of ${count}`);
+      await expect(bar).toContainText(`way ${String(turn)} of ${count}`);
       if (picked.option?.id === option.id) break;
       await bar.getByRole("button", { name: "Turn" }).tap();
       picked = buildSelection(asked.options, { type: "turn" }, picked);

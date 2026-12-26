@@ -172,7 +172,7 @@ test("a whole turn with the keyboard only: choose a box, Build with a place, con
   await tabTo(page, "Place Depot at 1,0");
   await page.keyboard.press("Enter");
   await expect(base.getByRole("button", { name: "Placing: Turn Depot" })).toBeFocused();
-  // Turn 1 of 3 is upright; two presses reach the third turn.
+  // Way 1 of 3 is upright; two presses reach the third.
   await page.keyboard.press("r");
   await page.keyboard.press("r");
 

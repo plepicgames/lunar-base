@@ -1,7 +1,7 @@
 // The Build bar of the phone table (architecture, Phone table, Build). While a
 // Module is being placed it takes the room of the prompt and the hand, so the
 // stage keeps its size. It says what to do next, and for the place chosen the
-// price, the Orbs it forms and which turn of how many is shown. Back steps
+// price, the Orbs it forms and which way of how many is shown. Back steps
 // back, Turn shows the next placement of that place, and Confirm Build sends
 // the engine's option for exactly that placement; nothing else in the bar
 // sends. "List…" opens the list of every option, Do not Build first. It
@@ -11,7 +11,7 @@ import { useContext } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import type { Build } from "../table/build/Build.tsx";
 import { cardIdOf } from "../table/card-options.ts";
-import { credits, formed } from "../words/build.ts";
+import { credits, formed, wayOf } from "../words/build.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import { PhoneCard } from "./PhoneCard.tsx";
 import { ArmContext, COVER_ARM_MS } from "./commit.ts";
@@ -50,8 +50,7 @@ export function BuildBar({ view, build, overflow, onRead, onList }: BuildBarProp
     parts =
       overflow && !away ? [count, "drag the Base to see them all"] : [`${count} on your Base`];
   } else {
-    const at = `turn ${String(turns.indexOf(option) + 1)} of ${String(turns.length)}`;
-    parts = [`Price ${credits(option.price)}`, formed(option.orbs), at];
+    parts = [`Price ${credits(option.price)}`, formed(option.orbs), wayOf(turns, option)];
   }
   return (
     <section className={styles.buildBar} aria-label="Build">

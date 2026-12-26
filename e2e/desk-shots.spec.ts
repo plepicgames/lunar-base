@@ -437,7 +437,7 @@ for (const { width, height, touch = false } of WINDOWS) {
         await places.nth(at).click();
       }
       await turn.click();
-      await expect(page.getByRole("status").filter({ hasText: "Turn 2 of" })).toBeVisible();
+      await expect(page.getByRole("status").filter({ hasText: "way 2 of" })).toBeVisible();
       await shoot("build-3-turned");
       await page.getByRole("button", { name: "View Cy's Base" }).click();
       await shoot("build-4-away");

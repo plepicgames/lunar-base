@@ -320,7 +320,7 @@ describe("What sends nothing", () => {
     press("Place Depot at 1,0");
     press("Placing: Turn Depot");
     press("Placing: Turn Depot");
-    expect(screen.getByText("Turn 3 of 3")).toBeTruthy();
+    expect(screen.getByText("way 3 of 3")).toBeTruthy();
     fireEvent.pointerDown(button("Do not Build"));
     fireEvent.click(button("Do not Build"), { detail: 1 });
     expect(calls()).toEqual(["d1 a"]);

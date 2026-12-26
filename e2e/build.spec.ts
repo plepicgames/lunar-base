@@ -91,7 +91,7 @@ test("Build with the mouse: Module, place, a click to turn, Confirm", async ({ p
 
   const bar = page.getByRole("region", { name: "Your decision" });
   await expect(bar.getByRole("status")).toHaveText(
-    "Depot · Price 1 Credit · forms yellow and red Orbs · Turn 2 of 3",
+    "Depot · Price 1 Credit · forms yellow and red Orbs · way 2 of 3",
   );
   expect(sent).toEqual([]);
 

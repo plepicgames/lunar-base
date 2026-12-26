@@ -11,7 +11,7 @@ import type { CardTag } from "../../cards/Tag.tsx";
 import type { Offer } from "../BaseView.tsx";
 import { cardIdOf, type Asked } from "../card-options.ts";
 import type { HandAction } from "../Hand.tsx";
-import { credits, formed } from "../../words/build.ts";
+import { credits, formed, wayOf } from "../../words/build.ts";
 import { decisionTitle } from "../../words/decisions.ts";
 import {
   buildSelection,
@@ -182,7 +182,7 @@ interface BuildBarProps {
 }
 
 /**
- * The bar of D6: what to do next, or the price, the Orbs and the turn of the
+ * The bar of D6: what to do next, or the price, the Orbs and the way of the
  * preview, then Back, Turn, Confirm and, apart from them, skip. Confirm sends
  * the previewed option, whose whole label is its accessible name. A preview
  * out of sight is neither turned nor confirmed.
@@ -209,7 +209,7 @@ export function BuildBar({ build, onDecide }: BuildBarProps) {
   } else if (option === null) {
     status = <>{lead}. Pick a place on your Base.</>;
   } else {
-    // The turns are the placements that cover the place, not the quarters of one cell.
+    // The ways are the placements that cover the place, not the quarters of one cell.
     status = (
       <span className={styles.parts}>
         <span>{lead}</span>
@@ -223,7 +223,7 @@ export function BuildBar({ build, onDecide }: BuildBarProps) {
         </span>
         <span>
           <i> · </i>
-          Turn {turns.indexOf(option) + 1} of {turns.length}
+          {wayOf(turns, option)}
         </span>
       </span>
     );

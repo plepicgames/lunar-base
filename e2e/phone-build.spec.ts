@@ -98,9 +98,9 @@ test.describe("Build on the stage", () => {
     expect(expected.turns.length).toBe(3);
     await expect(preview(page)).toHaveCount(1);
     await expect(bar(page)).toContainText("Bacon Printer here?");
-    await expect(bar(page)).toContainText("turn 1 of 3");
+    await expect(bar(page)).toContainText("way 1 of 3");
     await bar(page).getByRole("button", { name: "Turn" }).tap();
-    await expect(bar(page)).toContainText("turn 2 of 3");
+    await expect(bar(page)).toContainText("way 2 of 3");
     expected = buildSelection(all, { type: "turn" }, expected);
     await press(bar(page).getByRole("button", { name: "Confirm Build" }));
     await clock.wait(page, 450);
@@ -121,9 +121,9 @@ test.describe("Build on the stage", () => {
       await place(page, x, y).tap();
       await expect(preview(page)).toHaveCount(1);
     }
-    await expect(bar(page)).toContainText("turn 1 of 3");
+    await expect(bar(page)).toContainText("way 1 of 3");
     await preview(page).tap({ force: true });
-    await expect(bar(page)).toContainText("turn 2 of 3");
+    await expect(bar(page)).toContainText("way 2 of 3");
     await preview(page).tap({ force: true });
     await clock.wait(page, 450);
     expect(decides(server)).toEqual([]);
@@ -195,15 +195,15 @@ test.describe("Build on the stage", () => {
     await openHeld(page, moment);
     await pick(page, "Bacon Printer");
     await place(page, -3, -2).tap();
-    await expect(bar(page)).toContainText("turn 1 of 3");
+    await expect(bar(page)).toContainText("way 1 of 3");
     await page.keyboard.press("r");
-    await expect(bar(page)).toContainText("turn 2 of 3");
+    await expect(bar(page)).toContainText("way 2 of 3");
     await page.getByRole("tab", { name: /^Cy/ }).tap();
     await expect(bar(page)).toContainText("return to your Base");
     await page.keyboard.press("r");
     await page.getByRole("button", { name: "Your Base" }).tap();
     await expect(bar(page)).toContainText("Bacon Printer here?");
-    await expect(bar(page)).toContainText("turn 2 of 3");
+    await expect(bar(page)).toContainText("way 2 of 3");
   });
 
   test("the list stays as a fallback, and a drag while placing keeps your Base", async ({

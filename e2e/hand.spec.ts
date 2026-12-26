@@ -159,7 +159,7 @@ for (const { width, height, card, text, least, touch = false } of WINDOWS) {
         .getByRole("button", { name: /^Place / })
         .first()
         .click();
-      const status = page.getByRole("status").filter({ hasText: "Turn 1 of" });
+      const status = page.getByRole("status").filter({ hasText: "way 1 of" });
       await expect(status).toBeVisible();
       const { points, lines } = await status.evaluate((line) => {
         const parts = [...line.querySelectorAll(":scope > span > span")].map((part) => ({
