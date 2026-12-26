@@ -280,7 +280,7 @@ export function Supply({ view, options, onPick }: SupplyProps) {
   const cards = view.supply.map((card) => {
     const option = options.get(card.instance);
     return (
-      <div key={card.instance} className={styles.card} data-supply="card" data-tags="low">
+      <div key={card.instance} data-supply="card" data-tags="low">
         <ZoomCard
           cardId={card.cardId}
           instance={card.instance}

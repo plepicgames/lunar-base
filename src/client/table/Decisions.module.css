@@ -2,7 +2,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-3);
-  margin: var(--spacing-2) 0 0;
   padding: 0;
   list-style: none;
 }

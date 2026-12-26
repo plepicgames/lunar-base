@@ -50,5 +50,4 @@
 .station:disabled,
 .send:disabled {
   border-style: dashed;
-  opacity: 0.55;
 }

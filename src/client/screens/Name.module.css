@@ -47,10 +47,6 @@
   background: color-mix(in srgb, var(--action) 75%, var(--paper));
 }
 
-.button:disabled {
-  opacity: 0.55;
-}
-
 .error {
   margin: 0;
   color: var(--paper);

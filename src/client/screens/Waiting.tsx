@@ -39,7 +39,7 @@ export function Waiting({ game, leaving }: WaitingProps) {
       <ul className={styles.seats}>
         {seatLabels(game).map((label, index) => (
           // Seats have no identity beyond their place in the list.
-          <li className={label === "Free" ? styles.free : styles.taken} key={index}>
+          <li className={label === "Free" ? styles.free : undefined} key={index}>
             <span>{label}</span>
           </li>
         ))}

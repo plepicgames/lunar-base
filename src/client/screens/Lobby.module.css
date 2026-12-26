@@ -98,7 +98,6 @@
   background: color-mix(in srgb, var(--action) 75%, var(--paper));
 }
 
-.panel form .button,
 form.panel .button {
   width: 100%;
   margin-top: var(--spacing-4);

@@ -30,7 +30,6 @@
 .button:disabled,
 .confirm:disabled {
   border-style: dashed;
-  opacity: 0.55;
 }
 
 /* Skip sends at once and ends the Build: it keeps the far end of the row at
