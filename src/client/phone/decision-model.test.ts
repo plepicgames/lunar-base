@@ -172,6 +172,16 @@ describe("decisionModel", () => {
     expect(model).toMatchObject({ seats: [], opens: "decision", autoOpen: true });
   });
 
+  test("a Module to steal that is not on the Base its option names is chosen in the sheet", () => {
+    const options = [{ id: "m-rover", label: "Steal Rover", card: "m-rover", target: 0 }];
+    const model = decisionModel(
+      view({ players: withRover, pending: asked("steal_module", options) }),
+    );
+    expect(model).toMatchObject({ seats: [], opens: "decision", autoOpen: true });
+    expect(model.cards.size).toBe(0);
+    expect(model.hint).toBe("Choose from the list");
+  });
+
   test("Exchange Stations: the sheet opens, and each player's Station answers on their Base", () => {
     const options = [{ id: "1", label: "Exchange with Player 2's Station", target: 1 }];
     const model = decisionModel(view({ pending: asked("exchange_station", options) }));
@@ -199,6 +209,16 @@ describe("optionGroups", () => {
       ["Terran Outpost", 2],
       ["Depot", 1],
     ]);
+  });
+
+  test("a main action of a card that is on no Base names no card", () => {
+    const pending = asked("main_action", [
+      { id: "station-0:0", label: "Terran Outpost: Draft", card: "station-0" },
+      { id: "s1:0", label: "Depot: Build", card: "s1" },
+    ]);
+    const game = view({ supply, pending });
+    const groups = optionGroups(game, decisionModel(game).asked ?? (pending as never));
+    expect(groups.map(({ title }) => title)).toEqual(["Terran Outpost", null]);
   });
 
   test("a Build groups its places by Module, Do not Build first and untitled", () => {

@@ -17,14 +17,10 @@ import {
   type CardQuestion,
   type Effect,
 } from "../words/question.ts";
-import { cardIdOf } from "./card-options.ts";
+import { byCard, type Asked, type Option } from "./card-options.ts";
 import styles from "./Decisions.module.css";
 import { useArming } from "./desk-choice.ts";
 import type { LogEvent } from "./Log.tsx";
-
-type Pending = NonNullable<GameView["pending"]>;
-export type Asked = Extract<Pending, { options: unknown }>;
-type Option = Asked["options"][number];
 
 export const MAIN_ACTION = "main_action";
 /** D3 "do one", D7 resolve now or later, D12 defence and D13 the order of effects. */
@@ -41,16 +37,6 @@ interface Props {
   readonly onDecide: (decision: string, option: string) => void;
 }
 
-function cardOf(option: Option): string | null {
-  return typeof option.card === "string" ? option.card : null;
-}
-
-/** The instances of the cards that D2 offers a box of: the Base highlights them. */
-export function boxCards(pending: Asked): ReadonlySet<string> {
-  const cards = pending.options.map(cardOf).filter((card): card is string => card !== null);
-  return new Set(cards);
-}
-
 /** The engine's "Terran Outpost: Draft" without the card, which the group says. */
 function boxText(label: string, cardId: string | null): string {
   const card = cardId === null ? "" : `${cardName(cardId)}: `;
@@ -62,15 +48,11 @@ function boxText(label: string, cardId: string | null): string {
  * and is named by the whole label. The card's name is written once, where two cards offer a box.
  */
 export function MainActionBoxes({ view, pending, onDecide }: Props) {
-  const groups = new Map<string | null, Option[]>();
-  for (const option of pending.options) {
-    const key = cardOf(option);
-    groups.set(key, [...(groups.get(key) ?? []), option]);
-  }
+  const groups = byCard(view, pending);
   return (
     <ul className={styles.groups}>
-      {[...groups].map(([instance, options]) => {
-        const cardId = instance === null ? null : cardIdOf(view, instance);
+      {[...groups].map(([card, options]) => {
+        const cardId = card?.cardId ?? null;
         const buttons = options.map((option) => {
           const label = withNames(option.label, view.players);
           return (
@@ -89,7 +71,7 @@ export function MainActionBoxes({ view, pending, onDecide }: Props) {
           );
         });
         return (
-          <li key={instance ?? "none"}>
+          <li key={card?.instance ?? "none"}>
             {cardId === null ? (
               <ul className={styles.boxes}>{buttons}</ul>
             ) : (

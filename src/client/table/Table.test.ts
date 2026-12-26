@@ -403,6 +403,37 @@ describe("Decision bar", () => {
     expect(within(bar).getAllByRole("button")).toHaveLength(1);
   });
 
+  test.each([
+    ["agent", [{ card: "c-1" }, { card: "c-1" }], "a second option of one card"],
+    ["target", [{ target: 1 }, { target: 1 }], "a second option of one player"],
+    ["draft", [{ card: "s-1" }, { card: "c-1" }], "a card that lies elsewhere"],
+  ])("your %s: the bar keeps what the table cannot carry", (kind, options, _what) => {
+    const { onDecide } = mount(anyKind(kind, options));
+    const bar = within(screen.getByRole("region", { name: "Your decision" }));
+    expect(bar.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Do 1"]);
+    expect(screen.getAllByRole("button", { name: /Do 0$/ })).toHaveLength(1);
+    fireEvent.click(bar.getByRole("button", { name: "Do 1" }));
+    expect(onDecide.mock.calls).toEqual([["d1", "1"]]);
+  });
+
+  test("a Module to steal marks the player who has it, and nobody else", () => {
+    const theft = { card: "m-rover", target: 1 };
+    mount(anyKind("steal_module", [theft, { ...theft, target: 2 }]));
+    const marked = screen
+      .getAllByRole("button", { name: /^View .*'s Base$/ })
+      .filter((button) => button.closest("[data-targeted]") !== null);
+    expect(marked.map((button) => button.getAttribute("aria-label"))).toEqual(["View Bea's Base"]);
+    const bar = within(screen.getByRole("region", { name: "Your decision" }));
+    expect(bar.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Do 1"]);
+  });
+
+  test("a main action of a card that is on no Base is a button without a card", () => {
+    mount(anyKind("main_action", [{ card: "station-0" }, { card: "s-1" }]));
+    const bar = within(screen.getByRole("region", { name: "Your decision" }));
+    expect(bar.getAllByRole("group")).toHaveLength(1);
+    expect(bar.getAllByRole("button")).toHaveLength(2);
+  });
+
   test("an exchange with one player who is gone keeps that option in the bar only", () => {
     mount(anyKind("exchange_station", [{ target: 1 }, { target: 9 }]));
     expect(asks()).toBe("Exchange Stations. Use the highlighted player panels.");

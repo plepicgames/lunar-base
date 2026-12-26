@@ -9,8 +9,7 @@ import type { GameView } from "../../../protocol/messages.ts";
 import { cardLabel } from "../../cards/Card.tsx";
 import type { CardTag } from "../../cards/Tag.tsx";
 import type { Offer } from "../BaseView.tsx";
-import { cardIdOf } from "../card-options.ts";
-import type { Asked } from "../Decisions.tsx";
+import { cardIdOf, type Asked } from "../card-options.ts";
 import type { HandAction } from "../Hand.tsx";
 import { credits, formed } from "../../words/build.ts";
 import {
