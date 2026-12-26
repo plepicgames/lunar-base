@@ -168,7 +168,7 @@ export function useCardReader() {
 /** The visible, seat-projected event history. */
 export function Log({ lines, events, players = [], you = null, sinceChoice = null }: LogProps) {
   const region = useRef<HTMLElement>(null);
-  const onScroll = useLogPlace(region, lines.length);
+  const { onScroll, away, toEnd } = useLogPlace(region, lines.length);
   const seenCount = useRef(events.length);
   const [look, setLook] = useState<SeenHand | null>(null);
   const { read, reader } = useCardReader();
@@ -216,6 +216,13 @@ export function Log({ lines, events, players = [], you = null, sinceChoice = nul
             );
           })}
         </ul>
+        {away && (
+          <div className={styles.newest} aria-live="off">
+            <button type="button" onClick={toEnd}>
+              Newest <span aria-hidden="true">↓</span>
+            </button>
+          </div>
+        )}
       </section>
       {look === null ? null : (
         <HandDialog

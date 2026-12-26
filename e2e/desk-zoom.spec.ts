@@ -89,11 +89,8 @@ async function everyStop(page: Page): Promise<string[]> {
   });
   const visited: (string | null)[] = [];
   const hidden: string[] = [];
-  // The first of them, and the rest by Tab.
-  await page.locator("[data-stop='0']").focus();
-  for (const at of controls.keys()) {
-    if (at > 0) await page.keyboard.press("Tab");
-    const stop = await page.evaluate(() => {
+  const look = () =>
+    page.evaluate(() => {
       const element = document.activeElement as HTMLElement;
       const box = element.getBoundingClientRect();
       const top = Math.max(box.top, 0);
@@ -104,9 +101,21 @@ async function everyStop(page: Page): Promise<string[]> {
       return {
         stop: element.dataset["stop"] ?? null,
         shown,
+        text: element.textContent,
         html: element.outerHTML.slice(0, 160),
       };
     });
+  // The first of them, and the rest by Tab.
+  await page.locator("[data-stop='0']").focus();
+  for (const at of controls.keys()) {
+    if (at > 0) await page.keyboard.press("Tab");
+    let stop = await look();
+    if (stop.stop === null && stop.text === "Newest ↓") {
+      // Tab among the links of the log scrolls it up, and with that this button comes.
+      if (!stop.shown) hidden.push(stop.html);
+      await page.keyboard.press("Tab");
+      stop = await look();
+    }
     visited.push(stop.stop);
     if (!stop.shown) hidden.push(stop.html);
   }

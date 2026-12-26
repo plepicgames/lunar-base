@@ -122,6 +122,100 @@ for (const { width, height, touch = false } of WINDOWS) {
   });
 }
 
+for (const { width, height, touch = false, least = 28 } of [
+  { width: 1440, height: 900 },
+  { width: 1180, height: 820, touch: true, least: 44 },
+  // The column of a zoomed window.
+  { width: 720, height: 450 },
+]) {
+  test.describe(`Newest at ${String(width)}x${String(height)}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch });
+
+    test("scrolled up, a button takes no room, goes to the end and hides nothing there", async ({
+      page,
+    }) => {
+      const game = sentences(await late());
+      const server = await openTable(page, game);
+      const newest = logOf(page).getByRole("button", { name: "Newest" });
+      const lines = logOf(page).getByRole("listitem");
+      const below = () =>
+        logOf(page).evaluate((log) => log.scrollHeight - log.scrollTop - log.clientHeight);
+      await expect.poll(below).toBeLessThanOrEqual(1);
+      await expect(newest).toHaveCount(0);
+      const tall = await logOf(page).evaluate((log) => log.scrollHeight);
+      await logOf(page).evaluate((log) => {
+        log.scrollTop -= 200;
+      });
+      // The column of a zoomed window scrolls too.
+      await logOf(page).evaluate((log) => {
+        log.scrollIntoView({ block: "nearest" });
+      });
+      await expect(newest).toBeInViewport({ ratio: 1 });
+      expect(await logOf(page).evaluate((log) => log.scrollHeight)).toBe(tall);
+      const [button, log] = await Promise.all([newest.boundingBox(), logOf(page).boundingBox()]);
+      if (button === null || log === null) throw new Error("no box");
+      expect(button.height).toBeGreaterThanOrEqual(least);
+      expect(button.x).toBeGreaterThanOrEqual(log.x);
+      expect(button.y + button.height).toBeLessThanOrEqual(log.y + log.height);
+      // A new line leaves the reader and the button where they are.
+      const away = await below();
+      await newest.focus();
+      expect(await below()).toBe(away);
+      server.update({ view: game.view, events: [naming(0, "drew", "mod-oort-dome")] });
+      await expect(lines).toHaveCount(game.events.length + 1);
+      expect(await below()).toBeGreaterThan(away);
+      await newest.click();
+      await expect(newest).toHaveCount(0);
+      expect(await below()).toBeLessThanOrEqual(1);
+      await expect(logOf(page)).toBeFocused();
+      server.update({ view: game.view, events: [naming(0, "drew", "mod-oort-dome")] });
+      await expect(lines).toHaveCount(game.events.length + 2);
+      await expect.poll(below).toBeLessThanOrEqual(1);
+      await expect(newest).toHaveCount(0);
+      expect(server.sent.filter(({ type }) => type === "game.decide")).toEqual([]);
+    });
+  });
+}
+
+for (const scale of [1, 1.1, 1.25, 1.5]) {
+  test.describe(`The end of the log at a scale of ${String(scale)}`, () => {
+    // A browser zoom leaves such a window, whose heights are parts of a pixel.
+    test.use({
+      viewport: { width: Math.floor(1440 / scale), height: Math.floor(900 / scale) },
+      deviceScaleFactor: scale,
+    });
+
+    test("a reader a little above it stays there, and one at it follows", async ({ page }) => {
+      const game = sentences(await late());
+      const server = await openTable(page, game);
+      const newest = logOf(page).getByRole("button", { name: "Newest" });
+      const lines = logOf(page).getByRole("listitem");
+      const line = { view: game.view, events: [naming(0, "drew", "mod-oort-dome")] };
+      const below = () =>
+        logOf(page).evaluate((log) => log.scrollHeight - log.scrollTop - log.clientHeight);
+      // As far down as a wheel goes.
+      await logOf(page).hover();
+      await page.mouse.wheel(0, 5000);
+      await page.waitForTimeout(300);
+      await expect(newest).toHaveCount(0);
+      server.update(line);
+      await expect(lines).toHaveCount(game.events.length + 1);
+      await expect.poll(below).toBeLessThan(2);
+      const top = await logOf(page).evaluate((log) => {
+        log.scrollTop -= 10;
+        return log.scrollTop;
+      });
+      await expect(newest).toBeVisible();
+      server.update(line);
+      await expect(lines).toHaveCount(game.events.length + 2);
+      await page.waitForTimeout(100);
+      const now = await logOf(page).evaluate((log) => log.scrollTop);
+      expect(Math.abs(now - top)).toBeLessThanOrEqual(1);
+      await expect(newest).toBeVisible();
+    });
+  });
+}
+
 test.describe("Since your last choice", () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 

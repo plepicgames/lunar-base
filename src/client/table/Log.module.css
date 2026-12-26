@@ -72,6 +72,29 @@
   border-top: 1px solid currentcolor;
   content: "";
 }
+/* Over the last line in view, and gone at the end of the log: it takes no room and hides nothing
+   that cannot be scrolled clear. */
+.newest {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(0.375rem - var(--spacing-3));
+  height: 0;
+}
+.newest button {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-height: 1.75rem;
+  padding: 0 var(--spacing-2);
+  border: 1px solid var(--action);
+  border-radius: var(--radius-sm);
+  background: var(--space-900);
+  color: var(--paper);
+  font-size: calc(0.875rem * var(--text, 1));
+}
+[data-coarse] .newest button {
+  min-height: 2.75rem;
+}
 .cardLink {
   padding: 0;
   border: 0;
@@ -83,6 +106,8 @@
   overflow-wrap: anywhere;
   text-align: start;
   white-space: normal;
+  /* Clear of "Newest". Padding of the log would make that button itself scroll it. */
+  scroll-margin-bottom: 2.5rem;
 }
 /* The name alone looks like a link, not the stop after it. */
 .cardLink > span {

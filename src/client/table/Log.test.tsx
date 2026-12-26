@@ -124,6 +124,33 @@ test("reading older lines prevents automatic scrolling until the reader reaches 
   expect(region.scrollTop).toBe(300);
 });
 
+test("scrolled up, a button goes to the newest line, and the log follows it again", () => {
+  const lines = [turn(1), turn(2), turn(3)];
+  const log = (count: number) => (
+    <Log lines={lines.slice(0, count).map(({ text }) => text)} events={lines.slice(0, count)} />
+  );
+  const { rerender } = render(log(1));
+  const region = screen.getByRole("region", { name: "Log" });
+  const newest = () => screen.queryByRole("button", { name: "Newest" });
+  Object.defineProperties(region, {
+    scrollHeight: { configurable: true, value: 300 },
+    clientHeight: { configurable: true, value: 100 },
+  });
+  rerender(log(2));
+  expect(newest()).toBeNull();
+  region.scrollTop = 20;
+  fireEvent.scroll(region);
+  // It is no news to a screen reader, which hears the new lines.
+  expect(newest()?.closest("[aria-live]")?.getAttribute("aria-live")).toBe("off");
+  fireEvent.click(newest() as HTMLElement);
+  expect(region.scrollTop).toBe(300);
+  expect(newest()).toBeNull();
+  expect(document.activeElement).toBe(region);
+  region.scrollTop = 200;
+  rerender(log(3));
+  expect(region.scrollTop).toBe(300);
+});
+
 test("a sentence names each player by name, in every place", () => {
   const players = [player(0), player(1), player(2, { name: "Player 2" })];
   const texts = [

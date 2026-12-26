@@ -1,11 +1,11 @@
 // Where the log of the desktop tables is scrolled to (architecture, Behaviour). It follows the
 // newest line until the reader scrolls up; then the line they read stands still.
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
-/** So near its end a log is not scrolled up, in CSS pixels. */
-const NEAR_END = 24;
+/** Under this a log is at its end, in CSS pixels: a zoomed browser rounds its heights. */
+const AT_END = 2;
 /** The letters of a line begin this far below its top. */
 const ABOVE_LETTERS = 3;
 
@@ -47,8 +47,14 @@ function cutOf(log: HTMLElement): number {
   return cut;
 }
 
-/** Keeps the place of the log in `region`, which has `count` lines. Returns its scroll handler. */
-export function useLogPlace(region: RefObject<HTMLElement | null>, count: number): () => void {
+const belowOf = (log: HTMLElement) => log.scrollHeight - log.scrollTop - log.clientHeight;
+
+/**
+ * Keeps the place of the log in `region`, which has `count` lines. `away` says that its end is out of
+ * sight, and `toEnd` goes there and follows it again.
+ */
+export function useLogPlace(region: RefObject<HTMLElement | null>, count: number) {
+  const [away, setAway] = useState(false);
   const pinned = useRef(true);
   const reading = useRef<Reading | null>(null);
 
@@ -57,6 +63,7 @@ export function useLogPlace(region: RefObject<HTMLElement | null>, count: number
     reading.current = pinned.current ? null : readingOf(log);
     if (pinned.current) log.style.setProperty("--cut", `${String(cutOf(log))}px`);
     else log.style.removeProperty("--cut");
+    setAway(!pinned.current && belowOf(log) >= AT_END);
   };
 
   // The divider of your last choice comes and goes above the reader. Before the browser paints.
@@ -93,10 +100,22 @@ export function useLogPlace(region: RefObject<HTMLElement | null>, count: number
     };
   }, [region]);
 
-  return () => {
+  const onScroll = () => {
     const log = region.current;
     if (log === null) return;
-    pinned.current = log.scrollHeight - log.scrollTop - log.clientHeight <= NEAR_END;
+    pinned.current = belowOf(log) < AT_END;
     settle(log);
   };
+  const toEnd = () => {
+    const log = region.current;
+    if (log === null) return;
+    pinned.current = true;
+    log.scrollTop = log.scrollHeight;
+    // The button that was pressed goes. The log takes its focus, and is no stop of Tab later.
+    log.tabIndex = -1;
+    log.focus({ preventScroll: true });
+    log.addEventListener("blur", () => log.removeAttribute("tabindex"), { once: true });
+    settle(log);
+  };
+  return { onScroll, away, toEnd };
 }

@@ -2469,7 +2469,10 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   until the reader scrolls up; then the line they read stands still, also when the
   divider below moves (`useLogPlace` in `table/log-place.ts`, without the
   browser's scroll anchoring). A line cut by the top edge is hidden at the end of
-  the log and fades out while you scroll. A `turn_started` without a numeric turn
+  the log and fades out while you scroll. While the end is out of sight, a button
+  "Newest ↓" lies over the last line in view: a press jumps to the end, the log follows
+  again and has the focus. It takes no room, and it is gone at the end, so it hides no line
+  for good. For a finger it is 44 px high. A `turn_started` without a numeric turn
   or seat keeps its sentence. A named card opens in the zoom view. The full stop or comma after its name lies
   inside the link, so it never stands alone on a line; the accessible name is the
   card's. A choice dialog or the
