@@ -18,7 +18,7 @@ import {
   type Moment,
 } from "./phone/games.ts";
 
-// axe-core reads every screen of the game on a phone, with a mouse and on a tablet, and finds no
+// axe-core reads every screen of the game on a phone, with a mouse, on a tablet and zoomed, and finds no
 // violation of the WCAG rules A and AA up to 2.2. There is no list of exceptions: a rule that
 // fails is repaired in the client. axe cannot decide the contrast of text over a gradient or a
 // picture; src/client/styles/tokens.test.ts holds the light text on the dark colours.
@@ -39,6 +39,8 @@ const WINDOWS = [
   { viewport: { width: 390, height: 844 }, hasTouch: true, phone: true },
   { viewport: { width: 1440, height: 900 }, hasTouch: false, phone: false },
   { viewport: { width: 1180, height: 820 }, hasTouch: true, phone: false },
+  // 1280x1024 at a zoom of 400 %.
+  { viewport: { width: 320, height: 256 }, hasTouch: false, phone: false },
 ];
 
 const listed = (id: string, creator: string): LobbyGame => ({

@@ -1,6 +1,15 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { exchange, flip, steal, target } from "./phone/choices.ts";
+import {
+  chooseOne,
+  defence,
+  defer,
+  exchange,
+  flip,
+  order,
+  steal,
+  target,
+} from "./phone/choices.ts";
 import { everyKind } from "./phone/decisions.ts";
 import {
   building,
@@ -280,3 +289,179 @@ test.describe("over the Base at 720x450", () => {
     await expect(area).toBeInViewport({ ratio: 0.9 });
   });
 });
+
+/** Everything in the open dialog can be scrolled into the window, and nothing in it is too wide. */
+async function whole(page: Page, name: string) {
+  const dialog = page.getByRole("dialog").last();
+  await expect(dialog, name).toBeVisible();
+  const box = await dialog.boundingBox();
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  if (box === null) throw new Error("no dialog");
+  expect(Math.min(box.x, box.y, width - box.x - box.width), name).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height, name).toBeLessThanOrEqual(height);
+  expect(await tooWide(page), name).toEqual([]);
+  const parts = await dialog.evaluate((root) =>
+    [root, ...root.querySelectorAll("*")]
+      .filter(({ clientWidth, scrollWidth }) => clientWidth > 1 && scrollWidth > clientWidth + 1)
+      .map((part) => part.outerHTML.slice(0, 160)),
+  );
+  expect(parts, name).toEqual([]);
+  for (const button of await dialog.locator("button:enabled").all()) {
+    await button.focus();
+    await expect(button, name).toBeInViewport({ ratio: 0.99 });
+    // Nothing lies over it, and it over nothing: a trial takes the same press as a player.
+    await button.click({ trial: true });
+  }
+  // The last line of text, too: what clips it scrolls.
+  const text = dialog.locator("p, h2, h3, li").last();
+  await text.scrollIntoViewIfNeeded();
+  await expect(text, name).toBeInViewport();
+}
+
+for (const { width, height } of ZOOMED) {
+  test.describe(`over the table at ${String(width)}x${String(height)}`, () => {
+    test.use({ viewport: { width, height } });
+
+    test("each dialog lies in the window, and all of it can be reached", async ({ page }) => {
+      test.setTimeout(60_000);
+      const game = longNames(await late());
+      const server = await openTable(page, game);
+      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      const influences = page.getByRole("region", { name: "Influences in this game" });
+      for (const [name, opener] of [
+        ["an Influence", influences.getByRole("button").first()],
+        ["the Discard", button("View Discard pile")],
+        ["Help", button("Help")],
+        ["Leave game", button("Leave game")],
+      ] as const) {
+        await opener.click();
+        await whole(page, name);
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      }
+      const four = ["inf-runaway-bureaucracy", "inf-terran-embargo"];
+      for (const [name, moment] of [
+        ["order", longNames(order(game))],
+        ["defence", longNames(defence(game, four))],
+        ["choose one", longNames(chooseOne(game))],
+        ["defer", longNames(defer(game))],
+      ] as const) {
+        server.update(moment);
+        await expect(decision(page)).toHaveAttribute("data-kind", name.replace(" ", "_"));
+        await whole(page, name);
+      }
+      server.update(longNames(ended(await six(), true)), "g2");
+      await expect(page.getByRole("dialog", { name: "Game result" })).toBeVisible();
+      await whole(page, "the result");
+      // Its buttons lie over no player.
+      const rows = page.getByRole("list", { name: "Players", exact: true }).getByRole("listitem");
+      for (const row of await rows.all()) await row.click({ trial: true });
+    });
+
+    test("a choice is set aside and shown again: the bar stays, and its answers come into view", async ({
+      page,
+    }) => {
+      const game = longNames(await late());
+      const server = await openTable(page, game);
+      const show = page.getByRole("button", { name: "Show choices" });
+      const hide = page.getByRole("button", { name: "Hide and look at the table" });
+      const answers = page.getByRole("dialog").getByRole("listitem").getByRole("button");
+      for (const [kind, moment] of [
+        ["order", order(game)],
+        ["defence", defence(game, ["inf-runaway-bureaucracy", "inf-terran-embargo"])],
+        ["choose_one", chooseOne(game)],
+        ["defer", defer(game)],
+      ] as const) {
+        server.update(longNames(moment));
+        await expect(decision(page)).toHaveAttribute("data-kind", kind);
+        await hide.click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(decision(page).getByRole("button")).toHaveCount(1);
+        expect(await tooWide(page), kind).toEqual([]);
+        // At the foot of the page, too, and nothing lies over it.
+        await page.evaluate(() => {
+          scrollTo(0, document.documentElement.scrollHeight);
+        });
+        await expect.poll(() => page.evaluate(() => scrollY), kind).toBeGreaterThan(0);
+        await expect(show, kind).toBeInViewport({ ratio: 0.99 });
+        const bar = await decision(page).boundingBox();
+        expect(bar?.height, kind).toBeLessThanOrEqual(height / 2);
+        await show.click();
+        await expect(answers.first(), kind).toBeInViewport({ ratio: 0.99 });
+        await expect(page.locator("[data-arming]")).toHaveCount(0);
+        await whole(page, kind);
+      }
+      expect(choices(server)).toEqual([]);
+    });
+
+    test("a card opened by a press makes way for the choices, a new one and the result", async ({
+      page,
+    }) => {
+      const game = await late();
+      const server = await openTable(page, order(game));
+      const show = page.getByRole("button", { name: "Show choices" });
+      const dialog = page.getByRole("dialog");
+      const read = async () => {
+        await page.keyboard.press("Escape");
+        await expect(show).toBeFocused();
+        await page.getByLabel("Your hand").getByRole("button").first().click();
+        await expect(dialog.getByRole("button", { name: "Close" })).toBeVisible();
+      };
+      await read();
+      await page.keyboard.press("Escape");
+      await show.click();
+      await expect(dialog).toHaveCount(1);
+      await read();
+      server.update(defence(game));
+      await expect(dialog).toHaveCount(1);
+      await expect(dialog).toHaveAccessibleName(/played Double Agent/);
+      await read();
+      server.update(ended(game));
+      await expect(dialog).toHaveCount(1);
+      await expect(dialog).toHaveAccessibleName("Game result");
+      expect(choices(server)).toEqual([]);
+    });
+
+    test("a press on a card that answers nothing opens it to read, until Close", async ({
+      page,
+    }) => {
+      const server = await openTable(page, await late());
+      const card = page.getByLabel("Your hand").getByRole("button").first();
+      await card.click();
+      const reader = page.getByRole("dialog");
+      await whole(page, "the reader");
+      // The pointer may leave the card and scroll the text.
+      await page.mouse.move(width / 2, height / 2);
+      await page.mouse.wheel(0, 2000);
+      const left = () =>
+        reader.evaluate((view) => view.scrollHeight - view.clientHeight - view.scrollTop);
+      await expect.poll(left).toBeLessThanOrEqual(1);
+      await reader.getByRole("button", { name: "Close" }).click();
+      await expect(reader).toHaveCount(0);
+      await expect(card).toBeFocused();
+      // Beside it a press closes it too, and answers nothing.
+      await card.click();
+      await expect(reader).toBeVisible();
+      await page.mouse.click(1, 1);
+      await expect(reader).toHaveCount(0);
+      expect(choices(server)).toEqual([]);
+    });
+
+    test("the wheel scrolls the view of a card under the pointer when its text is long", async ({
+      page,
+    }) => {
+      await openTable(page, await late());
+      const card = page.getByLabel("Your hand").getByRole("button").first();
+      await card.hover();
+      const view = page.getByRole("dialog");
+      await expect(view).toBeVisible();
+      const hidden = await view.evaluate((element) => element.scrollHeight - element.clientHeight);
+      if (hidden === 0) return;
+      await page.mouse.wheel(0, 2000);
+      await expect
+        .poll(() => view.evaluate((element) => element.scrollTop))
+        .toBeGreaterThan(hidden - 1);
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+    });
+  });
+}

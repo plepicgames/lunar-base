@@ -12,9 +12,10 @@ import type { CardProps } from "./Card.tsx";
 import { nameShowing } from "../words/names.ts";
 import { Tag, tagText } from "./Tag.tsx";
 import type { CardTag } from "./Tag.tsx";
+import { COLUMN, useSize } from "../table/sizing.ts";
 import { useModalFocus } from "./modal-focus.ts";
 import { useReading } from "./reading.ts";
-import { pointerIsStill } from "./still-pointer.ts";
+import { holdHover, pointerIsStill } from "./still-pointer.ts";
 import styles from "./Zoom.module.css";
 
 const DELAY_MS = 500;
@@ -50,8 +51,26 @@ export function ZoomView({
   const titleId = useId();
   const name = cardLabel(cardId);
   useEffect(() => {
-    if (focusOnOpen) ref.current?.focus();
+    if (!focusOnOpen || ref.current === null) return;
+    ref.current.focus();
+    // A small window may have scrolled to the Close button, which had the focus first.
+    ref.current.scrollTop = 0;
   }, [focusOnOpen]);
+  // In a small window the text can be longer than the view. The pointer stays on the card, so the
+  // wheel there scrolls the view; with Ctrl it is the zoom of the browser.
+  useEffect(() => {
+    if (modal) return;
+    const onWheel = (event: WheelEvent) => {
+      const view = ref.current;
+      if (view === null || event.ctrlKey || view.scrollHeight <= view.clientHeight) return;
+      event.preventDefault();
+      view.scrollTop += event.deltaY;
+    };
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+    };
+  }, [modal]);
   return (
     <div
       ref={ref}
@@ -105,7 +124,10 @@ export interface ZoomCardProps extends CardProps {
   readonly instance?: string;
 }
 
-/** A card that opens its zoom view; the card is one button named by the card. */
+/**
+ * A card that opens its zoom view; the card is one button named by the card. In the column of a small
+ * window a press on a card that does nothing else opens the view to stay, with a Close button.
+ */
 export function ZoomCard({
   onPress,
   actionLabel,
@@ -117,6 +139,7 @@ export function ZoomCard({
   ...card
 }: ZoomCardProps) {
   const [open, setOpen] = useReading<"hover" | "keyboard">();
+  const small = useSize(COLUMN, false, false);
   const trigger = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
   /** The pointer lies on the card, but has not moved there: see `holdHover`. */
@@ -158,11 +181,20 @@ export function ZoomCard({
     };
   }, [open, setOpen]);
 
+  const read = () => {
+    cancel();
+    setOpen("keyboard");
+  };
+  /** The view that stays, closed by the pointer: what then lies under that opens nothing. */
+  const closeReader = () => {
+    holdHover();
+    close();
+  };
+  const stays = small && open === "keyboard";
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== " ") return;
     event.preventDefault();
-    cancel();
-    setOpen("keyboard");
+    read();
   };
   const onPointerEnter = (event: PointerEvent) => {
     if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
@@ -195,11 +227,11 @@ export function ZoomCard({
         aria-label={pressLabel ?? named}
         aria-pressed={pressed}
         data-decision-option={actionLabel === undefined ? undefined : ""}
-        onClick={onPress}
+        onClick={onPress ?? (small ? read : undefined)}
         onKeyDown={onKeyDown}
         onPointerEnter={onPointerEnter}
         onPointerMove={onPointerMove}
-        onPointerLeave={close}
+        onPointerLeave={stays ? undefined : close}
         onPointerDown={onPointerDown}
         onPointerUp={cancel}
         onPointerCancel={cancel}
@@ -212,6 +244,8 @@ export function ZoomCard({
           <Tag tag={tag} checked={pressed} room={room ?? card.width} hangs={room !== undefined} />
         )}
       </button>
+      {/* It covers the table: a press beside the view closes it and answers nothing. */}
+      {stays && <span className={styles.cover} onClick={closeReader} />}
       {open === null ? null : (
         <ZoomView
           cardId={card.cardId}
@@ -223,7 +257,13 @@ export function ZoomCard({
             close();
             trigger.current?.focus();
           }}
-        />
+        >
+          {stays && (
+            <button type="button" className={styles.close} onClick={closeReader}>
+              Close
+            </button>
+          )}
+        </ZoomView>
       )}
     </span>
   );

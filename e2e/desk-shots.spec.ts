@@ -9,6 +9,7 @@ import {
   ended,
   late,
   longNames,
+  openLobby,
   openTable,
   six,
   threeOrbs,
@@ -214,6 +215,113 @@ test.describe("1180x750", () => {
     }
   });
 });
+
+/** Windows of 1440x900 and 1280x1024 at a zoom of 200 % and of 400 %: the table is one column. */
+const ZOOMED = [
+  { width: 720, height: 450 },
+  { width: 640, height: 512 },
+  { width: 360, height: 225 },
+  { width: 320, height: 256 },
+];
+
+for (const { width, height } of ZOOMED) {
+  const size = `${String(width)}x${String(height)}`;
+  test(`the zoomed game at ${size}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    /** The window as the player sees it, and with `whole` the page from its top to its foot too. */
+    const shoot = async (name: string, whole = false) => {
+      await page.mouse.move(1, 1);
+      await page.waitForTimeout(600);
+      await page.waitForFunction(() => [...document.images].every((image) => image.complete));
+      await page.screenshot({ path: `${FOLDER}/zoomed-${name}-${size}.png` });
+      if (!whole) return;
+      const path = `${FOLDER}/zoomed-${name}-page-${size}.png`;
+      await page.screenshot({ path, fullPage: true });
+    };
+    const table = async (moment: Moment) => {
+      server.lobby([]);
+      await expect(page.getByRole("heading", { name: "Create a game" })).toBeVisible();
+      server.update(moment);
+      await expect(page.locator("[data-column]")).toBeAttached();
+      await page.evaluate(() => {
+        scrollTo(0, 0);
+      });
+    };
+    const server = await openLobby(page, []);
+    await shoot("name", true);
+    await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+    await page.getByRole("button", { name: "Enter the lobby" }).click();
+    const listed = {
+      id: "o1",
+      creator: "Bea Moonwalker of Ty",
+      seats: 4,
+      humansWanted: 3,
+      humans: ["Bea Moonwalker of Ty", "Cy"],
+      bots: 1,
+      options: { influences: true, kickstarter: false, botBrain: "builtin" as const },
+    };
+    server.lobby([listed]);
+    await expect(page.getByRole("button", { name: "Join" })).toBeVisible();
+    await shoot("lobby", true);
+    server.lobby([{ ...listed, creator: "Ann", humans: ["Ann", "Cy"] }]);
+    await expect(page.getByRole("heading", { name: "Waiting for players" })).toBeVisible();
+    await shoot("waiting-room", true);
+
+    const [lateGame, sixGame] = [await late(), await six()];
+    await table(lateGame);
+    await shoot("late", true);
+    await page.getByRole("button", { name: "Help", exact: true }).click();
+    await shoot("help");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Leave game" }).click();
+    await shoot("leave");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "View Cy's Base" }).click();
+    await shoot("opponent");
+    await page
+      .getByRole("region", { name: "Influences in this game" })
+      .getByRole("button", { name: "Quarantine" })
+      .click();
+    await shoot("reader");
+    await page.keyboard.press("Escape");
+    await page.getByLabel("Your hand").getByRole("button").first().click();
+    await shoot("card-reader");
+    await page.keyboard.press("Escape");
+    await table(await building());
+    await page.locator('section[aria-label="Your hand"] [data-decision-option]').first().click();
+    await shoot("build-places");
+    await page
+      .getByRole("button", { name: /^Place / })
+      .first()
+      .click();
+    await shoot("build-preview", true);
+    await table(longNames(target(sixGame)));
+    await shoot("target", true);
+    await page.getByRole("button", { name: "Go to the players" }).click();
+    await shoot("target-players");
+    await table(longNames(flip(sixGame, "any")));
+    for (const name of ["Bea", "Cy", "Dee"])
+      await page.getByRole("button", { name: new RegExp(`^${name} .*'s Station`) }).click();
+    await shoot("flip", true);
+    await table(longNames(defence(lateGame, FOUR)));
+    await shoot("defence");
+    await page.getByRole("dialog").getByRole("button").last().focus();
+    await shoot("defence-end");
+    await page.keyboard.press("Escape");
+    await shoot("defence-aside");
+    await page.getByRole("button", { name: "Show choices" }).click();
+    await shoot("defence-again");
+    await table(order(lateGame));
+    await shoot("order");
+    await table(ended(sixGame));
+    await expect(page.getByRole("dialog")).toBeFocused();
+    await shoot("result");
+    await page.getByRole("button", { name: "Explore the table" }).focus();
+    await shoot("result-end");
+    await page.getByRole("button", { name: "Explore the table" }).press("Enter");
+    await shoot("result-closed");
+  });
+}
 
 for (const { width, height, touch = false } of WINDOWS) {
   const size = `${String(width)}x${String(height)}`;

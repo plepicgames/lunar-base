@@ -94,7 +94,7 @@ types, and relative imports that end in `.ts`.
 | `bash scripts/validate` | The gate: format check, `shellcheck`, lint, types, card data and image manifests, unit and integration tests, client build. No browser, no network |
 | `npm run check` | The gate, then the Playwright browser tests |
 | `npm run shots` | Draws the phone table's pictures for a reviewer into `test-results/phone-shots/`. Not part of the check |
-| `npm run shots:desk` | Draws and measures the desktop table at eight window sizes into `test-results/desk-shots/`. Not part of the check |
+| `npm run shots:desk` | Draws and measures the desktop table at eight window sizes, and draws the game at four sizes of a zoomed window, into `test-results/desk-shots/`. Not part of the check |
 | `npm start` | Installs if needed, builds the client, serves the game on port 4780 |
 
 A running server answers `GET <base>/healthz` with `200`, and with `503`

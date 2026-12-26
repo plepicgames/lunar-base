@@ -299,3 +299,7 @@
   gap: var(--spacing-2);
   margin-top: var(--spacing-3);
 }
+[data-column] .discardDialog {
+  max-width: calc(100vw - var(--spacing-4));
+  max-height: calc(100vh - var(--spacing-4));
+}

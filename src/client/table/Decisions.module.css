@@ -213,3 +213,37 @@
     --card-width: 100px !important;
   }
 }
+
+/* In the column of a small window the cards are smaller. */
+[data-column] .dialog > [data-rotation] {
+  --card-width: clamp(4rem, 18vh, 10rem) !important;
+}
+
+[data-column] .agentCard > span {
+  --card-width: 4rem !important;
+}
+
+/* Too low for a heading that stands still: the whole dialog scrolls, nearly as high as the window. */
+@media (max-height: 300px) {
+  .dialog {
+    max-height: calc(100vh - var(--spacing-4));
+  }
+
+  .wide {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .wide > :not(:first-child) {
+    margin: var(--spacing-3) 0 0;
+  }
+
+  .wide > button {
+    width: 100%;
+  }
+
+  .body {
+    padding: 0;
+    overflow: visible;
+  }
+}

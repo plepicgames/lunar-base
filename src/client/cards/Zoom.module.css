@@ -46,6 +46,7 @@
   margin: auto;
   gap: var(--spacing-6);
   padding: var(--spacing-4);
+  overflow-y: auto;
   border: 1px solid color-mix(in srgb, var(--paper) 25%, transparent);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--space-900) 92%, transparent);
@@ -101,4 +102,65 @@
   margin: 0 0 var(--spacing-3);
   font-size: 1.125rem;
   line-height: 1.4;
+}
+
+/* The view that stays in a small window (`data-column`). */
+.cover {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  background: rgb(0 0 0 / 65%);
+}
+
+.close {
+  min-height: 2.75rem;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 2px solid var(--action);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--paper);
+}
+
+/* Too narrow or too low for a card beside its text: the text comes first, then the card at a size
+   that can be read. */
+@media (max-width: 639px), (max-height: 400px) {
+  .zoom {
+    width: min(24rem, 100vw - var(--spacing-4));
+    max-width: none;
+    max-height: calc(100vh - var(--spacing-4));
+    flex-direction: column;
+    gap: var(--spacing-3);
+    padding: var(--spacing-3);
+  }
+
+  .zoom:focus,
+  .cover + .zoom {
+    pointer-events: auto;
+  }
+
+  .text {
+    width: 100%;
+    max-width: none;
+    flex: none;
+  }
+
+  .title {
+    margin-bottom: var(--spacing-1);
+  }
+
+  .name {
+    font-size: 1.25rem;
+  }
+
+  .rules {
+    margin-bottom: var(--spacing-2);
+    font-size: 1rem;
+  }
+
+  .image {
+    width: min(18rem, 100%);
+    height: auto;
+    order: 1;
+    align-self: center;
+  }
 }

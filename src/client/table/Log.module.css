@@ -137,3 +137,6 @@
 [data-column] .log {
   max-height: min(20rem, 70vh);
 }
+[data-column] .dialog {
+  inset: var(--spacing-2);
+}
