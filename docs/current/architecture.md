@@ -183,12 +183,16 @@ eventFor(event: GameEvent, seat: Seat | null): ViewEvent | null
   that every choice reaches another decision: the rules allow a turn that
   never ends, and the budget stops it. A thrown error is an engine bug; the
   server ends that game and logs the replay file.
-- A game is fully described by `(config, seed, list of choices)`. Replaying
+- `continueGame` lets a game that ended by victory go on for one more turn
+  each (R15.5). It throws for any other state. The round is part of the
+  state, and `applyChoice` plays it like any other turns.
+- A game is fully described by `(config, seed, list of choices)`, and by the
+  places in that list where it went on after its end. Replaying
   them gives the same states and events, byte for byte. Tests, bug reports
   and the game log all use this.
 
 `src/engine/index.ts` is the interface: it exports `createGame`, `startGame`,
-`applyChoice`, `eventFor`, `viewFor`, and the types of states, choices,
+`continueGame`, `applyChoice`, `eventFor`, `viewFor`, and the types of states, choices,
 results, events and views. For visible-card evaluation it also exports the
 readonly `catalogue`, `legalPlacements`, `priceOf` and their types. Code outside the engine
 imports from this module only, except bots may reuse the pure functions in
@@ -202,6 +206,7 @@ imports from this module only, except bots may reuse the pure functions in
 | `startGame(config, seed, registry?)` | `dealGame`, `pushTurn`, `run`. Returns `{ state, events }`; the events are the opening: `game_started`, then what the run emitted, which is `turn_started` of turn 1 |
 | `createGame(config, seed)` | The state of `startGame`. It drops the opening events (Q44) |
 | `applyChoice(state, choice)` | The loop's `applyChoice` with `gameRegistry` |
+| `continueGame(state)` | Clears the result, sets `extraRound`, resets `turn.work`, puts the rest of the cut turn on the stack with `endCutTurn` of `turn.ts` (R15.6) and calls `run`. Returns `{ state, events }`: `extra_round_started`, then what followed. Throws unless the result is a `victory`. Turn, frame and decision numbers go on rising |
 
 ### State
 
@@ -218,6 +223,7 @@ imports from this module only, except bots may reuse the pure functions in
 | `rng` | Four 32-bit integers |
 | `influencesInGame` | The printed names of the 8 Influences when the option is on, in catalogue order; otherwise empty (R3.4, R12.2) |
 | `result` | `null`, or winners, scores and the reason: `victory` (R11), or `step_limit` with no winner |
+| `extraRound` | There only from the first continuation on: `lastTurn`, the number of the round's last turn, and `previousWinners`. It stays after the round's end, and the next continuation replaces it |
 
 The state is JSON on purpose: no `Map`, `Set`, class instance or
 `undefined`. It can be copied, compared, hashed, logged and replayed with no
@@ -357,11 +363,12 @@ after each step, before another frame or decision can resolve.
 | --- | --- |
 | `victoryRules(state)` | `{ targets, goalsNeeded, influenceVictory }`: all that house rules change (R15). The targets default to `{ credits: 20, colonists: 10, achievements: 5 }`, or 30, 12 and 6 with the bigger base. Welfare in the Supply raises achievements to 6 and Longevity colonists to 12, never lowering a target. `goalsNeeded` is 1, or 2 with two goals. Recomputed for every victory check and view (R12.7) |
 | `INFLUENCES_TO_WIN` | 4: the Influences the active player must hold for condition 4 (R11.1). No card changes it |
-| `endIfWon(state, revealing)` | The one count of a check. Derives colonists and distinct achievements from each Base's visible cards and counts each met target once for every seat. A seat in `revealing` with 4 or more Influences also scores condition 4, unless the house rule turns it off. The game ends when the highest score reaches `goalsNeeded`; only then each such seat emits one public `influences_revealed` event with all its Influences in hand order |
-| `checkVictory(state)` | `endIfWon` with no revealing seat: never counts condition 4 (R11.2, R11.6) |
-| `checkEndOfTurn(state)` | `endIfWon` with `turn.seat`, after the whole `shuttle_step`, even without arrival, before `shuttle_deal` (R11.4) |
+| `countGoals(state, revealing)` | The one count of every check. Derives colonists and distinct achievements from each Base's visible cards and counts each met target once for every seat. A seat in `revealing` with 4 or more Influences also scores condition 4, unless the house rule turns it off. Outside a round of one more turn each, the game ends when the highest score reaches `goalsNeeded`; only then each such seat emits one public `influences_revealed` event with all its Influences in hand order |
+| `checkVictory(state)` | Counts with no revealing seat: never counts condition 4 (R11.2, R11.6) |
+| `checkEndOfTurn(state)` | Counts with `turn.seat`, after the whole `shuttle_step`, even without arrival, before `shuttle_deal` (R11.4) |
 | Reveal | An event only: no card moves and the state gains no field. The hand stays in the owner's view alone. The event is emitted before `game_ended`, and never without it |
-| `victoryAfterStep(state, frame)` | Calls `checkEndOfTurn` for `shuttle_step`, otherwise `checkVictory`; both return a loop `Step` |
+| `victoryAfterStep(state, frame)` | Calls `checkEndOfTurn` for `shuttle_step`, otherwise `checkVictory`; both return a loop `Step`. While `extraRound` is set and there is no result, it checks nothing before the `shuttle_step` of turn `lastTurn` (R15.7) |
+| End of the round | That step counts with every seat revealing and always ends the game. If the highest score is below `goalsNeeded`, `winners` are the `previousWinners`, beside the new scores (R15.8, R15.9) |
 | Nobody meets enough | Leaves the state as it is and emits nothing, also when the active player holds 4 Influences (R15.2) |
 | A player meets enough | Sets `result = { reason: 'victory', winners, scores }`, clears `stack` and `pending`, emits one `game_ended` event; every seat tied for the highest score wins |
 | Finished game | Checks preserve the result without emitting another event. `applyChoice` rejects with `stale_decision`, even if an old pending decision remains; the input state is unchanged |
@@ -526,7 +533,7 @@ bot's time limit can interrupt a synchronous loop.
 | --- | --- |
 | Counter | `turn.work` counts every pass of the loop in the current turn: steps that change the state, actions that are skipped, and decisions the engine applies itself. It is 0 at the start of each turn and is part of the state |
 | Limit | `STEP_BUDGET = 5000`, a constant in `src/engine`. One call of `applyChoice` therefore does at most 5000 loop steps, and the stack cannot grow past that many frames |
-| When it is reached | The engine sets `result` to `{ reason: "step_limit", winners: [], scores }`, clears the stack and `pending`, and emits one public `game_ended` event. Every score is 0: the victory check runs after each step, so nobody meets a condition here. Nobody wins: this is a service limit like the turn limit (Q40, Q42), not a rule victory |
+| When it is reached | The engine sets `result` to `{ reason: "step_limit", winners: [], scores }`, clears the stack and `pending`, and emits one public `game_ended` event. Every score is 0. In an ordinary turn that is also the count, for the victory check runs after each step. In a round of one more turn each players may meet goals by then; they are not counted and the earlier winners are not kept (R15.7). Nobody wins: this is a service limit like the turn limit (Q40, Q42), not a rule victory |
 | A decision at the limit | The limit is checked before the loop stops for a decision. A decision asked by the step that uses up the budget is dropped, so no player is asked for a choice that cannot be applied |
 | Replay | The counter is deterministic, so replaying `(config, seed, choices)` ends in the same `step_limit` result. The game log needs nothing extra |
 | The number | A turn of real play uses a few hundred steps at most; the cycle above uses 5 per round. `properties.test.ts` prints the largest `turn.work` of its random games on every run and fails at 5000. `npm run soak` reports the same figure for longer runs |
@@ -621,6 +628,7 @@ explicitly, so adding an internal state field does not expose it.
 | `deck`, `deckTop` | Card count, plus `{ instance, cardId }` for index 0 only while Transparency is in Supply. `deckTop` is otherwise `null`, including an empty Deck |
 | `turn`, `targets` | Turn `number`, `seat`, `step` and the current victory targets from `victoryRules(state)`. The internal step counter `work` is never sent |
 | `goalsNeeded`, `influenceVictory` | There only with a house rule that changes them (R15): `goalsNeeded: 2` and `influenceVictory: false`. A reader takes 1 and true without them, and never works them out from `config` |
+| `extraRound` | There only from the first continuation on: `turnsLeft`, the turns not over yet with the current one, 0 once there is a result again, and `previousWinners` (R15.5) |
 | `config`, `influencesInGame`, `result` | Game options, the public names of the 8 Influences in the game (empty without the option) for every audience, and the result or `null` |
 | `pending` | `null`, the full decision for its deciding seat, or only `{ seat, kind }` for everyone else |
 
@@ -902,8 +910,9 @@ public Discard default. Neither audience field is sent to clients.
 | `deck_reshuffled` | `count` | — |
 | `shuttles_arrived` | `seat`, `turn`, `gains` (one `{seat, delta, credits}` per player, including zero gains) | — |
 | `supply_dealt` | `cards` | — |
-| `influences_revealed` | `seat`, `cards` (every Influence in the active player's hand, in hand order; R11.4) | — |
+| `influences_revealed` | `seat`, `cards` (every Influence in that player's hand, in hand order; R11.4, R15.8) | — |
 | `game_ended` | `reason`, `winners`, `scores` | — |
+| `extra_round_started` | `turns`: one for each player (R15.5) | — |
 
 Each output also has `type` and English `text`. Seats and box
 indices are zero-based; the seats in log labels are one-based, and a box is named
@@ -1142,14 +1151,19 @@ The first JSONL line is `{config,seed,build,protocol,created}`: the build is
 `LUNAR_BUILD` or `dev`, the protocol is `PROTOCOL_VERSION`, and `created` is
 the UTC time in ISO 8601 form. A log written before these fields existed has
 `{config,seed}` only and still replays. Each later line has exactly `seat`,
-`decision`, `option` and `by` for an accepted choice. A log holds seat numbers
+`decision`, `option` and `by` for an accepted choice, or only
+`continue`, the number of the turn on which the game had ended, where the
+players asked for one more turn each (R15.5). A log holds seat numbers
 only: no player name, session token, address or account
 ([decision 0007](../decisions/0007-keep-game-logs-for-30-days.md)). Writes are
 synchronous and a write failure logs `gamelog_write_error` without stopping
 play. An `engine_error` line includes the log path. Replay reads a log in any
-directory. It prints the turn number, choice count, result reason and winners;
+directory. It refuses a `continue` line where no victory on that turn stands,
+and any line after the turn limit ended an ordinary game, as the room does.
+It prints the turn number, choice count, result reason and winners;
 `--at <n>` also prints the public view after the first `n` choices (`0` is the
-opening view).
+opening view). Both counts are of the lines after the header, so a `continue`
+line counts as a choice does.
 
 A server that is given `logs.days`, as `main.ts` always does, sweeps its log
 directory once it listens and then once a day, on a timer that does not keep
@@ -2663,7 +2677,7 @@ weight is on the engine, where a test runs in milliseconds with no browser.
 | Rule tests | Vitest | One or more tests per rule, named by rule number ("R7.9 Resell …"). Small hand-built states |
 | Rulebook examples | Vitest | The pictured examples of the rulebook, the sample turn of pp. 27 to 30, examples E1 to E4 and the victory cases of section 11. `src/engine/rulebook.test.ts` holds p. 12, 18, 20, 32 and the sample turn, in tests named by printed page; `placement.test.ts` holds p. 23 and 24. A case where the engine and the book disagree is a `test.fails` named with its question number |
 | Scenario replays | Vitest | Whole games as `(config, seed, choices)` files with the expected result |
-| Properties | Vitest + fast-check | Random legal games for 2 to 6 seats and both options: no error; cards are conserved; Credits never negative; no two cards share a cell; every joint is legal (R5.11); the game ends, or reaches the turn limit or the step budget; replay gives the same states and events. `src/engine/properties.test.ts` plays 20 games in each of the four Influences/Kickstarter combinations with a fixed fast-check seed, checks every state a game stops in, and prints the largest `turn.work` for each configuration. Every combination verifies that all seat counts from 2 to 6 are exercised |
+| Properties | Vitest + fast-check | Random legal games for 2 to 6 seats and both options: no error; cards are conserved; Credits never negative; no two cards share a cell; every joint is legal (R5.11); the game ends, or reaches the turn limit or the step budget; replay gives the same states and events. `src/engine/properties.test.ts` plays 20 games in each of the four Influences/Kickstarter combinations with a fixed fast-check seed, checks every state a game stops in, and prints the largest `turn.work` for each configuration. Every combination verifies that all seat counts from 2 to 6 are exercised. `src/engine/extra-round.test.ts` goes on twice after the victories of 60 random games, with every mix of options and house rules, and checks with `testing/extra-round.ts`: one turn each in order, no end before the last, every card kept, no Shuttle paid twice, one count, and no view that names a hidden card |
 | Termination | Vitest | The Entropic Cascade cycle ends in `step_limit` with no winner and replays to the same result; a long finite chain of forced steps (nested Entropic Cascade and Discard all) finishes below the budget; `src/server/room.test.ts` starts two rooms through one session router: building Bacon Printer with only Cascade left in hand starts the forced cycle, both seats receive `step_limit` with no winners, and a decision sent immediately afterward to the other room receives its update within one second (real elapsed time) |
 | Hidden information | Vitest + fast-check | The tests in [Hidden information](#hidden-information) |
 | Protocol | Vitest | Every message schema accepts its examples and rejects malformed input |

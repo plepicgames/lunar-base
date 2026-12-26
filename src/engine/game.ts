@@ -12,7 +12,7 @@ import {
 } from "./loop.ts";
 import { dealGame } from "./setup.ts";
 import type { Choice, GameConfig, GameState } from "./state.ts";
-import { pushTurn, turnHandlers } from "./turn.ts";
+import { endCutTurn, pushTurn, turnHandlers } from "./turn.ts";
 import { victoryAfterStep } from "./victory.ts";
 
 /** Every frame kind of the game and the check that follows each step. */
@@ -43,6 +43,34 @@ export function startGame(
 /** The state of a new game at its first decision. */
 export function createGame(config: GameConfig, seed: string): GameState {
   return startGame(config, seed).state;
+}
+
+/**
+ * R15.5: goes on after a victory for one more turn each, and runs to the
+ * first decision of the round. The result is counted anew at its end (R15.8).
+ * Throws for a game that is running or that a service limit stopped.
+ */
+export function continueGame(state: GameState): Resolved {
+  const { result, turn, config } = state;
+  if (result?.reason !== "victory") {
+    throw new Error("Only a game that ended by victory can go on");
+  }
+  const cut = endCutTurn({
+    ...state,
+    result: null,
+    // The clean-up has a step budget of its own, as each turn after it has.
+    turn: { ...turn, work: 0 },
+    extraRound: { lastTurn: turn.number + config.seats, previousWinners: result.winners },
+  });
+  const resumed = run(cut.state, gameRegistry);
+  return {
+    state: resumed.state,
+    events: [
+      { type: "extra_round_started", turns: config.seats },
+      ...(cut.events ?? []),
+      ...resumed.events,
+    ],
+  };
 }
 
 /** Applies a choice to the pending decision and runs on, or says why it is rejected. */

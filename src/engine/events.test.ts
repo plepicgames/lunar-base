@@ -56,6 +56,7 @@ const samples = {
   agent_discarded: { type: "agent_discarded", seat: 0, card: agent },
   influences_revealed: { type: "influences_revealed", seat: 0, cards: [influence] },
   game_ended: { type: "game_ended", reason: "victory", winners: [0], scores: [1, 0] },
+  extra_round_started: { type: "extra_round_started", turns: 2 },
 } as const satisfies { [K in GameEvent["type"]]: Extract<GameEvent, { type: K }> };
 
 describe("eventFor", () => {

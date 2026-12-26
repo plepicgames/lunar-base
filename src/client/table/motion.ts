@@ -140,6 +140,7 @@ function movesOf(event: Event): Move[] {
     case "action_blocked":
     case "credits_stolen":
     case "deck_reshuffled":
+    case "extra_round_started":
     case "game_ended":
     case "game_started":
     case "hand_seen":

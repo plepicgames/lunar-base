@@ -42,6 +42,14 @@ export interface ViewPlayer {
 
 export type ViewPending = PendingDecision | Pick<PendingDecision, "seat" | "kind">;
 
+/** The round of one more turn each, or the last one there was. */
+export interface ViewExtraRound {
+  /** Turns not over yet, the current one included; 0 after the end. */
+  readonly turnsLeft: number;
+  /** Who had won before the round. */
+  readonly previousWinners: readonly Seat[];
+}
+
 /** Complete per-seat snapshot; null is the public audience. */
 export interface PlayerView {
   readonly you: Seat | null;
@@ -61,6 +69,8 @@ export interface PlayerView {
   readonly goalsNeeded?: 2;
   /** R15: present, as false, only when 4 Influences do not win. */
   readonly influenceVictory?: false;
+  /** R15.5: there from the first time a game goes on after its end. */
+  readonly extraRound?: ViewExtraRound;
   readonly config: GameConfig;
   readonly influencesInGame: readonly string[];
   readonly result: GameResult | null;
@@ -121,6 +131,15 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
     targets,
     ...(goalsNeeded === 2 ? { goalsNeeded } : {}),
     ...(influenceVictory ? {} : { influenceVictory }),
+    ...(state.extraRound === undefined
+      ? {}
+      : {
+          extraRound: {
+            turnsLeft:
+              state.result === null ? state.extraRound.lastTurn - state.turn.number + 1 : 0,
+            previousWinners: [...state.extraRound.previousWinners],
+          },
+        }),
     config: {
       seats: state.config.seats,
       influences: state.config.influences,

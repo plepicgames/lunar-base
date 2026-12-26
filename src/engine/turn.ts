@@ -21,10 +21,11 @@ import {
   update,
   type FrameHandler,
   type Registry,
+  type Step,
   type TextFrame,
 } from "./loop.ts";
 import { canPay, priceOf } from "./price.ts";
-import { shuttleDeal, shuttleStep } from "./shuttle.ts";
+import { shuttleDeal, shuttlesArrive, shuttleStep } from "./shuttle.ts";
 import type { CardInstanceId, DecisionOption, Frame, GameState, Seat, TurnStep } from "./state.ts";
 import { moveCard } from "./zones.ts";
 
@@ -277,12 +278,33 @@ const agent: FrameHandler = (state, frame, answer) => {
   if (frame.position < frame.actions.length || frame.deferred.length > 0) {
     return box(state, frame, answer);
   }
-  const { seat, card: instance } = frame as AgentFrame;
+  const { seat, card } = frame as AgentFrame;
+  return discardAgent(pop(state), seat, card);
+};
+
+function discardAgent(state: GameState, seat: Seat, instance: CardInstanceId): Step {
   return {
-    state: moveCard(pop(state), instance, "play", "discard"),
+    state: moveCard(state, instance, "play", "discard"),
     events: [{ type: "agent_discarded", seat, card: { instance, cardId: state.cards[instance] } }],
   };
-};
+}
+
+/**
+ * R15.6: ends the turn that a victory cut off, on the empty stack the victory
+ * left. An Agent still in play goes to the Discard pile. A victory in the
+ * Shuttle step came after the payment, on the Supply as it still is, so only
+ * the deal can be owed; before it, the whole Shuttle step is.
+ */
+export function endCutTurn(state: GameState): Step {
+  const [agent] = state.play;
+  const away = agent === undefined ? { state } : discardAgent(state, state.turn.seat, agent);
+  const ending = push(away.state, "turn", { begun: STEPS.length });
+  if (state.turn.step !== "shuttle") {
+    const turn = { ...state.turn, step: "shuttle" as const };
+    return { ...away, state: push({ ...ending, turn }, "shuttle_step") };
+  }
+  return { ...away, state: shuttlesArrive(state) ? push(ending, "shuttle_deal") : ending };
+}
 
 /** The frame handlers of a turn, with the action handlers its boxes resolve through. */
 export function turnHandlers(actions: ActionHandlers): Registry["handlers"] {

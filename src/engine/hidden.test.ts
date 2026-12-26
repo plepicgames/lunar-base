@@ -44,6 +44,7 @@ const publicFields = {
   agent_discarded: ["seat", "card"],
   influences_revealed: ["seat", "cards"],
   game_ended: ["reason", "winners", "scores"],
+  extra_round_started: ["turns"],
 } satisfies Record<GameEvent["type"], readonly string[]>;
 
 function same(actual: unknown, expected: unknown) {

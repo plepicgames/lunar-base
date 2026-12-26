@@ -62,6 +62,14 @@ export interface GameResult {
   readonly scores: readonly number[];
 }
 
+/** One more turn each after a victory (R15.5): it is in the state from the first continuation on. */
+export interface ExtraRound {
+  /** The number of the round's last turn. */
+  readonly lastTurn: number;
+  /** Who had won before the round. */
+  readonly previousWinners: readonly Seat[];
+}
+
 /** Authoritative private state. Only per-seat views may leave the server. */
 export interface GameState {
   readonly config: GameConfig;
@@ -83,4 +91,6 @@ export interface GameState {
   readonly rng: RngState;
   readonly influencesInGame: readonly string[];
   readonly result: GameResult | null;
+  /** Absent, not undefined, in a game that never went on after its end. */
+  readonly extraRound?: ExtraRound;
 }

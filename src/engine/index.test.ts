@@ -22,6 +22,7 @@ test("the engine publishes game operations and pure visible-card evaluation help
   expect(Object.keys(engine).sort()).toEqual([
     "applyChoice",
     "catalogue",
+    "continueGame",
     "createGame",
     "eventFor",
     "legalPlacements",

@@ -46,6 +46,7 @@ interface EventFields {
   agent_discarded: SeatCard;
   influences_revealed: { seat: Seat; cards: readonly EventCard[] };
   game_ended: GameResult;
+  extra_round_started: { turns: number };
 }
 
 type EventType = keyof EventFields;
@@ -104,6 +105,7 @@ export const EVENT_AUDIENCE = {
   agent_discarded: { public: ["seat", "card"], privateSeat: null, private: [] },
   influences_revealed: { public: ["seat", "cards"], privateSeat: null, private: [] },
   game_ended: { public: ["reason", "winners", "scores"], privateSeat: null, private: [] },
+  extra_round_started: { public: ["turns"], privateSeat: null, private: [] },
 } as const satisfies AudienceTable;
 
 type Row<K extends EventType> = (typeof EVENT_AUDIENCE)[K];
@@ -203,6 +205,8 @@ function eventText(event: EventData): string {
       return event.reason === "step_limit"
         ? "The game ended at the turn step limit with no winner."
         : `The game ended with ${event.winners.map(player).join(" and ")} winning.`;
+    case "extra_round_started":
+      return "The game goes on: one more turn each.";
   }
 }
 

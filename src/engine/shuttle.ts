@@ -4,7 +4,16 @@ import type { EventCard, GameEvent } from "./events.ts";
 import { supplyEffects } from "./influences/supply.ts";
 import { pop, push, type FrameHandler } from "./loop.ts";
 import { shuffle } from "./rng.ts";
+import type { GameState } from "./state.ts";
 import { moveCard } from "./zones.ts";
+
+/** R4.7 (a): the Shuttles arrive when the Supply holds no Module and no Agent. */
+export function shuttlesArrive(state: GameState): boolean {
+  return !state.supply.some((instance) => {
+    const type = cardById(state.cards[instance]).type;
+    return type === "module" || type === "agent";
+  });
+}
 
 /**
  * R4.7 / R4.8: inspect the Supply once and pay every Base in one step.
@@ -13,11 +22,7 @@ import { moveCard } from "./zones.ts";
  * the deal frame; its presence remembers arrival without a second check.
  */
 export const shuttleStep: FrameHandler = (state) => {
-  const blocked = state.supply.some((instance) => {
-    const type = cardById(state.cards[instance]).type;
-    return type === "module" || type === "agent";
-  });
-  if (blocked) return { state: pop(state) };
+  if (!shuttlesArrive(state)) return { state: pop(state) };
   const embargo = supplyEffects(state).some(
     ({ effect }) => "rule" in effect && effect.rule === "no_shuttle_credits",
   );
