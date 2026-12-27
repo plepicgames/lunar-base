@@ -87,8 +87,9 @@ npm run check
 `.github/workflows/validate.yml` also runs `gitleaks git --redact`,
 `zizmor .github/workflows/` and `lychee --config lychee.toml './**/*.md'`.
 
-TypeScript 7 has no compiler API, so lint is Biome (`biome.jsonc`), not
-ESLint. A tool that needs the API loads `@typescript/typescript6`. Do not
+TypeScript 7 does not have the compiler API of TypeScript 6, so lint is Biome
+(`biome.jsonc`), not ESLint. A tool that needs that API loads
+`@typescript/typescript6`. Do not
 upgrade `@playwright/test` without changing the Chromium the browser job
 installs.
 
