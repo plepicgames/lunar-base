@@ -12,8 +12,8 @@ words and pure functions are shared, the layouts are not.
 
 ## Global constraints
 
-- Neither the engine nor the server changes. The phone table looks and behaves
-  as before; its imports may change.
+- Rows 0 to 13 change neither the engine nor the server, and leave the phone table
+  as it was except where a row says so. Rows 24 and 25 add rules, so they do.
 - `table/` and `cards/` import nothing from `phone/`, except `Table.tsx`.
   What both need goes to `src/client/words/` or another neutral place.
 - One click still answers where it does today. No row adds a confirm step.
@@ -72,17 +72,31 @@ the pictures of all eight windows.
 The rows below follow a review against the interface rules: an axe scan of every
 screen, and players who used only the screen.
 
-- [ ] **8. What the rules ask of the desktop table.** The table says what wins, in
+- [x] **8. What the rules ask of the desktop table.** The table says what wins, in
   the words the phone uses, and the counters say what they count. The names of the
   Influences take a press on 24 px. What a button shows is in its accessible name.
   A Flip of two asks for the second Station.
-- [ ] **9. Names and signs on the phone.** Accessible names hold the words that are
+- [x] **9. Names and signs on the phone.** Accessible names hold the words that are
   drawn. With six players a sign stands beside each coloured number.
-- [ ] **10. The axe scan is part of the browser check.** Every screen, on the phone
+- [x] **10. The axe scan is part of the browser check.** Every screen, on the phone
   and on the desktop, with no violation.
-- [ ] **11. A dialog can be set aside.** Order, Defence and the choice dialogs let the
+- [x] **11. A dialog can be set aside.** Order, Defence and the choice dialogs let the
   player look at the table before they answer.
-- [ ] **12. Zoom.** The table can be used at 200 % and at 400 %.
-- [ ] **13. Tokens.** Sizes of space and text and radii come from the tokens.
-- [ ] **Milestone D.** Parity of the two tables: what a player can see and do on each,
+- [x] **12. Zoom.** The table can be used at 200 % and at 400 %.
+- [x] **13. Tokens.** Sizes of space and text and radii come from the tokens.
+- [x] **14 to 22. Parity.** What the review of both tables found: the same titles,
+  warnings and words for each decision, whole cards in every dialog, a log that
+  follows the reader, and code or tests that were there twice.
+- [x] **23. Played by the screen alone.** Two players who saw only the screen found
+  words that misled them; the log, the Build and the Main Action say it now.
+- [x] **24. House rules.** Whoever creates a game chooses two goals at once, a bigger
+  base, no Influence victory, or any of these together (R15.1 to R15.4).
+- [x] **25. One more turn.** After a victory a button gives each player one more turn,
+  and then all are counted once more (R15.5 to R15.9).
+- [x] **26. Once.** The last sentences and code that the two tables still had twice.
+- [x] **Milestone D.** Parity of the two tables: what a player can see and do on each,
   and code that is there twice or is more than it needs to be.
+
+Left for a plan of its own, because the engine does not send the facts: who or what
+forced a discard, a Resell or a change of Credits; why a price falls; what a Resell
+pays; how far a choice of several steps is.
