@@ -29,6 +29,8 @@ interface StripOptions {
   readonly frames: number;
   /** The time between two frames. */
   readonly every: number;
+  /** Each frame is drawn this much smaller, for a motion that crosses the window. Default 1. */
+  readonly shrink?: number;
   /** What starts the motion. */
   readonly start: () => void | Promise<void>;
 }
@@ -64,15 +66,19 @@ async function advance(page: Page, ms: number): Promise<void> {
  * clock held (`openHeld`). The first frame is the table before the motion.
  */
 export async function strip(page: Page, name: string, options: StripOptions): Promise<string> {
-  const { clip, frames, every, start } = options;
-  const shots = [await page.screenshot({ clip })];
+  const { clip, frames, every, start, shrink = 1 } = options;
+  const width = Math.round(clip.width / shrink);
+  const height = Math.round(clip.height / shrink);
+  const shot = async () =>
+    sharp(await page.screenshot({ clip }))
+      .resize(width, height)
+      .toBuffer();
+  const shots = [await shot()];
   await start();
   for (let frame = 0; frame < frames; frame += 1) {
     await advance(page, every);
-    shots.push(await page.screenshot({ clip }));
+    shots.push(await shot());
   }
-  const width = Math.round(clip.width);
-  const height = Math.round(clip.height);
   // As many frames in a row as a screen is wide, and the rest under them.
   const across = Math.max(1, Math.min(shots.length, Math.floor((SHEET + GAP) / (width + GAP))));
   const rows = Math.ceil(shots.length / across);

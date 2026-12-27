@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
+import { player, view } from "../src/client/testing/view-fixture.ts";
 import { early, type Moment } from "./phone/games.ts";
 import { openHeld } from "./server.ts";
 import { strip } from "./strip.ts";
@@ -58,4 +59,76 @@ test("credits fall from the player who pays and rise to the one who gains", asyn
   expect(file).toContain("credits-1440.png");
   // The last frame is the table at rest again.
   await expect(page.locator("[data-credit-float]")).toHaveCount(0);
+});
+
+const WHOLE = { x: 0, y: 0, ...DESK };
+const depot = { instance: "c-1", cardId: "mod-depot" };
+const two = [player(0), player(1)];
+
+test("a Module rises from the hand, lands in the Base, and a ring opens around it", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESK);
+  await fancy(page);
+  const { station, orbs } = player(0).base;
+  const server = await openHeld(page, {
+    view: view({ players: two, hand: [depot], supply: [], deck: 40 }),
+    events: [],
+  });
+  await strip(page, "build", {
+    clip: WHOLE,
+    shrink: 3,
+    frames: 11,
+    every: 80,
+    start: () => {
+      server.update({
+        view: view({
+          players: [
+            player(0, {
+              base: { station, modules: [{ ...depot, x: 1, y: 0, q: 0 }], orbs },
+            }),
+            player(1),
+          ],
+          hand: [],
+          supply: [],
+          deck: 40,
+        }),
+        events: [
+          {
+            type: "module_built",
+            seat: 0,
+            card: depot,
+            x: 1,
+            y: 0,
+            q: 0,
+            cost: 1,
+            text: "Ann built Depot.",
+          },
+        ],
+      });
+    },
+  });
+  await expect(page.locator("[data-motion-ghost], [data-landing]")).toHaveCount(0);
+});
+
+test("a card of the Deck turns its face up on its way to the hand", async ({ page }) => {
+  await page.setViewportSize(DESK);
+  await fancy(page);
+  const server = await openHeld(page, {
+    view: view({ players: two, hand: [], supply: [], deck: 40 }),
+    events: [],
+  });
+  await strip(page, "draw", {
+    clip: WHOLE,
+    shrink: 3,
+    frames: 8,
+    every: 80,
+    start: () => {
+      server.update({
+        view: view({ players: two, hand: [depot], supply: [], deck: 39 }),
+        events: [{ type: "card_drawn", seat: 0, card: depot, text: "Ann drew Depot." }],
+      });
+    },
+  });
+  await expect(page.locator('[data-card="c-1"]')).toBeVisible();
 });

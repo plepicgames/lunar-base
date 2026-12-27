@@ -6,6 +6,8 @@ import type { GameState } from "../connection.ts";
 import { Table } from "../table/Table.tsx";
 import { player, view } from "../testing/view-fixture.ts";
 import { FLOAT_MS } from "./credits.ts";
+import { FANCY_MS } from "./flight.ts";
+import { RING_MS } from "./landing.ts";
 import { STEP_MS } from "./queue.ts";
 import { fancyWanted, setFancyWanted } from "./switches.ts";
 
@@ -227,4 +229,34 @@ test("the number starts at the player's credits, not at the middle of the panel"
   update([paid(1, 2)]);
   pass(0);
   expect([floats()[0]?.style.left, floats()[0]?.style.top]).toEqual(["50px", "70px"]);
+});
+
+test("a ring opens around a Module that was built, and around the player's panel where its Base is not shown", () => {
+  setFancyWanted(true);
+  const built = (seat: number, instance: string): Events[number] => ({
+    type: "module_built",
+    seat,
+    card: { instance, cardId: "mod-depot" },
+    x: 1,
+    y: 0,
+    q: 1,
+    cost: 2,
+    text: "",
+  });
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return this.matches('[data-card="m-depot"]')
+      ? new DOMRect(300, 200, 100, 200)
+      : new DOMRect(10, 20, 400, 300);
+  });
+  const { update } = mount();
+  // Ann's Module is drawn in her Base; Bea's Base is not the one shown.
+  update([built(0, "m-depot"), built(1, "m-far")], false, view());
+  pass(STEP_MS);
+  const rings = [...document.querySelectorAll<HTMLElement>("[data-landing]")];
+  expect(rings.map(({ style }) => [style.left, style.top, style.width])).toEqual([
+    ["300px", "200px", "100px"],
+    ["10px", "20px", "400px"],
+  ]);
+  pass(FANCY_MS + RING_MS);
+  expect(document.querySelectorAll("[data-landing]")).toHaveLength(0);
 });

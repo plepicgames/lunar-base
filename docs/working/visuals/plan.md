@@ -66,9 +66,9 @@ The operator approved this plan on 2026-12-27.
   draws the frame strip of a motion as evidence, `npm run shots:motion`. The
   first moment proves the layer: a credit change comes up as a number at the
   player's credits. Row 3 adds the coins to it.
-- [ ] **2. Desktop card motion.** With fancy visuals on, a card flies in an
-  arc, turns over in depth and lands. It is the present `motion.ts` with other
-  numbers, not a second copy.
+- [x] **2. Desktop card motion.** With fancy visuals on, a card flies in an
+  arc, turns over in depth and lands in a ring. It is the present `motion.ts`
+  with other numbers (`moments/flight.ts`), not a second copy.
 - [ ] **3. Particles and credits.** One overlay canvas. Credits fly as coins
   between seats, and the counters roll to their new number.
 - [ ] **4. Set-pieces.** A Module is stolen, credits are stolen, an action is
