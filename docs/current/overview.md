@@ -123,3 +123,4 @@ image build commands read their location from the environment; see
 | `docs/decisions/` | Decisions 0001 to 0012 |
 | `docs/working/publication/plan.md` | The plan to publish the game |
 | `docs/working/mobile-take2/` | The concept, mockups and plan of the phone table |
+| `docs/working/desktop-from-phone/` | The plan of what the desktop table took from the phone, and what is left |
