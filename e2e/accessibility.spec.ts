@@ -76,7 +76,7 @@ const SAYS: Readonly<Record<string, RegExp>> = {
 const ASKS: Readonly<Record<string, { phone: string; desk?: string }>> = {
   choose_one: { phone: "Choose one", desk: "Choose one: Beruang Engineers" },
   defer: { phone: "Now or later", desk: "Now or later: Oort Dome" },
-  defence: { phone: "Defend against Agent", desk: "Defend against Agent" },
+  defence: { phone: "Defend against an effect", desk: "Defend against an effect" },
   order: { phone: "Choose the order", desk: "Choose the order" },
   target: { phone: "Choose a player" },
   flip: { phone: "Flip Stations" },

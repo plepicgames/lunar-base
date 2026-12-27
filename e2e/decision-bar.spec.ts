@@ -38,7 +38,7 @@ const ASKS: Readonly<Record<string, string>> = {
   exchange_station: "Exchange Stations.",
   choose_one: "Choose one.",
   defer: "Now or later.",
-  defence: "Defend against Agent.",
+  defence: "Defend against an effect.",
   order: "Choose the order.",
   flip: "Flip Stations.",
 };

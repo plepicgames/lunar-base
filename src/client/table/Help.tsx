@@ -18,7 +18,7 @@ const readingsOf = (view: GameView): readonly string[] => [
       ? "Game end: victory is checked after each state change. At turn end, Shuttle Credits and the active player's four Influences are checked together."
       : "Game end: victory is checked after each state change, and at turn end after the Shuttle Credits. Influences are never counted.",
   "Achievements: only icons printed on cards count. Asteroid Grinder and Inflatable Habitat have none.",
-  "Influence defence: an affected player may ignore an Agent's remaining effects on them or their Base, after the Agent's choices and before the effect.",
+  "Influence defence: an affected player may ignore an Agent's remaining effects on them or their Base, after the Agent's choices and before the effect. The same stops an effect of another player's Main Action on them, which is not in the rulebook.",
   "Kickstarter cards: optional, with eight Influences per game. Transparency shows only the Deck top and hides the Discard pile while active.",
   "Non-human seats: any number, including every seat. An all-bot game's creator watches the public view.",
   `After a victory: any player may ask for ${ONE_MORE.toLowerCase()}. Then all players are counted once more. This is not in the rulebook.`,

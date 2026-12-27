@@ -55,15 +55,19 @@ async function playUntil(
     const pending = state.pending;
     if (pending === null || state.result !== null)
       throw new Error(`${seed} ended before its moment`);
-    const option = await makers[pending.seat].decide(
-      {
-        view: viewFor(state, pending.seat),
-        decision: pending,
-        seat: pending.seat,
-        events: history[pending.seat],
-      },
-      AbortSignal.abort(),
-    );
+    // Nobody counters a Main Action here (R10.11): so these stay the games the tests describe.
+    const counters = pending.kind === "defence" && pending.options.some(({ source }) => source);
+    const option = counters
+      ? "decline"
+      : await makers[pending.seat].decide(
+          {
+            view: viewFor(state, pending.seat),
+            decision: pending,
+            seat: pending.seat,
+            events: history[pending.seat],
+          },
+          AbortSignal.abort(),
+        );
     const next = applyChoice(state, { seat: pending.seat, decision: pending.id, option });
     if (!next.ok) throw new Error(`${seed}: ${next.error.code}`);
     current = next;

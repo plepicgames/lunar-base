@@ -355,7 +355,7 @@ describe("Decision bar", () => {
     ["exchange_station", { target: 1 }, "Exchange Stations. Use the highlighted player panels."],
     ["choose_one", {}, "Choose one."],
     ["defer", { card: "c-1" }, "Now or later."],
-    ["defence", { card: "c-1" }, "Defend against Agent."],
+    ["defence", { card: "c-1" }, "Defend against an effect."],
     ["order", { card: "s-1" }, "Choose the order."],
     ["something_new", { card: "c-1" }, "Choose an option."],
     // Names that every object inherits are kinds nobody knows, too.

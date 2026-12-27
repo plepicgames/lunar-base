@@ -37,7 +37,7 @@ export const ASKS: Readonly<Record<string, readonly [string, string, string]>> =
   discard: ["Discard a card", "is discarding", "Tap a glowing card in your hand"],
   resell: ["Resell a card", "is reselling", "Pick a glowing card in Supply"],
   target: ["Choose a player", "is choosing a target", "Compare the players, then choose"],
-  defence: ["Defend against Agent", "is deciding on a defence", "An Agent action reaches you"],
+  defence: ["Defend against an effect", "is deciding on a defence", "An effect reaches you"],
   defer: ["Now or later", "is deciding when", "Resolve the Module's text now or later"],
   order: ["Choose the order", "is choosing an order", "Which effect resolves next"],
   choose_one: ["Choose one", "is choosing one", "Read the card, then choose"],

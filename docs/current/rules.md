@@ -220,7 +220,7 @@ Flip actions.
 | R8.6 | When several players must choose in one action, they choose clockwise from the active player. | Q13 |
 | R8.7 | When a card must come from an empty Deck, shuffle the Discard pile to form the new Deck and continue. If the Discard pile is empty too, the rest of the Draw or deal is skipped. | p. 15, 21, Q22 |
 | R8.8 | An Agent in the play area is not in the Discard pile and is not shuffled into a new Deck. | p. 12, Q27 |
-| R8.9 | Before an Agent action affects a player, that player may use an Influence to ignore it (R10.6). | p. 35 |
+| R8.9 | Before an Agent action affects a player, that player may use an Influence to ignore it (R10.6). The same goes for a Main Action of another player (R10.11). | p. 35, Q52 |
 | R8.10 | Several texts deferred during one card (R8.3) are resolved in the order in which they were deferred, first deferred first. Each is resolved in full, with everything it causes, before the next begins. A text deferred while another "On playing this card" text is resolved waits only for the end of that text. Example E4. | Q38 |
 
 ## 9. Card types and effects
@@ -322,7 +322,7 @@ LU blue and none at B.
 | Rule | Text | Source |
 | --- | --- | --- |
 | R10.1 | An Influence has no cost. It cannot be played, Built or Resold. It can be Drawn, Drafted, held and Discarded. | p. 34, 35 |
-| R10.2 | An Influence in a hand has no effect except R10.5 and R10.6. | p. 35 |
+| R10.2 | An Influence in a hand has no effect except R10.5, R10.6 and R10.11. | p. 35 |
 | R10.3 | The Supply effect of an Influence is active from the moment the card lies face up in the Supply until it leaves. | p. 34 |
 | R10.4 | For the Shuttle check an Influence is neither a Module nor an Agent (R4.7, R4.9). | p. 15, 34 |
 | R10.5 | Influence victory: R11.1 and R11.4. | p. 35 |
@@ -331,6 +331,7 @@ LU blue and none at B.
 | R10.8 | "When any player Builds a Dome or a Laika Memorial" triggers after the Module is placed (R7.7 c) and before its "On playing this card" text. A Dome is any of the four. | p. 37, Q33 |
 | R10.9 | "When any player Drafts an Influence (incl. this one)" triggers after the Drafted Influence is in the hand. It triggers for every such card that was in the Supply when the Draft began, the Drafted card included. The drafter resolves the effects; the active player orders them (R8.4). | card, Q19 |
 | R10.10 | A player gets one chance to defend for each Agent action that is about to affect them, before the first step of that action. Declining does not stop a defence against a later action of the same Agent. A player who has defended is not asked again for that Agent. A player with no Influence in hand is not asked. Several affected players decide clockwise, the active player first. | p. 35, Q18 |
+| R10.11 | **Defence against a Main Action.** When an action of a Main Action box is about to affect another player than the one who chose the box, that player may defend as in R10.6 and R10.10. The boxes with such an action are those of Imbrium and Helium Factory (Steal Credits), Dark Side (Target Discards) and Braun (an opponent Resells). A Discarded Influence stops that action for the defender; the rest of the box goes on. The player who chose the box is never asked. The "On playing this card" text of a Module, also of one Built in a Main Action, the Exchange of Kafka and the effects of Influences cannot be ignored. This is a ruling of the operator, not of the rulebook. | Q52 |
 
 An Agent action affects a player when it would Flip their Station, make them
 Discard, make them Resell as the chosen opponent, take their Credits, take a
@@ -437,7 +438,7 @@ With one legal option the engine may apply it without asking.
 | D9 | Acting player | Which opponent or target: opponent Resells, Steal Credits, Look, Target Discards, Double Agent | R7.10 to R7.16 |
 | D10 | Acting player | Flip: which Station or Stations | R7.8 |
 | D11 | Acting player | Steal Module: which Module in which Base | R7.14 |
-| D12 | Affected player, the acting player included | Discard an Influence to ignore an Agent, and which one | R10.6, R10.10 |
+| D12 | Affected player, the acting player included | Discard an Influence to ignore an Agent or another player's Main Action, and which one | R10.6, R10.10, R10.11 |
 | D13 | Active player | Order of several immediate actions | R8.4 |
 | D14 | Station's holder | Kafka: which Station to Exchange with | R12.4 |
 
