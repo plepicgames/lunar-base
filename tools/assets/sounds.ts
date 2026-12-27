@@ -24,6 +24,28 @@ interface SoundSource {
 export const soundSources: readonly SoundSource[] = [
   { name: "switch-on", pack: "kenney_interfaceSounds", file: "toggle_001.ogg" },
   { name: "your-turn", pack: "kenney_interfaceSounds", file: "confirmation_001.ogg" },
+  // Cards.
+  { name: "card-slide", pack: "kenney_casino-audio", file: "card-slide-1.ogg" },
+  { name: "card-place", pack: "kenney_casino-audio", file: "card-place-1.ogg" },
+  { name: "card-shove", pack: "kenney_casino-audio", file: "card-shove-1.ogg" },
+  { name: "agent", pack: "kenney_casino-audio", file: "card-place-3.ogg" },
+  { name: "deal", pack: "kenney_casino-audio", file: "card-fan-1.ogg" },
+  { name: "shuffle", pack: "kenney_casino-audio", file: "card-shuffle.ogg", seconds: 1.6 },
+  { name: "flip", pack: "kenney_interfaceSounds", file: "switch_002.ogg" },
+  // Credits.
+  { name: "coins-gain", pack: "kenney_casino-audio", file: "chips-stack-1.ogg" },
+  { name: "coins-pay", pack: "kenney_casino-audio", file: "chip-lay-1.ogg" },
+  { name: "coins-lost", pack: "kenney_casino-audio", file: "chips-collide-1.ogg" },
+  { name: "coins-stolen", pack: "kenney_casino-audio", file: "chips-handle-1.ogg" },
+  // What one player does to another.
+  { name: "module-stolen", pack: "sci-fi_sounds", file: "impactMetal_000.ogg" },
+  { name: "blocked", pack: "sci-fi_sounds", file: "forceField_000.ogg" },
+  { name: "exchange", pack: "sci-fi_sounds", file: "doorOpen_000.ogg" },
+  { name: "look", pack: "kenney_interfaceSounds", file: "question_002.ogg" },
+  // The turn and the end.
+  { name: "shuttles", pack: "sci-fi_sounds", file: "thrusterFire_000.ogg", seconds: 1.4 },
+  { name: "one-more", pack: "kenney_interfaceSounds", file: "open_002.ogg" },
+  { name: "win", pack: "kenney_interfaceSounds", file: "confirmation_004.ogg" },
 ];
 
 interface SoundManifest {

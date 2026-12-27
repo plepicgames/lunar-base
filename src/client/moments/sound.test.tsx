@@ -40,6 +40,10 @@ class FakeAudioContext {
     const source = {
       buffer: null as { url: string } | null,
       connect: (to: unknown) => to,
+      onended: null as (() => void) | null,
+      stop: () => {
+        stopped += 1;
+      },
       start: () => {
         started.push({ url: source.buffer?.url ?? "", level: last.gain.value });
       },
@@ -48,6 +52,7 @@ class FakeAudioContext {
   }
 }
 let last = { gain: { value: 1 } };
+let stopped = 0;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -170,12 +175,27 @@ test("a page that was loaded with the sound on is silent until the first press w
   update([turnOf(0)]);
   await settle();
   expect(started).toHaveLength(1);
-  // Switching the sound off silences what plays.
+  // Switching the sound off stops what plays, so that it cannot go on when the sound comes back.
+  stopped = 0;
   act(() => {
     setSoundWanted(false);
   });
+  expect(stopped).toBe(1);
   expect(state).toBe("suspended");
   stop();
+});
+
+test("switching the fancy visuals off keeps the sounds that wait for their time", async () => {
+  setSoundWanted(true);
+  setFancyWanted(true);
+  state = "running";
+  const update = mount();
+  update([turnOf(0)]);
+  act(() => {
+    setFancyWanted(false);
+  });
+  await settle();
+  expect(started.map(({ url }) => url)).toEqual(["/sounds/your-turn.mp3"]);
 });
 
 test("a restored history plays nothing", async () => {

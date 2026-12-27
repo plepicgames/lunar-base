@@ -10,12 +10,36 @@ import { soundWanted, watchSwitches } from "./switches.ts";
 const LEVELS = {
   "switch-on": 0.5,
   "your-turn": 0.55,
+  // The cards and coins were recorded quietly, the signals and machines loudly.
+  "card-slide": 0.8,
+  "card-place": 0.9,
+  "card-shove": 0.8,
+  agent: 0.9,
+  deal: 0.6,
+  shuffle: 0.8,
+  flip: 0.6,
+  "coins-gain": 0.9,
+  "coins-pay": 0.8,
+  "coins-lost": 0.9,
+  "coins-stolen": 0.9,
+  "module-stolen": 0.6,
+  blocked: 0.35,
+  exchange: 0.45,
+  look: 0.35,
+  shuttles: 0.35,
+  "one-more": 0.5,
+  win: 0.6,
 } as const;
 
 export type SoundName = keyof typeof LEVELS;
 
+/** Every sound the game can play. */
+export const SOUND_NAMES = Object.keys(LEVELS) as SoundName[];
+
 let context: AudioContext | null = null;
 const loaded = new Map<SoundName, Promise<AudioBuffer | null>>();
+/** What plays now. Switching the sound off stops it, so that it cannot go on when the sound comes back. */
+const playing = new Set<AudioBufferSourceNode>();
 
 function audio(): AudioContext | null {
   if (context !== null) return context;
@@ -51,6 +75,8 @@ export function play(name: SoundName): void {
     source.buffer = buffer;
     gain.gain.value = LEVELS[name];
     source.connect(gain).connect(on.destination);
+    playing.add(source);
+    source.onended = () => playing.delete(source);
     source.start();
   });
 }
@@ -65,7 +91,10 @@ export function wake(): void {
 /** Every press and key wakes the audio while the sound is on, and switching it off silences it. */
 export function listenForSound(): () => void {
   const off = watchSwitches(() => {
-    if (!soundWanted() && context !== null && context.state === "running") void context.suspend();
+    if (soundWanted() || context === null) return;
+    for (const source of playing) source.stop();
+    playing.clear();
+    if (context.state === "running") void context.suspend();
   });
   window.addEventListener("pointerdown", wake, true);
   window.addEventListener("keydown", wake, true);
@@ -80,4 +109,5 @@ export function listenForSound(): () => void {
 export function resetSound(): void {
   context = null;
   loaded.clear();
+  playing.clear();
 }

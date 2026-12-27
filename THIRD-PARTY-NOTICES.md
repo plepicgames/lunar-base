@@ -26,6 +26,8 @@ from.
 | Pack | Version | Licence |
 | --- | --- | --- |
 | Interface Sounds | 1.0 | CC0-1.0 |
+| Casino Audio | 1.1 | CC0-1.0 |
+| Sci-Fi Sounds | 1.0 | CC0-1.0 |
 
 ## Runtime npm dependencies
 
