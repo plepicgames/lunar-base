@@ -45,7 +45,7 @@ test("credits fall from the player who pays and rise to the one who gains", asyn
   const server = await openHeld(page, moment);
   const file = await strip(page, "credits", {
     clip: await around(page, [1, 2]),
-    frames: 8,
+    frames: 11,
     every: 140,
     start: () => {
       server.update(
@@ -131,4 +131,85 @@ test("a card of the Deck turns its face up on its way to the hand", async ({ pag
     },
   });
   await expect(page.locator('[data-card="c-1"]')).toBeVisible();
+});
+
+test("stolen credits fly from the victim to the thief", async ({ page }) => {
+  await page.setViewportSize(DESK);
+  await fancy(page);
+  const moment = await early();
+  const server = await openHeld(page, moment);
+  await strip(page, "stolen", {
+    clip: await around(page, [1, 2]),
+    frames: 14,
+    every: 110,
+    start: () => {
+      server.update(
+        then(moment, [
+          {
+            type: "credits_stolen",
+            thief: 2,
+            victim: 1,
+            amount: 3,
+            text: "Cy stole 3 credits from Bea.",
+          },
+        ]),
+      );
+    },
+  });
+  await expect(page.locator("[data-coin], [data-credit-float]")).toHaveCount(0);
+});
+
+test("a stolen Module flies from the victim to the thief", async ({ page }) => {
+  await page.setViewportSize(DESK);
+  await fancy(page);
+  const moment = await early();
+  const server = await openHeld(page, moment);
+  await strip(page, "module-stolen", {
+    clip: await around(page, [1, 2]),
+    frames: 11,
+    every: 110,
+    start: () => {
+      server.update(
+        then(moment, [
+          {
+            type: "module_stolen",
+            thief: 2,
+            victim: 1,
+            card: { instance: "x-1", cardId: "mod-depot" },
+            text: "Cy stole Depot from Bea.",
+          },
+        ]),
+      );
+    },
+  });
+  await expect(page.locator("[data-stamp], [data-stolen]")).toHaveCount(0);
+});
+
+test("a blocked action bounces off the Influence in the Supply", async ({ page }) => {
+  await page.setViewportSize(DESK);
+  await fancy(page);
+  const moment = await early();
+  const guard = moment.view.supply[0];
+  if (guard === undefined) throw new Error("the Supply is empty");
+  const server = await openHeld(page, moment);
+  await strip(page, "blocked", {
+    clip: WHOLE,
+    shrink: 3,
+    frames: 9,
+    every: 150,
+    start: () => {
+      server.update(
+        then(moment, [
+          {
+            type: "action_blocked",
+            seat: 1,
+            action: "steal_module",
+            card: guard,
+            text: "Bea's Steal Module action did nothing.",
+          },
+        ]),
+      );
+    },
+  });
+  await expect(page.locator("[data-stamp]")).toHaveCount(0);
 });

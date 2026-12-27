@@ -2,6 +2,7 @@
 
 import { CREDITS } from "./credits.ts";
 import { LANDING } from "./landing.ts";
-import type { Cast } from "./stage.ts";
+import { SETPIECES } from "./setpieces.ts";
+import { joined, type Cast } from "./stage.ts";
 
-export const CAST: Cast = { ...CREDITS, ...LANDING };
+export const CAST: Cast = joined(CREDITS, LANDING, SETPIECES);

@@ -35,5 +35,11 @@ export const LANDING: Cast = {
       // The card is in the air until then.
       { duration: RING_MS, delay: FANCY_MS - 80, easing: "ease-out" },
     );
+    stage.later(FANCY_MS - 40, () => {
+      // From the four corners of the card, as it touches the table.
+      for (const x of [box.left, box.left + box.width]) {
+        for (const y of [box.top, box.top + box.height]) stage.sparks(x, y, "#fcb61f", 5);
+      }
+    });
   },
 };

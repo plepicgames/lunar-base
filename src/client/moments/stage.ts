@@ -8,6 +8,7 @@ import type { RefObject } from "react";
 import type { GameState } from "../connection.ts";
 import { boxOf, locate, type Box } from "./anchors.ts";
 import { slots } from "./queue.ts";
+import { sparksOn } from "./sparks.ts";
 import { fancyOn, watchSwitches } from "./switches.ts";
 
 export type TableEvent = GameState["events"][number];
@@ -21,6 +22,15 @@ export interface Stage {
     keyframes: Keyframe[],
     options: KeyframeAnimationOptions & { readonly duration: number },
   ) => void;
+  /**
+   * Animates what `key` names where it stands on the table: a look that comes
+   * and goes, and never a change of its place. Nothing is left on the element.
+   */
+  readonly pulse: (key: string, keyframes: Keyframe[], options: KeyframeAnimationOptions) => void;
+  /** `count` sparks of `colour` fly out from a point of the window. */
+  readonly sparks: (x: number, y: number, colour: string, count: number) => void;
+  /** Runs `run` after `ms`, unless the moments end before. */
+  readonly later: (ms: number, run: () => void) => void;
 }
 
 /** Shows one event on the stage. */
@@ -31,6 +41,27 @@ type Performer<K extends TableEvent["type"]> = (
 
 /** The events that have a moment, and what shows each. */
 export type Cast = { readonly [K in TableEvent["type"]]?: Performer<K> };
+
+/** One cast of several: an event that is in more than one gets each of its moments, in their order. */
+export function joined(...casts: readonly Cast[]): Cast {
+  const all: Partial<Record<TableEvent["type"], Performer<TableEvent["type"]>>> = {};
+  for (const cast of casts) {
+    for (const [type, performer] of Object.entries(cast) as [
+      TableEvent["type"],
+      Performer<TableEvent["type"]>,
+    ][]) {
+      const before = all[type];
+      all[type] =
+        before === undefined
+          ? performer
+          : (event, stage) => {
+              before(event, stage);
+              performer(event, stage);
+            };
+    }
+  }
+  return all as Cast;
+}
 
 function layerOn(page: HTMLElement): HTMLElement {
   const layer = document.createElement("div");
@@ -68,11 +99,21 @@ export function useMoments(
   const cursor = useRef(0);
   const timers = useRef(new Set<number>());
   const layer = useRef<HTMLElement | null>(null);
+  const pulses = useRef(new Set<Animation>());
+  const sparks = useRef(
+    sparksOn(() => {
+      layer.current ??= layerOn(document.body);
+      return layer.current;
+    }),
+  );
 
   useEffect(() => {
     const clear = () => {
       for (const timer of timers.current) window.clearTimeout(timer);
       timers.current.clear();
+      for (const pulse of pulses.current) pulse.cancel();
+      pulses.current.clear();
+      sparks.current.stop();
       layer.current?.remove();
       layer.current = null;
     };
@@ -118,6 +159,24 @@ export function useMoments(
           return;
         }
         element.animate(keyframes, options).addEventListener("finish", leave);
+      },
+      pulse: (key, keyframes, options) => {
+        const element = locate(table, key);
+        if (element === null || typeof element.animate !== "function") return;
+        const pulse = element.animate(keyframes, options);
+        pulses.current.add(pulse);
+        pulse.addEventListener("finish", () => pulses.current.delete(pulse));
+      },
+      later: (ms, run) => {
+        const timer = window.setTimeout(() => {
+          timers.current.delete(timer);
+          run();
+        }, ms);
+        timers.current.add(timer);
+      },
+      sparks: (x, y, colour, count) => {
+        // Only where the browser draws: jsdom has neither animations nor a canvas.
+        if (typeof table.animate === "function") sparks.current.burst(x, y, colour, count);
       },
     };
     const now = performance.now();
