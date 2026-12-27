@@ -43,6 +43,7 @@ export function fakeAudio(stub: (name: string, value: unknown) => void, seconds 
       const gain = () => last.gain.value;
       const source = {
         buffer: null as { url: string } | null,
+        playbackRate: { value: 1 },
         onended: null as (() => void) | null,
         connect: (to: unknown) => to,
         stop: () => {

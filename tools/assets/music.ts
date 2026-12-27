@@ -99,11 +99,11 @@ function render(): { left: Float32Array; right: Float32Array } {
     const from = index * CHORD_S;
     // The pad: each voice twice, a little apart in pitch, which makes it move slowly.
     chord.voices.forEach((note, voice) => {
-      for (const apart of [-0.07, 0.07]) {
+      for (const apart of [-0.03, 0.03]) {
         const f = hz(note + apart);
         const [p1, p2, p3] = [next(), next(), next()].map((x) => x * 2 * Math.PI);
         const breath = 0.05 + next() * 0.05;
-        const pan = (voice - 1.5) / 2.2 + apart * 3;
+        const pan = (voice - 1.5) / 2.2 + apart * 7;
         // It comes before its chord and stays into the next: the chords melt.
         swell([dryL, dryR], from - 3, CHORD_S + 7.5, 4.5, 6, pan, (t) => {
           const a = 2 * Math.PI * f * t;
@@ -135,7 +135,7 @@ function render(): { left: Float32Array; right: Float32Array } {
       swell([bellL, bellR], from + when, 4.5, 0.004, 4.4, pan, (t) => {
         // One tone that bends another: the sound of a struck bar, dying as it rings.
         const ring = Math.exp(-t * 1.5);
-        const bend = 2.2 * Math.exp(-t * 4);
+        const bend = 1.3 * Math.exp(-t * 4);
         return (
           loud * ring * Math.sin(2 * Math.PI * f * t + bend * Math.sin(2 * Math.PI * f * 3.5 * t))
         );
@@ -156,7 +156,7 @@ function render(): { left: Float32Array; right: Float32Array } {
   // the end of the round comes in at its start.
   const echo = Math.round(0.75 * RATE);
   const [struckL, struckR] = [bellL.slice(), bellR.slice()];
-  for (let nth = 1, level = 0.4; nth <= 6; nth++, level *= 0.4) {
+  for (let nth = 1, level = 0.25; nth <= 6; nth++, level *= 0.25) {
     const [fromL, fromR] = nth % 2 === 1 ? [struckR, struckL] : [struckL, struckR];
     for (let i = 0; i < N; i++) {
       const from = (((i - nth * echo) % N) + N) % N;
@@ -174,10 +174,16 @@ function render(): { left: Float32Array; right: Float32Array } {
   const wetL = new Float32Array(N);
   const wetR = new Float32Array(N);
   const out = new Float32Array(lengths.length);
+  const LOW_CUT = 1 - Math.exp((-2 * Math.PI * 180) / RATE);
+  let [lowL, lowR] = [0, 0];
   for (let round = 0; round < 2; round++) {
     for (let i = 0; i < N; i++) {
-      const inL = (dryL[i] ?? 0) * 0.6 + (bellL[i] ?? 0);
-      const inR = (dryR[i] ?? 0) * 0.6 + (bellR[i] ?? 0);
+      // The room does not get the low tones: they would cloud it.
+      const rawL = (dryL[i] ?? 0) * 0.6 + (bellL[i] ?? 0);
+      const rawR = (dryR[i] ?? 0) * 0.6 + (bellR[i] ?? 0);
+      lowL += LOW_CUT * (rawL - lowL);
+      lowR += LOW_CUT * (rawR - lowR);
+      const [inL, inR] = [rawL - lowL, rawR - lowR];
       let sum = 0;
       for (let k = 0; k < lines.length; k++) {
         const value = lines[k]?.[heads[k] ?? 0] ?? 0;
@@ -192,7 +198,7 @@ function render(): { left: Float32Array; right: Float32Array } {
         const line = lines[k];
         const head = heads[k] ?? 0;
         if (line === undefined) continue;
-        line[head] = (k % 2 === 0 ? inL : inR) + 0.86 * ((out[k] ?? 0) - mixed);
+        line[head] = (k % 2 === 0 ? inL : inR) + 0.76 * ((out[k] ?? 0) - mixed);
         heads[k] = (head + 1) % line.length;
         if (k % 2 === 0) l += out[k] ?? 0;
         else r += out[k] ?? 0;
@@ -207,8 +213,8 @@ function render(): { left: Float32Array; right: Float32Array } {
   let peak = 0;
   for (let i = 0; i < left.length; i++) {
     const at = i % N;
-    left[i] = (dryL[at] ?? 0) + (bellL[at] ?? 0) * 0.8 + (wetL[at] ?? 0) * 0.3;
-    right[i] = (dryR[at] ?? 0) + (bellR[at] ?? 0) * 0.8 + (wetR[at] ?? 0) * 0.3;
+    left[i] = (dryL[at] ?? 0) + (bellL[at] ?? 0) * 0.8 + (wetL[at] ?? 0) * 0.2;
+    right[i] = (dryR[at] ?? 0) + (bellR[at] ?? 0) * 0.8 + (wetR[at] ?? 0) * 0.2;
     peak = Math.max(peak, Math.abs(left[i] ?? 0), Math.abs(right[i] ?? 0));
   }
   // As loud as the file can hold with room to spare, then the fade in and the fade out.
