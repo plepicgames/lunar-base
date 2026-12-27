@@ -66,8 +66,8 @@ the pictures of all eight windows.
   px, and the bar of 48 px has buttons of 40 px. Cards, card names in the log, the
   rules in Supply and the links of the footer keep their size. The late Base keeps
   its size too, also on a low tablet of 1024x768 or 1180x750.
-- [ ] **Milestone C.** The whole, then the test environment. The whole is reviewed
-  and ready; the test environment and a real iPad are left.
+- [x] **Milestone C.** The whole, then the test environment. The operator checked it
+  there on a phone and on a desktop. Nobody has tried an iPad.
 
 The rows below follow a review against the interface rules: an axe scan of every
 screen, and players who used only the screen.
@@ -97,6 +97,5 @@ screen, and players who used only the screen.
 - [x] **Milestone D.** Parity of the two tables: what a player can see and do on each,
   and code that is there twice or is more than it needs to be.
 
-Left for a plan of its own, because the engine does not send the facts: who or what
-forced a discard, a Resell or a change of Credits; why a price falls; what a Resell
-pays; how far a choice of several steps is.
+The plan is done. What the reviews found and did not fix is in the
+[findings](./findings.md).
