@@ -1,6 +1,6 @@
 # Open questions
 
-50 points where the rulebook or the cards are unclear, silent or disagree.
+52 points where the rulebook or the cards are unclear, silent or disagree.
 Each has the reading that [`rules.md`](./rules.md) uses and the reason. The
 operator can overturn any reading; the rule numbers show what to change.
 
@@ -64,11 +64,12 @@ Sources: `p.` is a printed rulebook page; `card` is the print file;
 
 | # | Question | Where | Reading chosen | Why |
 | --- | --- | --- | --- | --- |
-| Q18 | Defence: who may defend, when, what does "affects you" cover, how much is ignored? | p. 35 | R10.6 and R10.10. Any affected player may defend, the player who played the Agent included. The chance comes after the acting player's choices and before each action that reaches the player. Declining once does not close later chances. A defence stops that action and all later actions of that Agent for that player; effects already resolved stand; no re-targeting. What "affects" covers is listed below the R10 rules. Only Agents can be ignored, not Modules, Stations or Influences. | "When a player plays an Agent card that affects you" excludes nobody, and Crazy President affects its owner. "Ignore that Agent's effect on you or your Base (the Agent may still affect other players)." A defence cannot undo a look that has happened, so it covers only what is still to come. Choosing first, then defending, is how a table plays it. The scope and the repeated chance are conventions, not printed rules. |
+| Q18 | Defence: who may defend, when, what does "affects you" cover, how much is ignored? | p. 35 | R10.6 and R10.10. Any affected player may defend, the player who played the Agent included. The chance comes after the acting player's choices and before each action that reaches the player. Declining once does not close later chances. A defence stops that action and all later actions of that Agent for that player; effects already resolved stand; no re-targeting. What "affects" covers is listed below the R10 rules. Only Agents can be ignored, not Modules, Stations or Influences; Q52 makes one exception. | "When a player plays an Agent card that affects you" excludes nobody, and Crazy President affects its owner. "Ignore that Agent's effect on you or your Base (the Agent may still affect other players)." A defence cannot undo a look that has happened, so it covers only what is still to come. Choosing first, then defending, is how a table plays it. The scope and the repeated chance are conventions, not printed rules. |
 | Q19 | "When any player Drafts an Influence (incl. this one)": the card has left the Supply when it triggers. | card | It still triggers; each such card in the Supply when the Draft began triggers once (R10.9). | "Incl. this one" says so. |
 | Q20 | Quarantine: "Drafting other Influences before this one is FORBIDDEN." | card | While Quarantine is in the Supply no other Influence can be Drafted. | Plain reading. A Draft with no other legal card is skipped (R7.4). |
 | Q34 | Spybot.py when the opponent ignores it. | card, p. 35 | Defence before the look: the look does not happen; the acting player still chooses Draw, or "that opponent Discards", which then does nothing. No defence before the look: the opponent may still defend against the Discard; the look stands (R10.10, example E2). | The Draw affects nobody else. Choices stand (R10.6). |
 | Q35 | Lunar Alliance and effects that are not Agents. | card | It stops every Steal Credits: Agents, Imbrium, Helium Factory, Space Cowboy Capitalism. | "Stealing Credits is FORBIDDEN" has no limit. |
+| Q52 | Can an Influence stop the Steal of Imbrium? The cards say "ignore effects of an Agent", and Imbrium is a Station. | card, p. 35 | Yes (R10.11). It stops the Steal; Imbrium still Builds. Helium Factory, a Module, and Space Cowboy Capitalism, an Influence, cannot be stopped. | The operator ruled so for Imbrium on 2026-12-27, against the printed text. |
 
 ## Kickstarter cards
 

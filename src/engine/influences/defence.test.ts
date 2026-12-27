@@ -139,23 +139,71 @@ describe("R10.6 / R10.10 single-target Agent defence", () => {
     expect(seen).not.toContain("defence");
   });
 
-  it("Imbrium's Station box Steal offers no defence", () => {
-    const start = fixture();
-    const station = run(
+  /** Seat 0 has chosen this Main Action box, of the card `source`. */
+  function box(start: GameState, source: string, actions: readonly ActionDef[]) {
+    return run(
       push(push(start, "stop"), "box", {
-        source: start.bases[0].station.card,
+        source,
         seat: 0,
-        actions: cardById("stn-imbrium").main_action?.[1] ?? [],
+        actions,
         position: 0,
         repeated: 0,
         deferred: [],
       }),
       registry,
     );
-    const done = choose(station.state, "1");
+  }
+  const imbrium = (start: GameState) =>
+    box(start, start.bases[0].station.card, cardById("stn-imbrium").main_action?.[1] ?? []);
+
+  it("Imbrium's Steal asks its victim, and every option names the Station", () => {
+    const start = fixture();
+    const waiting = choose(imbrium(start).state, "1");
+    expect(waiting.state.pending).toMatchObject({ kind: "defence", seat: 1 });
+    expect(waiting.state.pending?.options).toEqual(
+      ["decline", "alliance"].map((id): unknown =>
+        expect.objectContaining({
+          id,
+          source: start.bases[0].station.card,
+          action: steal,
+          actor: 0,
+        }),
+      ),
+    );
+    expect(waiting.state.credits).toEqual([5, 5, 5]);
+  });
+
+  it("an Influence Discarded against Imbrium stops the Steal, and Imbrium still Builds", () => {
+    const start = { ...fixture(), hands: [["P"], ["alliance", "X"], []], deck: ["Q", "R", "S"] };
+    const waiting = choose(imbrium(start).state, "1");
+    const defended = choose(waiting.state, "alliance");
+    expect(defended.state.credits).toEqual([5, 5, 5]);
+    expect(defended.state.hands[1]).toEqual(["X"]);
+    expect(defended.state.discard).toEqual(["alliance"]);
+    expect(defended.events.some(({ type }) => type === "credits_stolen")).toBe(false);
+    expect(defended.state.pending).toMatchObject({ kind: "build", seat: 0 });
+  });
+
+  it("declining lets Imbrium Steal", () => {
+    const waiting = choose(imbrium(fixture()).state, "1");
+    const done = choose(waiting.state, "decline");
+    expect(done.state.credits).toEqual([8, 2, 5]);
+    expect(done.state.hands[1]).toEqual(["alliance", "X"]);
+    expect(done.state.pending?.kind).toBe("finished");
+  });
+
+  it("Imbrium's Steal asks nobody who holds no Influence", () => {
+    const done = choose(imbrium(fixture(["X"])).state, "1");
     expect(done.state.credits).toEqual([8, 2, 5]);
     expect(done.state.pending?.kind).toBe("finished");
-    expect(done.state.hands[1]).toEqual(["alliance", "X"]);
+  });
+
+  it("a Module's Main Action Steal offers no defence", () => {
+    const start = fixture();
+    const factory = { ...start, cards: { ...start.cards, factory: "mod-helium-factory" } };
+    const done = choose(box(factory, "factory", [steal]).state, "1");
+    expect(done.state.credits).toEqual([8, 2, 5]);
+    expect(done.state.pending?.kind).toBe("finished");
   });
 
   it("Entropic Cascade finishes Draw 4, Discard 3 before the Agent's next action", () => {

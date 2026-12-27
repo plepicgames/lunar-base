@@ -15,14 +15,25 @@ type History = GameState["events"];
 /** The id of the option of a defence that does nothing. */
 export const DECLINE = "decline";
 
-/** Who played what, for a defence: null for another kind, or when the view does not say it. */
-export function defenceTitle(view: GameView, asked: Asked): string | null {
+/** What a defence is against: the Station its options name as `source`, else the Agent in play. */
+function threatOf(view: GameView, { options }: Asked): { cardId: string; verb: string } | null {
+  const source = options.find((option) => typeof option.source === "string")?.source;
+  if (typeof source === "string") {
+    const cardId = cardIdOf(view, source);
+    return cardId === null ? null : { cardId, verb: "chose" };
+  }
   const agent = view.play.at(-1);
-  if (asked.kind !== "defence" || agent === undefined) return null;
+  return agent === undefined ? null : { cardId: agent.cardId, verb: "played" };
+}
+
+/** Who played or chose what, for a defence: null for another kind, or when the view does not say it. */
+export function defenceTitle(view: GameView, asked: Asked): string | null {
+  const threat = asked.kind === "defence" ? threatOf(view, asked) : null;
+  if (threat === null) return null;
   const actor = asked.options.find((option) => typeof option.actor === "number")?.actor;
   const player = view.players.find(({ seat }) => seat === actor);
   if (player === undefined) return null;
-  return `${player.seat === view.you ? "You" : player.name} played ${cardName(agent.cardId)}`;
+  return `${player.seat === view.you ? "You" : player.name} ${threat.verb} ${cardName(threat.cardId)}`;
 }
 
 /**
@@ -81,15 +92,12 @@ export function cardQuestion(view: GameView, asked: Asked, history: History = []
     const texts = cardId === null ? [] : cardTexts(cardId);
     return { cardId, warning: null, texts, note: null, options };
   }
-  const cardId = view.play.at(-1)?.cardId ?? null;
+  const cardId = threatOf(view, asked)?.cardId ?? null;
   const declines = ({ id }: Option) => Number(id === DECLINE);
   return {
     cardId,
     warning: targetsYou(asked) ? "You are a target." : null,
-    texts:
-      cardId === null
-        ? ["An Agent action is about to affect you or your Base."]
-        : cardTexts(cardId),
+    texts: cardId === null ? ["An action is about to affect you or your Base."] : cardTexts(cardId),
     note: "You may defend with an Influence from your hand.",
     options: [...options].sort((one, other) => declines(one) - declines(other)),
   };

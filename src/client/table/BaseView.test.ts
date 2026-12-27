@@ -181,7 +181,7 @@ describe("the other side of a Station", () => {
     rerender(table(asked));
     expect(screen.queryByRole("dialog", { name: "Shackleton" })).toBeNull();
     expect(document.activeElement).toBe(
-      screen.getByRole("dialog", { name: "Defend against Agent" }),
+      screen.getByRole("dialog", { name: "Defend against an effect" }),
     );
     rerender(table(calm));
     expect(screen.queryByRole("dialog")).toBeNull();

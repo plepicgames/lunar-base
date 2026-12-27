@@ -100,8 +100,21 @@ export function affectedBy(
   }
 }
 
-/** Choice boxes inherit their text's source; an interrupt or Module text does not. */
-function owningAgent(state: GameState): Frame | undefined {
+/** R10.11: the Station whose Main Action box this frame is, when the action Steals Credits. */
+function stealingStation(state: GameState, frame: Frame, action: ActionDef): string | undefined {
+  const { source } = frame;
+  return action.op === "steal_credits" &&
+    typeof source === "string" &&
+    cardById(state.cards[source]).type === "station"
+    ? source
+    : undefined;
+}
+
+/**
+ * The frame of the text that an Influence can ignore: an Agent's, or a Station's for its Steal.
+ * Choice boxes inherit their text's source; an interrupt or Module text does not.
+ */
+function defendedText(state: GameState, action: ActionDef): Frame | undefined {
   for (const frame of state.stack.toReversed()) {
     if (frame.defenceCovered === true) return undefined;
     if (frame.kind === "agent") return frame;
@@ -109,7 +122,7 @@ function owningAgent(state: GameState): Frame | undefined {
       isTextFrame(frame) &&
       (typeof frame.card === "string" || typeof frame.source === "string")
     ) {
-      return undefined;
+      return stealingStation(state, frame, action) === undefined ? undefined : frame;
     }
   }
   return undefined;
@@ -140,23 +153,23 @@ export function withDefence(
   answer: Answer | null,
   handler: ActionHandler,
 ): Step {
-  const agent = owningAgent(state);
-  if (!agent) return handler(state, frame, answer);
+  const text = defendedText(state, frame.action);
+  if (!text) return handler(state, frame, answer);
   const waiting = frame as WaitingAction;
   // A multi-step handler has already completed this action's defence window.
   if (frame.defenceResolved === true) return handler(state, frame, answer);
   if (answer?.decision.kind === "defence") {
     if (answer.option.id === "decline") return withDefence(state, frame, null, handler);
     const target = answer.decision.seat;
-    const defenders = (agent.defenders ?? []) as readonly Seat[];
-    const protectedState = update(state, { ...agent, defenders: [...defenders, target] });
+    const defenders = (text.defenders ?? []) as readonly Seat[];
+    const protectedState = update(state, { ...text, defenders: [...defenders, target] });
     // Keep the waiting action: other affected players still get their chance
     // after this Influence's complete immediate text.
     return discardCard(protectedState, target, answer.option.id);
   }
   if (waiting.defenceSeats === undefined) {
     const target =
-      frame.action.op === "that_opponent_discards" ? agent.opponent : answer?.option.target;
+      frame.action.op === "that_opponent_discards" ? text.opponent : answer?.option.target;
     const affected = affectedBy(
       frame.action,
       {
@@ -172,7 +185,7 @@ export function withDefence(
     // Actions with a target or Station-set choice reach here again after it.
     if (affected.length === 0) return handler(state, frame, answer);
     const remembered =
-      typeof target === "number" ? rememberOpponent(state, agent, frame.action, target) : state;
+      typeof target === "number" ? rememberOpponent(state, text, frame.action, target) : state;
     const prepared = {
       ...frame,
       defenceSeats: affected,
@@ -185,7 +198,7 @@ export function withDefence(
     // action must still resolve in the same step as it did without Influences.
     return withDefence(update(remembered, prepared), prepared, null, handler);
   }
-  const defenders = (agent.defenders ?? []) as readonly Seat[];
+  const defenders = (text.defenders ?? []) as readonly Seat[];
   const asked = waiting.defenceAsked ?? [];
   const order = Array.from(
     { length: state.hands.length },
@@ -203,17 +216,23 @@ export function withDefence(
       (instance) => cardById(state.cards[instance]).type === "influence",
     );
     if (influences.length === 0) continue;
+    const source = stealingStation(state, text, frame.action);
+    const about = {
+      action: frame.action,
+      actor: frame.seat,
+      // The Agent lies in the play area; a Station is named here instead.
+      ...(source === undefined ? {} : { source }),
+    };
     return {
       state: ask(update(state, { ...frame, defenceAsked: [...asked, target] }), {
         seat: target,
         kind: "defence",
         options: [
-          { id: "decline", label: "Do not defend", action: frame.action, actor: frame.seat },
+          { id: "decline", label: "Do not defend", ...about },
           ...influences.map((card) => ({
             id: card,
             card,
-            action: frame.action,
-            actor: frame.seat,
+            ...about,
             label: `Discard ${cardById(state.cards[card]).name} to defend`,
           })),
         ],

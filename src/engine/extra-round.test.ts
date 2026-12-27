@@ -104,6 +104,43 @@ describe("which games go on", () => {
   });
 });
 
+describe("Shuttle Credits in the round", () => {
+  /** Prints 2 red Orbs, which pay only while somebody has an Artificial Intellect (R9.6). */
+  const red: BaseSpec = { station: "stn-selene-labs", side: "named" };
+  const intellect: BaseSpec = {
+    station: "stn-shackleton",
+    modules: [["mod-artificial-intellect", -5, 0, 0]],
+  };
+
+  it("pays every player at each arrival, the red Orbs of others too", () => {
+    const start = { ...game({}, [intellect, red, paying]), credits: [20, 3, 3] };
+    let { state } = continueGame(endInMainAction(start));
+    // The cut turn had no arrival. Each of the three turns has one: the owner's red Orb pays 1,
+    // the 2 red Orbs of seat 1 pay 2 and the yellow one of seat 2 pays 1.
+    expect(state.credits).toEqual([20, 3, 3]);
+    for (const credits of [
+      [21, 5, 4],
+      [22, 7, 5],
+      [23, 9, 6],
+    ]) {
+      const { state: next, events } = shuttle({ ...state, supply: [] });
+      expect(events[0]).toMatchObject({
+        type: "shuttles_arrived",
+        gains: [{ delta: 1 }, { delta: 2 }, { delta: 1 }],
+      });
+      expect(next.credits).toEqual(credits);
+      state = next;
+    }
+    expect(state.result).toMatchObject({ winners: [0] });
+  });
+
+  it("does not pay red Orbs without an Artificial Intellect", () => {
+    const start = { ...game({}, [outpost, red, paying]), credits: [20, 3, 3] };
+    const { state } = continueGame(endInMainAction(start));
+    expect(shuttle({ ...state, supply: [] }).state.credits).toEqual([20, 3, 4]);
+  });
+});
+
 describe("the turn that the victory cut off", () => {
   it("puts the Agent away, pays the Shuttles, deals and starts the next seat's turn", () => {
     const start = game({}, [paying, outpost]);
