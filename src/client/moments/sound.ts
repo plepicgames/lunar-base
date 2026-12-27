@@ -38,6 +38,8 @@ export const SOUND_NAMES = Object.keys(LEVELS) as SoundName[];
 
 let context: AudioContext | null = null;
 const loaded = new Map<SoundName, Promise<AudioBuffer | null>>();
+/** What plays now. Switching the sound off stops it, so that it cannot go on when the sound comes back. */
+const playing = new Set<AudioBufferSourceNode>();
 
 function audio(): AudioContext | null {
   if (context !== null) return context;
@@ -73,6 +75,8 @@ export function play(name: SoundName): void {
     source.buffer = buffer;
     gain.gain.value = LEVELS[name];
     source.connect(gain).connect(on.destination);
+    playing.add(source);
+    source.onended = () => playing.delete(source);
     source.start();
   });
 }
@@ -87,7 +91,10 @@ export function wake(): void {
 /** Every press and key wakes the audio while the sound is on, and switching it off silences it. */
 export function listenForSound(): () => void {
   const off = watchSwitches(() => {
-    if (!soundWanted() && context !== null && context.state === "running") void context.suspend();
+    if (soundWanted() || context === null) return;
+    for (const source of playing) source.stop();
+    playing.clear();
+    if (context.state === "running") void context.suspend();
   });
   window.addEventListener("pointerdown", wake, true);
   window.addEventListener("keydown", wake, true);
@@ -102,4 +109,5 @@ export function listenForSound(): () => void {
 export function resetSound(): void {
   context = null;
   loaded.clear();
+  playing.clear();
 }

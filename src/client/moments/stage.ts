@@ -106,6 +106,8 @@ export function useMoments(
   const seen = useRef(news);
   const cursor = useRef(0);
   const timers = useRef(new Set<number>());
+  /** The sounds that wait for their time: apart from `timers`, which are the moments'. */
+  const calls = useRef(new Set<number>());
   const layer = useRef<HTMLElement | null>(null);
   const pulses = useRef(new Set<Animation>());
   const sparks = useRef(
@@ -125,13 +127,17 @@ export function useMoments(
       layer.current?.remove();
       layer.current = null;
     };
-    // Switched off while a moment runs: it ends at once.
+    // Switched off while a moment runs: it ends at once. The sounds that wait are not its
+    // business: a sound that is no longer wanted when its time comes is not played.
     const unwatch = watchSwitches(() => {
       if (!fancyOn()) clear();
     });
+    const waiting = calls.current;
     return () => {
       unwatch();
       clear();
+      for (const call of waiting) window.clearTimeout(call);
+      waiting.clear();
     };
   }, []);
 
@@ -196,15 +202,21 @@ export function useMoments(
     const next = slots(cursor.current, now, shown.length);
     cursor.current = next.cursor;
     shown.forEach(({ event, visible, sound }, index) => {
-      const timer = window.setTimeout(
-        () => {
+      const wait = (next.times[index] ?? now) - now;
+      if (visible) {
+        const timer = window.setTimeout(() => {
           timers.current.delete(timer);
-          if (visible) perform(cast, event, stage);
-          if (sound !== null) play(sound);
-        },
-        (next.times[index] ?? now) - now,
-      );
-      timers.current.add(timer);
+          perform(cast, event, stage);
+        }, wait);
+        timers.current.add(timer);
+      }
+      if (sound !== null) {
+        const call = window.setTimeout(() => {
+          calls.current.delete(call);
+          play(sound);
+        }, wait);
+        calls.current.add(call);
+      }
     });
   }, [news, root, cast, voices, you]);
 }
