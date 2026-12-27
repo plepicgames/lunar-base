@@ -2,8 +2,8 @@
 
 - **Date:** 2026-12-20
 - **Status:** accepted
-- **Supersedes:** the rejected take 1 of the phone layout, kept on the branch
-  `mobile/take1-reference`
+- **Supersedes:** the rejected take 1 of the phone layout, never merged (closed
+  pull request 74)
 
 ## Context and problem statement
 

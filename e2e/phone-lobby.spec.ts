@@ -209,7 +209,11 @@ for (const [width, height] of PHONES) {
     }) => {
       const phone = `P${String(width)}${String(height)}`;
       const whole = async (screen: string) => {
-        const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        // Not innerWidth: a phone widens that with the page, so the difference would always be 0.
+        const wide = await page.evaluate(() => {
+          const { scrollWidth, clientWidth } = document.documentElement;
+          return scrollWidth - clientWidth;
+        });
         expect(wide, screen).toBeLessThanOrEqual(0);
         const small = await page
           .locator("main button, main input:not([type=checkbox]), main label:has([type=checkbox])")

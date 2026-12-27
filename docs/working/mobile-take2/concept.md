@@ -16,8 +16,10 @@ bar. Its tests measured boxes. Nobody judged whether a person could see the
 screen. On a real phone the operator could not see the Base, could not change
 between Bases, and could not read the deck or the hand.
 
-It is kept for reference on the branch `mobile/take1-reference` (draft pull
-request 74). Take 2 reuses none of its layout. It takes three lessons:
+It was never merged. Its code is in the closed pull request 74 (commit
+`7fbed07`). What it found and `main` still has is in the
+[findings](../desktop-from-phone/findings.md). Take 2 reuses none of its
+layout. It takes three lessons:
 
 | Lesson | Consequence here |
 | --- | --- |
