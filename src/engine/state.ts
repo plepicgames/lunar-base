@@ -7,7 +7,16 @@ export type CardInstanceId = string;
 
 export interface GameConfig extends CatalogueConfig {
   readonly startingSeat?: Seat;
+  // House rules (R15). A setting that is off is not in the config at all.
+  /** Two victory conditions at the same moment win, not one. */
+  readonly twoGoals?: boolean;
+  /** 30 Credits, 12 colonists or 6 achievements. */
+  readonly biggerBase?: boolean;
+  /** 4 Influences do not win. Never set without Influences. */
+  readonly noInfluenceVictory?: boolean;
 }
+
+export type HouseRules = Pick<GameConfig, "twoGoals" | "biggerBase" | "noInfluenceVictory">;
 
 /** Extensible frame/option data must remain serializable without an adapter. */
 export type JsonValue =
@@ -55,6 +64,14 @@ export interface GameResult {
   readonly scores: readonly number[];
 }
 
+/** One more turn each after a victory (R15.5): it is in the state from the first continuation on. */
+export interface ExtraRound {
+  /** The number of the round's last turn. */
+  readonly lastTurn: number;
+  /** Who had won before the round. */
+  readonly previousWinners: readonly Seat[];
+}
+
 /** Authoritative private state. Only per-seat views may leave the server. */
 export interface GameState {
   readonly config: GameConfig;
@@ -76,4 +93,6 @@ export interface GameState {
   readonly rng: RngState;
   readonly influencesInGame: readonly string[];
   readonly result: GameResult | null;
+  /** Absent, not undefined, in a game that never went on after its end. */
+  readonly extraRound?: ExtraRound;
 }

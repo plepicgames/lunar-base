@@ -1,11 +1,13 @@
+import { useRef } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
 import { useBuild, type Build } from "../table/build/Build.tsx";
-import type { Asked } from "../table/Decisions.tsx";
+import type { Asked } from "../table/card-options.ts";
 import { view } from "../testing/view-fixture.ts";
 import { BuildBar } from "./BuildBar.tsx";
-import { ARM_MS, COVER_ARM_MS, CommitContext, useCommitter } from "./commit.ts";
+import { useSending } from "../sending.ts";
+import { ARM_MS, COVER_ARM_MS, CommitContext } from "./commit.ts";
 
 // Row P4: the Build bar over `useBuild`. Only Confirm Build sends; picking a Module,
 // a place and a turn, and Back, only change the selection.
@@ -55,11 +57,15 @@ let latest: Build | null = null;
 interface HarnessProps {
   readonly onDecide: (decision: string, option: string) => void;
   readonly away: boolean;
+  readonly overflow: boolean;
 }
 
-function Harness({ onDecide, away }: HarnessProps) {
-  const committer = useCommitter(game, onDecide, false);
-  const build = useBuild(game, pending, () => {});
+function Harness({ onDecide, away, overflow }: HarnessProps) {
+  const committer = {
+    ...useSending(game, onDecide, false, null),
+    sentBy: useRef<number | null>(null),
+  };
+  const build = useBuild(game, pending, () => {}, away);
   latest = build;
   return (
     <CommitContext value={committer}>
@@ -67,8 +73,7 @@ function Harness({ onDecide, away }: HarnessProps) {
         <BuildBar
           view={game}
           build={build}
-          overflow={false}
-          away={away}
+          overflow={overflow}
           onRead={() => {}}
           onList={() => {}}
         />
@@ -77,9 +82,9 @@ function Harness({ onDecide, away }: HarnessProps) {
   );
 }
 
-function mount(away = false) {
+function mount(away = false, overflow = false) {
   const onDecide = vi.fn();
-  render(<Harness onDecide={onDecide} away={away} />);
+  render(<Harness onDecide={onDecide} away={away} overflow={overflow} />);
   return onDecide;
 }
 
@@ -136,11 +141,11 @@ describe("BuildBar", () => {
     expect(status()).toContain("Depot here?");
     expect(status()).toContain("Price 1 Credit");
     expect(status()).toContain("forms a yellow Orb");
-    expect(status()).toContain("turn 1 of 2");
+    expect(status()).toContain("way 1 of 2");
     arm();
     tap(button(/^Turn/));
     expect(status()).toContain("forms no Orb");
-    expect(status()).toContain("turn 2 of 2");
+    expect(status()).toContain("way 2 of 2");
     expect(onDecide).not.toHaveBeenCalled();
   });
 
@@ -160,7 +165,7 @@ describe("BuildBar", () => {
     pickModule();
     pickCell(3, 3);
     expect(status()).toContain("forms red and blue Orbs");
-    expect(status()).toContain("turn 1 of 1");
+    expect(status()).toContain("way 1 of 1");
     arm();
     expect(button(/^Turn/)).toHaveProperty("disabled", true);
     pickCell(0, 1);
@@ -211,6 +216,29 @@ describe("BuildBar", () => {
     expect(onDecide).not.toHaveBeenCalled();
   });
 
+  test("on another player's Base it says to return before a place is chosen too", () => {
+    mount(true, true);
+    pickModule();
+    expect(status()).toContain("Depot: return to your Base");
+    expect(status()).toContain("9 places on your Base");
+    expect(status()).not.toMatch(/tap a place|drag/);
+  });
+
+  test("R turns the Module in view, and not one on a Base out of view", () => {
+    mount();
+    pickModule();
+    pickCell(0, 1);
+    fireEvent.keyDown(document.body, { key: "r" });
+    expect(latest?.selection.option?.id).toBe("c-1:0,0,0");
+    cleanup();
+
+    mount(true);
+    pickModule();
+    pickCell(0, 1);
+    fireEvent.keyDown(document.body, { key: "r" });
+    expect(latest?.selection.option?.id).toBe("c-1:0,1,0");
+  });
+
   test("three Orbs and a two-digit price are short parts", () => {
     mount();
     pickModule();
@@ -219,7 +247,7 @@ describe("BuildBar", () => {
     expect(parts.map((part) => part.textContent)).toEqual([
       "Price 12 Credits · ",
       "forms yellow, red and blue Orbs · ",
-      "turn 1 of 1",
+      "way 1 of 1",
     ]);
     pickCell(8, 8);
     expect(status()).toContain("forms 2 red Orbs");
@@ -229,20 +257,16 @@ describe("BuildBar", () => {
     const onList = vi.fn();
     const onRead = vi.fn();
     function Listing() {
-      const committer = useCommitter(game, vi.fn(), false);
-      const build = useBuild(game, pending, () => {});
+      const committer = {
+        ...useSending(game, vi.fn(), false, null),
+        sentBy: useRef<number | null>(null),
+      };
+      const build = useBuild(game, pending, () => {}, false);
       latest = build;
       return (
         <CommitContext value={committer}>
           {build !== null && (
-            <BuildBar
-              view={game}
-              build={build}
-              overflow
-              away={false}
-              onRead={onRead}
-              onList={onList}
-            />
+            <BuildBar view={game} build={build} overflow onRead={onRead} onList={onList} />
           )}
         </CommitContext>
       );

@@ -42,6 +42,7 @@ table names a newer release, it says why that one is not used.
 | Property tests | `fast-check` | 4.11.0 | Random legal games; shrinks a failure to a short decision list |
 | Component tests | `@testing-library/react`, `@testing-library/dom`, `jsdom` | 16.3.3, 10.4.2, 31.3.0 | Client tests without a browser |
 | Browser tests | `@playwright/test` | 1.66.0 | Each Playwright release drives one Chromium build. The tests never download a browser: after an upgrade, run `npx playwright install chromium` once on a machine that runs them. `.github/workflows/validate.yml` installs the matching build itself |
+| Accessibility tests | `axe-core` | 4.14.1 | `e2e/accessibility.spec.ts` loads its script into the page, with no wrapper package. A development dependency: no image holds it |
 | Lint | `@biomejs/biome` | 2.6.11 | Lints TypeScript 7 code, which `typescript-eslint` cannot load. `biome.jsonc` is the rule set `biome migrate eslint` made from the ESLint configuration it replaced, with the import boundaries, unhandled promises and exhaustive `switch`. Formatter and import sorting are off: Prettier formats |
 | Format | `prettier` | 3.10.3 | One formatter, no options to argue about |
 | Images | `sharp` | 0.35.6 | Resize and WebP encoding with a prebuilt binary. No system package |
@@ -155,11 +156,12 @@ startGame(config: GameConfig, seed: string): { state: GameState; events: readonl
 applyChoice(state: GameState, choice: Choice): ChoiceResult
 viewFor(state: GameState, seat: Seat | null): PlayerView
 eventFor(event: GameEvent, seat: Seat | null): ViewEvent | null
+houseRulesOf(config: HouseRules & Pick<GameConfig, "influences">): HouseRules
 ```
 
 | Type | Holds |
 | --- | --- |
-| `GameConfig` | `seats` (2 to 6), `influences`, `kickstarter`, optional `startingSeat` (R3.1, R3.2) |
+| `GameConfig` | `seats` (2 to 6), `influences`, `kickstarter`, optional `startingSeat` (R3.1, R3.2), and the optional house rules `twoGoals`, `biggerBase`, `noInfluenceVictory` (R15) |
 | `Choice` | `seat`, `decision` (id of the pending decision), `option` (id of one offered option) |
 | `ChoiceResult` | `{ ok: true, state, events }`, or `{ ok: false, error: { code, message } }` for a rejected choice |
 | `GameState` | Plain JSON: config, RNG state, card instances, zones, Bases, Credits, turn, resolution stack, the pending decision, counters, result |
@@ -182,12 +184,16 @@ eventFor(event: GameEvent, seat: Seat | null): ViewEvent | null
   that every choice reaches another decision: the rules allow a turn that
   never ends, and the budget stops it. A thrown error is an engine bug; the
   server ends that game and logs the replay file.
-- A game is fully described by `(config, seed, list of choices)`. Replaying
+- `continueGame` lets a game that ended by victory go on for one more turn
+  each (R15.5). It throws for any other state. The round is part of the
+  state, and `applyChoice` plays it like any other turns.
+- A game is fully described by `(config, seed, list of choices)`, and by the
+  places in that list where it went on after its end. Replaying
   them gives the same states and events, byte for byte. Tests, bug reports
   and the game log all use this.
 
 `src/engine/index.ts` is the interface: it exports `createGame`, `startGame`,
-`applyChoice`, `eventFor`, `viewFor`, and the types of states, choices,
+`continueGame`, `applyChoice`, `eventFor`, `viewFor`, and the types of states, choices,
 results, events and views. For visible-card evaluation it also exports the
 readonly `catalogue`, `legalPlacements`, `priceOf` and their types. Code outside the engine
 imports from this module only, except bots may reuse the pure functions in
@@ -201,6 +207,7 @@ imports from this module only, except bots may reuse the pure functions in
 | `startGame(config, seed, registry?)` | `dealGame`, `pushTurn`, `run`. Returns `{ state, events }`; the events are the opening: `game_started`, then what the run emitted, which is `turn_started` of turn 1 |
 | `createGame(config, seed)` | The state of `startGame`. It drops the opening events (Q44) |
 | `applyChoice(state, choice)` | The loop's `applyChoice` with `gameRegistry` |
+| `continueGame(state)` | Clears the result, sets `extraRound`, resets `turn.work`, puts the rest of the cut turn on the stack with `endCutTurn` of `turn.ts` (R15.6) and calls `run`. Returns `{ state, events }`: `extra_round_started`, then what followed. Throws unless the result is a `victory`. Turn, frame and decision numbers go on rising |
 
 ### State
 
@@ -217,6 +224,7 @@ imports from this module only, except bots may reuse the pure functions in
 | `rng` | Four 32-bit integers |
 | `influencesInGame` | The printed names of the 8 Influences when the option is on, in catalogue order; otherwise empty (R3.4, R12.2) |
 | `result` | `null`, or winners, scores and the reason: `victory` (R11), or `step_limit` with no winner |
+| `extraRound` | There only from the first continuation on: `lastTurn`, the number of the round's last turn, and `previousWinners`. It stays after the round's end, and the next continuation replaces it |
 
 The state is JSON on purpose: no `Map`, `Set`, class instance or
 `undefined`. It can be copied, compared, hashed, logged and replayed with no
@@ -245,7 +253,7 @@ to the Station pool whether or not Influences are enabled.
 | Initial turn | Number 1, starting seat, step `agent`, work 0 |
 | Resolution | Empty stack; pending and result are null; both counters are 0. `createGame` later starts the first turn |
 | Influences (R3.4, R3.8) | Eight are in the 84-card Deck before the first card is dealt. Their instances start at `c7` without Kickstarter or `c11` with it. The deal treats them as any card, so one can land in a hand or the Supply and stays there. Setup pushes no frame and emits no event for them |
-| Options and ownership | Copy the validated config, omit an absent starting seat, and store no references to caller data. `influencesInGame` names the selected eight Influences in catalogue order, not shuffle order |
+| Options and ownership | Copy the validated config, omit an absent starting seat, omit each house rule that is off and `noInfluenceVictory` without Influences, and store no references to caller data. `influencesInGame` names the selected eight Influences in catalogue order, not shuffle order |
 
 `src/engine/base.ts` holds the `Base` type and what a Base counts. Every
 function takes the Base and a resolver from instance id to `CardDef`, so it
@@ -354,14 +362,17 @@ after each step, before another frame or decision can resolve.
 
 | Export / case | Contract |
 | --- | --- |
-| `thresholds(state)` | Defaults to `{ credits: 20, colonists: 10, achievements: 5 }`. Welfare in the Supply raises achievements to 6; Longevity raises colonists to 12. Recomputed for every victory check and view (R12.7) |
+| `victoryRules(state)` | `{ targets, goalsNeeded, influenceVictory }`: all that house rules change (R15). The targets default to `{ credits: 20, colonists: 10, achievements: 5 }`, or 30, 12 and 6 with the bigger base. Welfare in the Supply raises achievements to 6 and Longevity colonists to 12, never lowering a target. `goalsNeeded` is 1, or 2 with two goals. Recomputed for every victory check and view (R12.7) |
+| `houseRulesOf(config)` | The house rules that are on, for the state, the view and the lobby's list of games. One that is off is left out, and without Influences there is no Influence victory to turn off |
 | `INFLUENCES_TO_WIN` | 4: the Influences the active player must hold for condition 4 (R11.1). No card changes it |
-| `checkVictory(state)` | Derives colonists and distinct achievements from each Base's visible cards; counts each met threshold once. Never counts condition 4 (R11.2, R11.6) |
-| `checkEndOfTurn(state)` | Checks after the whole `shuttle_step`, even without arrival, before `shuttle_deal`. Counts the Influences in the hand of `turn.seat` and of no other seat. With 4 or more it emits one public `influences_revealed` event naming all of them in hand order, and that seat scores condition 4 in the same count as everyone's conditions 1–3 (R11.4). With fewer it is `checkVictory` |
+| `countGoals(state, revealing)` | The one count of every check. Derives colonists and distinct achievements from each Base's visible cards and counts each met target once for every seat. A seat in `revealing` with 4 or more Influences also scores condition 4, unless the house rule turns it off. Outside a round of one more turn each, the game ends when the highest score reaches `goalsNeeded`; only then each such seat emits one public `influences_revealed` event with all its Influences in hand order |
+| `checkVictory(state)` | Counts with no revealing seat: never counts condition 4 (R11.2, R11.6) |
+| `checkEndOfTurn(state)` | Counts with `turn.seat`, after the whole `shuttle_step`, even without arrival, before `shuttle_deal` (R11.4) |
 | Reveal | An event only: no card moves and the state gains no field. The hand stays in the owner's view alone. The event is emitted before `game_ended`, and never without it |
-| `victoryAfterStep(state, frame)` | Calls `checkEndOfTurn` for `shuttle_step`, otherwise `checkVictory`; both return a loop `Step` |
-| No positive score | Leaves the game running |
-| Positive score | Sets `result = { reason: 'victory', winners, scores }`, clears `stack` and `pending`, emits one `game_ended` event; every seat tied for the highest score wins |
+| `victoryAfterStep(state, frame)` | Calls `checkEndOfTurn` for `shuttle_step`, otherwise `checkVictory`; both return a loop `Step`. While `extraRound` is set and there is no result, it checks nothing before the `shuttle_step` of turn `lastTurn` (R15.7) |
+| End of the round | That step counts with every seat revealing and always ends the game. If the highest score is below `goalsNeeded`, `winners` are the `previousWinners`, beside the new scores (R15.8, R15.9) |
+| Nobody meets enough | Leaves the state as it is and emits nothing, also when the active player holds 4 Influences (R15.2) |
+| A player meets enough | Sets `result = { reason: 'victory', winners, scores }`, clears `stack` and `pending`, emits one `game_ended` event; every seat tied for the highest score wins |
 | Finished game | Checks preserve the result without emitting another event. `applyChoice` rejects with `stale_decision`, even if an old pending decision remains; the input state is unchanged |
 
 Which frame owns a deferred text. A text frame is a frame that holds a list
@@ -524,7 +535,7 @@ bot's time limit can interrupt a synchronous loop.
 | --- | --- |
 | Counter | `turn.work` counts every pass of the loop in the current turn: steps that change the state, actions that are skipped, and decisions the engine applies itself. It is 0 at the start of each turn and is part of the state |
 | Limit | `STEP_BUDGET = 5000`, a constant in `src/engine`. One call of `applyChoice` therefore does at most 5000 loop steps, and the stack cannot grow past that many frames |
-| When it is reached | The engine sets `result` to `{ reason: "step_limit", winners: [], scores }`, clears the stack and `pending`, and emits one public `game_ended` event. Every score is 0: the victory check runs after each step, so nobody meets a condition here. Nobody wins: this is a service limit like the turn limit (Q40, Q42), not a rule victory |
+| When it is reached | The engine sets `result` to `{ reason: "step_limit", winners: [], scores }`, clears the stack and `pending`, and emits one public `game_ended` event. Every score is 0. In an ordinary turn that is also the count, for the victory check runs after each step. In a round of one more turn each players may meet goals by then; they are not counted and the earlier winners are not kept (R15.7). Nobody wins: this is a service limit like the turn limit (Q40, Q42), not a rule victory |
 | A decision at the limit | The limit is checked before the loop stops for a decision. A decision asked by the step that uses up the budget is dropped, so no player is asked for a choice that cannot be applied |
 | Replay | The counter is deterministic, so replaying `(config, seed, choices)` ends in the same `step_limit` result. The game log needs nothing extra |
 | The number | A turn of real play uses a few hundred steps at most; the cycle above uses 5 per round. `properties.test.ts` prints the largest `turn.work` of its random games on every run and fails at 5000. `npm run soak` reports the same figure for longer runs |
@@ -617,7 +628,9 @@ explicitly, so adding an internal state field does not expose it.
 | `supply`, `play` | Visible cards as `{ instance, cardId }`, retaining zone order |
 | `discard`, `discardCount` | Every card in pile order normally; `[]` while Transparency is in Supply. The count is always public |
 | `deck`, `deckTop` | Card count, plus `{ instance, cardId }` for index 0 only while Transparency is in Supply. `deckTop` is otherwise `null`, including an empty Deck |
-| `turn`, `targets` | Turn `number`, `seat`, `step` and the current victory targets from `thresholds(state)`. The internal step counter `work` is never sent |
+| `turn`, `targets` | Turn `number`, `seat`, `step` and the current victory targets from `victoryRules(state)`. The internal step counter `work` is never sent |
+| `goalsNeeded`, `influenceVictory` | There only with a house rule that changes them (R15): `goalsNeeded: 2` and `influenceVictory: false`. A reader takes 1 and true without them, and never works them out from `config` |
+| `extraRound` | There only from the first continuation on: `turnsLeft`, the turns not over yet with the current one, 0 once there is a result again, and `previousWinners` (R15.5) |
 | `config`, `influencesInGame`, `result` | Game options, the public names of the 8 Influences in the game (empty without the option) for every audience, and the result or `null` |
 | `pending` | `null`, the full decision for its deciding seat, or only `{ seat, kind }` for everyone else |
 
@@ -899,11 +912,14 @@ public Discard default. Neither audience field is sent to clients.
 | `deck_reshuffled` | `count` | — |
 | `shuttles_arrived` | `seat`, `turn`, `gains` (one `{seat, delta, credits}` per player, including zero gains) | — |
 | `supply_dealt` | `cards` | — |
-| `influences_revealed` | `seat`, `cards` (every Influence in the active player's hand, in hand order; R11.4) | — |
+| `influences_revealed` | `seat`, `cards` (every Influence in that player's hand, in hand order; R11.4, R15.8) | — |
 | `game_ended` | `reason`, `winners`, `scores` | — |
+| `extra_round_started` | `turns`: one for each player (R15.5) | — |
 
 Each output also has `type` and English `text`. Seats and box
-indices are zero-based; log labels are one-based. A card is
+indices are zero-based; the seats in log labels are one-based, and a box is named
+by its actions, as its option is: "Player 2 chose Resell x2, Draw on Terran
+Outpost." A card is
 `{ instance, cardId }`: its instance id and the catalogue id of the face
 visible at emission, never an unresolved instance id. Emitters must supply
 that visible face; `eventFor` does not consult game state. It copies only
@@ -969,10 +985,11 @@ client keeps no rules and cannot drift; reconnecting is the same message.
 | From client | Fields | Meaning |
 | --- | --- | --- |
 | `hello` | `protocol: 1`, `token?`, `name?` | First message. With a known `token` the session resumes. Otherwise a new session is made and `name` is required |
-| `lobby.create` | `seats`, `bots`, `influences`, `kickstarter`, `botBrain?` | Create a game and take seat 0 (unless `bots = seats`, Q39). Without `botBrain` the non-human players are `builtin` |
+| `lobby.create` | `seats`, `bots`, `influences`, `kickstarter`, `botBrain?`, `twoGoals?`, `biggerBase?`, `noInfluenceVictory?` | Create a game and take seat 0 (unless `bots = seats`, Q39). Without `botBrain` the non-human players are `builtin`; a house rule that is left out is off |
 | `lobby.join` | `game` | Take the next free human seat of an open game |
 | `game.leave` | | Leave. In an open game the seat is freed; in a running game a bot takes it for good; after the result the session returns to the lobby |
 | `game.decide` | `game`, `decision`, `option` | Answer the pending decision |
+| `game.continue` | `game`, `turn` | After a victory: one more turn each (R15.5). `turn` is the number of the turn on which the game ended |
 
 | From server | Fields | Meaning |
 | --- | --- | --- |
@@ -992,6 +1009,17 @@ the reason the game ended: `victory` or `step_limit` from the engine,
 `turn_limit` or `engine_error` from the room; only `victory` has winners. `seq` grows with
 every update; a client ignores an older one. A `game.decide` with an old
 `decision` id gets `stale_decision`, so a double click cannot answer twice.
+A `game.continue` counts only while a victory on its `turn` stands. The first
+press goes on for everyone; every other one, a second player's or one that
+comes after the next end, is ignored without an error. Someone who only
+watches gets `not_your_decision`.
+
+The house rules did not change the protocol version either. Their fields are
+sent only in a game that has them (`goalsNeeded`, `influenceVictory` and the
+settings in `config` and `options`), so a page from before them works as
+always in every other game. Its limit: a page that old refuses a whole
+message with a field it does not know. As long as a game with a house rule is
+listed, its list of open games stands still, and it must be reloaded.
 
 `server.restart` did not change the protocol version, which stays 1, because
 a client built before it still ends in the right place. Such a client
@@ -1000,32 +1028,38 @@ It then treats the close as a drop: it shows the Reconnecting banner and
 retries until the new server answers, which refuses the old token, and it
 returns to the Name screen with the game-lost sentence.
 
+One more turn each did not change the version either. `view.extraRound` is
+sent only once a game went on after its end, so a page from before it plays
+every other game. Such a page drops the updates of a game that goes on: it
+keeps showing the result and must be reloaded.
+
 `src/protocol/messages.ts` fixes what the tables leave open:
 
 | Detail | Choice |
 | --- | --- |
 | Unknown fields | Refused. Every message and every level of `view` is a strict object, so a field of the full state (`rng`, `cards`) does not parse. Two places take any JSON: the data of a decision option beside `id` and `label`, and the fields of an event beside `type` and `text` |
 | Seat fields | Each entry of `view.players` also holds `name`, `kind` (`human` or `bot`) and `connected` |
-| A game in `lobby.state` | `id`, `creator` (a name), `seats`, `bots`, `humans` (the names of the humans who joined, in seat order), `humansWanted`, `options: { influences, kickstarter, botBrain }`. Names are unique, so a client finds its own open game by its name |
+| A game in `lobby.state` | `id`, `creator` (a name), `seats`, `bots`, `humans` (the names of the humans who joined, in seat order), `humansWanted`, `options: { influences, kickstarter, botBrain }` with each house rule that is on (R15). Names are unique, so a client finds its own open game by its name |
 | `token` | 32 lower-case hex digits, in `hello` and in `welcome` |
 | `name` in `hello` | Any text. The lobby's name rule is `validName`; the server answers a bad name with `name_invalid`, not `bad_message`. A control character anywhere fails it, also a tab or a line break at an end |
 | Events | Checked for `type` and `text` only. Their other fields are the engine's event contract; `eventFor` is their one source |
 | `ClientMessage`, `ClientMessageInput` | The message as the server handles it (`botBrain` filled in) and as a client may send it (`botBrain` optional) |
 | `parseClientMessage(raw)` | `{ ok: true, message }` or `{ ok: false, error }`, where `error` is the `error` message to send back. It checks the size first, as UTF-8 bytes, then JSON, then the schema. A `hello` whose `protocol` is another number gets `unsupported_protocol` whatever else it holds; every other refusal is `bad_message` |
-| `GameView` | The type of `view`. Its schema is annotated with it, so a field added to the engine's `PlayerView` fails the Types step until the schema has it |
+| `GameView` | The type of `view`. Its schema is annotated with it, so a field added to the engine's `PlayerView` fails the Types step until the schema has it. An optional field does not: a test parses a view with every house rule |
 
 ### Lobby
 
 | Step | Behaviour |
 | --- | --- |
 | Name | 1 to 20 characters after trimming, no control characters, unique among live sessions without regard to case. There is no login |
-| Create | `seats` 2 to 6. `bots` 0 to `seats`. `influences` and `kickstarter` default off (R3.1). `botBrain` is `jev` or `builtin` and may be left out, which means `builtin`; `jev` is offered only when the server has the credential and is refused with `bad_message` without it. Both options are accepted alone or together |
+| Create | `seats` 2 to 6. `bots` 0 to `seats`. `influences` and `kickstarter` default off (R3.1). `botBrain` is `jev` or `builtin` and may be left out, which means `builtin`; `jev` is offered only when the server has the credential and is refused with `bad_message` without it. Both options are accepted alone or together, and so are the three house rules. `houseRulesOf` keeps only those that are on, and drops `noInfluenceVictory` without `influences`; the list, the game's config and its log get the same |
 | Seats | The creator has seat 0, bots take the next seats at creation, humans who join take the remaining seats in join order (R3.2). The engine picks the starting player |
 | Join | Any open game with a free human seat. A known game with no free seat gets `game_full` |
 | Start | Automatic, at the moment the last human seat is taken. A game with no free human seat at creation starts at once. The lobby hands a seat snapshot to the room callback once and removes the game from lobby listings |
 | Creator leaves an open game | The game is closed; the others return to the lobby. A later join of that ID gets `game_not_found` |
 | Leave a running game | The seat becomes a connected non-human seat with the same name and a built-in maker, regardless of `botBrain`. The session returns to the lobby and cannot resume that seat. The room is dropped when its last human participant leaves (including the watching creator of an all-bot game) |
 | End | The result stays on screen. A finished game is dropped when its last human leaves, or after 10 minutes |
+| One more turn each | After a victory any seated player's `game.continue` starts the round (R15.5); a watcher's does not. The room clears the 10-minute timer and both results, and starts it anew at the next end, also when that is an error in the engine; no turns are left beside a final result. A seat whose player left or expired after the end becomes a non-human seat for good, as in a running game. A player who is only away keeps the seat with what is left of the 60 seconds. The round ends by itself, so the 300-turn limit does not stop it; the step budget of each turn still holds. The next result offers it again. The room keeps no more history for it than for any game |
 | Limits | 20 games at a time, or `LUNAR_MAX_GAMES`. One visitor address creates at most 10 games in an hour, or `LUNAR_MAX_NEW_GAMES_PER_HOUR`. A game that passes 300 turns is ended with no winner (Q40). A turn that passes the engine's step budget ends the game with no winner (Q42) |
 
 The game cap includes open, running, and finished rooms. A create request at
@@ -1052,7 +1086,7 @@ the last participant goes.
 The 30-minute clock starts at disconnect. Resuming cancels it. A running room
 keeps its disconnected seated sessions; a watcher without a seat expires on
 schedule. When the room ends, a seated session already absent for 30 minutes
-expires immediately. Expiry removes an open-game seat or a room membership and
+expires immediately, before one more turn each can be asked for. Expiry removes an open-game seat or a room membership and
 frees the name and token. The limits named in the Lobby and Reconnect contracts,
 including protocol message size, history size, take-over delay, and ping interval,
 are defined in `src/server/limits.ts`, beside the
@@ -1100,7 +1134,7 @@ answer, so a dead connection is noticed.
 | Lost session | A stored token refused with `name_invalid`, or a welcome with a different token, clears the old game and returns to the Name screen with a game-lost sentence |
 | Replaced tab | A close with code 4001 shows the other-tab banner and does not retry |
 | Server restart | `server.restart`, or a close with code 1012 without it, forgets the token, keeps the last screen visible with its controls disabled and does not retry. A notice says "The server restarted. This game has ended. Start a new game from the lobby."; outside a game it leaves out the middle sentence. Its one button, **Start again**, has the focus and opens a new socket on the Name screen. Before a session exists nothing is lost, so both are an ordinary drop and the client retries |
-| Notices | Server errors appear briefly above the screen. `stale_decision` leaves the current options usable |
+| Notices | A server error appears for four seconds as one line fixed in the window (`serverNotice` in `Shell.tsx`), at its foot in the lobby, the waiting room and on the desktop table, so it is in view however far the page is scrolled; the Name screen says it under its field. `stale_decision` leaves the current options usable |
 
 ## Server
 
@@ -1112,8 +1146,8 @@ environment and listens.
 | `transport` | Wraps a `ws` socket as `Connection` (`send`, `onMessage`, `close`). A second, in-memory `Connection` serves the tests |
 | `sessions` | Token to session: name, connection, game and seat |
 | `lobby` | Open games, create, join, leave, the lobby broadcast |
-| `room` | One game: engine state, seat table, decision makers, one event history per seat. Applies choices one at a time from a queue, sends updates, asks a bot when a bot's seat must decide, runs the disconnect and turn limits, and ends the game if the engine throws |
-| `gamelog` | Appends a header and every choice to `<id>.jsonl` in the log directory, and deletes old logs. `npm run replay -- <file>` replays a log through the engine. The file holds the seed: it is a debugging aid for the person who runs the server, not for players |
+| `room` | One game: engine state, seat table, decision makers, one event history per seat. Applies choices one at a time from a queue, sends updates, asks a bot when a bot's seat must decide, runs the disconnect and turn limits, goes on after a victory when a player asks, and ends the game if the engine throws |
+| `gamelog` | Appends a header, every choice and each time the game went on after its end to `<id>.jsonl` in the log directory, and deletes old logs. `npm run replay -- <file>` replays a log through the engine. The file holds the seed: it is a debugging aid for the person who runs the server, not for players |
 | `static` | Serves `dist/client` with `sirv` below the base path. The bare base redirects to `<base>/` with 308. A path outside the base, or one that names no file, is 404 |
 | `base-path` | Checks and normalises `LUNAR_BASE_PATH` |
 | `limits` | The constants of the Lobby and Reconnect contracts. Reads and checks the five limit settings and the Jev budget setting, decides whether an `Origin` is allowed, names the visitor address of a request, and counts connections and new games per address |
@@ -1130,14 +1164,19 @@ The first JSONL line is `{config,seed,build,protocol,created}`: the build is
 `LUNAR_BUILD` or `dev`, the protocol is `PROTOCOL_VERSION`, and `created` is
 the UTC time in ISO 8601 form. A log written before these fields existed has
 `{config,seed}` only and still replays. Each later line has exactly `seat`,
-`decision`, `option` and `by` for an accepted choice. A log holds seat numbers
+`decision`, `option` and `by` for an accepted choice, or only
+`continue`, the number of the turn on which the game had ended, where the
+players asked for one more turn each (R15.5). A log holds seat numbers
 only: no player name, session token, address or account
 ([decision 0007](../decisions/0007-keep-game-logs-for-30-days.md)). Writes are
 synchronous and a write failure logs `gamelog_write_error` without stopping
 play. An `engine_error` line includes the log path. Replay reads a log in any
-directory. It prints the turn number, choice count, result reason and winners;
+directory. It refuses a `continue` line where no victory on that turn stands,
+and any line after the turn limit ended an ordinary game, as the room does.
+It prints the turn number, choice count, result reason and winners;
 `--at <n>` also prints the public view after the first `n` choices (`0` is the
-opening view).
+opening view). Both counts are of the lines after the header, so a `continue`
+line counts as a choice does.
 
 A server that is given `logs.days`, as `main.ts` always does, sweeps its log
 directory once it listens and then once a day, on a timer that does not keep
@@ -1405,7 +1444,17 @@ no step-budget endings. The Influence scorer uses only projected information:
 | D4 Draft | Deduct 3 per Credit of the offered extra price before evaluating triggers, including a Cowboy theft toward victory. Main Action estimates combine all extra Orb costs before applying own Orbs and exclude unaffordable or Quarantine-blocked Influences. Value collection progress, especially the fourth Influence. Include all matching pre-Draft Supply triggers, including the drafted card's own text. Evaluate Steals after removing the drafted card, so Drafting Alliance unblocks Cowboy |
 | D5 Discard | Subtract lost card/collection value and add the discarded Influence's immediate effect. Losing one of exactly four as the active seat incurs a winning-hand penalty, so another legal card is discarded first |
 | D13 order | Score the offered printed actions for their resolving seat. Prefer own benefits and opponents' losses; a credit-winning effect takes precedence over subsequent text. Opponents' cards remain unknown |
-| Approximation | Collection values for 0–4 held Influences are 0, 6, 15, 36, 250. Unknown drawn cards have generic value 3. Discard effects recurse at most twice; no hidden card identities or exact future sequence is predicted. This is a shallow heuristic, not an engine simulation |
+| Approximation | Collection values for 0–4 held Influences are 0, 6, 15, 36, 250 (house rules change them, below). Unknown drawn cards have generic value 3. Discard effects recurse at most twice; no hidden card identities or exact future sequence is predicted. This is a shallow heuristic, not an engine simulation |
+
+House rules (R15) reach the maker only as the view's `targets`, `goalsNeeded`
+and `influenceVictory`. `src/bots/builtin/goals.ts` turns them into scores;
+in a game without house rules every score is what the tables here say.
+
+| With | The maker |
+| --- | --- |
+| Two goals | Scores 1,000,000 only for a change after which two public conditions are met at once, with the Credits paid, gained and stolen before it. Held Influences never make a win, because they are counted later: a first condition met or lost is worth 60, or 250 while four of them wait for the end of its turn and the card built makes it Discard nothing. Colonists and achievements beyond a target count nothing, and a Credit beyond it 1, so it goes for a second goal. An opponent's threat is the mean of its two nearest goals. The fourth Influence is worth 100 in all, or 250 as before when another goal is still met after the Draft is paid |
+| No Influence victory | Collection values are 0, 6, 9, 9, 9. It neither saves four for the end of the turn nor keeps three for a fourth |
+| A round of one more turn each (R15.5) | Nothing scores 1,000,000, for no choice ends the game: each condition met or lost is worth 60, whatever number the game needs, and four Influences 100 in all, on any turn. A Draft that makes everyone Lose Credits counts the Credit goal it costs, here and with two goals. Beyond a target it scores as with two goals |
 
 `src/bots/builtin/strength.test.ts` also plays four seeded games with the
 built-in maker in both seats: one base game and three with Influences and
@@ -1431,7 +1480,7 @@ option, as for the random maker. An aborted signal does not prevent a choice.
 | Core scoring | Behaviour |
 | --- | --- |
 | D6 Build | A Build reaching the view's colonist or achievement target scores 1,000,000. Otherwise: 4 for building, 12 per colonist, 18 per new distinct achievement, quadratic progress toward both targets, minus 3 per Credit spent. Each formed Orb adds 1; each Credit it or a printed Orb saves on another held card adds 5. Skip scores 0 |
-| D2 Main Action | Evaluate the printed box of the visible Station or Module. Build uses the best affordable legal placement from the current hand and Base, sharing placement results within this request. Draw values available Deck and recyclable discard cards (using the public count even when hidden) at 3 each, replacing the first card's value with its visible Module/Agent or Influence collection value when `deckTop` is public; Draft values visible Supply cards; a Module or an Agent the Draft can take counts for at least 1, so a box that takes a card from the Supply beats a box that does nothing, and an Influence keeps its computed value, which can be below 0; Resell values Credits at 3 each, limited by eligible Supply cards; discards lose card value |
+| D2 Main Action | Evaluate the printed box of the visible Station or Module. A Steal of Credits is worth nothing while Lunar Alliance forbids it. Build uses the best affordable legal placement from the current hand and Base, sharing placement results within this request. Draw values available Deck and recyclable discard cards (using the public count even when hidden) at 3 each, replacing the first card's value with its visible Module/Agent or Influence collection value when `deckTop` is public; Draft values visible Supply cards; a Module or an Agent the Draft can take counts for at least 1, so a box that takes a card from the Supply beats a box that does nothing, and an Influence keeps its computed value, which can be below 0; Resell values Credits at 3 each, limited by eligible Supply cards; discards lose card value |
 | D4 Draft | Discount the Module's future Build value and penalize costs beyond current Credits. A drafted card never scores as an immediate victory. Agents get a modest value minus price |
 | D1 Agent | Value its printed actions minus its offered price; prospective Builds use the Credits remaining after payment. Going on scores 0 |
 | D7 Now or later | Resolve positive immediate text now; defer negative text such as discarding the hand. Later scores 0 |
@@ -1482,7 +1531,9 @@ the 255-option Choice limit follow the
 | Size | Estimate tokens as serialized JSON characters divided by four; remove oldest recent events while over 24,000 characters. Required visible state, Choice criteria and current-turn reveals remain intact even if they exceed the target (Q46). This is not an exact tokenizer or the model's hard context check |
 | Offline coverage | Five full prompt snapshots (Build, Draft, target, an engine-produced defence-free Spybot.py and D12 defence), narrowing/limit cases, event trimming and private-information checks |
 
-The rules digest includes the four-Influence end-of-own-turn win, defence
+The rules digest states the goal of the game at hand, with its house rules
+(R15), and in a round of one more turn each the turns left, the count at its
+end and who keeps the victory if nobody qualifies. It includes the four-Influence end-of-own-turn win where that counts, defence
 against current and later Agent actions, Discard text, Supply Draft triggers,
 Quarantine and Alliance, and simultaneous-effect ordering. D12 includes the
 public threatened action and actor; D13 includes each effect's actor and actions.
@@ -1652,7 +1703,7 @@ to be remembered from the rulebook.
 | Counters for Credits, colonists, achievements, Influences and card-type marks | Card type tabs, achievement icons |
 | Small icons | Web icons |
 | Layout models | Fanned hand with one raised, glowing card; a Base of cards joined at their Orbs, as the brand artwork shows them |
-| Credit counter | A compact value ring like the printed counter, with one tick per value, numbered start, midpoint and target, a rotating marker and real current and target text |
+| Credit counter | A compact value ring like the printed counter, with one tick per value, a rotating marker, real current and target text, and the Credits badge in the gap at its foot, so that nobody takes it for a clock |
 | Publisher credit in the footer | Plepic wordmark, at least 160 px wide |
 | Help overlay | Rulebook pages 4 and 21 to 26 |
 
@@ -1681,8 +1732,13 @@ Typeface: Outfit (variable, OFL-1.1), shipped with the game through
 shipped: its web font licence covers websites and names games as a
 separate licence (Q41). The card images already carry the brand lettering.
 
-`src/client/styles/tokens.css` owns the ten colours and shared spacing and
-radius scales. `global.css` loads Outfit locally and sets the page defaults.
+`src/client/styles/tokens.css` owns the ten colours, the shared spacing and
+radius scales, the three small text sizes, the height a finger needs
+(`--touch`), the outline of a quiet button, the ground under a card reader and
+the opacity of a button that takes no press yet. A value gets a name there
+when several rules use it with one meaning. `shared.module.css` beside it
+holds the looks that several modules take with `composes`. `global.css` loads
+Outfit locally and sets the page defaults.
 Paper body text has at least 4.5:1 contrast on each of the three space colours.
 Available plain controls glow on hover and keyboard focus; card buttons keep their legal or selected highlight, and disabled buttons are muted.
 The Shell uses the hero nebula and logo for Name, Lobby and Waiting; the
@@ -1696,9 +1752,9 @@ Beside the wordmark the footer holds the links "Report a problem" and
 
 | Part | Rule |
 | --- | --- |
-| `Card` (`src/client/cards/Card.tsx`) | Draws a catalogue id, or `back-deck`, at a pixel width with 0 to 3 quarter turns, from `/cards/w240/<id>.webp`. The card's name is the alternative text; the Deck back is "Deck back". Height is twice the width |
+| `Card` (`src/client/cards/Card.tsx`) | Draws a catalogue id, or `back-deck`, at a pixel width with 0 to 3 quarter turns, from `/cards/w240/<id>.webp`. On a large Base the browser may take the `w591` image (`srcset`, by the drawn width and the density of the screen). The card's name is the alternative text; the Deck back is "Deck back". Height is twice the width |
 | Corners | CSS rounds them: `--card-radius-ratio` (0.06) times the width. Measured once from the cutline: 3.0 mm on 50 mm |
-| `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. Hover for 500 ms with a mouse or pen, a touch held for 500 ms, or the space bar opens a dialog with the `w591` image, the name and the printed rules, defence and footer text from `cards.json` as real text. Escape closes it and returns focus to the card; moving away or ending the press closes it |
+| `ZoomCard` (`src/client/cards/Zoom.tsx`) | One button named by the card. Hover for 500 ms with a mouse or pen, a touch held for 500 ms, or the space bar opens a dialog with the `w591` image, the name and the printed rules, defence and footer text from `cards.json` as real text. Escape closes it and returns focus to the card; moving away or ending the press closes it. In a small window (**A small window** below), and in the open Discard pile in every window (`reads`), a press on a card that answers nothing opens the same view to stay, with a Close button and over a backdrop, and the wheel over a card scrolls a view that is longer than the window |
 | Data | The client imports `cards.json` for names and texts only (`src/client/cards.ts`) |
 
 ### Screens
@@ -1706,10 +1762,10 @@ Beside the wordmark the footer holds the links "Report a problem" and
 | Screen | Content |
 | --- | --- |
 | Name | Logo on the hero nebula, one field, one button |
-| Lobby | Open games with seats and options; "Create game" with players, non-human players, Influences, Kickstarter cards |
+| Lobby | Open games with seats and options; "Create game" with players, non-human players, Influences, Kickstarter cards, house rules |
 | Waiting | Seats and options shown while seats fill; the game starts by itself |
 | Table | Below |
-| Result | A dialog over the final table: winner or winners, each player's conditions met (R11.3), explore the table, back to the lobby |
+| Result | A dialog over the final table: winner or winners, a row a player with the conditions met (R11.3), the winner's revealed Influences, explore the table, back to the lobby. After a victory that took two goals it says so under the headline, on the phone too |
 
 `src/client/App.tsx` picks the screen:
 
@@ -1733,8 +1789,10 @@ itself uses the same rule.
 On a phone (the query of `shell.ts`) the Name, Lobby and Waiting screens have
 controls at least 44 px high and no sideways scroll, and Create a game has
 buttons for one player fewer or more beside each number, because a phone's
-number field has no arrows; a wider window hides them. A touch on the field
-selects its number, so that a digit replaces it. On its side the Lobby's two panels stand beside
+number field has no arrows; a wider window hides them. The numbers have one digit, so a digit
+typed at any place of a field, on any device, is the number, held to the nearest one allowed.
+A touch on the field selects its number, and so does each change after it. "Players, human or not"
+says that the first number counts all of them. On its side the Lobby's two panels stand beside
 each other and Waiting shows three seats a row. The page reaches under a notch
 (`viewport-fit=cover`) and keeps what it holds inside the safe area; its
 height is `100dvh`, with `100vh` for a browser without it.
@@ -1744,8 +1802,8 @@ The Lobby's Create sends `seats`, `bots`, and the selected `influences` and
 `botBrain` for that choice. When `welcome.jev` is true, a Non-human brain
 selector also offers Jev and sends `botBrain: "jev"` when selected. With
 Jev off, the selector is absent and the form says that non-human players
-use the built-in player. Non-human players are held at or below the players. Both card options are enabled; the form explains that Kickstarter cards have no printed rules and follow the specification's readings. The lobby list and Waiting screen show each game's options. Any refusal shows as the server worded it, such as
-`game_full`.
+use the built-in player. Non-human players are held at or below the players. Both card options are enabled; the form explains that Kickstarter cards have no printed rules and follow the specification's readings. The group "House rules" has one checkbox for each of the three (R15), with the words of `src/client/words/house-rules.ts`: "Meet two goals at once", "Bigger base: 30 Credits, 12 colonists or 6 different achievements" and "No Influence victory". The last is disabled while Influences is not ticked, with the reason under it, and unticking Influences clears it. Only the rules that are ticked are sent. The lobby list and Waiting screen show each game's options, and its house rules in the same words when it has any. Any refusal, such as `game_full`, shows as the server worded it, in
+the notice of the shell.
 
 The plain table (`src/client/table/PlainTable.tsx`) shows the turn and the
 active player; per player the name, Credits, colonists, achievements, hand
@@ -1754,82 +1812,331 @@ Deck and Discard counts, your hand and the log. The Station's line names the
 side that is up and, while the Terran Outpost side is up and the view carries
 `base.station.named`, the side under it: "Terran Outpost (other side:
 Shackleton)". A pending decision of this
-seat shows its kind and one button per option, named by the engine's label;
-a press sends `game.decide` with the game, decision and option ids. Another
+seat shows its kind and one button per option, named by the engine's label
+with player names;
+a press sends `game.decide` with the game, decision and option ids, through the
+guard of [No choice by accident](#no-choice-by-accident). Another
 seat's decision shows as a line naming that player and the kind. The log
-keeps one sentence per event for every update since the client joined the
-game (`GameState.log`). The Result screen (`src/client/screens/Result.tsx`)
-names the winner or winners, shows each player's three public conditions
-against the view's `targets` with the engine's score, says plainly that a
-`step_limit`, `turn_limit` or `engine_error` game was stopped with no
-winner, and offers Explore the table and Back to lobby (`game.leave`).
-Condition 4 shows from the `influences_revealed` event. `?plain=1` selects
+keeps one line per event, for the newest 200 events (`GameState.log`), as on the picture table. The Result screen (`src/client/screens/Result.tsx`)
+names the winner or winners at its top and shows a row a player, the winners
+first and then the others, each in seat order: "Winner", the engine's score
+and the three public conditions against the view's `targets`, "Credits 6/20",
+with a ✓ behind a met one; a screen reader hears "met" or "not met". The
+rows, the headline and the reveal come from `src/client/words/result.ts` for both tables. It says
+plainly that a `step_limit`, `turn_limit` or `engine_error` game was stopped
+with no winner. Every result offers Explore the table and Back to lobby (`game.leave`),
+and only a victory [one more turn each](#one-more-turn-each).
+Condition 4 shows from the `influences_revealed` events right before the latest
+`game_ended`: as "Influences 4/4 ✓" in
+the row of the player who revealed them, so the score adds up, and as the winner's
+cards below the rows ("Bea's Influences"). No other row says how many Influences
+its player holds. `?plain=1` selects
 the plain table over the picture table.
 
 When the game ends, the table stays drawn and the Result opens over it as a
-modal dialog (`ResultDialog`). Explore the table or Escape closes it, so the
-players can look at the final Bases, the log and the counters; zoom views and
-the Discard pile work as before, and no decision is pending. Leave game is
-gone. In its place, by the same layout rules, "Show result" opens the dialog
-again and "Back to lobby" sends `game.leave` without a confirmation, because
+modal dialog (`ResultDialog`), at most 60rem wide. Who won and the buttons
+always show; only the rows and cards between them scroll. The dialog itself
+has the focus when it opens (`initialFocus: "root"` of `modal-focus.ts`), so it
+opens at who won each time, and by itself in every game
+(`e2e/result.spec.ts`). When it closes, the control that had the focus before
+gets it back, or Show result if that control is gone. A card of the table that
+then lies under the mouse opens its zoom view only after the mouse moves
+(`cards/still-pointer.ts`). Explore the table or
+Escape closes it, so the players can look at the final Bases, the log and the
+counters; zoom views and the Discard pile work as before, and no decision is
+pending. Leave game is gone, and the decision bar says who won, or why the game was stopped. In its
+place, by the same layout rules, "Show result" opens the dialog
+again, "One more turn each" goes on after a victory, and "Back to lobby" sends `game.leave` without a confirmation, because
 the game is over. The server drops a finished game after 10 minutes (see
 Lobby), which ends the exploring too: `lobby.state` takes the table away.
+
+#### One more turn each
+
+After a victory a seated player has the button "One more turn each" beside
+Back to lobby: in the result, in "Game over" on the desktop tables and in the
+phone's prompt. One press sends `game.continue` for everybody. A watcher has no
+such button, and no other end of a game has it (`useContinuing`). The words
+are in `src/client/words/round.ts`.
+
+- During the round both tables say "One more turn each: 3 turns left", the
+  current turn included, also to a screen reader (`role="status"`): over what
+  wins on the picture table, under the first line of the plain table, and in
+  the foot of the phone's stage, which keeps its size. On a phone on its side
+  under 640 px wide it takes the place of the dots there.
+- What wins then reads "Most of these at the end wins: …", with "at least two"
+  where two goals are needed and the Influences only where they count. Help
+  explains the one count and names who keeps the victory if nobody qualifies.
+- The next result says who had won before, when that is somebody else, or why
+  the earlier winners keep the victory (R15.9), beside the real new scores.
+- The result of the first end closes by itself when the game goes on, with a
+  card read from it. What is shown, closed or read of a result belongs to one
+  end, its turn and its reason (`endOf` in `src/client/going-on.ts`). So each
+  end opens its own result: after a reconnect that missed the whole round, and
+  when the round fails on the turn of the victory before it.
+- When the game goes on, the decision's region takes the focus on every table,
+  also from a control that had it before the result (`useFocusOnGoingOn`): it
+  may be a card that Enter would play now. While a dialog is open the region
+  waits, and has the focus when the last one closes. On the desktop the first
+  decision after a result takes no pointer press for 250 ms, for the press may
+  have been meant for the result.
+- The round is no choice: "Since your last choice" stays where it was.
 
 Both tables show a seated player a "Leave game" button
 (`src/client/table/Leave.tsx`); the watching creator of an all-bot game has
 none. On the picture table in a window 48rem wide or more it sits at the
 right of the footer band, where it covers no table region
 (`e2e/table-layout.spec.ts`); on the plain table and in a narrower window it
-sits beside Help. From 64rem wide the picture table has your counters under
+sits beside Help. There the picture table has a player's counters under
 its top right corner, so Help is in the footer band too, left of Leave game;
-a watcher sees Help alone there. The same test holds that neither button
+a watcher sees Help alone there. Under 64rem wide the links of the footer lie at its
+left, clear of these buttons and of "Show result" and "Back to lobby". The same test holds that neither button
 covers a table region or the other. Leave game opens a confirmation dialog
 with "Stay", which has the
 focus and is what Escape does, and "Leave game". Only the latter sends
-`game.leave`, once: the button is then disabled until `lobby.state` takes the
-table away. A dropped connection enables it again, because the message may be
-lost with it. What follows is the row "Leave a running game" in Lobby. The
-button shares Help's layer, so a choice dialog or the Discard pile covers it:
-the player answers or closes that first.
+`game.leave`, once (see [Sent once](#sent-once)). What follows is the row
+"Leave a running game" in Lobby. The button shares Help's layer, so a choice
+dialog or the Discard pile covers it: the player answers or closes that first.
 
-The picture table (`src/client/table/PictureTable.tsx`) lays out the
-regions below. Opponents and you share `Counters`
-(`src/client/table/Counters.tsx`): name, human or non-human, connected,
-Credits and colonists as `n/target` from `view.targets`, then hand size on a
-Deck back, then achievements as `n/target` with their icons. Credits use the
-dial. The owner's Influence count comes last when enabled. It draws no
-Influence count or hand card for an opponent. The Supply
-is one `ZoomCard` per card beside the Deck and Discard counts. The Base
-area draws the focused player's cards on a grid, with pan, zoom and fit
-controls. Your Base is in focus by default; selecting an opponent's preview
-shows theirs, and Your Base returns to yours. The decision bar is
-generic: the kind and one button per option that names no card, named "Your
-decision" when this seat is asked and "Decision" otherwise. Four kinds have
-an interaction of their own (`src/client/table/Decisions.tsx`;
-`src/client/table/build/`); any other kind keeps the generic bar:
+The picture table (`src/client/table/PictureTable.tsx`) lays out the regions
+below. Opponents and you share `Counters` (`src/client/table/Counters.tsx`):
+name, human or non-human, "● away" while the connection is lost, Credits and
+colonists as `n/target` from `view.targets`, then "Hand" and its size on a Deck back
+(from 768 to 819 px four opponents in one row have the word and the number without the Deck back), the
+Orbs, and achievements as `n/target` with their icons. "connected" is in the
+text for a screen reader and is not drawn. Credits use the dial, with their badge
+in it. Every counter tells a mouse its name as a title, the words a screen reader
+hears: "Credits 4 of 20", "Cards in hand: 5". The Orbs are
+`player.base.orbs` of the view, nothing added up: four fixed places, each a
+disc of the colour with its letter (R, B, Y, W for wild) and the count, zeros
+too, read out as "Orbs. Red 4, blue 5, yellow 2, wild 1". The counters draw the
+brand's red and blue lighter, so that text has a contrast of at least 4.5 to 1
+and lines, discs and the outlines of the badges 3 to 1. The owner's Influence
+count comes last when enabled, with its badge; beside it four Achievement icons or more
+are drawn 16 px instead of 20, so that both stay on one line. It draws no Influence count or hand card for an
+opponent. The player the game waits for (`pending.seat`, not the one whose turn
+it is) has a gold edge and a gold pointer at the name, your own panel too, and
+the description "Deciding"; the pointer's place is kept in every panel, on the
+line of the name. The Supply is one `ZoomCard` per card beside the Deck and Discard
+counts. The Base area draws the focused player's cards on a grid, with pan,
+zoom and fit controls. Your Base is in focus by default; selecting an
+opponent's preview shows theirs on a grey surface under a chip "Viewing Cy's
+Base", and Your Base returns to yours; the heading is as high for either, so
+the cards do not move. A watcher sees the Base of the player who decides, else
+of the one whose turn it is. Another one that they choose stays while the open
+decision does: the next event, or a decision of another player or kind, brings back
+the decider's. When the Base shown
+changes, it starts fitted; its controls stay, with the focus on them. The browser tab reads
+"Your decision · Lunar Base" while you can answer on a desktop table, and gets
+its own title back when you cannot (`useTitle` in `Table.tsx`). The decision
+bar is generic: a sentence and one button per option that names no card, named
+"Your decision" when this seat is asked and "Decision" otherwise. The kind
+stays in its `data-kind`. Six kinds have an interaction of their own
+(`src/client/table/Decisions.tsx`; `src/client/table/build/`); any other kind
+keeps the generic bar:
 
 | Decision | Interaction |
 | --- | --- |
-| D2 `main_action` | Every card of the Base that has a box is highlighted. The bar lists the boxes in one group per card, named by the card and with its small image. A button sends its option |
-| D3 `choose_one` | A dialog over the table shows the card named by the options' `card` and one button per printed option. With no `card` it shows the buttons alone |
+| D2 `main_action` | Every card of the Base that has a box is highlighted. The bar lists the boxes in one group per card, named by the card and with its small image. A button shows the box alone, "Draft"; its accessible name is the whole label, "Terran Outpost: Draft". Where two cards offer a box, each group also shows its card's name. A button sends its option |
+| D3 `choose_one` | A dialog over the table shows the card named by the options' `card`, its printed text beside it as real text and one button per printed option. With no `card`, or one that is not found, it shows the buttons alone |
 | D6 `build` | Module, place, turn, Confirm: [Build](#build-interaction) below |
-| D7 `defer` | The same dialog shows the built Module and the two buttons, resolve now or after the current card |
+| D7 `defer` | The same dialog shows the built Module, its text and the two buttons, resolve now or after the current card |
+| D12 `defence` | A dialog titled "Bea played Double Agent", or "You played ..." (`defenceTitle`). The Agent in play stands beside "You are a target." when that is so, its printed actions, "You may defend with an Influence from your hand." and the buttons. "Do not defend" is the last, apart from the others in a quieter outline. When the view does not say who played it, the title is "Defend against Agent: Spybot.py"; with no Agent in play it is "Defend against Agent", with no card, and "An Agent action is about to affect you or your Base." stands for its actions |
+| D13 `order` | A dialog titled "Choose the order" that asks "Which effect resolves next?" Each effect has a row, in the engine's order: its card, name, first printed block and button. "Bea resolves this effect." stands there when the option's `actor` is another player than the one who chooses. A card that is nowhere on the table is named by its `card_drafted` event; one that is not found leaves that sentence and its button |
 
-The dialog moves focus to its first button and keeps it inside: Tab wraps,
-and focus that lands outside is pulled back. It has no close control, because
-the choice has to be made. When it goes, focus returns to the control that had
-it, if that is still on the table. Every button is named by the engine's label.
+What a question tells is the same on the phone: `src/client/words/question.ts` finds the card, its
+text, the warning, the note and who resolves an effect for both tables (`cardQuestion`, `effectsOf`).
+A card that is not found costs only its own picture and text; every option keeps its button.
+
+These dialogs are at most 42rem wide. The heading stands still and
+the rest scrolls under it when the window is too low. Their cards are pictures
+to look at and no focus stops; they are smaller in windows up to 800 px high.
+
+The lines beside the card, and in D13 its question, describe the dialog (`aria-describedby`), so a
+screen reader says them with the title. D12 and D13 take the focus themselves when they open, so a stray Enter or Space
+answers nothing; Tab goes to the first choice. The dialog of D3 and D7 moves
+focus to its first button. All keep it inside: Tab wraps,
+and focus that lands outside is pulled back. When one goes, focus returns to the control that had
+it, if that is still on the table. Every button that answers is named by the engine's label.
+"You are a target." stands there only for an action on the one player chosen for it, such as a Steal
+or a look at a hand (`TARGETS_YOU`). A Flip also reaches others: Double Agent Flips the neighbours of
+its target.
+
+The choice has to be made, but the player may look at the table first. "Hide and
+look at the table" (`HIDE_CHOICES`, the phone's words too) is the last button of each of
+these dialogs, 44 px high in a dashed outline, under the answers and outside what
+scrolls. Escape does the same; a click beside the dialog does nothing. Then the
+dialog and its backdrop are gone, and the bar has its sentence and one button, "Show choices",
+which takes the focus. The bar keeps its height. Cards, other Bases, the log,
+the Discard pile, Help and Leave game can be opened, and nothing on the table answers the
+decision. "Show choices" opens the dialog as it opened first, in a small window scrolled to its first
+answer, and for 250 ms a pointer
+presses nothing in it, so a double click answers nothing (`useArming`). `PictureTable` holds
+this (`aside`) for one decision only: an update of the same decision keeps
+it, and another decision, of the same kind too, waiting or the result ends it. The next
+dialog then opens by itself.
+
+Whatever is open to read makes way when something new asks for you: your next decision, also one that
+the table answers, the choices shown again, or the result. This holds for a card opened from the hand,
+Supply, a Base, the log or the Influences, by a press, a hover or the space bar, and for the Discard pile.
+A hover or a held touch that still waits for its 500 ms ends too, and opens nothing over the question.
+One card is open to read at a time (`readAlone`): the next one, by a hover too, closes it. In a small
+window a mouse at rest opens no card after Close, Escape or a press beside the reader, until it moves.
+There is one rule for all of them: `useReading` in `src/client/cards/reading.ts`, which reads what
+`PictureTable` gives in `AsksYou`. An update of the same decision closes nothing. Help and Leave
+game stay open, because the player opened them on purpose, and the new choice waits under them; so does
+another player's hand that you were shown. A key
+is for the dialog that lay on top when it was pressed, so an Escape that closes Help does not
+hide the choice under it (`useModalFocus`).
+
+The sentence says what is asked and, for a kind that the table answers, where to click: "Draft a
+card. Click a glowing card in Supply.", "Choose a Main Action." When no card or player on the table
+carries an option, it ends in "Choose here.", because the buttons are in the bar. Both tables ask
+with one title for each kind (`decisionTitle` in `src/client/words/decisions.ts`), in the bar, the
+prompt, the dialogs and the decision's sheet; a kind it does not know is "Choose an option". The
+desktop's bar says beside the title of a Flip how many Stations to choose (`flipHint`). Where to click is
+each table's own: `WHERE` in `PictureTable.tsx`, and the phone's hints in `ASKS`. While another player decides it names
+the one who does, not the one whose turn it is: "Bea is reselling." A watcher
+reads "Watching · Bea is reselling." Those words
+are `statusLine` in the same file, which the phone table shows too, and with
+nothing asked of anybody it is "Waiting for the next decision". The plain
+table keeps the raw kind.
+
+The engine knows seats and not names, so its labels and sentences say "Player
+2". Both tables show the name instead: `withNames`
+(`src/client/words/decisions.ts`) replaces each "Player N" by the name of seat
+N - 1 in one pass, and leaves a seat that is not in the game as it is. On the
+picture table it covers the log, the decision bar, the cards that answer, the
+Stations and players in the rail, the Modules to steal and the choice dialogs,
+"Target Ann: Flip Bea's Station, Cy's Station"; the option ids do not change.
+A target that Flips Stations shows only "Flip Bea's + Cy's Stations" on its
+button (`PanelButton` in `flip/Flip.tsx`), because the button lies on Ann's
+panel; the whole label follows in its accessible name. Your own panel in the rail is the
+button alone, which begins with "You:", or ends with "(you)" where the target Flips
+nothing.
+Two players may share a name, a person and a non-human player for example. Every
+table and its result then show the seat behind it, "Bot 2 (seat 3)",
+everywhere: `distinctNames` changes the view once, in `Table.tsx`, before the phone or the desktop table is chosen.
+Such a player carries the name alone too (`own`): a seat that somebody wrote in their own name is no seat.
+On the phone a line with a name uses the desktop's `NamedText` (below): the name gives way, and never its seat or what
+stands behind it, "(you)" or "’s Base · Station". In a tab with at most 95 px of
+room and in the switches of a Flip only a screen reader gets the word: "Bot 2 (3)"; `distinctNames` sees to it that this
+is no other player's name either. The desktop's counters
+never cut a name that ends in its seat. In the log, in the choice dialogs and
+in the other buttons of the decision bar a long name wraps. The buttons on the
+panels, and the one that sends the Stations you chose, keep it on one line and shorten
+it where there is no room (`src/client/table/NamedText.tsx`), each name on its own, so that every player in the
+sentence can be recognised without a title, which a touch screen does not show:
+"Flip Bea Moonw…'s + Flo Moonw…'s Stations". What follows a cut name on its line is drawn right behind the "…" (`useNoGaps`). Of names that begin alike the letters
+that tell them apart stay (`src/client/words/short-names.ts`). The accessible name
+has every name whole, and the title on a panel is the whole label. Under 64rem wide a panel's button has a fixed height and
+three lines. In a rail of four or more, in a window up to 850 px high, or up to 1,100 px
+with five or more, a target has two lines, and the name of a Station to Flip one,
+because the panel says whose it is; with the larger text a target has three.
 
 Your hand (`src/client/table/Hand.tsx`) is a fan: the cards share the
 width of the region, overlapping only as much as the hand needs, and the
 hovered or focused card rises. For D1, D4, D5 and D8 (kinds `agent`,
 `draft`, `discard`, `resell`) an option's `card` is an instance id. The card
 with that instance, in your hand or the Supply, glows in the action colour
-and is a button whose accessible name is the option's label; pressing it
-sends that option. Such an option is not in the decision bar. Options with
+and is a button named by the option's label; pressing it
+sends that option. Such an option is not in the decision bar. What stands for each option, a card
+where cards of its kind lie or a player, is worked out once for both tables (`offersOf` in
+`src/client/table/card-options.ts`); an option that nothing stands for, and a second one of the same
+card or player, stays in the bar. Options with
 no card (`go_on`) stay in the bar, and so does every option of D2, whose
 `card` names a box and not a card to pick. Every other card is a zoom
 trigger named by the card. While another seat decides, no card glows.
+
+A glowing card has a tag (`src/client/cards/Tag.tsx`) that says what a press
+does and, where the engine names one, the price it pays:
+
+| Card | Tag |
+| --- | --- |
+| Agent to play | "Play · 2", free "Play · 0" |
+| Card to Draft | "Draft"; once one of the cards has a price, every card says what it costs: "Draft · 3", "Draft · 0" |
+| Card to discard or to Resell | "Discard", "Resell"; a Resell earns a Credit, so it shows no number |
+| Module to Build | "Build · 1"; picked, the check mark ✓ is at the foot of the card; the verb alone if its placements differ in price |
+| Module to Steal | "Steal" |
+| Card of your Base with a box of your main action | "Action"; the boxes are in the bar, and a click on the card, not a drag of the Base that begins on it, gives the focus, with its ring, to its first one there (`showBoxes`). It sends nothing. Tab and a screen reader pass the card |
+
+The price is the option's `price` when that is a number, and is never read
+from the label; without one the tag is the verb alone. The one zero the client
+adds is on a Module or an Agent in a Draft where another card has a price: they
+are free by rule, and only an Influence can cost there (R12.6). The tag is drawn over
+the card, changes no size and is hidden from assistive technology, which has
+the button's name: that begins with the tag where the label lacks its words. `tagShape` picks its shape from the width of the card that
+no neighbour covers: one line, the price under the verb (a narrow card), or a
+strip down the card's left edge (a crowded hand). So the price can be read
+without a hover. On a card of the hand the tag hangs 8 px over the top edge, clear
+of the printed name, and there `tagShape` has one more shape between the first
+two: "tight", one line of 11 px type with a small space for the point. At
+820x1180 ten cards to discard need it. The room over the cards is that of a
+risen card, which rises 8 px; under reduced motion it rises at once. A press on
+the part above the card reaches the card's button. The check mark of a picked card
+takes no width from the tag. On a Supply card the tag is at the foot, clear of the
+printed name; on one 44 px wide a price makes it one line of 11 px type, as wide
+as the card. A raised card of the hand shows its tag as one line; the card
+with the keyboard focus lies over a hovered one, and a picked Module rises for
+the keyboard only, so it does not cover the tag beside it. The zoom view says
+the verb and the price under the card's name, because it can cover the card.
+On a Base drawn small the tag grows against the scale, at most 1.9 times; on one
+drawn wider than 135 px a card it grows no further.
+
+#### Sent once
+
+`Table` sends for every table (`src/client/sending.ts`), above the choice between
+them: a window that turns from one to the other before the server answers sends
+nothing twice. Another game starts with nothing sent.
+
+- `useSending`: a decision is answered once, with an option it holds. The lock
+  opens again when the choice could not be sent, when the server refused it
+  (`not_your_decision` or `bad_option`; after `stale_decision` that decision is
+  gone), and when the connection drops, because the choice may be lost with it.
+  Any other refusal, such as a late `not_in_lobby`, is not of a choice
+  (`choiceRefusal`). Nothing is sent again by itself.
+- `useLeaving`: the same for `game.leave`. Every control that leaves a game is
+  disabled from the press until the server answers: "Leave game", "Back to lobby"
+  in the result and beside the final table, and "Leave" in the waiting room. `App`
+  holds this one lock above the waiting room and the table, so a game that starts
+  while a leave is on its way cannot be left twice; it opens when you are in no game
+  or in another. When the message could not be sent, the control stays
+  enabled and an open confirmation stays open.
+- `useContinuing`: the same for `game.continue`, once for each end; the message names its turn.
+  Any refusal and a dropped connection open the lock.
+- `useSinceChoice` (`src/client/since-choice.ts`) lies there too. It marks the place
+  of each choice in the log, so the divider "Since your last choice" of both tables
+  stays where it is when the window turns from one table to the other.
+- The Stations chosen for a Flip are kept in the same place (`useStations`), so a turn of
+  the window loses none of them.
+- Not kept over a turn of the window, because each belongs to one table: the 250 ms
+  wait of the desktop before the decision that follows a choice sent on the phone
+  table, and an open sheet or dialog.
+
+#### No choice by accident
+
+One click sends a choice, on both desktop tables. `useDeskChoice`
+(`src/client/table/desk-choice.ts`) keeps a second one from answering what the
+player has not read. It gives the tables its `decide`, which sends through
+`useSending`:
+
+- When your next decision appears after a choice of yours, a mouse, pen or
+  finger cannot answer it for 250 ms (`DESK_ARM_MS`), however long the server
+  took and whoever decided in between. The buttons look the same; the element
+  around the table has `data-arming` meanwhile, which the tests wait for.
+- What counts is where the press began: one that went down in those 250 ms, on
+  another decision or before the connection came back sends nothing when it is
+  released, whatever key or other pointer came in between.
+- The keyboard and assistive technology have no wait, but an Enter that is held
+  down and repeats sends nothing.
+- The result takes no press of a pointer for its first 250 ms either
+  (`useArming`), so a double click on the choice that ends the game does not
+  land on Back to lobby.
+- Otherwise only sending is guarded. Reading a card, panning, picking and turning a
+  Module and choosing Stations work at once.
+
+The phone table has a guard of its own (see [Phone table](#phone-table)).
+`e2e/desk-choice.spec.ts` presses twice at the same place with a mouse and with
+a finger, on a clock held still.
 
 #### Build interaction
 
@@ -1843,111 +2150,285 @@ then those whose bottom cell it is, each in the engine's order. Its `option`
 is the engine's own option for that choice. An action no option stands behind
 changes nothing.
 `useBuild` (`build/Build.tsx`) holds one selection per decision id and gives
-the hand, the Base and the bar their parts.
+the hand, the Base and the bar their parts. Decision ids are
+numbered per game, so `Table` keys the table by the game: another game starts
+with nothing chosen.
 
 | Step | What shows | Control and its name |
 | --- | --- | --- |
-| 1. Module | Each Module the options name glows in your hand; the picked one is `aria-pressed` and glows in the selection colour | Card button "Build Depot" |
+| 1. Module | Each Module the options name glows in your hand; the picked one is `aria-pressed` and glows in the selection colour. Its tag says the price | Card button "Build · 1: Build Depot" |
 | 2. Place | One dashed outline per cell that a placement of that Module covers on your Base, row by row. The Base is fitted around every placement of the Module, and comes back into focus if an opponent's was shown | Outline button "Place Depot at 1,0" |
-| 3. Turn | The Module lies on the place as the first of those placements says. The other places stay as outlines; one of them lies over the other cell of the preview, and a press on it picks that place | Preview button "Turn Depot"; a press or R takes the next placement that covers the place and comes round. It may move the Module to another top cell; the place stays |
-| 4. Confirm | The bar reads "Price: 1 Credit. Orbs formed: yellow, red. Turn 2 of 3" from the previewed option's `price` and `orbs`; "of 3" counts the placements that cover the place | "Confirm: " and the engine's label sends that option |
+| 3. Turn | The Module lies on the place as the first of those placements says. The other places stay as outlines; one of them lies over the other cell of the preview, and a press on it picks that place | Preview button "Placing: Turn Depot" and the bar's Turn button, disabled when the place has one placement; a press on either or R takes the next placement that covers the place and comes round. It may move the Module to another top cell; the place stays |
+| 4. Confirm | The bar reads "Depot · Price 1 Credit · forms yellow and red Orbs · way 2 of 3" (`words/build.ts`, which the phone shares) from the previewed option's `price` and `orbs`; "of 3" counts the placements that cover the place | Button "Confirm", whose accessible name is "Confirm: " and the engine's label; it sends that option |
 
 | Point | Decision |
 | --- | --- |
-| Skip | An option that names no placement (`skip`) is a button in the bar with the engine's label at every step. An option whose `card`, `x`, `y`, `q`, `price` or `orbs` is missing is treated the same way, so no option is ever lost |
+| Skip | An option that names no placement (`skip`) is a button in the bar with the engine's label at every step. "Do not Build" stands apart at the far end of the row, in a quieter outline, 16 px or more from Confirm, and does not move while a Module is placed. An option whose `card`, `x`, `y`, `q`, `price` or `orbs` is missing is treated the same way, so no option is ever lost |
 | Back | Escape, or the Back button, steps from the turn to the places and from the places to the Modules. Escape belongs to an open dialog, such as a zoom view, first |
+| Another Base on the table | With a Module picked the bar says "Return to your Base to finish building.", and Turn, R and Confirm do nothing until "Your Base" brings the preview back. The choice is kept, and "Do not Build" still answers |
 | Keyboard | Tab, Enter and R are enough. Picking a Module moves focus to its first place, the first row by row; picking a place moves it to the preview; stepping back returns it to the place or the Module that was left. R with Ctrl, Alt or Meta is left to the browser |
 | Nothing computed | The client reads the places, turns, price and Orb colours from the options. Each placement is reached from both of its cells and from no other. The client adds no option, checks no placement and works out no price or Orb; the second cell of a placement is the only thing it derives |
-| Bar height | One line of text and one row of buttons, like the generic bar. The centre column of the three-column table is narrower than that needs: in a window under 82rem wide the text keeps the room of two lines at every step, and under 72rem the buttons, with less padding, keep the room of two rows. The bar is then as tall as its fullest step, so the Base does not move while a Module is placed. `e2e/build.spec.ts` holds the board's height at 1024x720 and 1280x720 and plays the path with the mouse and with the keyboard |
+| Bar height | The ordinary height of the decision bar at every step, so the Base does not move while a Module is placed. The status, on up to two lines, lies beside the buttons, in smaller text under 100rem wide, where it may take three lines. Each part of the status wraps whole, and the point between two parts goes when the second begins a line. The row ends at 64em, so "Do not Build" stays 16 px from Confirm in a wide window. When the engine offers other options that name no placement, the buttons wrap under the status and the bar is higher. Where the centre column is too narrow (the bar of 72 px below), the status keeps two lines over the buttons. `e2e/build.spec.ts` holds the bar's height at every step in eleven windows, with the longest status a Build can have, and plays the path with the mouse and with the keyboard |
 | `BaseView` | Takes an `offer`: cells to outline, a card to preview and the placements to fit. It knows nothing of Build |
 | Plain table | Unchanged: one button per option |
 
-The table is as tall as the window and the page never scrolls. From 1,024 px
+Except in a small window (**A small window** below) the table is as tall as the window and the page never scrolls. From 1,024 px
 (64rem) wide it is as wide as the window too and has three columns, so that
 the Base, where a player builds, is the largest region:
 
-- Left, a rail 13rem wide: the opponents, one below the other, each with its
+- Left, a rail 217 px wide, wider where the text is larger, so that the two sides of a
+  Station to Flip fit on one line of 13 px beside the small Base: the opponents, one below the other, each with its
   counters, its decision buttons and the control that shows its Base.
-- Centre, the width that is left: Supply, the Base, the decision bar and your
-  hand, top to bottom. Supply, the bar and the hand keep their size. The Base
-  takes the height that is left and shrinks before anything scrolls, so the
-  whole Base is on screen. The bar puts its lead and its buttons on one row
-  when they fit.
-- Right, 14rem wide: your own counters, the Influences of the game when there
+- Centre, the width that is left: the Base with Supply as a column at its
+  right, the decision bar under the Base, and your hand under both. Supply, the
+  bar and the hand keep their size. The Base takes the room that is left and
+  shrinks before anything scrolls, so the whole Base is on screen, and nothing
+  that comes to Supply changes its size. In a window at least 80rem wide and
+  700 to 800 px high the bar spans the Base and Supply.
+- Right, 14rem wide, 12rem under 72rem and wider where the text is larger: your own counters, what wins, the Influences of the game when there
   are any, and the log, which scrolls inside its column.
 
-Every player's progress stays on screen: when the rail is short of height it
-draws each player denser (four in the rail in a window up to 850 px high, five
-up to 1,040 px, six up to 1,240 px), with a smaller dial and Deck back, the
-counters in a grid, the name on one line and a lower Base control. In the grid
-the dial, the colonists and the hand share a row and the achievements lie
-under them over the full width; icons that do not fit one line wrap, so none
-is covered. A watcher has no seat and so has every player in the rail: six in
-a window up to 850 px high are drawn with less air and smaller badges still.
-Nothing is left out. The rail scrolls inside itself only when even that does
-not fit, as when five opponents each carry a decision button in a window
-720 px high.
+The decision bar has one height for waiting and for every ordinary decision, so
+the Base stands still between them: 56 px, and 48 px in a window up to 800 px
+high. That holds two lines of text beside a row of buttons, which take a press
+on 44 px for a finger, and on 40 px in the bar of 48 px. It is 72 px, two rows, from 64rem to 80rem wide, up to 90rem in
+a window under 700 or over 800 px high, where Supply lies beside the bar, and at 768 px, because a Build needs two rows there. Only a long list of options makes the bar higher, up to a third of the
+window, and then the Base gives it the room. Your own decision has an edge of 4 px at the left, a stronger ground and
+a bold first sentence (`data-yours`); while you wait the bar is quiet, and the
+words begin at the same place. `e2e/decision-bar.spec.ts` holds the height and the
+size of the late game's Base at eight windows, and the place of the Base.
 
-Under 1,024 px wide the table keeps the stacked arrangement: the opponents in
-a row on top, Supply and Base (one scrolling column) beside the Influences of
-the game and the log, the decision bar, then your hand with your counters at
-its right. The lobby, waiting, result and plain-table screens keep a width of
+Every player's progress stays on screen: when the rail is short of height it
+draws each player denser (three in the rail in a window up to 800 px high, four
+up to 950 px, five up to 1,160 px, six up to 1,380 px, or with the larger text five up to 1,310 px and six up to 1,439 px), with a smaller dial,
+only the top of the Deck back, the counters in a grid and the name on one line.
+In the grid the colonists and the hand, and the Orbs under them, lie beside the
+dial, so the Orbs add no height. The achievements lie below over the full
+width; icons that do not fit one line wrap, so none is covered. Up to 850, 980
+and 1,160 px the rails of four, five and six also have less air, smaller badges
+and a lower Base control, as have three up to 800 px who each carry a choice. A
+watcher has no seat and so has every player in the rail: six in a window up to
+850 px high have lower lines still. Nothing is left out. While no player is to be
+chosen, the small Bases share the height that is left, in panels of at most 19rem. In a window up to 850
+px high your own counters use the grid too. The button of a Flip, of a target or
+of a Station to exchange lies beside a narrower Base control, in smaller text
+when the rail is short, so all six are in view without scrolling, from 1024x768
+and 1280x720 up. The rail scrolls inside itself only when even that does not
+fit, as when names are long.
+
+Under 1,024 px wide the table keeps the stacked arrangement: the opponents,
+their counters in the grid, on top, three in a row, or four from 768 px when there are four; Supply and Base (one scrolling
+column) beside what wins, the Influences of the game and the log, the decision bar, then your
+hand with your counters, 16rem wide, at its right. The foot of each opponent's panel
+is 60 px high at all times: it holds the control that shows the Base, and beside
+it, as high, the button of a target, of a Flip or of a Station to exchange. Your own
+button has its place under your counters, not among the opponents, and that place is
+kept free while there is none. So a choice on the panels moves neither them nor the Base. The lobby, waiting, result and plain-table screens keep a width of
 72rem; the plain table and the result scroll as an ordinary page.
 
-`e2e/table-layout.spec.ts` holds the three columns at 1280x720 and 1024x768
-and the stacked arrangement at 1000x720; the fit at 1280x720 and 1024x720 with
-up to six seats and 200 log events; and with four seats, that the Base at
-1280x720 has at least twice the 832x151 px it had in the stacked table, that
-the whole Base is on screen at 1440x900 and 1920x1080 with nothing scrolling,
-that the table reaches both edges of a 1920 px window, and that the Base is
-the largest region at all three sizes. It also holds the size of a Supply
-card and of the two piles on both sides of each boundary, and that nine
-Supply cards and the piles are one row at 1440x900 and 1920x1080.
+`e2e/table-layout.spec.ts` holds the three columns at 1280x720 and 1024x768 and
+the stacked arrangement at 1000x900; the fit at 1280x720 and 1024x720 with up
+to six seats and 200 log events; and with four seats, that the Base at 1280x720
+has at least twice the 832x151 px it had in the stacked table, that the whole
+Base is on screen at 1440x900 and 1920x1080 with nothing scrolling, that the
+table reaches both edges of a 1920 px window, and that the Base is the largest
+region at all three sizes. It holds that every count of two to six players,
+with five achievements and two-digit Orbs, is whole, clear of the others and in
+view without scrolling in 18 windows from 820x1180 to 2560x1440, the two rows
+of three at 820x1180, the contrast of the counters, and that a choice on six
+panels there cuts no card of the Base. It also holds the size of a Supply card
+and of the two piles on both sides of each boundary.
 
-A Supply card is 44 px wide: Supply is a small strip and the two piles lie
-in its row. In a window at least 1440 px wide and more than 850 px high it is
-66 px wide, and nine cards and the two piles are still one row. The Deck and
-the Discard pile are 0.7 of a Supply card: 31 or 46 px wide. In a window 800
-px high or less the hand is drawn smaller (64 px wide, not 110), the gaps
+**Supply** (`src/client/table/Supply.tsx`). Under 1,024 px wide it is a strip
+above the Base, its cards 44 px wide and the two piles at the end of the row.
+From there on it is a column of three cards side by side, or of two in a window
+under 80rem wide and at least 700 px high. `SIZES` picks the width of a card:
+
+| Window at least | Supply card | Deck and Discard |
+| --- | --- | --- |
+| 1024 px wide | 44 px | 31 px, or 24 px in two columns |
+| 1440 px wide, 851 px high | 66 px | 46 px |
+| 1760 px wide, 1000 px high | 86 px | 56 px |
+| 2240 px wide, 1250 px high | 112 px | 56 px |
+
+The cards lie left to right, then down, and nine of them are in view at the seven
+landscape windows. The Deck and the Discard pile stay in sight and in place: at
+the foot of the column, or in two columns in the place beside the ninth card,
+where they show the upper half of a card. Only the cards and the rules scroll,
+in two columns also under the piles; `--covered` lets the last of them, and what
+gets the focus, come clear of the piles. A line at the edge says what is out of
+view: "3 more ↓", or "3 more · Draft ↓" when one of those cards answers your
+decision, in the action colour too. A press on it scrolls. The line is not in
+the tab order, because a card that gets the focus comes into view.
+The rules of the Influences that hold while they lie in Supply come after the
+cards, two lines each. A press on them opens the card to read and answers
+nothing. A rule that does not fit whole is not drawn, and the line counts it:
+"2 rules ↓". In the strip nine cards and the piles lie in one row; the rules come
+after the piles, beside them while there is room, and else under the cards, two side by
+side. There every rule is drawn.
+`e2e/supply.spec.ts` holds this, the least size of a Base of six players and of
+one nine cells by three, and where the flight of a drafted and a drawn card
+begins: a card that was scrolled out of view flies from the edge of the column.
+
+**Sizes that follow the window** (`src/client/table/sizing.ts`). A list of media
+queries, of which the first that matches decides, gives the width of a hand card
+and the size of the table's text; Supply uses the same function.
+
+| Window | Hand card | Text |
+| --- | --- | --- |
+| small, or under 760 px high | 64 px | 16 px |
+| 760 to 800 px high | 73 px | 16 px |
+| higher, under 80rem wide | 80 px | 16 px |
+| higher and wider | 100 px | 16 px |
+| at least 1760 px wide, 1000 px high | 126 px | 18 px |
+| at least 2240 px wide, 1250 px high | 156 px | 20 px |
+
+Without `matchMedia` a hand card is 110 px wide. In the last two windows the Base is
+fitted with cells of at most 190 px instead of 135: a Base of up to three cards
+keeps 135, and each further card allows 14 px more. In them a wider hand card would make the Base of six players smaller. The
+text grows by `--text` on the table: every size in it is multiplied by that. A
+dialog that opens from the table keeps its own sizes. The side columns grow with
+the text and the lines of the log lie closer, so at 1920x1080 and 2560x1440 the
+log breaks no line sooner and shows no fewer sentences than with 16 px.
+`e2e/hand.spec.ts` holds the sizes, the tags and the least Base.
+
+In a window 800
+px high or less the gaps
 shrink and the Base may be 5rem high. At 1280x720, 1024x768, 1440x900 and
 1920x1080, with up to six seats and nine Supply cards, the seven regions
 (Opponents, Supply, Base, Log, decision, hand, your counters) and the decision
 bar's buttons lie inside the window and no two regions overlap
 (`e2e/keyboard.spec.ts`). The zoom view shows the full card.
 
+**A small window** (`src/client/table/Column.tsx`). A browser zoom of 200 % or 400 %
+makes the window small in CSS pixels: 1440x900 becomes 720x450 or 360x225, and
+1280x1024 becomes 320x256. The whole table does not fit there. `SMALL` in
+`sizing.ts` names these windows: under 768 px wide, under 614 px high, or under
+1024 px wide and under 900 px high, in pixels whatever the font of the browser. A phone
+has its own table. In them the table has `data-column` and is one column in the order of the keyboard: the decision, your
+hand, your counters, the Base, Supply, the opponents, what wins, the Influences,
+the log, then Leave game, Help and the footer. The page scrolls down and never
+sideways. The table starts at the top; a zoom during the game keeps the control that has
+the focus in view.
+
+- The decision stays at the top while the page scrolls, and takes half of the
+  height at most. When its answers are on the table a button in it goes to the first
+  of them, "Go to Supply ↓", and answers nothing; for a Steal it
+  first shows a Base that has a Module to steal. What gets the focus stops clear of the bar: `useColumn` keeps `scroll-padding-top` at its height.
+- The cards of the hand are 64 px wide and lie side by side in as many rows as they
+  need, and pass under the decision. The names of the players and the answers take the lines
+  they need.
+- The Base is 60% of the window high and at least 16rem. The wheel over it scrolls
+  the page; the buttons and the + and - keys enlarge it. "View Cy's Base" brings the
+  Base into view.
+- The log is at most 20rem high, or 70% of the window, and scrolls inside itself.
+- After the game Show result, One more turn each and Back to lobby stay at the foot of the window.
+- Over the table every dialog lies inside the window and scrolls. In a window under
+  640 px wide or up to 400 px high the view of a card has its text first and the card
+  under it, large enough to read. The result scrolls as a whole under 640 px wide or up
+  to 440 px high, the dialog of a choice up to 300 px high. Choose one and now or later
+  open with their text and the first answer in view. A page of the rulebook is as wide as
+  Help, and Close stays in view.
+
+Each style sheet has its rules for the column in one place, under
+`[data-column]`. `e2e/desk-zoom.spec.ts` holds both sides of each limit. At
+720x450, 640x512, 360x225 and 320x256 it holds that nothing is too wide, that the
+decision stays, that Tab goes through the controls of a table with twenty cards in
+the hand and of one after the game, each in view, and that a Draft, a Build, a Flip, a
+Defence and a Steal send the right answer, by the mouse and by the keyboard; and that
+every button and the last line of the dialogs can be brought into view. These are
+windows of that size, not the zoom of a browser.
+
+**A finger.** Where the first pointer is coarse (`COARSE` in `sizing.ts`) the
+table has `data-coarse`, and the style sheets also use it for the buttons beside
+the table. These controls then take a press on at least 44x44 px, and no two of
+these areas overlap: the buttons over the Base, Help, Leave game and what stands
+there after the game, the Deck and the Discard pile, the small Bases, the
+answers on the panels, the names of the Influences, the buttons of the decision
+bar but in a bar of 48 px, and those of the dialogs. With a mouse nothing changes.
+
+| Control | How |
+| --- | --- |
+| Over the Base, in the footer, a pile | Drawn about as before. The press reaches into the air around the button, never onto another control or a card |
+| Influences in this game | Each name 44 px high instead of at least 24 px. The log gives the height |
+| Answer on a panel | Drawn at least 44 px high in a window over 800 px high, and 34 px from 720 px; your own, which has no counters above it, always 44 px. The small Base beside an answer is 44 px wide. For that the rail is 237 px wide under 1760 px and the Base has 2 px of padding at its sides; your column is 13.5rem wide from 72rem, and under 72rem the gaps between the columns are 4 px |
+| Decision bar | 44 px high, or 40 px in the bar of 48 px. In the bar of two rows, 72 px, they are drawn 40 px high, those of a Build 32 px, and the press reaches over the end of the sentence and the padding of the bar to 44 px. No bar gets higher |
+| Lower button in the rail | The press reaches over the counters above it, which answer nothing. So six small Bases for a watcher, and the answers in a lower window, stay in view |
+
+The rules and the "3 more ↓" line in Supply, and
+the links in the log and the footer keep the size they have with a mouse.
+`e2e/desk-touch.spec.ts` measures the areas at 1180x820 and 820x1180, with six
+players also for a target, a Flip and an exchange, and holds the size of the Base.
+It does the same for the answers at 1024x768 and at 1180x750, a tablet whose browser
+keeps its bars, and measures the piles beside three columns of Supply at 1366x768.
+
+**The goal.** One sentence at the top of the right column, over the Influences of
+the game, says what wins: "To win: 20 Credits, 10 colonists or 5 achievements, or
+4 Influences in your hand at the end of your turn" (`src/client/table/Goal.tsx`).
+The numbers are the view's `targets`, and the last part stands there only with the
+Influence option and while four Influences win. With `goalsNeeded: 2` it begins
+"To win, any two at once:" and has commas alone. `ownInfluences` gives no number
+where four do not win, so no counter shows them as a goal. In a game with house
+rules Help lists them and says that they count instead of the rulebook pages. It is always in view, for a watcher too. Each of the four numbers
+has the badge and the word of its counter, your Influences too, so the sentence is also the legend of the
+counters. Help begins with the same sentence and one on how a game ends, over the
+rulebook pages, on the phone too. On the desktop the page picture and the rulings give up height to these
+sentences, so Previous and Next stay in view. There Tab stops at the rulings too, which scroll on their own beside the
+pages; in the phone's Help it does not. The phone's More draws the same `Goal`. The words, how far
+a player is (`conditionsOf`) and the count of your own Influences (`ownInfluences`) are in
+`src/client/words/goal.ts` for both tables. The goal, the Influences and the log share one place of the
+grid (`.beside`): the log gives the height, and the Base and the decision give none.
+
 **Tab order.** The document order is the tab order: the decision bar, your
-hand and counters, the Base, Supply, the opponents, the log. The grid places
-the regions, so the order does not change what is seen: your counters follow
+hand and counters, the Base, Supply, the opponents, the names of the Influences in
+the game, the log. The grid places the regions, so the order does not change what is seen: your counters follow
 your hand in the order and are drawn in the right column. Every option can be
 reached: an option that no card, Station or Module carries (its card is in no
-hand or Supply, its target has no seat) is a button in the decision bar.
+hand or Supply, its target or the Station to exchange has no seat) is a button
+in the decision bar.
 
 **Dialogs.** A modal dialog (a choice, a private look at a hand, a zoom view
-opened by the space bar, from the log or by the button for a Station's other
-side, the leave confirmation, the result) takes the
-focus when it opens, keeps
+opened by the space bar, from the log, from the name of an Influence in the
+game or by the button for a Station's other side, the leave confirmation, the
+result) takes the focus when it opens, keeps
 Tab and Shift+Tab inside it, pulls back focus that lands outside, closes on
 Escape wherever the focus is, and gives the focus back to the control that had
-it. When that control is gone, the focus goes to the first control of the
-decision bar or the hand. `src/client/cards/modal-focus.ts` holds the rules.
-When dialogs overlap, only the last dialog in document order traps focus and
-handles Escape. The leave confirmation follows the table dialogs, and Help
+it, or that was pressed to open it. When that control is gone, the focus goes to an open Defence or Order dialog
+itself, else to the first control of the decision bar or the hand. When a dialog makes way for another, the last one to
+close gives the focus back to the control that opened the first. Help that
+closes over a dialog which arrived under it gives the focus to that dialog, and
+when that one closes too, the focus goes to the control it had before both.
+A hand you look at, the Discard pile, and a card that has a Close (one from the
+log, the name of an Influence or a Station's other side), lie on a backdrop: a
+press beside them answers nothing and leaves them open, with the focus inside,
+and Close is 44 px high. Escape in the reader of a card of the Discard pile
+closes the reader alone and gives the focus back to that card. A choice dialog or the result that arrives closes such
+a card, which stays closed after it; a Station's other side closes for every new
+decision of yours. A card opened by the space bar has no
+backdrop, and a press beside it reaches the table, but for one of the Discard pile and in a small
+window.
+`src/client/cards/modal-focus.ts` holds the rules.
+When dialogs overlap, only the last modal dialog in document order traps focus, and
+one Escape closes only the last dialog of any kind. A zoom view that a hover opened
+is one too: it takes no focus, but Escape closes it before the Discard pile it lies on, and
+Help before it. The leave confirmation follows the table dialogs, and Help
 follows both and stays active above them.
 
 ```
 +-------------+----------------------------------+---------------+
-| Opponents,  | Supply (3 + N cards)             | Your counters |
-| stacked:    |                Deck n  Discard n | 12/20, 6/10,  |
-| name,       +----------------------------------+ 3/5, 1/4      |
-| Credits     |                                  +---------------+
-| n/20,       |  The Base in focus: yours, or an | Influences in |
-| colonists   |  opponent's when you click it.   | this game     |
-| n/10,       |  Pan and zoom.                   +---------------+
-| hand size,  |                                  | Log           |
-| achievements+----------------------------------+               |
-| n/5, a small| What is asked of you now, with   |               |
-| picture of  | its buttons                      |               |
-| its Base    | Your hand, overlapping           |               |
+| Opponents,  | Your Base   + - Fit | Supply     | Your counters |
+| stacked:    |                     | (3 + N     | 12/20, 6/10,  |
+| name,       |  The Base in focus: | cards)     | 3/5, 1/4      |
+| Credits     |  yours, or an       |            +---------------+
+| n/20,       |  opponent's when    |            | Influences in |
+| colonists   |  you click it.      |            | this game     |
+| n/10,       |  Pan and zoom.      | Deck n     +---------------+
+| hand size,  |                     | Discard n  | Log           |
+| achievements+---------------------+            |               |
+| n/5, Orbs, a| What is asked of    | Rules of   |               |
+| small       | you now             | Influences |               |
+| Base        +---------------------+------------+               |
+|             | Your hand, overlapping           |               |
 +-------------+----------------------------------+---------------+
 ```
 
@@ -1956,14 +2437,15 @@ follows both and stays active above them.
 `BaseView` draws the Station and Modules from each public Base. Its client-only
 `layoutOf` follows R5.3: the top cell is `(x,y)`; the bottom lies below, left,
 above or right as `q` turns from 0 to 3. The viewport fits on first display
-and after its Base changes. Drag or arrow keys pan; wheel, + and - zoom; Fit
-centres every card again. The same view draws a small, static preview under
+and after its Base changes. Drag or arrow keys pan; wheel (not in a small window), + and - zoom; Fit
+centres every card again. Whose Base it is, the zoom buttons and Fit lie in one
+row above the viewport, so they cover no card. The same view draws a small, static preview under
 each opponent's counters. Selecting that preview focuses the opponent's Base;
 Your Base returns to the viewer's Base.
 
 A Station lies with one side up, and R2.4 lets its owner know the other. While
 the Terran Outpost side is up and the view carries `base.station.named`, the
-full-size view puts a button on the Station, named "Look at the other side of
+full-size view has an "Other side" button in the row above the cards, named "Look at the other side of
 your Station", or "Look at the other side of Bea's Station" on another
 player's Base. It opens the zoom view of the named side as a modal dialog with
 a Close button. The grid still draws the side that is up, and Orbs, colonists
@@ -1975,16 +2457,21 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
 - The view decides everything. The client renders `view` and offers the
   `options` of the pending decision; it holds no rules. A thing is
   clickable exactly when an option points at it.
-- The table lists `influencesInGame` after the game starts, above the log.
+- The table lists `influencesInGame` after the game starts, above the log, in two
+  columns. A name is at least 24 px high, and a long one takes two lines.
+  Each name is a button that opens its card with the printed text, also during
+  a decision and at the final table. Reading answers nothing: the table under
+  the card takes no press. A choice dialog or the result that arrives closes
+  the card. A name the catalogue does not know is plain text.
   The open-game Lobby and Waiting screens have no selected list yet: it is
   picked at setup.
   The Kickstarter checkbox is enabled and defaults off.
 - The Deck shows `deckTop` when public, otherwise a back. The Discard pile
-  shows its last public card and opens the complete public pile in a dialog;
+  shows its last public card and opens the complete public pile in a dialog,
+  "Discard pile · 15", the newest card first; a press on a card of it, or the space bar, opens the
+  card with a Close, in every window;
   when the list is hidden it shows a back. Public pile cards use the same zoom
-  view as other cards. A hidden pile closes its dialog. The two piles share
-  Supply's row, drawn smaller than its cards, so they do not push the Base
-  down. Both counts come from the view in picture and plain tables.
+  view as other cards. A hidden pile closes its dialog. Both counts come from the view in picture and plain tables.
 - Kafka (D14) marks each other Station as a button in the opponents rail;
   pressing it sends the option id. An Exchange redraws each Base from the
   next view. A priced Draft uses the option's label on its card button.
@@ -1994,15 +2481,31 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   shown before confirming. Choices of a target (D9 to D11) highlight
   Stations, Modules or players. Defence (D12) is a dialog over the table.
 - Target decisions (D9) mark only the players named by options, including
-  your own seat when offered, first in the rail. Their rail buttons use the
-  option labels.
-  Flip (D10) offers a Station button for each seat named by an option. One
-  Station sends its option immediately; two or any number can be toggled and
-  confirmed, with the selected seat set matched to an engine option. Steal
+  your own seat when offered: first in the rail, or under your counters below
+  64rem. Their buttons say the consequence and name each player in it; the accessible
+  name goes on with the option's whole label.
+  Flip (D10, `src/client/table/flip/Flip.tsx`) offers a Station button for
+  each seat named by an option. It says whose Station it is, with "You:" before
+  yours, and under that what it turns to: "Selene Labs → Terran Outpost", or
+  "Terran Outpost → hidden side" for a side that your view does not name
+  (R2.4). Where every option Flips one Station the button sends it, "Flip
+  Bea's Station", and the bar has no button. Otherwise it is a toggle, and the
+  bar's button is enabled only while an option Flips exactly the Stations
+  chosen. It then says what it Flips: "Flip Bea’s and Cy’s Stations", "Flip no
+  Stations", or "Flip 3 Stations", on one line whatever the names, so that the bar
+  keeps its height. Its accessible name adds the engine's label
+  where that differs. Choosing a Station moves no panel. Until then it says "Choose two Stations",
+  "Choose one more Station" after the first, or "Choose Stations", and the sentence
+  before it counts along: "Flip Stations. Choose one more.", "Flip Stations. Two chosen." With
+  as many chosen as an option can Flip, the other Stations are disabled. An
+  option without a list of seats of this game is a button of its own in the
+  bar. What the options offer, the Stations chosen and "Choose one more Station" are in
+  `src/client/table/flip/selection.ts`, and what a Flip does in
+  `src/client/words/stations.ts`; the phone table shares both. Steal
   Module (D11) marks candidate Bases, focuses the first one, and puts each
   candidate Module's named option button on its card.
-- Cards are small on the table (the hand about 110 px wide, Supply 44 px, 66
-  px in a large window). Hover, long press or the space bar opens the `w591`
+- Cards are small on the table (the hand 64 to 156 px wide, Supply 44 to 112 px,
+  by the window). Hover, long press or the space bar opens the `w591`
   image, with the card's name and rules text from `cards.json` as real text
   beside it.
 - Progress toward the three public victory conditions (Credits, colonists,
@@ -2013,17 +2516,17 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   250 ms. The current number and target remain real text and the group names
   both for screen readers. Reduced motion removes the marker transition.
 - Influence progress is private. A player sees their own count of 4 when
-  the Influence option is on. For an opponent the interface shows the hand
+  the Influence option is on and four Influences win (R15). For an opponent the interface shows the hand
   size and nothing about Influences: no count and no marker (R2.3). An
   opponent's Influences appear only when the end-of-turn win reveals them
   (R11.4), on the result screen. The interface never works a count out
   from the log.
 - A Supply Influence shows its card and the printed text of its active Supply
-  effect. D12 and D13 use dialogs over the table. D12 names the Agent in the
-  public play area and shows its printed actions from `cards.json`. Each D12
-  option also carries the pending public action and its acting seat for decision
-  makers. D13 lists each
-  offered order without presenting one source card as the subject. The result
+  effect. D12 and D13 use dialogs over the table
+  ([Screens](#screens)). D12 shows the Agent in the public play area and
+  its printed actions from `cards.json`: the whole Agent, not which action is
+  pending. Each D12 option also carries that public action, and its acting
+  seat, which the title names. D13 shows the card of each effect. The result
   screen uses the public `influences_revealed` event to draw the winner's
   revealed cards.
 - Events drive motion (`src/client/table/motion.ts`): a card moves from where
@@ -2039,7 +2542,10 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   | `station_flipped` | The Station turns over in place |
 
   The first render and a restored history do not move. A card that lands
-  in the hand moves itself by an inline `transform`. A card that lands in a
+  in the hand is a button at its final place from the start; only the picture
+  in it moves, by an inline `transform` with `pointer-events: none`. So a press
+  on the place answers at once, and a press on what the picture flies over
+  reaches that (`e2e/desk-choice.spec.ts`). A card that lands in a
   scaled or clipped region (a Base), or that has no box of its own at its end
   (a Discard, an opponent's hand), moves as a `pointer-events: none` ghost
   image fixed to the page: it starts on the card's old box, or on its seat's
@@ -2050,18 +2556,50 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   ends the running motion and removes every inline style it set before it
   measures.
 - The table log keeps seat-projected events in arrival order and announces new
-  lines politely. It separates turns, follows the newest line until the reader
-  scrolls up, and opens a named card in the zoom view. A private `hand_seen`
+  lines politely. A turn is one heading in place of the engine's sentence, "Turn
+  21 · Ann (you)" (`turnHeading` in `src/client/words/log.ts`, which the phone
+  table uses too); a watcher sees no "(you)". The log follows the newest line
+  until the reader scrolls up; then the line they read stands still, also when the
+  divider below moves (`useLogPlace` in `table/log-place.ts`, without the
+  browser's scroll anchoring). A line cut by the top edge is hidden at the end of
+  the log and fades out while you scroll. While the end is out of sight, a button
+  "Newest ↓" lies over the last line in view: a press jumps to the end, the log follows
+  again and has the focus. It takes no room, and it is gone at the end, so it hides no line
+  for good. For a finger it is 44 px high. A `turn_started` without a numeric turn
+  or seat keeps its sentence. A named card opens in the zoom view. The full stop or comma after its name lies
+  inside the link, so it never stands alone on a line; the accessible name is the
+  card's. A choice dialog or the
+  result that arrives closes that card. A line is cut at its
+  card names before the player names go in (`sentenceParts` in `words/log.ts`, for
+  both tables; two cards of one name go in the order of the event), so a player named "Depot" is never a link to that card. A private `hand_seen`
   event that arrives while the table is open opens one dialog of the seen cards;
   a look already in restored history stays in the log without reopening it.
+  It stays open over a choice that arrives with it, because it is shown once.
   Closing the dialog leaves its sentence in the log. A public `hand_seen`
   event has no card list or dialog.
-- Every option is a real button with the engine's label as its accessible
-  name. The game can be played with the keyboard, and tests find controls
+- A divider in the log of both tables, "Since your last choice", lies before the first event
+  after the last choice of yours that the server accepted (`sinceChoice` of
+  `useSinceChoice`). No event says that a choice was accepted: the hook keeps the
+  length of the log when a choice is sent, and uses it once the game goes on from
+  that decision. A refused choice leaves the divider where it was. A refusal does
+  not name its decision, but `stale_decision` only comes after the update that
+  went on from it: it takes back the last choice that seemed accepted and never
+  the one on its way. A refusal and an update seen at once leave no divider. There is no divider before
+  your first choice, for a watcher or in another game. A dropped connection or a
+  replaced history takes it away until you choose again. When the event it lies at
+  is let go, it heads the log.
+- The page keeps the newest 200 events of a game (`MAX_HISTORY_EVENTS`), as many as the
+  server sends on a resume, for a game may go on again and again. `GameState.dropped`
+  counts the older ones, so that the place of an event plus this number never changes.
+- Every option is a real button whose accessible name holds the engine's label, with
+  player names. Where the button shows other words than the label has, the name begins with
+  those, so that a player who speaks to the browser can say what they see: "Flip
+  Bea's + Cy's Stations: Target Ann: Flip Bea's Station, Cy's Station" (`nameShowing` in
+  `src/client/words/names.ts`). A Station to Flip is named by all that its button shows. The game can be played with the keyboard, and tests find controls
   by role and name. Colour is never the only sign: Orb colours are named
   in labels and in the Build bar's text; a card that answers the decision
-  carries a "Pick" tag ("✓ Picked" once chosen, "Placing" on the preview of a
-  Build), a place is a dashed outline, and a chosen Station has a double
+  carries a tag with the verb and the price ("Play · 2"; "✓ Build · 1" once
+  chosen, "Placing" on the preview of a Build), a place is a dashed outline, and a chosen Station has a double
   border.
 - Designed for a desktop window of 1280 x 720 or larger and usable down to
   1024 wide. The picture table uses the whole width of a wider window. A
@@ -2084,29 +2622,29 @@ Safari or a real phone.
 
 | Point | Behaviour |
 | --- | --- |
-| Which table | `shell.ts`: the phone table for a coarse pointer in a window under 768 px wide, or at most 500 px high (a phone on its side). `?shell=phone` and `?shell=desk` override it; `?plain=1` still wins. A tablet, a narrow desktop window with a mouse and a window without `matchMedia` keep the picture table, whose files and tests do not change. `Table.tsx` chooses, and gives the phone table the game's id as its key: another game starts with nothing sent, no sheet open and no event seen |
+| Which table | `shell.ts`: the phone table for a coarse pointer in a window under 768 px wide, or at most 500 px high (a phone on its side). `?shell=phone` and `?shell=desk` override it; `?plain=1` still wins. A tablet, a narrow desktop window with a mouse and a window without `matchMedia` keep the picture table, whose files and tests do not change. `Table.tsx` chooses, with the game's id as its key: another game starts with nothing sent, no sheet open and no event seen |
 | Parts | Fixed, nothing scrolls up or down: seat tabs, the stage, the prompt, the hand, the bar. On a phone on its side the tabs and stage are the left column and the prompt, hand and bar a column of 330 px at the right. Every part, sheet and reader keeps out of a notch and the home bar |
 | On its side | At least 560 px wide, at most 500 px high and wider than high (`SIDE_QUERY` in `shell.ts`; a unit test holds every style sheet to the same width). An upright phone whose keyboard leaves the page wider than high is none. The stage's header is one line (name, Orbs, hand size, achievements), with "Your Base" at its right on another player's Base; there, from 740 px wide, the Orbs and the hand size keep their place before a long name and the achievements; the hand shows whole cards; the Build bar stands at the foot of the right column, just over the bar, and the dots go while it is there. A sheet fills the right column from top to bottom (`useOnSide` in `shell.ts`), with Close at the left of its title, where no button of the prompt that sends lies under it. A decision's buttons stand at the foot of the column, away from the prompt's button that opened it; "Do not Build" is pinned there under a Build's list. Under 380 px of height the Supply's cards are smaller, so that a row shows with its names. The Base stays in view beside it, so the decision's sheet has no "Hide and look at the table": Close does the same. "Leave game?" asks in the left column. In the reader Close is at the left of the name, and at the foot in one row with "Other side" |
-| Seat tabs | A tab list, you first, then the seats after you. Each tab shows the name and three numbers in their badge's colour: Credits, colonists, achievements. The badges and "you" show with up to four seats and one-digit counts, down to 360 px wide; otherwise the numbers stand alone. A dot marks the player who decides. While you Steal a Module, the tab of every Base that holds a candidate has a cyan edge. A tab only shows that player's Base |
-| Stage | One whole Base, fitted with cells of at most 104 px, drawn with `layoutOf` and `PhoneCard`. A card that answers your decision glows: one of your Base with a box of your main action, a Module to steal, or a Station to exchange. The header names it: "Your Base" in a white frame on blue, "Cy's Base" in an orange frame on purple, with the counters against their targets, the Orbs, the achievements and the hand size. Dots under it show its place among the players; another player's stage has "Your Base" in that row. A long name keeps about six letters before the counters and Orbs give way |
+| Seat tabs | A tab list, you first, then the seats after you. Each tab shows the name and three numbers in their badge's colour: Credits, colonists, achievements. Each number has its badge beside it, or in a narrow tab a sign of 9 px over it, the badge's own picture made simple: a coin, a person, a double helix. The room inside a tab decides (`@container` in `phone.module.css`): signs up to 65 px, and up to 95 px while any player has a count of two digits. "you" stands beside your name in a tab with more than 65 px of room, whatever marks the numbers; in a narrower one only a screen reader gets it. So no number is told apart by its colour alone. On a phone on its side under 720 px wide, five or six tabs take the whole width and the right column begins under them. A tab has no `aria-label`: its name is what it draws, with words after each number that only a screen reader gets, "Ann you 2 Credits, 9 colonists, 2 achievements, deciding". A dot marks the player who decides. While you Steal a Module, the tab of every Base that holds a candidate has a cyan edge. A tab only shows that player's Base |
+| Stage | One whole Base, fitted with cells of at most 104 px, drawn with `layoutOf` and `PhoneCard`. A card that answers your decision glows: one of your Base with a box of your main action, a Module to steal, or a Station to exchange. The header names it: "Your Base" in a white frame on blue, "Cy's Base" in an orange frame on purple, with the counters against their targets, the Orbs, the achievements and the hand size. Dots under it show its place among the players; another player's stage has "Your Base" in that row. Where two goals are needed the row also says "To win: two goals at once", but for a round of one more turn each, which says there how many turns are left, and after the end. Beside either line a phone on its side under 640 px wide has no dots. A long name keeps about six letters before the counters and Orbs give way |
 | Gestures | `gestures.ts` reads pointers on the stage, which has `touch-action: none`. Under 10 px and 500 ms is a tap: on a card it opens the reader on that card, with the Base as its group. Each card is also a button that the keyboard opens. A sideways drag at the fitted size turns to the next or previous player after 60 px and stops at either end. Two fingers zoom up to three times about their middle; one finger pans while zoomed; "Fit" in the header returns, in the place of the counters, the hand size and the achievements, which give way while zoomed. The fit is held while fingers are down and worked out again when they lift, however they lift, so a new view never ends a gesture and a Base that grew meanwhile is fitted again. The first finger of a touch forgets any finger whose lift the browser lost, and a lost pointer capture counts as a cancel. A new size of the stage, as on rotation, returns it to the fit. On iOS Safari a swipe that starts within about 20 px of the left edge is the browser's Back, which a page cannot prevent; the tabs do the same without it. One pinch move draws the whole table again; measured at six times slower CPU with the largest Base, frames stay at 16.7 ms, so no transform is used during the gesture |
-| Prompt | `Prompt`, 58 px high whatever it holds, so the stage never changes size under it. Your decision: a cyan edge, one line per kind ("Your turn: main action") and how to answer ("Tap a glowing card on your Base"), with at most two buttons at its right: the options that name no card ("Go on to the Main Action", "Do not Build"), which send, and "Choose…" ("List…" for a Build and for Steal a Module), which opens the decision's sheet, or "Open Supply" for a Draft or a Resell. While you Steal a Module and the Base in view holds none, the line names the Bases that do and the button is "Go to Cy". Another player's: "Cy is choosing a main action" and the newest log sentence, with player names for "Player N"; a tap on it opens the Log, but for 700 ms after the prompt stops being yours it takes no press, so a second tap on a button that sent opens nothing. After the game: "The game is over", who won, "Show result" and "Back to lobby" |
-| Decisions | `decision-model.ts` reads the view: the prompt's lines, the cards that answer and where they lie (an Agent or a Discard in your hand, a Draft or a Resell in Supply, a main action's boxes on your Base, a Module to steal or a Station to exchange on another's), the choices of each card, and the options that name no card. A card answers only by the reader's button: a tap on a Module to steal opens the reader, whose button names the Module and its owner ("Steal Rover from Bea"), and its place on the Base only when that owner has two of one name. Every other kind, an exchange too, and any option whose card the table cannot show is answered in the decision's sheet. The engine's labels name every button except a Flip's Confirm, with player names for "Player N" |
-| Decision's sheet | `DecisionSheet`, whose body `decision-body.ts` chooses from the view. Choose one and now or later: the card in question 130 px wide (72 or 64 on a short screen) with its printed text as real text, and a button for each option; a tap on the card reads it alone at full size. A defence: the same with the Agent in play, "Bea played Double Agent" as the title, and "Do not defend" last, as an outline. An order: each card with its first block of text over its own button. A tap on the card opens the reader over the sheet, which sends nothing, and the sheet's buttons are held under it and wait anew when it closes. On a screen under 700 px high the text is cut to two lines, so that two cards and their buttons show whole at 360x640; a card that no group of the reader holds is no button, and its text is not cut. A target: a row for each player the options name, with the three counters and the hand size beside the button; an exchange shows the Station and its name there instead of the hand size. A Flip: a switch for each Station with the side it shows and the side it turns to ("its hidden side" while this view may not know it), and one Confirm that says what it does ("Confirm: flip Bea’s and Cy’s Stations", "Confirm: flip your Station and Bea’s", from three on their number) and sends the option with exactly that set. With one Station to choose a tap on another moves the choice; with two chosen of two the other switches are disabled; while no option fits, a disabled button says how many to choose. A switch sends nothing, and the switches keep their state while the sheet is hidden. A main action's boxes stand under the name of their card and a Build's places under the name of their Module. A new kind, or a body whose card, player or seats the view lacks, is the plain list of options. At the foot, 16 px from any button that sends, "Hide and look at the table" closes the sheet, for a finger that came down inside its own box, and the prompt's button opens it again; "Swipe up for more" stands in that gap when the body holds more |
+| Prompt | `Prompt`, 58 px high whatever it holds, so the stage never changes size under it while a game runs. Your decision: a cyan edge, one line per kind ("Choose a Main Action") and how to answer ("Tap a glowing card on your Base"), with at most two buttons at its right: the options that name no card ("Go on to the Main Action", "Do not Build"), which send, and "Choose…" ("List…" for a Build and for Steal a Module), which opens the decision's sheet, or "Open Supply" for a Draft or a Resell. While you Steal a Module and the Base in view holds none, the line names the Bases that do and the button is "Go to Cy". Another player's: "Cy is choosing a Main Action" and the newest log sentence, with player names for "Player N"; a tap on it opens the Log, but for 700 ms after the prompt stops being yours it takes no press, so a second tap on a button that sent opens nothing. After the game: "The game is over", who won, "Show result", "One more turn each" after a victory, and "Back to lobby". With all three the strip is 78 px high: who won stands over a row of the buttons |
+| Decisions | `decision-model.ts` reads the view: the prompt's lines, the cards that answer and where they lie (an Agent or a Discard in your hand, a Draft or a Resell in Supply, a main action's boxes on your Base, a Module to steal or a Station to exchange on another's), the choices of each card, and the options that name no card. A card answers only by the reader's button: a tap on a Module to steal opens the reader, whose button names the Module and its owner ("Steal Rover from Bea"), and its place on the Base only when that owner has two of one name. Every other kind, an exchange too, and any option whose card the table cannot show is answered in the decision's sheet; when it can show none of them the prompt says "Choose from the list". The engine's labels name every button except a Flip's Confirm, with player names for "Player N" |
+| Decision's sheet | `DecisionSheet`, whose body `decision-body.ts` chooses from the view. Choose one and now or later: the card in question 130 px wide (72 or 64 on a short screen) with its printed text as real text, and a button for each option; a tap on the card reads it alone at full size. A defence: the same with the Agent in play, "Bea played Double Agent" as the title, "You are a target." beside the card's name when that is so, and "Do not defend" last, as an outline; with no Agent in play the lines and the buttons stay. An order: each card with its first block of text over its own button, and between them "Bea resolves this effect." when another player does; a card that is found nowhere leaves the line and the button. A tap on the card opens the reader over the sheet, which sends nothing, and the sheet's buttons are held under it and wait anew when it closes. On a screen under 700 px high the text is cut to two lines, so that two cards and their buttons show whole at 360x640; a card that no group of the reader holds is no button, and its text is not cut. A target: a row for each player the options name, with the three counters and the hand size beside the button; an exchange shows the Station and its name there instead of the hand size. A Flip: a switch for each Station with the side it shows and the side it turns to ("its hidden side" while this view may not know it), both in its name, and one Confirm that says what it does ("Confirm: flip Bea’s and Cy’s Stations", "Confirm: flip your Station and Bea’s", from three on their number) and sends the option with exactly that set. With one Station to choose a tap on another moves the choice; with two chosen of two the other switches are disabled; while no option fits, a disabled button says how many to choose, "Choose two Stations" and then "Choose one more Station". Only where an option Flips none does it say that you may Flip none. A switch sends nothing, and the switches keep their state while the sheet is hidden. A main action's boxes stand under the name of their card and a Build's places under the name of their Module. A new kind, Choose one and now or later without their card, and a body whose player or seats the view lacks are the plain list of options. At the foot, 16 px from any button that sends, "Hide and look at the table" closes the sheet, for a finger that came down inside its own box, and the prompt's button opens it again; "Swipe up for more" stands in that gap when the body holds more |
 | A seen hand | `look.ts` finds the latest `hand_seen` event with cards. When one arrives, `SeenHand` opens by itself once, as soon as no sheet or reader is open, before the choice that comes with it, which waits in the prompt. "Bea’s hand · 3" lists the cards as they were, and a tap opens the reader on them as a group. While nothing has happened since, "Go on to your choice" at its foot leads to the decision's sheet, whose foot leads back. Events that were there when the table was first drawn open nothing |
-| Build | `BuildBar` and the outlines of `Places.tsx` on the stage, over `useBuild` and `build/selection.ts`, which the desktop shares. The Modules you can Build glow in the hand; "Build this Module" in the reader, a button that sends nothing, picks one and shows your Base. The stage is fitted around the Base and every place the Module may go to, each a dashed outline the size of a cell. A tap on a place lays the Module there, glowing; a tap on another place moves it, a tap on the Module turns it. When the fit would draw a place under 44 px, the stage zooms until it is 48 px, starts with the place nearest to the middle in view, one finger pans, and it brings the whole of the Module in view. While your Base shows places, a sideways drag does not change the player; the tabs do. The Build bar lies over the prompt and the hand, which keep their room, so the stage keeps its size. It shows the Module (a tap reads it), then "Oort Dome: tap a place" and the number of places, with "drag the Base to see them all" while one is out of view, or "Oort Dome here?" with the price, the Orbs formed and "turn 1 of 2". Its buttons: Back (from the turn to the places, from the places to the hand; it waits 700 ms after the bar comes, so a second tap on "Build this Module" does not undo it), Turn, "Confirm Build", which sends the engine's option for exactly that placement and is the bar's only `CommitButton`, so it waits 400 ms after each place and turn, and "List…", which opens the sheet of every option with "Do not Build" first (at the foot on a phone on its side). No other control lies within 16 px of Confirm. On another player's Base the bar says "Oort Dome: return to your Base" and Turn and Confirm are disabled. The prompt's buttons are drawn new when Back returns to it |
-| Sending | Only `CommitButton` sends, through the committer of `commit.ts`, which `PhoneTable` makes from `onDecide`; a unit test fails when another file in `phone/` names `onDecide`. A button carries one decision id and one option id, and a press is dropped unless your pending decision has that id and that option. For 400 ms after it is drawn, or after it starts sending another option, a button is muted and drops presses; in a sheet or the reader for 700 ms, whoever opened it and also when a new decision fills an open one. A sheet, the reader and a new decision all draw their buttons new, so a finger already on its way, or a second tap on the control that opened a sheet or the reader, lands on nothing. A press counts only when the finger came down inside the button's own box, on a part that nothing covers, not where the browser moves a near miss to the nearest button, after it was armed, moved less than 10 px and lifted on it; the keyboard presses an armed button. A press is forgotten when the button waits again, when its finger lifts or a held mouse goes outside the box, and when no click follows the lift within 500 ms; the click's own pointer id is not compared, because a browser may give it another one than the touch had. A decision is sent once: after a press every button is disabled until the next decision. While the connection is down every button, in a sheet or the reader too, is disabled and a press sends nothing and closes nothing; once it is back the decision may be sent again, after the buttons wait anew. So it may after the server refused the choice, unless it says `stale_decision`: that decision is gone. The table's own buttons, in the prompt and the Build bar, are held while a sheet or the reader lies over them and wait anew when it closes. A choice sent from a sheet or the reader closes it |
-| Rest | When your decision arrives and the table is at rest (no finger down, no sheet or reader open, and the last touch either 600 ms old or the press that sent your own choice, which `commit.ts` and `arrival.ts` know by the time stamp of its `pointerdown`), a decision of a sheet opens its sheet, Steal a Module shows the first Base that holds a candidate, and any other shows your Base. Otherwise nothing moves, the prompt pulses three times (an outline with reduced motion) and waits for a tap. `atRest` in `ui.ts` is the one place of this rule |
-| Hand | `HandDock`: your cards in a row that scrolls sideways and never overlaps: the top 92 px of each card at 70 px wide, its name as text under it. A row that fits is centred; one that scrolls starts at its first card. "Swipe for more" shows when the row holds more than it shows. While cards answer your decision and none of them is in view, a button at the edge of the row, "Pick →" or "← Pick", says on which side the nearest lies; a tap on it scrolls there and sends nothing. The row never scrolls to it by itself, because a card would move under a finger. Each card is a button that opens the reader. A card that answers your decision glows and carries "Pick". A watcher reads "You are watching" there. A row at its first card stays there when cards come, so a new first card is not left out of view by the browser's snapping |
-| Bar | `NavBar`: Supply and Discard with their counts, Log and More, four buttons of one width. Each opens its sheet, and none sends. For 400 ms after the reader closes the bar takes no tap, because the reader's lower Close lies over it on a phone on its side; the keyboard works |
-| Log | `LogSheet`: the newest 200 sentences with player names for "Player N", oldest first, under a heading for each turn. It opens at the newest line and follows it, until you scroll away or while a finger is down. A sentence that names a card is one button as wide as the sheet: it opens the reader on the name that was tapped, or on its first card, and a swipe turns through the others it names |
-| More | `MoreSheet`, titled "Game": what wins, with the badge of each number, which is the legend of the tabs that show numbers only; a row for each player with the three counters against their targets, the achievements and the hand size, and for you how many Influences you hold, which no row says of another player; under 700 px of height the legend is one line; the Influences in this game, each a button that reads the card; the turn and the version. At its foot, always in one place: "Rules help" (the desktop's Help dialog over the whole screen, with buttons for a finger), "Report a problem" and "Suggest a change" with the desktop's fields, and "Leave game". The page's footer is hidden under the phone table |
-| Leave | `LeaveButton` has the guard of `CommitButton` (`usePress` in `press.ts`) and waits 700 ms wherever it lies. "Leave game" at the foot of More opens a dialog at the top of the screen with "Stay", which has the focus, and "Leave game", which sends `game.leave` once; so leaving takes two presses in two places. A dropped connection holds both and lets you leave again after it. A watcher has no Leave game. After the end "Back to lobby" leaves with one press |
-| Result | `ResultSheet` opens by itself once, as soon as no sheet or reader is open and no seen hand waits, also when a finished game is loaded again. The title says who won; a row for each player, the winners first, shows the score and the counters, a met target with a border and "✓"; the winner's Influences show as cards when they won the game. "Explore the table" closes it and the prompt opens it again. "Back to lobby" is in both |
+| Build | `BuildBar` and the outlines of `Places.tsx` on the stage, over `useBuild` and `build/selection.ts`, which the desktop shares. The Modules you can Build glow in the hand; "Build this Module" in the reader, a button that sends nothing, picks one and shows your Base. The stage is fitted around the Base and every place the Module may go to, each a dashed outline the size of a cell. A tap on a place lays the Module there, glowing; a tap on another place moves it, a tap on the Module turns it. When the fit would draw a place under 44 px, the stage zooms until it is 48 px, starts with the place nearest to the middle in view, one finger pans, and it brings the whole of the Module in view. While your Base shows places, a sideways drag does not change the player; the tabs do. The Build bar lies over the prompt and the hand, which keep their room, so the stage keeps its size. It shows the Module (a tap reads it), then "Oort Dome: tap a place" and the number of places, with "drag the Base to see them all" while one is out of view, or "Oort Dome here?" with the price, the Orbs formed and "way 1 of 2". Its buttons: Back (from the turn to the places, from the places to the hand; it waits 700 ms after the bar comes, so a second tap on "Build this Module" does not undo it), Turn, "Confirm Build", which sends the engine's option for exactly that placement and is the bar's only `CommitButton`, so it waits 400 ms after each place and turn, and "List…", which opens the sheet of every option with "Do not Build" first (at the foot on a phone on its side). No other control lies within 16 px of Confirm. On another player's Base the bar says "Oort Dome: return to your Base", before a place is chosen too, Turn and Confirm are disabled and R on a keyboard turns nothing. A long Module name is cut, never the words after it. The prompt's buttons are drawn new when Back returns to it |
+| Sending | Only `CommitButton` sends, through the `Sending` that `Table` gives `PhoneTable` (see [Sent once](#sent-once)); a unit test fails when another file in `phone/` calls `send`. A button carries one decision id and one option id, and a press is dropped unless your pending decision has that id and that option. For 400 ms after it is drawn, or after it starts sending another option, a button is muted and drops presses; in a sheet or the reader for 700 ms, whoever opened it and also when a new decision fills an open one. A sheet, the reader and a new decision all draw their buttons new, so a finger already on its way, or a second tap on the control that opened a sheet or the reader, lands on nothing. A press counts only when the finger came down inside the button's own box, on a part that nothing covers, not where the browser moves a near miss to the nearest button, after it was armed, moved less than 10 px and lifted on it; the keyboard presses an armed button. A press is forgotten when the button waits again, when its finger lifts or a held mouse goes outside the box, and when no click follows the lift within 500 ms; the click's own pointer id is not compared, because a browser may give it another one than the touch had. After a press every button is disabled until the next decision. While the connection is down every button, in a sheet or the reader too, is disabled and a press sends nothing and closes nothing. When the decision may be sent again, the buttons wait anew. The table's own buttons, in the prompt and the Build bar, are held while a sheet or the reader lies over them and wait anew when it closes. A choice sent from a sheet or the reader closes it |
+| Rest | When your decision arrives and the table is at rest (no finger down, no sheet or reader open, and the last touch either 600 ms old or the press that sent your own choice, which `CommitButton` and `arrival.ts` know by the time stamp of its `pointerdown`), a decision of a sheet opens its sheet, Steal a Module shows the first Base that holds a candidate, and any other shows your Base. Otherwise nothing moves, the prompt pulses three times (an outline with reduced motion) and waits for a tap. `atRest` in `ui.ts` is the one place of this rule |
+| Hand | `HandDock`: your cards in a row that scrolls sideways and never overlaps: the top 92 px of each card at 70 px wide, its name as text under it. A row that fits is centred; one that scrolls starts at its first card. "Swipe for more" shows when the row holds more than it shows. While cards answer your decision and none of them is in view, a button at the edge of the row, "Pick →" or "← Pick", says on which side the nearest lies; a tap on it scrolls there and sends nothing. The row never scrolls to it by itself, because a card would move under a finger. Each card is a button that opens the reader. A card that answers your decision glows and carries "Pick", in Supply too. The label of its button is the card's name; "Pick" is a status beside it, `aria-hidden`, and the name says it after the label: "Investor, Pick: answers your decision". A watcher reads "You are watching" there. A row at its first card stays there when cards come, so a new first card is not left out of view by the browser's snapping |
+| Bar | `NavBar`: Supply and Discard with their counts, Log and More, four buttons of one width. The label of a button is its word; the count over it is a status, `aria-hidden`, and the name says it after the label: "Supply, 5 cards". Each opens its sheet, and none sends. For 400 ms after the reader closes the bar takes no tap, because the reader's lower Close lies over it on a phone on its side; the keyboard works |
+| Log | `LogSheet`: the newest 200 sentences with player names for "Player N", oldest first, under a heading for each turn. The divider "Since your last choice" lies in it as in the desktop's log; after more than 200 events it heads the sheet. The sheet opens at the divider when more has happened since than it can show, with "↑ more above" over it, and at the newest line otherwise. From then on it follows the newest line while it is at most 20 px from its end and no finger is down. "Swipe up for more ↓" shows under it when newer lines lie below, upright too. A sentence that names a card is one button as wide as the sheet: it opens the reader on the name that was tapped, or on its first card, and a swipe turns through the others it names |
+| More | `MoreSheet`, titled "Game": what wins, in the desktop's sentence with the badge of each number, which is the legend of the signs on narrow tabs; a row for each player with the three counters against their targets, the achievements and the hand size, "non-human" or "away" behind a name, and for you, where four Influences win, how many you hold, which no row says of another player; the Influences in this game, each a button that reads the card; the turn and the version. At its foot, always in one place: "Rules help" (the desktop's Help dialog, how to win first, over the whole screen, with buttons for a finger), "Report a problem" and "Suggest a change" with the desktop's fields, and "Leave game". The page's footer is hidden under the phone table |
+| Leave | `GuardedButton` has the guard of `CommitButton` (`usePress` in `press.ts`) and waits 700 ms wherever it lies. "Leave game" at the foot of More opens a dialog at the top of the screen with "Stay", which has the focus, and "Leave game", which sends `game.leave` once; so leaving takes two presses in two places. A dropped connection holds both and lets you leave again after it. A watcher has no Leave game. After the end "Back to lobby" leaves with one press |
+| Result | `ResultSheet` opens by itself once for each end, as soon as no sheet or reader is open and no seen hand waits, also when a finished game is loaded again. The title says who won; a row for each player, the winners first, shows the score and the counters, a met target with a border and "✓", the Influences that a player revealed too; the winner's Influences show as cards when they won the game. "Explore the table" closes it and the prompt opens it again. "One more turn each" and "Back to lobby" are in both, with the guard of `GuardedButton` |
 | Cards | `PhoneCard` draws a card with the desktop's `Card.module.css`, from the w591 image when it is drawn wider than 120 px or in the reader and from the w240 one otherwise, which lies under the w591 one while it loads; it can also fill the width of its box. `Card.tsx` does not change. The table, the sheets and the reader have `-webkit-touch-callout: none`, card images take no pointer events and the table prevents `contextmenu`, so a long press opens no image menu. The table has `touch-action: manipulation`, so quick taps never zoom the page; the stage keeps `none` |
-| Reader | `Reader`: a modal dialog over the whole screen, in a portal. One card at reading size: as wide as the screen less 24 px or half the height left by its header and its foot, 346 px at 390x844 and 242 at 360x640, from the w591 image and always upright. The header names the card, its group and its type ("Your hand · Module"), with "Text" and a round Close. Under the card "4 of 5 · swipe for the next card"; at the foot Close at the left, always in the same place, with "Other side" over it for a Station. When the card answers your decision, the buttons that send it stand at the right of Close in the engine's order, named by its labels ("Draft Asteroid Grinder", "Shackleton: Build x2, Draw"); a card that left its group has none. It opens on a card of a group: your hand, Supply, the Discard from its top card down, or a Base, Station first; or the cards a line of the Log, the result, the Influences of the game or a decision's sheet names, from which nothing answers. The browser's own scroll snapping turns through the group, one card a page, and the arrow keys do the same; only the cards next to the one in view load their image. "Text" shows the name, the type and the printed text as real text in place of the card. A Station of a Base has "Other side", shown when the view may know it. Both Close buttons and Escape close it, and the focus returns to the card it opened from. On a phone on its side the card stands at the left, its text beside it, and the header and buttons in a column at the right |
+| Reader | `Reader`: a modal dialog over the whole screen, in a portal. One card at reading size: as wide as the screen less 24 px or half the height left by its header and its foot, 346 px at 390x844 and 242 at 360x640, from the w591 image and always upright. The header names the card, its group and its type ("Your hand · Module"), with "Text" and a round Close. Under the card "4 of 5 · swipe for the next card"; at the foot Close at the left, always in the same place, with "Other side" over it for a Station. When the card answers your decision, the buttons that send it stand at the right of Close in the engine's order, named by its labels ("Draft Asteroid Grinder", "Shackleton: Build x2, Draw"); a card that left its group has none. It opens on a card of a group: your hand, Supply, the Discard from its top card down, or a Base, Station first; or the cards a line of the Log, the result, the Influences of the game or a decision's sheet names, from which nothing answers. The browser's own scroll snapping turns through the group, one card a page, and the arrow keys do the same; the row of cards takes the focus after the header's buttons, unless it holds one card; only the cards next to the one in view load their image. "Text" shows the name, the type and the printed text as real text in place of the card. A Station of a Base has "Other side", shown when the view may know it. Both Close buttons and Escape close it, and the focus returns to the card it opened from. On a phone on its side the card stands at the left, its text beside it, and the header and buttons in a column at the right |
 | Held card | The reader holds its card by instance. When an update takes the card out of its group, the reader keeps showing that card alone, says where it went ("This card is now in the Discard", or "This card has left your hand" when the view cannot see it), and never puts another card in its place. While a finger (or the mouse) is down on the cards, and until their scroll settles (`scrollend`, or 150 ms without a scroll event), the reader keeps the list as it was when the finger came down; an update meanwhile is drawn after, with the open card brought back into view or shown alone if it left |
-| Sheets | `Sheet`: a bottom sheet in a portal, at most 70% of the height, with a handle, a title and a round Close. It closes by Close, a tap outside, Escape or a drag of 80 px down on the header beside Close, and is a modal dialog with the focus rules of `modal-focus.ts`. The table keeps one mounted and changes what it holds, so the focus returns to what opened the first. "↑ more above" shows under the title when rows lie above, and on a phone on its side "Swipe up for more ↓" when rows lie below, in a row of its own under the body, which stays as long as the body scrolls. Both take the touch: a tap on one does nothing, also where a button lies under it, and a swipe on one scrolls the body. One that opened by itself rises for 150 ms, not with reduced motion. One that opened by itself, and the Log, More and the result however they opened, takes no touch for 700 ms: its layer catches every one (`data-settling`), and a finger that came down meanwhile and lifts later does nothing either; the focus and the keyboard work. Log, More and the result do so again when the reader over them closes. While open it never gets lower, so a card in it never slides down under a finger when its content shrinks; turning the phone starts anew, and it never keeps more than 70% of the window; a foot, such as the Supply's Deck and Discard, is pinned under the body that scrolls. `CardGrid` lays cards out at least 74 px wide, four columns on a phone held upright, each with its name as text, and a tap opens the reader. Supply shows its cards, the Deck's count and the Discard's top card with its count; during your Draft or Resell its title says "pick a card to Draft" and the cards you may take glow with "Pick"; the Discard's button opens the Discard's sheet in its place. The Discard's sheet lists the pile from its top card down; a face-down Discard shows a Deck back, its count and no list; an empty one says so |
+| Sheets | `Sheet`: a bottom sheet in a portal, at most 70% of the height, with a handle, a title and a round Close. It closes by Close, a tap outside, Escape or a drag of 80 px down on the header beside Close, and is a modal dialog with the focus rules of `modal-focus.ts`. The table keeps one mounted and changes what it holds, so the focus returns to what opened the first. "↑ more above" shows under the title when rows lie above, and on a phone on its side, and in the Log held either way, "Swipe up for more ↓" when rows lie below, in a row of its own under the body, which stays as long as the body scrolls. Both take the touch: a tap on one does nothing, also where a button lies under it, and a swipe on one scrolls the body. One that opened by itself rises for 150 ms, not with reduced motion. One that opened by itself, and the Log, More and the result however they opened, takes no touch for 700 ms: its layer catches every one (`data-settling`), and a finger that came down meanwhile and lifts later does nothing either; the focus and the keyboard work. Log, More and the result do so again when the reader over them closes. While open it never gets lower, so a card in it never slides down under a finger when its content shrinks; turning the phone starts anew, and it never keeps more than 70% of the window; a foot, such as the Supply's Deck and Discard, is pinned under the body that scrolls. `CardGrid` lays cards out at least 74 px wide, four columns on a phone held upright, each with its name as text, and a tap opens the reader. Supply shows its cards, the Deck's count and the Discard's top card with its count; during your Draft or Resell its title says "pick a card to Draft" and the cards you may take glow with "Pick"; the Discard's button opens the Discard's sheet in its place. The Discard's sheet lists the pile from its top card down; a face-down Discard shows a Deck back, its count and no list; an empty one says so |
 | Short screens | Under 700 px of height in portrait the stage's header is one line (name, Orbs, achievements), the row under another player's Base is 48 px, and the hand shows 62 px of each card. Under 420 px, as in half a split screen, the hand shows 31 px of each card and one line of its name without its label, the prompt is 52 px high, and "Your Base" stands in the header, so that the stage keeps about 50 to 90 px |
 | Refusals | What the server refused shows for four seconds as a line at the top, over the seat tabs, because the desktop's place for it is over the bar. On a phone on its side it stays over the left column. A tap on it does nothing, and it never lies over a button that sends |
 | State | `ui.ts`, a pure reducer local to the table: the seat shown, the camera, the open sheet, and the reader's group and card instance. It also names the cards of each group in the reader's order and finds the group a card lies in now. It never reaches the server |
@@ -2142,7 +2680,7 @@ follows a choice sent from the prompt, a sheet or the reader opens by itself, on
 other touch pulses, a second tap on a prompt's button opens nothing when the turn passes, and a sheet that opened by itself takes no tap at 60, 350 or 690 ms. It also
 sends again after a refusal and in another game.
 `e2e/phone-more.spec.ts` double-taps every control of the bar, the Log and More, leaves a game with
-two presses, taps the bar where the reader closed, opens Help, reads a card from the Log, checks that no opponent's Influences show before
+two presses, taps the bar where the reader closed, opens Help, reads a card from the Log, opens the Log at the divider of your last choice, checks that no opponent's Influences show before
 the result, and reads, closes, reopens and leaves the result.
 `e2e/phone-side.spec.ts` covers a phone on its side at 844x390 and 750x340: what lies in which
 column, a double tap on each control that opens or closes a sheet or the reader over a prompt that
@@ -2194,7 +2732,7 @@ weight is on the engine, where a test runs in milliseconds with no browser.
 | Rule tests | Vitest | One or more tests per rule, named by rule number ("R7.9 Resell …"). Small hand-built states |
 | Rulebook examples | Vitest | The pictured examples of the rulebook, the sample turn of pp. 27 to 30, examples E1 to E4 and the victory cases of section 11. `src/engine/rulebook.test.ts` holds p. 12, 18, 20, 32 and the sample turn, in tests named by printed page; `placement.test.ts` holds p. 23 and 24. A case where the engine and the book disagree is a `test.fails` named with its question number |
 | Scenario replays | Vitest | Whole games as `(config, seed, choices)` files with the expected result |
-| Properties | Vitest + fast-check | Random legal games for 2 to 6 seats and both options: no error; cards are conserved; Credits never negative; no two cards share a cell; every joint is legal (R5.11); the game ends, or reaches the turn limit or the step budget; replay gives the same states and events. `src/engine/properties.test.ts` plays 20 games in each of the four Influences/Kickstarter combinations with a fixed fast-check seed, checks every state a game stops in, and prints the largest `turn.work` for each configuration. Every combination verifies that all seat counts from 2 to 6 are exercised |
+| Properties | Vitest + fast-check | Random legal games for 2 to 6 seats and both options: no error; cards are conserved; Credits never negative; no two cards share a cell; every joint is legal (R5.11); the game ends, or reaches the turn limit or the step budget; replay gives the same states and events. `src/engine/properties.test.ts` plays 20 games in each of the four Influences/Kickstarter combinations with a fixed fast-check seed, checks every state a game stops in, and prints the largest `turn.work` for each configuration. Every combination verifies that all seat counts from 2 to 6 are exercised. `src/engine/extra-round.test.ts` goes on twice after the victories of 60 random games, with every mix of options and house rules, and checks with `testing/extra-round.ts`: one turn each in order, no end before the last, every card kept, no Shuttle paid twice, one count, and no view that names a hidden card |
 | Termination | Vitest | The Entropic Cascade cycle ends in `step_limit` with no winner and replays to the same result; a long finite chain of forced steps (nested Entropic Cascade and Discard all) finishes below the budget; `src/server/room.test.ts` starts two rooms through one session router: building Bacon Printer with only Cascade left in hand starts the forced cycle, both seats receive `step_limit` with no winners, and a decision sent immediately afterward to the other room receives its update within one second (real elapsed time) |
 | Hidden information | Vitest + fast-check | The tests in [Hidden information](#hidden-information) |
 | Protocol | Vitest | Every message schema accepts its examples and rejects malformed input |
@@ -2202,6 +2740,7 @@ weight is on the engine, where a test runs in milliseconds with no browser.
 | Bots | Vitest | Built-in maker: total, deterministic, beats random. Every maker gets the seat's events: Spybot.py with the defence declined and accepted, Blood Moon, and no other seat gets the cards. Jev adapter: prompt snapshots; six-seat Flip any number and a large hand; every failure row of the table above, with a stub `fetch` and fake timers |
 | Client | Vitest, Testing Library, jsdom | Each decision kind renders its options and sends the right choice, from view fixtures |
 | Browser | Playwright, headless Chromium | A few whole flows against the real server with seeded bots: name, create, join from a second tab, Draft from Supply, Build by Module, place and Confirm, play to Result, reload and resume. One short flow keeps the plain table. The phone table has its own specs, most of them against a stand-in server, and one whole game by touch on the real one; see [Phone table](#phone-table). Goal for all of them: under 7 minutes |
+| Accessibility | Playwright, `axe-core` | `e2e/accessibility.spec.ts` reads every kind of screen at 390 px (phone, touch), 1440 px (mouse), 1180 px (tablet, touch) and 320x256 (1280x1024 at a zoom of 400 %): name, lobby, waiting room, the table early, late, with six players and while you wait, each of the 14 decision kinds, a Build with its preview, the dialogs and sheets, on the phone also the sheets and the reader with the button that sends an answer, and the result. The plain table (`?plain=1`) is left out: it is a debugging aid. No screen may break a rule of WCAG A or AA up to 2.2, and there is no list of exceptions. It shows the screens one after the other on one page and waits until nothing moves and no button is faded. axe cannot decide the contrast of text over a gradient or a picture; `src/client/styles/tokens.test.ts` holds the light text on the dark colours |
 | Assets | `assets:verify` | Images and manifest agree with `cards.json` |
 
 `src/engine/scenarios/` pins eight complete built-in maker games: three base
@@ -2257,9 +2796,13 @@ failure. `npm run check` runs `scripts/check.sh`, which runs the gate with
 cache. If that Chromium is missing the browser step fails with a message
 that names it; the tests never download a browser. Install it with
 `npx playwright install chromium`. Run one check at a time: the browser
-tests own port 4791. The CI job of the browser tests stops at 15 minutes; a
+tests own port 4791. In `.github/workflows/validate.yml` they run in three
+parts at once (`--shard`, split by file), each with one worker and a limit of
+15 minutes; the job `browser`, which the ruleset of `main` asks for, passes
+only when every part has said that it passed. `.github/workflows/release.yml` runs them whole. A
 probe of a wait belongs on the page's held clock (`openHeld` in
-`e2e/phone/games.ts`), not on real time. The specs of the phone table against
+`e2e/server.ts`), not on real time. A spec that shows a scripted game opens it with the
+stand-in server of that file, on the desktop table too. The specs of the phone table against
 the stand-in server run as the Playwright project `quick`, whose Chromium draws
 with no limit of 60 frames a second, so the taps between two checks cost less;
 no wait of the table counts frames. Every other spec, the whole phone

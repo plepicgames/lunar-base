@@ -91,6 +91,9 @@ function setup(
         onEmpty: () => {
           rooms.delete(game.id);
         },
+        onRunningChange: (session) => {
+          sessions.refresh(session);
+        },
         log: (line) => logs.push(line),
       });
       rooms.set(game.id, room);
@@ -98,6 +101,15 @@ function setup(
   });
   const sessions = createSessions({
     jev: false,
+    // As http.ts connects them.
+    isRunning(session) {
+      const room = roomFor(session);
+      return room?.isRunning() === true && room.isSeated(session);
+    },
+    onDrop(session) {
+      roomFor(session)?.onMessage(session, { type: "game.leave" });
+      lobby.onDrop(session);
+    },
     onBound(session) {
       lobby.onBound(session);
       roomFor(session)?.onBound(session);
@@ -1327,6 +1339,36 @@ describe("game room", () => {
     },
   );
 
+  test("a reload of a finished game gets the revealed Influences again", () => {
+    const state = initial();
+    const influences = ["a", "b", "c", "d"];
+    const { humans, client } = setup({
+      state: {
+        ...state,
+        cards: {
+          ...state.cards,
+          ...Object.fromEntries(influences.map((instance) => [instance, "inf-quarantine"])),
+        },
+        hands: [[...state.hands[0], ...influences], state.hands[1]],
+      },
+    });
+    const [a, b] = humans();
+    for (let count = 0; count < 50 && !a.update().view.result; count++)
+      (a.update().view.pending?.seat === 0 ? a : b).answer();
+    expect(a.update().view.result?.winners).toEqual([0]);
+    for (const [name, { connection, token }] of [
+      ["A", a],
+      ["B", b],
+    ] as const) {
+      connection.close();
+      const resumed = client(name, token).update();
+      expect(resumed.view.result?.winners).toEqual([0]);
+      expect(resumed.events.filter(({ type }) => type === "influences_revealed")).toMatchObject([
+        { seat: 0, cards: influences.map((instance) => ({ instance })) },
+      ]);
+    }
+  });
+
   test("a finished room expires after 10 minutes and releases seated sessions", () => {
     vi.useFakeTimers();
     const state = initial();
@@ -1345,5 +1387,246 @@ describe("game room", () => {
     expect(rooms.has(id)).toBe(false);
     expect(a.received.at(-1)).toMatchObject({ type: "lobby.state" });
     expect(b.received.at(-1)).toMatchObject({ type: "lobby.state" });
+  });
+});
+
+describe("one more turn each", () => {
+  const minutes = (n: number) => n * 60_000;
+  /** Turn 7 of seat 0 ended the game by seat 1's 20 Credits. */
+  const ended = (): GameState => {
+    const state = initial();
+    return {
+      ...state,
+      pending: null,
+      stack: [],
+      credits: [3, 25],
+      turn: { ...state.turn, number: 7 },
+      result: { reason: "victory", winners: [1], scores: [0, 1] },
+    };
+  };
+  type Client = ReturnType<ReturnType<typeof setup>["client"]>;
+  const press = (who: Client, turn = who.update().view.turn.number) => {
+    who.send({ type: "game.continue", game: who.update().game, turn });
+  };
+  const playOut = (a: Client, b: Client) => {
+    for (let n = 0; n < 1_000 && !a.update().view.result; n++)
+      (a.update().view.pending?.seat === 0 ? a : b).answer();
+  };
+
+  test("one press goes on for all; a second one and one after the next end change nothing", () => {
+    const { humans, logs } = setup({ state: ended() });
+    const [a, b] = humans();
+    const [before, seen] = [a.update().seq, b.received.length];
+    press(a);
+    press(b, 7);
+    expect(a.update().seq).toBe(before + 1);
+    expect(b.received).toHaveLength(seen + 1);
+    for (const who of [a, b]) {
+      expect(who.update().view).toMatchObject({
+        result: null,
+        turn: { number: 8, seat: 1 },
+        extraRound: { turnsLeft: 2, previousWinners: [1] },
+      });
+      expect(who.update().events[0]).toMatchObject({ type: "extra_round_started", turns: 2 });
+    }
+    expect(logs.filter((line) => line.includes("continue"))).toEqual([
+      expect.stringMatching(/^game=\S+ seat=0 continue turn=7$/),
+    ]);
+    playOut(a, b);
+    expect(a.update().view).toMatchObject({
+      result: { reason: "victory" },
+      turn: { number: 9 },
+      extraRound: { turnsLeft: 0, previousWinners: [1] },
+    });
+    const over = a.update().seq;
+    press(b, 7);
+    expect(a.update().seq).toBe(over);
+    expect(b.received.some(({ type }) => type === "error")).toBe(false);
+    press(b);
+    expect(a.update().view).toMatchObject({ result: null, turn: { number: 10, seat: 1 } });
+  });
+
+  test("ignores a press in a running game and after a service limit", () => {
+    const running = setup();
+    const [a] = running.humans();
+    const { seq, view } = a.update();
+    press(a, view.turn.number);
+    expect(a.update().seq).toBe(seq);
+    const result = { reason: "step_limit" as const, winners: [], scores: [0, 0] };
+    const [c] = setup({ state: { ...ended(), result } }).humans();
+    press(c);
+    expect(c.update().view.result).toEqual(result);
+  });
+
+  test("refuses a watcher, another game and someone who left", () => {
+    const watched = setup({ state: ended() });
+    const watcher = watched.client("Watcher");
+    watcher.send(create(2));
+    press(watcher);
+    expect(watcher.received.at(-1)).toMatchObject({ type: "error", code: "not_your_decision" });
+    const [a, b] = setup({ state: ended() }).humans();
+    a.send({ type: "game.continue", game: "another", turn: 7 });
+    expect(a.received.at(-1)).toMatchObject({ type: "error", code: "game_not_found" });
+    a.send({ type: "game.leave" });
+    const { game, seq } = b.update();
+    a.send({ type: "game.continue", game, turn: 7 });
+    expect(b.update().seq).toBe(seq);
+  });
+
+  test("the 10 minutes of a finished game stop, and start anew at the next end", () => {
+    vi.useFakeTimers();
+    const { humans, rooms } = setup({ state: ended() });
+    const [a, b] = humans();
+    vi.advanceTimersByTime(minutes(9));
+    press(a);
+    vi.advanceTimersByTime(minutes(30));
+    expect(rooms.size).toBe(1);
+    playOut(a, b);
+    vi.advanceTimersByTime(minutes(10) - 1);
+    expect(rooms.size).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(rooms.size).toBe(0);
+  });
+
+  test("who left after the end is a built-in player from then on", async () => {
+    vi.useFakeTimers();
+    const { humans, client } = setup({ state: ended() });
+    const [a, b] = humans();
+    b.send({ type: "game.leave" });
+    const updates = b.updates().length;
+    expect(a.update().view.players[1]).toMatchObject({ kind: "human", connected: false });
+    press(a);
+    expect(a.update().view.players[1]).toMatchObject({ name: "B", kind: "bot", connected: true });
+    for (let n = 0; n < 50 && a.update().view.pending?.seat === 1; n++)
+      await vi.advanceTimersByTimeAsync(1);
+    expect(a.update().view).toMatchObject({ pending: { seat: 0 }, turn: { number: 9 } });
+    // The session that left is in the lobby and got no view of the round, nor gets one now.
+    expect(b.updates()).toHaveLength(updates);
+    expect(client("B", b.token).received.map(({ type }) => type)).toEqual([
+      "welcome",
+      "lobby.state",
+    ]);
+    const again = client("B", b.token);
+    a.answer();
+    expect(again.received.map(({ type }) => type)).toEqual(["welcome", "lobby.state"]);
+  });
+
+  test("a player who is away keeps the seat and gets the usual 60 seconds", async () => {
+    vi.useFakeTimers();
+    const { humans, client } = setup({ state: ended() });
+    const [a, b] = humans();
+    b.connection.close();
+    await vi.advanceTimersByTimeAsync(20_000);
+    press(a);
+    const pending = a.update().view.pending;
+    expect(a.update().view.players[1]).toMatchObject({ kind: "human", connected: false });
+    await vi.advanceTimersByTimeAsync(39_999);
+    expect(a.update().view.pending).toEqual(pending);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(a.update().view.pending).not.toEqual(pending);
+    // Back in the round: the full view, with the whole history of the seat.
+    const back = client("B", b.token);
+    expect(back.update().view.extraRound?.previousWinners).toEqual([1]);
+    expect(back.update().events.map(({ type }) => type)).toContain("extra_round_started");
+  });
+
+  /** Seat 1 drops, and after `away` minutes seat 0 makes the choice that ends the game. */
+  const endedWhileAway = (away: number) => {
+    vi.useFakeTimers();
+    // The round waits for seat 1, so nobody ends it.
+    const table = setup({
+      state: { ...initial(), credits: [3, 25] },
+      takeoverDelayMs: minutes(60),
+    });
+    const [a, b] = table.humans();
+    b.connection.close();
+    vi.advanceTimersByTime(minutes(away));
+    a.answer();
+    expect(a.update().view.result).toMatchObject({ reason: "victory", winners: [1] });
+    return { ...table, a, b };
+  };
+
+  test("a session away for less than 30 minutes at the end is kept through the round", () => {
+    const { a, b, client } = endedWhileAway(29);
+    press(a);
+    expect(a.update().view.players[1]).toMatchObject({ kind: "human", connected: false });
+    vi.advanceTimersByTime(minutes(20));
+    expect(client("B", b.token).update().view).toMatchObject({ you: 1, result: null });
+  });
+
+  test("a session away for less than 30 minutes at the end expires when they are over", () => {
+    const { a, b, client } = endedWhileAway(29);
+    vi.advanceTimersByTime(minutes(1));
+    press(a);
+    expect(a.update().view.players[1]).toMatchObject({ kind: "bot" });
+    expect(client("B", b.token).updates()).toEqual([]);
+  });
+
+  test("a session away for 30 minutes at the end is gone before anyone can press", () => {
+    const { a, b, client } = endedWhileAway(31);
+    // No timer runs between the end and the press.
+    press(a);
+    expect(a.update().view).toMatchObject({ result: null, extraRound: { turnsLeft: 2 } });
+    expect(a.update().view.players[1]).toMatchObject({ kind: "bot", connected: true });
+    expect(client("B", b.token).updates()).toEqual([]);
+  });
+
+  test("a victory on turn 300 is followed by the whole round", () => {
+    const state = ended();
+    const { humans } = setup({ state: { ...state, turn: { ...state.turn, number: 300 } } });
+    const [a, b] = humans();
+    press(b);
+    expect(a.update().view).toMatchObject({ result: null, turn: { number: 301 } });
+    playOut(a, b);
+    expect(a.update().view).toMatchObject({ result: { reason: "victory" }, turn: { number: 302 } });
+  });
+
+  test("an engine throw in the round leaves no turns to count down", () => {
+    const stack = [{ id: "broken", kind: "missing-handler" }];
+    const extraRound = { lastTurn: 2, previousWinners: [1] };
+    const [a] = setup({ state: { ...initial(), stack, extraRound } }).humans();
+    expect(a.update().view.extraRound?.turnsLeft).toBe(2);
+    a.answer();
+    expect(a.update().view).toMatchObject({
+      result: { reason: "engine_error" },
+      extraRound: { turnsLeft: 0, previousWinners: [1] },
+    });
+  });
+
+  test("an engine throw ends the game as one in a choice does, with ten minutes of its own", () => {
+    vi.useFakeTimers();
+    // The deal after this end must shuffle, and cannot.
+    const state = ended();
+    const broken = { supply: [], deck: [], discard: state.deck, rng: null as never };
+    const { humans, logs, rooms } = setup({ state: { ...state, ...broken } });
+    const [a] = humans();
+    vi.advanceTimersByTime(minutes(10) - 1);
+    press(a);
+    expect(a.update().view.result).toMatchObject({ reason: "engine_error", winners: [] });
+    expect(logs.join("\n")).toContain("continue engine_error");
+    vi.advanceTimersByTime(minutes(10) - 1);
+    expect(rooms.size).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(rooms.size).toBe(0);
+  });
+
+  test("the log of a game that went on twice replays to the same game", () => {
+    const directory = mkdtempSync(join(tmpdir(), "lunar-went-on-"));
+    try {
+      const { humans, rooms } = setup({ logDirectory: directory });
+      const [a, b] = humans();
+      playOut(a, b);
+      for (let time = 0; time < 2; time++) {
+        press(time === 0 ? a : b);
+        playOut(a, b);
+      }
+      const { game, view } = a.update();
+      const file = join(directory, `${game}.jsonl`);
+      expect(readFileSync(file, "utf8").match(/"continue"/g)).toHaveLength(2);
+      expect(replayFile(file).state).toEqual(rooms.get(game)?.getState());
+      expect(replayFile(file).result).toEqual(view.result);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

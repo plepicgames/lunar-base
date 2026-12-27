@@ -2,16 +2,9 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
 import { asking } from "./phone/decisions.ts";
-import {
-  building,
-  late,
-  openHeld,
-  six,
-  waitingOn,
-  type FakeServer,
-  type Moment,
-} from "./phone/games.ts";
+import { building, late, six, waitingOn, type Moment } from "./phone/games.ts";
 import { PHONES, SIDES, Touch, clock, risen, tapOutside } from "./phone/touch.ts";
+import { openHeld, type FakeServer } from "./server.ts";
 
 // Row P5 of docs/working/mobile-take2/plan.md: what a decision is about lies beside the buttons
 // that send. A choice shows its card, a target the players, a Flip its Stations as switches; a
@@ -26,10 +19,8 @@ test.beforeAll(async () => {
   sixSeats = await six();
 });
 
-const decides = (server: FakeServer) =>
-  server.sent
-    .filter(({ type }) => type === "game.decide")
-    .map((sent) => (sent as unknown as { option: string }).option);
+/** The options that were sent. */
+const decides = (server: FakeServer) => server.decided().map(({ option }) => option);
 
 const dialog = (page: Page) => page.getByRole("dialog");
 const title = (page: Page) => dialog(page).last().getByRole("heading", { level: 2 });
@@ -79,8 +70,9 @@ test.describe("what the decision is about", () => {
     const server = await openHeld(page, choices.flip(sixSeats, 2));
     await expect(dialog(page).getByRole("switch")).toHaveCount(6);
     await expect(sends(page)).toHaveCount(0);
-    await flipSwitch(page, "Bea").tap();
     await expect(named(page, "Choose two Stations")).toBeDisabled();
+    await flipSwitch(page, "Bea").tap();
+    await expect(named(page, "Choose one more Station")).toBeDisabled();
     await flipSwitch(page, "Eve").tap();
     await expect(flipSwitch(page, "Cy")).toBeDisabled();
     expect(decides(server)).toEqual([]);
@@ -119,10 +111,13 @@ test.describe("the order of two cards", () => {
           ["ks-inf-blood-moon", "inf-space-cowboy-capitalism"],
         ];
         const server = await openHeld(page, waitingOn(four, 1));
-        for (const pair of pairs) {
-          await arrive(page, server, choices.order(four, pair));
+        // The third time Bea resolves both.
+        for (const [at, pair] of [...pairs, pairs[0]].entries()) {
+          await arrive(page, server, choices.order(four, pair, at === 2 ? 1 : 0));
           const rows = dialog(page).getByRole("list", { name: "Cards" }).getByRole("listitem");
           await expect(rows).toHaveCount(2);
+          const said = rows.filter({ hasText: "Bea resolves this effect." });
+          await expect(said).toHaveCount(at === 2 ? 2 : 0);
           await risen(dialog(page));
           await clock.wait(page, 700);
           for (const row of await rows.all()) await expect(row).toBeInViewport({ ratio: 1 });

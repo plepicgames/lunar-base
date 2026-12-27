@@ -6,10 +6,13 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import { cardName } from "../cards.ts";
+import { isFull, setOf, stations, toChoose, toggled, type Flip } from "../table/flip/selection.ts";
+import { NamedText } from "../table/NamedText.tsx";
+import { flipping, stationBack } from "../words/stations.ts";
 import { CommitButton } from "./CommitButton.tsx";
-import { mostStations, setOf, toggled, type Body, type StationSet } from "./decision-body.ts";
+import type { Body } from "./decision-body.ts";
+import { choiceOf, type Asked } from "./decision-model.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
-import { stationBack } from "./ui.ts";
 import styles from "./DecisionSheet.module.css";
 import sheet from "./Sheet.module.css";
 
@@ -23,6 +26,12 @@ type Player = GameView["players"][number];
 export const you = (view: GameView, player: Player) =>
   player.seat === view.you ? `${player.name} (you)` : player.name;
 
+/** The same, drawn where there may be no room: the name alone is cut. */
+export function You({ view, player }: { readonly view: GameView; readonly player: Player }) {
+  const text = `Player ${String(player.seat + 1)}${player.seat === view.you ? " (you)" : ""}`;
+  return <NamedText row text={text} players={view.players} />;
+}
+
 /** The visible side of a player's Station, small. */
 export function StationFace({ player }: { readonly player: Player }) {
   return (
@@ -32,53 +41,51 @@ export function StationFace({ player }: { readonly player: Player }) {
   );
 }
 
-const COUNTS = ["no", "one", "two"];
-
 export function StationSwitches({
   view,
   players,
-  sets,
+  flip,
   chosen,
   onChoose,
 }: Extract<Body, { kind: "stations" }> & Chosen & { readonly view: GameView }) {
-  const most = mostStations(sets);
-  const any = sets.some(({ seats }) => seats.length !== most);
-  const full = most > 1 && chosen.size >= most;
+  const { fewest, most } = flip;
+  const full = isFull(flip, chosen);
   return (
     <>
       <p className={`${sheet.hint} ${styles.flipHint}`}>
-        {any
-          ? "Turn on each Station you want to Flip. You may Flip none."
-          : `Turn on ${COUNTS[most] ?? String(most)} ${most === 1 ? "Station" : "Stations"} to Flip.`}
+        {fewest === most
+          ? `Turn on ${stations(most)} to Flip.`
+          : `Turn on each Station you want to Flip.${fewest === 0 ? " You may Flip none." : ""}`}
       </p>
       <ul className={styles.stations} aria-label="Stations">
         {players.map((player) => {
           const { station } = player.base;
           const on = chosen.has(player.seat);
           const back = stationBack(station);
+          const other = back === null ? "its hidden side" : cardName(back);
           return (
             <li key={player.seat}>
               <button
                 type="button"
                 role="switch"
                 aria-checked={on}
-                aria-label={`Flip ${you(view, player)}: ${cardName(station.cardId)}`}
+                aria-label={`Flip ${you(view, player)}: ${cardName(station.cardId)} to ${other}`}
                 className={styles.switch}
                 disabled={full && !on}
                 onClick={() => {
-                  onChoose(toggled(chosen, player.seat, most));
+                  onChoose(toggled(flip, chosen, player.seat));
                 }}
               >
                 <StationFace player={player} />
                 <span className={styles.who}>
                   <span className={styles.owner}>
-                    <b>{you(view, player)}</b>
+                    <b>
+                      <You view={view} player={player} />
+                    </b>{" "}
                     <i className={styles.knob} aria-hidden="true" />
                   </span>
-                  <span className={styles.side}>{cardName(station.cardId)}</span>
-                  <span className={styles.side}>
-                    to {back === null ? "its hidden side" : cardName(back)}
-                  </span>
+                  <span className={styles.side}>{cardName(station.cardId)}</span>{" "}
+                  <span className={styles.side}>to {other}</span>
                 </span>
               </button>
             </li>
@@ -89,48 +96,34 @@ export function StationSwitches({
   );
 }
 
-/**
- * What Confirm does: "flip Bea’s and Cy’s Stations", "flip your Station and Bea’s", or how many
- * from three on.
- */
-function flipping(view: GameView, { seats }: StationSet): string {
-  if (seats.length === 0) return "flip no Stations";
-  if (seats.length > 2) return `flip ${String(seats.length)} Stations`;
-  const others = seats.flatMap((seat) => {
-    const name = view.players.find((player) => player.seat === seat)?.name ?? "a player";
-    return seat === view.you ? [] : [`${name}’s`];
-  });
-  if (others.length < seats.length) return `flip ${["your Station", ...others].join(" and ")}`;
-  return `flip ${others.join(" and ")} ${seats.length === 1 ? "Station" : "Stations"}`;
-}
-
 export function ConfirmStations({
   view,
-  sets,
+  asked,
+  flip,
   chosen,
   onSent,
 }: {
   readonly view: GameView;
-  readonly sets: readonly StationSet[];
+  readonly asked: Asked;
+  readonly flip: Flip;
   readonly chosen: ReadonlySet<number>;
   readonly onSent: () => void;
 }) {
-  const set = setOf(sets, chosen);
-  if (set === null) {
-    const most = mostStations(sets);
+  const set = setOf(flip, chosen);
+  if (set === undefined) {
     return (
       <button type="button" className={`${sheet.option} ${styles.confirm}`} disabled>
-        Choose {COUNTS[most] ?? String(most)} {most === 1 ? "Station" : "Stations"}
+        {toChoose(flip, chosen)}
       </button>
     );
   }
   return (
     <CommitButton
       className={`${sheet.option} ${styles.confirm}`}
-      choice={set.choice}
+      choice={choiceOf(view, asked, set.option)}
       onSent={onSent}
     >
-      Confirm: {flipping(view, set)}
+      Confirm: {flipping(view, set.seats)}
     </CommitButton>
   );
 }

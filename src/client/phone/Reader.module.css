@@ -109,6 +109,11 @@
   scrollbar-width: none;
 }
 
+/* Within its edge: it is as wide as the screen. */
+.slides:focus-visible {
+  outline-offset: -3px;
+}
+
 .slides::-webkit-scrollbar {
   display: none;
 }
@@ -218,7 +223,7 @@
 .reader .send,
 .reader .step {
   min-height: 52px;
-  border: 1.5px solid rgb(247 244 236 / 55%);
+  border: 1.5px solid var(--outline-phone);
   border-radius: 14px;
   background: transparent;
   font-size: 17px;
@@ -247,12 +252,6 @@
   background: var(--action);
   color: var(--space-900);
   line-height: 1.2;
-  transition: opacity 120ms;
-}
-
-.reader .send:not([data-armed]),
-.reader .send:disabled {
-  opacity: 0.45;
 }
 
 /* A phone on its side: the card at the left, as high as the screen, its text beside it,
@@ -313,9 +312,6 @@
   }
   .reader[data-text] .figure {
     display: block;
-  }
-  .textButton {
-    display: none;
   }
 }
 

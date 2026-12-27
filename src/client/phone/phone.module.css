@@ -83,6 +83,13 @@
   white-space: nowrap;
 }
 
+/* Read by a screen reader and not drawn. It stays in its line: a box of its own would put a
+   space before the comma it begins with. */
+.heard {
+  font-size: 0;
+  line-height: 0;
+}
+
 .badge {
   width: 15px;
   height: 15px;
@@ -176,8 +183,8 @@
   white-space: nowrap;
 }
 
-/* The numbers carry their badge's colour. A tab too narrow for the badges, as
-   with five or six players or two-digit counters, keeps the coloured numbers. */
+/* The numbers carry their badge's colour, and never the colour alone: a tab too narrow for
+   the badges, as with five or six players or two-digit counters, has a sign over each number. */
 .tabCounters [data-counter="credits"] {
   color: var(--credit);
 }
@@ -208,18 +215,47 @@
   margin-right: 1px;
 }
 
+.sign {
+  display: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 auto;
+  fill: currentcolor;
+}
+
 /* Four tabs at 360 px have content boxes of 72 px: room for the badges and "you"
    while every count has one digit. */
 @container (max-width: 65px) {
-  .tabName small,
+  .tabName small {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .tabCounters {
+    margin-top: 1px;
+    line-height: 14px;
+  }
   .tabCounters .badge {
     display: none;
+  }
+  .sign {
+    display: block;
   }
 }
 
 @container (max-width: 95px) {
+  /* "Bot 3 (3)": the word would leave no letter of the name. */
+  .tabName [data-seat-word] {
+    font-size: 0;
+  }
+  .tabs[data-wide] .tabCounters {
+    margin-top: 1px;
+    line-height: 14px;
+  }
   .tabs[data-wide] .tabCounters .badge {
     display: none;
+  }
+  .tabs[data-wide] .sign {
+    display: block;
   }
 }
 
@@ -432,6 +468,39 @@
   height: 52px;
 }
 
+/* The turns that are left of one more turn each, or that two goals are needed: in the foot of the
+   stage, which keeps its size. */
+.round {
+  position: absolute;
+  bottom: 3px;
+  left: 10px;
+  margin: 0;
+  color: var(--action);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 14px;
+  pointer-events: none;
+}
+
+/* The dots make room at the right, but where the way back to your Base lies there they stay in the
+   middle, over the line. */
+.stage[data-mine] .round + .dots {
+  margin-left: auto;
+  padding-right: 10px;
+}
+@media (max-height: 419px),
+  (orientation: landscape) and (min-width: 560px) and (max-height: 500px) {
+  .round + .dots {
+    margin-left: auto;
+    padding-right: 10px;
+  }
+  /* The foot is 11 or 12 px high there, and a larger Base reaches down to it. */
+  .round {
+    bottom: 0;
+    line-height: 11px;
+  }
+}
+
 .dots {
   display: flex;
   gap: 6px;
@@ -556,6 +625,38 @@ button.promptText {
   gap: 6px;
 }
 
+/* After a victory there are three: they share a row of their own, and who won stands over them. The
+   table is still then, so the strip may be higher. */
+.table .prompt:has([data-three]) {
+  height: 78px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-left-width: 0;
+}
+.prompt:has([data-three]) .promptText {
+  flex: none;
+  padding: 0 6px;
+}
+.prompt:has([data-three]) .promptLine {
+  font-size: 0;
+  line-height: 0;
+}
+.prompt:has([data-three]) .promptLast {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 1;
+}
+.promptButtons[data-three] {
+  max-width: none;
+}
+.prompt .promptButtons[data-three] .promptOpen {
+  flex: 1;
+}
+
 .prompt .promptSend,
 .prompt .promptOpen {
   min-width: 0;
@@ -583,12 +684,17 @@ button.promptText {
 .prompt .promptSend {
   border: 1.5px solid var(--paper);
   background: transparent;
+}
+
+/* A button that sends a choice (CommitButton.tsx), in the prompt, the Build bar, a sheet and the
+   reader: muted until it is armed. */
+:global([data-commit]) {
   transition: opacity 120ms;
 }
 
-.promptSend:not([data-armed]),
-.promptSend:disabled {
-  opacity: 0.45;
+:global([data-commit]):not([data-armed]),
+:global([data-commit]):disabled {
+  opacity: var(--muted);
 }
 
 /* Placing a Module: the Build bar takes the room of the prompt and the hand, which keep it,
@@ -641,11 +747,15 @@ button.promptText {
   line-height: 1.25;
 }
 
+/* A long Module name gives way, and never what to do. */
 .buildText strong {
-  overflow: hidden;
+  display: flex;
   font-size: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre;
+}
+
+.buildText strong > :last-child {
+  flex: none;
 }
 
 /* A line that is too long breaks between its parts, never inside one. */
@@ -664,7 +774,7 @@ button.promptText {
 .table .buildList {
   height: 46px;
   padding: 0 14px;
-  border: 1.5px solid rgb(247 244 236 / 55%);
+  border: 1.5px solid var(--outline-phone);
   border-radius: 14px;
   background: transparent;
   font-size: 15px;
@@ -685,9 +795,8 @@ button.promptText {
   color: var(--space-900);
 }
 
-.table .buildConfirm:not([data-armed]),
 .table .buildConfirm:disabled {
-  opacity: 0.45;
+  opacity: var(--muted);
 }
 
 /* At the left, so that nothing lies under Confirm. */
@@ -891,8 +1000,6 @@ button.promptText {
 :global(.shell):has(.table) :global(.serverNotice) {
   top: env(safe-area-inset-top);
   bottom: auto;
-  width: max-content;
-  border: 1px solid var(--credit);
 }
 
 @media (max-height: 699px) and (orientation: portrait), (max-height: 699px) and (max-width: 559px) {
@@ -923,7 +1030,7 @@ button.promptText {
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 500px) {
   .table {
     grid-template-columns: minmax(0, 1fr) 330px;
-    grid-template-rows: 48px 10px minmax(0, 1fr) auto;
+    grid-template-rows: 48px minmax(10px, auto) minmax(0, 1fr) auto;
     column-gap: 6px;
     padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
       max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
@@ -1087,5 +1194,42 @@ button.promptText {
     flex-wrap: wrap;
     justify-content: flex-end;
     line-height: 20px;
+  }
+}
+
+/* Beside the line in its foot the stage has no room for six dots: the tabs say it too. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 639px) and (max-height: 500px) {
+  .round + .dots {
+    display: none;
+  }
+}
+
+/* Five or six tabs beside the right column would be too narrow for a sign and a count of two
+   digits: they take the whole width, and the prompt, the hand and the Build bar begin under them. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 719px) and (max-height: 500px) {
+  .table:has(.tab:nth-child(5)) {
+    grid-template-rows: 48px minmax(58px, auto) minmax(0, 1fr) auto;
+  }
+  .table:has(.tab:nth-child(5)) .tabs {
+    grid-column: 1 / 3;
+  }
+  .table:has(.tab:nth-child(5)) .prompt {
+    grid-row: 2;
+  }
+  .table:has(.tab:nth-child(5)) .buildBar {
+    grid-row: 2 / 4;
+  }
+  .table:has(.tab:nth-child(5)) .crop {
+    height: clamp(62px, calc(100dvh - 248px), 140px);
+  }
+}
+
+/* On the narrowest, four tabs stay beside the column: less air round three counts of 24, 12 and 4. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 599px) and (max-height: 500px) {
+  .tabs {
+    gap: 2px;
+  }
+  .tab {
+    padding-inline: 2px;
   }
 }

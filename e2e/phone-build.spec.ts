@@ -1,15 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { buildSelection, type Option } from "../src/client/table/build/selection.ts";
-import {
-  building,
-  openHeld,
-  threeOrbs,
-  widest,
-  type FakeServer,
-  type Moment,
-} from "./phone/games.ts";
+import { building, threeOrbs, widest, type Moment } from "./phone/games.ts";
 import { PHONES, SIDES, Touch, clock, stageCentre, tapOutside } from "./phone/touch.ts";
+import { openHeld, type FakeServer } from "./server.ts";
 
 // Row P4 of docs/working/mobile-take2/plan.md: Build on the stage. Pick a Module in the hand,
 // see its places outlined on your Base, tap one to see the Module there, turn it, confirm. In the
@@ -21,14 +15,6 @@ let moment: Moment;
 test.beforeAll(async () => {
   moment = await building();
 });
-
-const decides = (server: FakeServer) =>
-  server.sent
-    .filter(({ type }) => type === "game.decide")
-    .map((sent) => {
-      const { decision, option } = sent as unknown as { decision: string; option: string };
-      return { decision, option };
-    });
 
 const options = (from: Moment): readonly Option[] => {
   const { pending } = from.view;
@@ -98,13 +84,13 @@ test.describe("Build on the stage", () => {
     expect(expected.turns.length).toBe(3);
     await expect(preview(page)).toHaveCount(1);
     await expect(bar(page)).toContainText("Bacon Printer here?");
-    await expect(bar(page)).toContainText("turn 1 of 3");
+    await expect(bar(page)).toContainText("way 1 of 3");
     await bar(page).getByRole("button", { name: "Turn" }).tap();
-    await expect(bar(page)).toContainText("turn 2 of 3");
+    await expect(bar(page)).toContainText("way 2 of 3");
     expected = buildSelection(all, { type: "turn" }, expected);
     await press(bar(page).getByRole("button", { name: "Confirm Build" }));
     await clock.wait(page, 450);
-    expect(decides(server)).toEqual([
+    expect(server.decided()).toEqual([
       { decision: decisionId(moment), option: expected.option?.id },
     ]);
   });
@@ -121,12 +107,12 @@ test.describe("Build on the stage", () => {
       await place(page, x, y).tap();
       await expect(preview(page)).toHaveCount(1);
     }
-    await expect(bar(page)).toContainText("turn 1 of 3");
+    await expect(bar(page)).toContainText("way 1 of 3");
     await preview(page).tap({ force: true });
-    await expect(bar(page)).toContainText("turn 2 of 3");
+    await expect(bar(page)).toContainText("way 2 of 3");
     await preview(page).tap({ force: true });
     await clock.wait(page, 450);
-    expect(decides(server)).toEqual([]);
+    expect(server.decided()).toEqual([]);
   });
 
   test("Back steps back to the prompt, and every step has the sheet with Do not Build", async ({
@@ -162,11 +148,11 @@ test.describe("Build on the stage", () => {
     await expect(places(page)).toHaveCount(0);
     await pick(page, "Oort Dome");
     await place(page, 1, 1).tap();
-    expect(decides(server)).toEqual([]);
+    expect(server.decided()).toEqual([]);
     await other.tap();
     await press(dialog(page).getByRole("button", { name: "Do not Build" }));
     await clock.wait(page, 450);
-    expect(decides(server)).toEqual([{ decision: decisionId(moment), option: "skip" }]);
+    expect(server.decided()).toEqual([{ decision: decisionId(moment), option: "skip" }]);
   });
 
   test("on another player's Base the bar says to return, and Confirm sends nothing", async ({
@@ -181,12 +167,29 @@ test.describe("Build on the stage", () => {
     await expect(confirm).toBeDisabled();
     await clock.wait(page, 450);
     await confirm.tap({ force: true });
-    expect(decides(server)).toEqual([]);
+    expect(server.decided()).toEqual([]);
     await page.getByRole("button", { name: "Your Base" }).tap();
     await expect(bar(page)).toContainText("Oort Dome here?");
     await press(confirm);
     await clock.wait(page, 100);
-    expect(decides(server)).toHaveLength(1);
+    expect(server.decided()).toHaveLength(1);
+  });
+
+  test("R on a keyboard turns the Module in view, and not one that nobody sees", async ({
+    page,
+  }) => {
+    await openHeld(page, moment);
+    await pick(page, "Bacon Printer");
+    await place(page, -3, -2).tap();
+    await expect(bar(page)).toContainText("way 1 of 3");
+    await page.keyboard.press("r");
+    await expect(bar(page)).toContainText("way 2 of 3");
+    await page.getByRole("tab", { name: /^Cy/ }).tap();
+    await expect(bar(page)).toContainText("return to your Base");
+    await page.keyboard.press("r");
+    await page.getByRole("button", { name: "Your Base" }).tap();
+    await expect(bar(page)).toContainText("Bacon Printer here?");
+    await expect(bar(page)).toContainText("way 2 of 3");
   });
 
   test("the list stays as a fallback, and a drag while placing keeps your Base", async ({
@@ -274,7 +277,7 @@ test.describe("the widest offer", () => {
         expect(reached.size).toBe(all.length);
         await expect(page.getByRole("heading", { level: 2 })).toHaveText("Your Base");
         await clock.wait(page, 450);
-        expect(decides(server)).toEqual([]);
+        expect(server.decided()).toEqual([]);
       });
     });
   }
@@ -363,7 +366,7 @@ test.describe("the Build bar's buttons", () => {
           await clock.wait(page, wait);
           await page.touchscreen.tap(box.x + 4, box.y + 4);
           await clock.wait(page, 450);
-          expect(decides(server)).toEqual([]);
+          expect(server.decided()).toEqual([]);
           const close = dialog(page).getByRole("button", { name: "Close" });
           if ((await close.count()) > 0) await close.tap();
           // The Module is still being placed: the second tap did not step back.
@@ -387,14 +390,14 @@ test.describe("the Build bar's buttons", () => {
           await clock.wait(page, wait);
           await page.touchscreen.tap(x, y);
           await clock.wait(page, 100);
-          expect(decides(server)).toEqual([]);
+          expect(server.decided()).toEqual([]);
           await dialog(page).getByRole("button", { name: "Close" }).tap();
         }
         await other.tap();
         await clock.wait(page, 700);
         await press(dialog(page).getByRole("button", { name: "Do not Build" }));
         await clock.wait(page, 100);
-        expect(decides(server)).toEqual([{ decision: decisionId(moment), option: "skip" }]);
+        expect(server.decided()).toEqual([{ decision: decisionId(moment), option: "skip" }]);
       });
 
       test("nothing lies within 16 px of Confirm, a tap that just misses it sends nothing, and three Orbs fit", async ({
@@ -428,7 +431,7 @@ test.describe("the Build bar's buttons", () => {
           await tapOutside(page, bar(page).getByRole("button", { name: "Confirm Build" }), side);
         }
         await clock.wait(page, 100);
-        expect(decides(server)).toEqual([]);
+        expect(server.decided()).toEqual([]);
         const cut = await bar(page).evaluate((element) => {
           const edge = element.getBoundingClientRect();
           return [...element.querySelectorAll("*")].flatMap((one) => {
@@ -443,3 +446,40 @@ test.describe("the Build bar's buttons", () => {
     });
   }
 });
+
+for (const [width, height] of PHONES) {
+  test.describe(`a long name at ${String(width)}x${String(height)}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test("before a place is chosen the bar says whole to return to your Base", async ({ page }) => {
+      const { view, events } = moment;
+      const dome = view.hand.find(({ cardId }) => cardId === "mod-oort-dome");
+      const hand = view.hand.map((card) =>
+        card === dome ? { ...card, cardId: "mod-underground-headquarters" } : card,
+      );
+      await openHeld(page, { view: { ...view, hand }, events });
+      await pick(page, "Underground Headquarters");
+      const says = bar(page).getByRole("status").locator("strong");
+      /** The words after the name are inside the line, which nothing beside them covers or cuts. */
+      const whole = () =>
+        says.evaluate((line) => {
+          const [name, what] = [...line.children].map((part) => part.getBoundingClientRect());
+          const own = line.lastElementChild as HTMLElement;
+          const room = (line.parentElement as HTMLElement).getBoundingClientRect();
+          return (
+            own.scrollWidth <= own.clientWidth &&
+            name.width > 40 &&
+            what.left >= name.right - 0.5 &&
+            what.right <= room.right + 0.5 &&
+            what.right <= window.innerWidth
+          );
+        });
+      await expect(says).toHaveText("Underground Headquarters: tap a place");
+      expect(await whole()).toBe(true);
+      await page.getByRole("tab", { name: /^Cy/ }).tap();
+      await expect(places(page)).toHaveCount(0);
+      await expect(says).toHaveText("Underground Headquarters: return to your Base");
+      expect(await whole()).toBe(true);
+    });
+  });
+}

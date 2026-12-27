@@ -30,6 +30,7 @@
   padding: 0;
   list-style: none;
   counter-reset: seat;
+  overflow-wrap: anywhere;
 }
 
 .seats li {

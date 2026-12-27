@@ -2,12 +2,21 @@ import type { Base } from "./base.ts";
 import { deckCards, influenceCards, stationSides } from "./catalogue.ts";
 import { nextInt, seedToState, shuffle } from "./rng.ts";
 import type { GameConfig, GameState } from "./state.ts";
+import { houseRulesOf } from "./victory.ts";
 
 function validateConfig(config: unknown): GameConfig {
   if (typeof config !== "object" || config === null || Array.isArray(config)) {
     throw new TypeError("Invalid config: expected an object");
   }
-  const { seats, influences, kickstarter, startingSeat } = config as Record<string, unknown>;
+  const {
+    seats,
+    influences,
+    kickstarter,
+    startingSeat,
+    twoGoals = false,
+    biggerBase = false,
+    noInfluenceVictory = false,
+  } = config as Record<string, unknown>;
   if (typeof seats !== "number" || !Number.isInteger(seats) || seats < 2 || seats > 6) {
     throw new RangeError("Invalid config: seats must be an integer from 2 to 6");
   }
@@ -23,12 +32,20 @@ function validateConfig(config: unknown): GameConfig {
   ) {
     throw new RangeError("Invalid config: startingSeat must identify an existing seat");
   }
+  if (
+    typeof twoGoals !== "boolean" ||
+    typeof biggerBase !== "boolean" ||
+    typeof noInfluenceVictory !== "boolean"
+  ) {
+    throw new TypeError("Invalid config: house rules must be booleans");
+  }
   // Copy only known fields; never store an undefined optional value in state.
   return {
     seats,
     influences,
     kickstarter,
     ...(startingSeat === undefined ? {} : { startingSeat }),
+    ...houseRulesOf({ influences, twoGoals, biggerBase, noInfluenceVictory }),
   };
 }
 

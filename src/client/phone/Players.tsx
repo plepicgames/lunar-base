@@ -1,11 +1,14 @@
 // The players on the phone table (architecture, Phone table): the seat tabs,
 // one per player with three counters, and the stage's header that names the
-// Base in view with its counters, Orbs, achievements and hand size. A tab only
+// Base in view with its counters, Orbs, achievements and hand size. A tab is
+// named by what it draws, with words after each number for a screen reader. It only
 // shows that player's Base; nothing here sends.
 
-import type { KeyboardEvent } from "react";
+import { Fragment, type KeyboardEvent } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
+import { NamedText } from "../table/NamedText.tsx";
+import { COUNTERS, achievementName, conditionsOf, countOf } from "../words/goal.ts";
 import styles from "./phone.module.css";
 
 type Player = GameView["players"][number];
@@ -21,7 +24,7 @@ export function Achievements({ player }: { readonly player: Player }) {
       key={name}
       className={styles.achievement}
       src={assetUrl(`brand/achievements/${name}.webp`)}
-      alt={`Achievement ${name}`}
+      alt={achievementName(name)}
     />
   ));
 }
@@ -37,11 +40,57 @@ function Orbs({ orbs }: { readonly orbs: Player["base"]["orbs"] }) {
   return (
     <span className={styles.orbs}>
       {ORBS.map(([key, name]) => (
-        <span key={key} aria-label={`${name} Orbs ${String(orbs[key])}`}>
+        <span key={key} role="img" aria-label={`${name} Orbs ${String(orbs[key])}`}>
           <i className={styles.orb} data-orb={key} />
           {orbs[key]}
         </span>
       ))}
+    </span>
+  );
+}
+
+/**
+ * The badges' own pictures, a coin, a person and a double helix, in the colour of the number and
+ * simple enough to tell apart at 9 px: for tabs too narrow for the badges.
+ */
+const SIGNS = {
+  credits: (
+    <path
+      fillRule="evenodd"
+      d="M5 0a5 5 0 1 0 0 10A5 5 0 0 0 5 0Zm2.3 3.4a2.9 2.9 0 1 0 0 3.2L6.1 5.8a1.4 1.4 0 1 1 0-1.6Z"
+    />
+  ),
+  colonists: (
+    <path d="M5 0a2.4 2.4 0 1 0 0 4.8A2.4 2.4 0 0 0 5 0ZM1.2 10V8.2a3 3 0 0 1 3-3h1.6a3 3 0 0 1 3 3V10Z" />
+  ),
+  achievements: (
+    <path
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      d="M1.8 0C1.8 5 8.2 5 8.2 10M8.2 0C8.2 5 1.8 5 1.8 10M2.4 1.4h5.2M2.4 8.6h5.2"
+    />
+  ),
+} as const;
+
+interface CounterProps {
+  readonly name: keyof typeof SIGNS;
+  readonly badge: string;
+  readonly value: number;
+  /** What a screen reader hears after the number. */
+  readonly words: string;
+}
+
+/** A number of a seat tab with its badge, or with its sign when the tab is narrow. */
+function Counter({ name, badge, value, words }: CounterProps) {
+  return (
+    <span data-counter={name}>
+      <Badge name={badge} />
+      <svg className={styles.sign} viewBox="0 0 10 10" aria-hidden="true">
+        {SIGNS[name]}
+      </svg>
+      {value}
+      <span className={styles.heard}> {words}</span>
     </span>
   );
 }
@@ -76,9 +125,7 @@ export function SeatTabs({ view, order, shown, candidates, onShow }: SeatTabsPro
       {order.map((seat) => {
         const player = view.players[seat];
         const you = seat === view.you;
-        const label =
-          `${player.name}${you ? " (you)" : ""}: ${String(player.credits)} Credits, ` +
-          `${String(player.colonists)} colonists, ${String(player.achievements.length)} achievements` +
+        const more =
           (seat === deciding ? ", deciding" : "") +
           (candidates.includes(seat) ? ", has a card that answers your decision" : "");
         return (
@@ -90,7 +137,6 @@ export function SeatTabs({ view, order, shown, candidates, onShow }: SeatTabsPro
             className={styles.tab}
             aria-selected={seat === shown}
             aria-controls={STAGE_ID}
-            aria-label={label}
             tabIndex={seat === shown ? 0 : -1}
             data-pick={candidates.includes(seat) ? "" : undefined}
             data-deciding={seat === deciding ? "" : undefined}
@@ -102,22 +148,23 @@ export function SeatTabs({ view, order, shown, candidates, onShow }: SeatTabsPro
             }}
           >
             <span className={styles.tabName}>
-              <span className={styles.ellipsis}>{player.name}</span>
-              {you && <small>you</small>}
-            </span>
+              <span className={styles.ellipsis}>
+                <NamedText row text={`Player ${String(seat + 1)}`} players={view.players} />
+              </span>
+              {you && <small> you</small>}
+            </span>{" "}
             <span className={styles.tabCounters}>
-              <span data-counter="credits">
-                <Badge name="credits" />
-                {player.credits}
-              </span>
-              <span data-counter="colonists">
-                <Badge name="colonists" />
-                {player.colonists}
-              </span>
-              <span data-counter="achievements">
-                <Badge name="scientific-achievement" />
-                {player.achievements.length}
-              </span>
+              {COUNTERS.map(([counter, name, badge], at) => (
+                <Fragment key={counter}>
+                  {at > 0 && " "}
+                  <Counter
+                    name={counter}
+                    badge={badge}
+                    value={countOf(player, counter)}
+                    words={at < COUNTERS.length - 1 ? `${name},` : name + more}
+                  />
+                </Fragment>
+              ))}
             </span>
           </button>
         );
@@ -134,28 +181,29 @@ export function StageHeader({
   readonly player: Player;
 }) {
   const mine = player.seat === view.you;
-  const { targets } = view;
   return (
     <header className={styles.stageHead}>
       <div className={styles.headLine}>
-        <h2 className={styles.ellipsis}>{mine ? "Your Base" : `${player.name}’s Base`}</h2>
+        <h2 className={styles.ellipsis} aria-label={mine ? undefined : `${player.name}’s Base`}>
+          {mine ? (
+            "Your Base"
+          ) : (
+            <NamedText
+              row
+              text={`Player ${String(player.seat + 1)}’s Base`}
+              players={view.players}
+            />
+          )}
+        </h2>
         <span className={styles.counters}>
-          <span aria-label={`Credits ${String(player.credits)} of ${String(targets.credits)}`}>
-            <Badge name="credits" />
-            {player.credits}/{targets.credits}
-          </span>
-          <span
-            aria-label={`Colonists ${String(player.colonists)} of ${String(targets.colonists)}`}
-          >
-            <Badge name="colonists" />
-            {player.colonists}/{targets.colonists}
-          </span>
-          <span
-            aria-label={`Achievements ${String(player.achievements.length)} of ${String(targets.achievements)}`}
-          >
-            <Badge name="scientific-achievement" />
-            {player.achievements.length}/{targets.achievements}
-          </span>
+          {conditionsOf(player, view.targets, null).map(
+            ({ counter, badge, value, target, says }) => (
+              <span key={counter} role="img" aria-label={says}>
+                <Badge name={badge} />
+                {value}/{target}
+              </span>
+            ),
+          )}
         </span>
         <span className={styles.shortDetails}>
           <Orbs orbs={player.base.orbs} />

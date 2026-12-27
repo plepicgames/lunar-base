@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { askedOf, listen, Player, type Wire } from "./phone/play.ts";
+import { askedOf, listen, Player, type Decided, type Wire } from "./phone/play.ts";
 import { clock } from "./phone/touch.ts";
 
 // Row P8 of docs/working/mobile-take2/plan.md: a whole game on the real server against its
@@ -53,12 +53,21 @@ async function enter(page: Page, { width, others, cards }: Table) {
   await expect(page.locator('[data-layout="phone"]')).toBeVisible();
 }
 
+interface Time {
+  /** The page's clock is held still. */
+  still: boolean;
+}
+
 /** Answers every decision until the game has a result; returns what was meant to be sent. */
-async function play(page: Page, wire: Wire) {
-  let still = false;
-  const player = new Player(page, wire, () => still);
-  const meant: { decision: string; option: string }[] = [];
-  const answered = new Set<string>();
+async function play(
+  page: Page,
+  wire: Wire,
+  player: Player,
+  time: Time,
+  before: readonly Decided[] = [],
+) {
+  const meant = [...before];
+  const answered = new Set(before.map(({ decision }) => decision));
   const over = () => (wire.view()?.result ?? null) !== null;
   for (;;) {
     await wire.until(
@@ -73,7 +82,7 @@ async function play(page: Page, wire: Wire) {
     expect(meant.length, "the game goes on for ever").toBeLessThan(MOST);
     if (meant.length === REAL) {
       await clock.still(page);
-      still = true;
+      time.still = true;
     }
     const option = await player.choose(view, asked);
     await test.step(`${asked.kind}: ${option}`, () => player.answer(view, asked, option));
@@ -89,16 +98,31 @@ for (const table of TABLES) {
   test.describe(`${String(width)}x${String(height)}`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
-    test("a whole game by touch, from the name to the result and back to the lobby", async ({
+    test("a whole game by touch, from the name to the result, two more rounds, and back to the lobby", async ({
       page,
     }) => {
       test.setTimeout(120_000);
       const wire = listen(page);
       await clock.hold(page);
       await enter(page, table);
-      const meant = await play(page, wire);
-      await page.clock.resume();
+      const time = { still: false };
+      const player = new Player(page, wire, () => time.still);
+      let meant = await play(page, wire, player, time);
       const result = page.getByRole("dialog");
+      // One more turn each, twice.
+      for (const round of [1, 2]) {
+        expect(wire.view()?.result?.reason).toBe("victory");
+        const more = result.getByRole("button", { name: "One more turn each" });
+        await expect(async () => {
+          await clock.wait(page, 700);
+          await expect(more).toHaveAttribute("data-armed", "", { timeout: 250 });
+        }).toPass({ timeout: 8_000 });
+        await more.tap();
+        await wire.until(() => wire.view()?.result === null, `round ${String(round)}`);
+        await expect(result).toHaveCount(0);
+        meant = await play(page, wire, player, time, meant);
+      }
+      await page.clock.resume();
       await expect(result.getByRole("heading", { level: 2 })).toHaveText(
         /wins$|share the victory$|^The game was stopped/,
       );

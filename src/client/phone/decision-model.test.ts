@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
 import { buildPending, player, view } from "../testing/view-fixture.ts";
-import { decisionModel, optionGroups, sheetTitle } from "./decision-model.ts";
+import { decisionModel, optionGroups } from "./decision-model.ts";
 
 const asked = (
   kind: string,
@@ -94,23 +94,36 @@ describe("decisionModel", () => {
     expect(model.hint).toBe("Tap a glowing Module");
   });
 
-  test.each(["choose_one", "defer", "defence", "order", "target", "flip", "a_new_kind"])(
-    "%s is answered in the decision's sheet, which may open by itself",
-    (kind) => {
-      const model = decisionModel(
-        view({
-          pending: asked(kind, [
-            { id: "0", label: "First", card: "m-depot" },
-            { id: "1", label: "Second" },
-          ]),
-        }),
-      );
-      expect(model.opens).toBe("decision");
-      expect(model.autoOpen).toBe(true);
-      expect(model.cards.size).toBe(0);
-      expect(model.loose).toEqual([]);
-    },
-  );
+  test.each([
+    "choose_one",
+    "defer",
+    "defence",
+    "order",
+    "target",
+    "flip",
+    "a_new_kind",
+    "constructor",
+  ])("%s is answered in the decision's sheet, which may open by itself", (kind) => {
+    const model = decisionModel(
+      view({
+        pending: asked(kind, [
+          { id: "0", label: "First", card: "m-depot" },
+          { id: "1", label: "Second" },
+        ]),
+      }),
+    );
+    expect(model.opens).toBe("decision");
+    expect(model.autoOpen).toBe(true);
+    expect(model.cards.size).toBe(0);
+    expect(model.loose).toEqual([]);
+  });
+
+  test("a kind named like something every object inherits is a kind it does not know", () => {
+    const model = decisionModel(
+      view({ pending: asked("toString", [{ id: "0", label: "First" }]) }),
+    );
+    expect(model).toMatchObject({ line: "Choose an option", hint: null });
+  });
 
   const rover = { instance: "m-rover", cardId: "mod-rover-1", x: 1, y: 0, q: 0 as const };
   const withRover = [
@@ -158,6 +171,16 @@ describe("decisionModel", () => {
     expect(model).toMatchObject({ seats: [], opens: "decision", autoOpen: true });
   });
 
+  test("a Module to steal that is not on the Base its option names is chosen in the sheet", () => {
+    const options = [{ id: "m-rover", label: "Steal Rover", card: "m-rover", target: 0 }];
+    const model = decisionModel(
+      view({ players: withRover, pending: asked("steal_module", options) }),
+    );
+    expect(model).toMatchObject({ seats: [], opens: "decision", autoOpen: true });
+    expect(model.cards.size).toBe(0);
+    expect(model.hint).toBe("Choose from the list");
+  });
+
   test("Exchange Stations: the sheet opens, and each player's Station answers on their Base", () => {
     const options = [{ id: "1", label: "Exchange with Player 2's Station", target: 1 }];
     const model = decisionModel(view({ pending: asked("exchange_station", options) }));
@@ -187,6 +210,16 @@ describe("optionGroups", () => {
     ]);
   });
 
+  test("a main action of a card that is on no Base names no card", () => {
+    const pending = asked("main_action", [
+      { id: "station-0:0", label: "Terran Outpost: Draft", card: "station-0" },
+      { id: "s1:0", label: "Depot: Build", card: "s1" },
+    ]);
+    const game = view({ supply, pending });
+    const groups = optionGroups(game, decisionModel(game).asked ?? (pending as never));
+    expect(groups.map(({ title }) => title)).toEqual(["Terran Outpost", null]);
+  });
+
   test("a Build groups its places by Module, Do not Build first and untitled", () => {
     const pending = asked("build", [
       { id: "skip", label: "Do not Build" },
@@ -213,6 +246,5 @@ describe("optionGroups", () => {
     const game = view({ pending });
     const [only] = optionGroups(game, decisionModel(game).asked ?? (pending as never));
     expect(only.choices.map(({ option }) => option)).toEqual(["1", "0"]);
-    expect(sheetTitle("target")).toBe("Choose a player");
   });
 });

@@ -8,7 +8,8 @@
   "scripts": {
     "start": "bash scripts/start.sh",
     "check": "scripts/check.sh",
-    "shots": "playwright test --config playwright.shots.config.ts",
+    "shots": "playwright test --config playwright.shots.config.ts --project shots",
+    "shots:desk": "playwright test --config playwright.shots.config.ts --project desk --workers 3",
     "soak": "node tools/soak.ts",
     "replay": "node tools/replay.ts",
     "scenario:record": "node tools/scenario.ts",
@@ -33,6 +34,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "axe-core": "4.14.1",
     "fast-check": "4.11.0",
     "jsdom": "31.3.0",
     "prettier": "3.10.3",

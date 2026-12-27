@@ -84,29 +84,43 @@
   accent-color: var(--action);
 }
 
+/* The house rules: one group with its title in the edge. */
+.group {
+  min-width: 0;
+  margin: var(--spacing-4) 0 0;
+  padding: 0 var(--spacing-4) var(--spacing-3);
+  border: 1px solid color-mix(in srgb, var(--paper) 22%, transparent);
+  border-radius: var(--radius-md);
+}
+
+.group legend {
+  padding: 0 var(--spacing-2);
+  font-weight: 600;
+}
+
+.group > p {
+  margin: var(--spacing-1) 0 0;
+}
+
+.group input {
+  flex: none;
+}
+
+.group .option:has(:disabled) + small {
+  display: block;
+  margin-top: calc(-1 * var(--spacing-2));
+  padding-left: 1.8rem;
+}
+
 .button {
-  min-height: 3rem;
-  padding: var(--spacing-2) var(--spacing-6);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--action);
-  color: var(--space-900);
+  composes: primary from "../styles/shared.module.css";
+
   font-weight: 700;
 }
 
-.button:hover {
-  background: color-mix(in srgb, var(--action) 75%, var(--paper));
-}
-
-.panel form .button,
 form.panel .button {
   width: 100%;
   margin-top: var(--spacing-4);
-}
-
-.error {
-  margin: var(--spacing-4) 0 0;
-  color: var(--paper);
 }
 
 @media (max-width: 760px) {
@@ -119,12 +133,23 @@ form.panel .button {
   }
 }
 
+/* A zoomed window; a phone has its own rules below. A name without a space breaks. */
+@media (max-width: 760px) and (pointer: fine) {
+  .gameInfo {
+    overflow-wrap: anywhere;
+  }
+
+  .game .button {
+    flex: none;
+  }
+}
+
 /* The buttons beside a number, for a finger: a phone's field has no arrows. */
 .step {
   display: none;
 }
 
-/* A phone (shell.ts), upright or on its side: "Create game" shows without a scroll. */
+/* A phone (shell.ts), upright or on its side: tight, so that little of the form needs a scroll. */
 @media (pointer: coarse) and (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .layout {
     gap: 12px;
@@ -203,7 +228,7 @@ form.panel .button {
     display: block;
     height: 48px;
     padding: 0;
-    border: 1.5px solid color-mix(in srgb, var(--paper) 45%, transparent);
+    border: 1.5px solid var(--outline-quiet);
     border-radius: var(--radius-sm);
     background: transparent;
     color: var(--paper);
@@ -227,6 +252,13 @@ form.panel .button {
 
   form.panel .button {
     margin-top: 4px;
+  }
+
+  /* No room for two numbers in one row: they stand under each other. */
+  @media (max-width: 359px) {
+    .count {
+      grid-column: 1 / -1;
+    }
   }
 }
 

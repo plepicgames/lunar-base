@@ -174,6 +174,28 @@ describe("connection", () => {
     expect(connection.getState().game?.log).toEqual([first.text, second.text]);
   });
 
+  test("keeps the newest 200 events, and counts what it let go", () => {
+    const connection = opened();
+    FakeWebSocket.current.receive(welcome);
+    const events = (from: number, count: number) =>
+      Array.from({ length: count }, (_, at) => ({
+        type: "turn_started" as const,
+        seat: 0,
+        turn: from + at,
+        text: `Turn ${String(from + at)}.`,
+      }));
+    FakeWebSocket.current.receive({ ...update(1), events: events(0, 150) });
+    expect(connection.getState().game?.dropped).toBe(0);
+    FakeWebSocket.current.receive({ ...update(2), events: events(150, 90) });
+    FakeWebSocket.current.receive({ ...update(3), events: events(240, 5) });
+    const { game } = connection.getState();
+    expect(game?.history).toEqual(events(45, 200));
+    expect(game?.log).toEqual(events(45, 200).map(({ text }) => text));
+    expect(game?.dropped).toBe(45);
+    FakeWebSocket.current.receive({ ...update(1, "g2"), events: events(0, 1) });
+    expect(connection.getState().game).toMatchObject({ log: ["Turn 0."], dropped: 0 });
+  });
+
   test("a resumed full history replaces the retained history instead of duplicating it", () => {
     vi.useFakeTimers();
     try {

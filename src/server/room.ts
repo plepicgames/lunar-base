@@ -2,6 +2,7 @@ import { withFallback, type DecidedBy, type FallbackMaker } from "../bots/fallba
 import type { DecisionMaker } from "../bots/maker.ts";
 import {
   applyChoice,
+  continueGame,
   eventFor,
   viewFor,
   type Choice,
@@ -9,16 +10,16 @@ import {
   type GameState,
   type ViewEvent,
 } from "../engine/index.ts";
-import type { ClientMessage, ErrorCode, GameViewResult } from "../protocol/messages.ts";
+import {
+  MAX_HISTORY_EVENTS,
+  type ClientMessage,
+  type ErrorCode,
+  type GameViewResult,
+} from "../protocol/messages.ts";
 import type { LobbyGameRoom } from "./lobby.ts";
 import type { GameLog } from "./gamelog.ts";
 import type { Session } from "./sessions.ts";
-import {
-  FINISHED_GAME_TTL_MS,
-  MAX_HISTORY_EVENTS,
-  MAX_TURNS,
-  TAKEOVER_DELAY_MS,
-} from "./limits.ts";
+import { FINISHED_GAME_TTL_MS, MAX_TURNS, TAKEOVER_DELAY_MS } from "./limits.ts";
 
 export interface RoomOptions {
   readonly state: GameState;
@@ -31,7 +32,8 @@ export interface RoomOptions {
   readonly takeoverDelayMs?: number;
   readonly onLeave: (session: Session) => void;
   readonly onEmpty: () => void;
-  readonly onFinished?: (session: Session) => void;
+  /** The game ended, or went on after its end: how long an absent session is kept depends on it. */
+  readonly onRunningChange?: (session: Session) => void;
   readonly log?: (line: string) => void;
   readonly gameLog?: GameLog;
 }
@@ -118,6 +120,10 @@ export function createRoom(game: LobbyGameRoom, options: RoomOptions): Room {
           ...view,
           result,
           pending: result ? null : view.pending,
+          // The room may end a game that the engine still plays: then no turns are left either.
+          ...(result && view.extraRound
+            ? { extraRound: { ...view.extraRound, turnsLeft: 0 } }
+            : {}),
           players: view.players.map((player, index) => ({
             ...player,
             name: seats[index].name,
@@ -158,12 +164,17 @@ export function createRoom(game: LobbyGameRoom, options: RoomOptions): Room {
       });
     }, FINISHED_GAME_TTL_MS);
     expiryTimer.unref();
-    for (const session of members.keys()) options.onFinished?.(session);
+    for (const session of members.keys()) options.onRunningChange?.(session);
   }
 
   function useBuiltin(seat: number): void {
     const builtin = options.makeBuiltinMaker(seat);
     makers[seat] = withFallback(builtin, builtin);
+  }
+
+  function replaceByBot(seat: number): void {
+    seats[seat] = { kind: "bot", name: seats[seat].name };
+    useBuiltin(seat);
   }
 
   function waitForAbsent(session: Session): void {
@@ -193,7 +204,8 @@ export function createRoom(game: LobbyGameRoom, options: RoomOptions): Room {
   }
 
   function checkLimit(): void {
-    if (!result && state.turn.number > MAX_TURNS) end("turn_limit");
+    // A round of one more turn each ends by itself, also after turn 300.
+    if (!result && !state.extraRound && state.turn.number > MAX_TURNS) end("turn_limit");
   }
 
   function choose(choice: Choice, by: DecidedBy | "human", session?: Session): void {
@@ -233,6 +245,44 @@ export function createRoom(game: LobbyGameRoom, options: RoomOptions): Room {
     checkLimit();
     if (result) finish();
     broadcast(applied.events);
+    askBot();
+  }
+
+  /**
+   * One more turn each (R15.5), for whoever presses first. A press that names
+   * another end than the one on the table came too late and changes nothing.
+   */
+  function goOn(seat: number, turn: number): void {
+    if (result?.reason !== "victory" || state.turn.number !== turn) return;
+    // Before the engine: an error ends the game anew, with ten minutes of its own.
+    clearTimeout(expiryTimer);
+    expiryTimer = undefined;
+    let continued;
+    try {
+      continued = continueGame(state);
+    } catch {
+      end("engine_error");
+      // As for a choice: never log the thrown payload.
+      log(`game=${game.id} seat=${String(seat)} continue engine_error`);
+      if (options.gameLog) log(`game=${game.id} engine_error log=${options.gameLog.path}`);
+      broadcast();
+      return;
+    }
+    state = continued.state;
+    result = state.result;
+    options.gameLog?.continued(turn);
+    log(`game=${game.id} seat=${String(seat)} continue turn=${String(turn)}`);
+    // Who left or expired since the end is out for good, as in a running game.
+    seats.forEach(({ kind, session }, index) => {
+      if (kind === "human" && !(session && members.has(session))) replaceByBot(index);
+    });
+    if (result) finish();
+    else
+      for (const session of members.keys()) {
+        options.onRunningChange?.(session);
+        if (!session.connection) waitForAbsent(session);
+      }
+    broadcast(continued.events);
     askBot();
   }
 
@@ -311,13 +361,17 @@ export function createRoom(game: LobbyGameRoom, options: RoomOptions): Room {
             choose({ seat, decision: message.decision, option: message.option }, "human", session);
             break;
           }
+          case "game.continue": {
+            const seat = members.get(session);
+            if (message.game !== game.id) fail(session, "game_not_found");
+            else if (seat === null || seat === undefined) fail(session, "not_your_decision");
+            else goOn(seat, message.turn);
+            break;
+          }
           case "game.leave": {
             const seat = members.get(session);
             clearDisconnect(session);
-            if (!result && seat !== null && seat !== undefined) {
-              seats[seat] = { kind: "bot", name: seats[seat].name };
-              useBuiltin(seat);
-            }
+            if (!result && seat !== null && seat !== undefined) replaceByBot(seat);
             members.delete(session);
             options.onLeave(session);
             if (members.size === 0) {

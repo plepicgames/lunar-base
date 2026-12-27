@@ -10,17 +10,18 @@ import type { DecisionModel } from "./decision-model.ts";
 import { atRest, type Ui, type UiAction } from "./ui.ts";
 
 /**
- * The end of the game: `open` is called once, as soon as nothing lies over the table or `waits`
- * to. The result sends nothing, so like a hand you looked at it needs no table at rest.
+ * The end of the game: `open` is called once for each, as soon as nothing lies over the table or
+ * `waits` to. The result answers no decision, so like a hand you looked at it needs no table at
+ * rest. `end` names the end (`endOf`), or is null while the game runs.
  */
-export function useEnd(ended: boolean, waits: boolean, open: () => void): void {
-  const opened = useRef(false);
+export function useEnd(end: string | null, waits: boolean, open: () => void): void {
+  const opened = useRef<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs at the end, and when what waited is gone
   useEffect(() => {
-    if (!ended || waits || opened.current) return;
-    opened.current = true;
+    if (end === null || end === opened.current || waits) return;
+    opened.current = end;
     open();
-  }, [ended, waits]);
+  }, [end, waits]);
 }
 
 /** Fingers on the screen, the time of the last touch and which came down last, for rule 6. */

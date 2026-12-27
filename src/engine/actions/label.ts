@@ -18,7 +18,7 @@ function times(name: string, n: number): string {
   return n === 1 ? name : `${name} x${String(n)}`;
 }
 
-function credits(n: number): string {
+export function credits(n: number): string {
   return `${String(n)} ${n === 1 ? "Credit" : "Credits"}`;
 }
 

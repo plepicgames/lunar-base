@@ -7,7 +7,7 @@
   justify-content: center;
   gap: 0 var(--spacing-3);
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   white-space: nowrap;
 }
 

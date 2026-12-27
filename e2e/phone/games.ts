@@ -2,7 +2,6 @@
 // Each is a real game of the built-in players, the same each time: a seed names it. The late
 // game is the game of the concept's mockups.
 
-import type { Page, WebSocketRoute } from "@playwright/test";
 import { builtinMaker } from "../../src/bots/builtin/index.ts";
 import {
   applyChoice,
@@ -14,9 +13,7 @@ import {
   type ViewEvent,
 } from "../../src/engine/index.ts";
 import { layoutOf } from "../../src/client/table/layout.ts";
-import type { ErrorCode, GameView, LobbyGame } from "../../src/protocol/messages.ts";
-import { expect } from "../fixtures.ts";
-import { clock } from "./touch.ts";
+import type { ClientMessage, ErrorCode, GameView, LobbyGame } from "../../src/protocol/messages.ts";
 
 export const NAMES = ["Ann", "Bea", "Cy", "Dee", "Eve", "Flo"];
 
@@ -219,148 +216,153 @@ export async function six(): Promise<Moment> {
   };
 }
 
-/**
- * The end of the late game: Bea shows her four Influences and wins, or Bea and Cy share the
- * victory by what everyone can see.
- */
-export async function over(shared = false): Promise<Moment> {
-  const { view, events } = await late();
+/** The end of a game: one winner shows their four Influences, or several won by what all can see. */
+function finish(
+  { view, events }: Moment,
+  winners: readonly number[],
+  scoresOf: (players: readonly Player[]) => number[],
+): Moment {
   const cards = ["quarantine", "lunar-alliance", "entropic-cascade", "terran-embargo"].map(
     (name) => ({ instance: `won-${name}`, cardId: `inf-${name}` }),
   );
-  const result = shared
-    ? { reason: "victory" as const, winners: [1, 2], scores: [2, 21, 21, 3] }
-    : { reason: "victory" as const, winners: [1], scores: [2, 6, 2, 3] };
+  const shared = winners.length > 1;
   const met = [{ credits: 21 }, { colonists: 11, credits: 10 }];
-  const players = view.players.map((player) =>
-    shared && result.winners.includes(player.seat)
-      ? { ...player, ...met[player.seat - 1] }
-      : player,
-  );
+  const players = view.players.map((player) => {
+    if (!winners.includes(player.seat)) return player;
+    // Four Influences win at the end of a player's own turn, out of their hand (R11.4).
+    if (!shared) return { ...player, handSize: cards.length };
+    return { ...player, ...met[winners.indexOf(player.seat)] };
+  });
+  const turn = shared
+    ? view.turn
+    : { ...view.turn, number: view.turn.number + 1, seat: winners[0] };
+  const scores = scoresOf(players);
+  const result = { reason: "victory" as const, winners: [...winners], scores };
   const last: ViewEvent[] = [
     ...(shared
       ? []
       : [
           {
+            type: "turn_started" as const,
+            seat: turn.seat,
+            turn: turn.number,
+            text: `Player ${String(turn.seat + 1)} started turn ${String(turn.number)}.`,
+          },
+          {
             type: "influences_revealed" as const,
-            seat: 1,
+            seat: winners[0],
             cards,
-            text: "Player 2 revealed 4 Influences: Quarantine, Lunar Alliance, Entropic Cascade, Terran Embargo.",
+            text: `Player ${String(winners[0] + 1)} revealed 4 Influences: Quarantine, Lunar Alliance, Entropic Cascade, Terran Embargo.`,
           },
         ]),
     {
       type: "game_ended",
       ...result,
-      text: `The game ended with ${shared ? "Player 2 and Player 3" : "Player 2"} winning.`,
+      text: `The game ended with ${winners.map((seat) => `Player ${String(seat + 1)}`).join(" and ")} winning.`,
     },
   ];
-  return { view: { ...view, players, pending: null, result }, events: [...events, ...last] };
+  return {
+    view: { ...view, players, turn, pending: null, result },
+    events: [...events, ...last],
+  };
 }
+
+/**
+ * The end of the late game: Bea shows her four Influences and wins, or Bea and Cy share the
+ * victory by what everyone can see. The scores are higher than real ones.
+ */
+export const over = async (shared = false): Promise<Moment> =>
+  finish(await late(), shared ? [1, 2] : [1], () => (shared ? [2, 21, 21, 3] : [2, 6, 2, 3]));
+
+/** The same end for any of these games, with real scores: the conditions each player has met. */
+export function ended(moment: Moment, shared = false): Moment {
+  const { targets, players } = moment.view;
+  const winners = shared ? (players.length > 2 ? [1, 2] : [0, 1]) : [1];
+  return finish(moment, winners, (all) =>
+    all.map(
+      (player) =>
+        Number(player.credits >= targets.credits) +
+        Number(player.colonists >= targets.colonists) +
+        Number(player.achievements.length >= targets.achievements) +
+        Number(!shared && winners.includes(player.seat)),
+    ),
+  );
+}
+
+/** Every house rule at once (rules, section 15). */
+export const ALL_HOUSE_RULES = { twoGoals: true, biggerBase: true, noInfluenceVictory: true };
+
+/** The same moment in a game with every house rule, as the engine's view says them. */
+export const withHouseRules = ({ view, events }: Moment): Moment => ({
+  view: {
+    ...view,
+    config: { ...view.config, ...ALL_HOUSE_RULES },
+    targets: { credits: 30, colonists: 12, achievements: 6 },
+    goalsNeeded: 2,
+    influenceVictory: false,
+  },
+  events,
+});
+
+/** Its end: Bea has two of the goals and wins, and Cy has one. */
+export function houseRulesOver(moment: Moment): Moment {
+  const { view, events } = withHouseRules(moment);
+  const players = view.players.map((player) =>
+    player.seat === 1
+      ? { ...player, credits: 31, colonists: 12 }
+      : player.seat === 2
+        ? { ...player, credits: 30 }
+        : player,
+  );
+  const over = finish({ view: { ...view, players }, events }, [1], () => [0, 2, 1, 0]);
+  // Nobody shows Influences where they do not win.
+  return {
+    ...over,
+    events: over.events.filter(({ type }) => type !== "influences_revealed"),
+  };
+}
+
+/** The same moment as somebody sees it who only watches. */
+export const watched = ({ view, events }: Moment): Moment => ({
+  view: { ...view, you: null, hand: [] },
+  events,
+});
+
+/** The same moment with names of 20 characters, the longest there are. */
+export const longNames = ({ view, events }: Moment): Moment => ({
+  view: {
+    ...view,
+    players: view.players.map((player) => ({
+      ...player,
+      name: `${player.name} `.padEnd(20, "Moonwalker of Tycho"),
+    })),
+  },
+  events,
+});
+
+/** The same moment with 20 of the widest letters in a name; `alike` differ in the last one only. */
+export const wideNames = ({ view, events }: Moment, alike = false): Moment => ({
+  view: {
+    ...view,
+    players: view.players.map((player) => {
+      const own = player.name.charAt(0);
+      return { ...player, name: alike ? "W".repeat(19) + own : own + "W".repeat(19) };
+    }),
+  },
+  events,
+});
+
+/** The same moment with the first two players alone, and with what the others did left out. */
+export const twoPlayers = ({ view, events }: Moment): Moment => ({
+  view: { ...view, players: view.players.slice(0, 2), config: { ...view.config, seats: 2 } },
+  events: events.filter(({ text }) => !/\bPlayer [3-6]\b/.test(text)),
+});
 
 /** The same moment while another player decides. */
 export function waitingOn({ view, events }: Moment, seat: number): Moment {
   return {
     view: { ...view, turn: { ...view.turn, seat }, pending: { seat, kind: "main_action" } },
     events,
-  };
-}
-
-interface Sent {
-  readonly type: string;
-}
-
-export interface FakeServer {
-  /** Everything the page sent, in order. */
-  readonly sent: Sent[];
-  /** Sends the next update of the game, or of another game, as the server does after a choice. */
-  readonly update: (moment: Moment, game?: string) => void;
-  /** The player has no game now: the lobby with `games`, or the game among them they wait in. */
-  readonly lobby: (games: readonly LobbyGame[]) => void;
-  /** Refuses the last choice. */
-  readonly refuse: (code: ErrorCode) => void;
-  /** Closes the socket, as a phone's lock screen does; the page's reconnect is held unanswered. */
-  readonly drop: () => void;
-  /** Answers the held reconnect with the latest moment. */
-  readonly restore: () => void;
-}
-
-/** Opens the table on `moment` with a stand-in for the server, and waits for its images. */
-export async function openTable(page: Page, moment: Moment, query = ""): Promise<FakeServer> {
-  const server = await standIn(page, moment);
-  await page.goto(`./${query}`);
-  await page.getByRole("textbox", { name: "Name" }).fill("Ann");
-  // By the mouse: after a finger the table would take no touch at first (settling.ts).
-  await page.getByRole("button", { name: "Enter the lobby" }).click();
-  await expect(page.locator("[data-layout]")).toBeAttached();
-  await page.waitForFunction(() => [...document.images].every((image) => image.complete));
-  return server;
-}
-
-/** The table with the page's clock held still: a wait is exact and takes no real time. */
-export async function openHeld(page: Page, moment: Moment): Promise<FakeServer> {
-  await clock.hold(page);
-  const server = await openTable(page, moment);
-  await clock.still(page);
-  return server;
-}
-
-/** Opens the Name screen with a stand-in for the server that has `games` open and none of yours. */
-export async function openLobby(page: Page, games: readonly LobbyGame[]): Promise<FakeServer> {
-  const server = await standIn(page, games);
-  await page.goto("./");
-  await expect(page.getByRole("button", { name: "Enter the lobby" })).toBeEnabled();
-  return server;
-}
-
-/** The stand-in: it greets a player with `first`, a game of theirs or the open games. */
-async function standIn(page: Page, first: Moment | readonly LobbyGame[]): Promise<FakeServer> {
-  const sent: Sent[] = [];
-  const open: { socket?: WebSocketRoute; held?: WebSocketRoute } = {};
-  let latest = first;
-  let dropped = false;
-  let seq = 1;
-  const message = (now: Moment | readonly LobbyGame[], game = "g1") =>
-    JSON.stringify(
-      "view" in now
-        ? { type: "game.update", game, seq: seq++, ...now }
-        : { type: "lobby.state", games: now },
-    );
-  const token = "0123456789abcdef0123456789abcdef";
-  const greet = (socket: WebSocketRoute) => {
-    socket.send(JSON.stringify({ type: "welcome", protocol: 1, token, name: "Ann", jev: false }));
-    socket.send(message(latest));
-  };
-  await page.routeWebSocket("**/ws", (socket) => {
-    open.socket = socket;
-    socket.onMessage((raw) => {
-      const received = JSON.parse(String(raw)) as Sent;
-      sent.push(received);
-      if (received.type !== "hello") return;
-      if (dropped) open.held = socket;
-      else greet(socket);
-    });
-  });
-  return {
-    sent,
-    update: (next, game) => {
-      latest = next;
-      open.socket?.send(message(next, game));
-    },
-    lobby: (games) => {
-      latest = games;
-      open.socket?.send(message(games));
-    },
-    refuse: (code) => {
-      open.socket?.send(JSON.stringify({ type: "error", code, message: "Not now." }));
-    },
-    drop: () => {
-      dropped = true;
-      void open.socket?.close();
-    },
-    restore: () => {
-      dropped = false;
-      if (open.held !== undefined) greet(open.held);
-    },
   };
 }
 
@@ -381,5 +383,71 @@ export function withPiles({ view, events }: Moment, supply: number, discard: num
       discardCount: discard,
     },
     events,
+  };
+}
+
+/** One more turn each after `end`: the same table with `turnsLeft`, while `seat` decides. */
+export function goingOn({ view, events }: Moment, turnsLeft: number, seat = 1): Moment {
+  const number = view.turn.number + 1;
+  const kind = "main_action";
+  return {
+    view: {
+      ...view,
+      turn: { number, seat, step: kind },
+      result: null,
+      extraRound: { turnsLeft, previousWinners: view.result?.winners ?? [] },
+      pending:
+        seat === view.you
+          ? { id: `d${String(9000 + number)}`, seat, kind, options: [SKIP] }
+          : { seat, kind },
+    },
+    events: [
+      ...events,
+      {
+        type: "extra_round_started",
+        turns: view.players.length,
+        text: "The game goes on: one more turn each.",
+      },
+      {
+        type: "turn_started",
+        seat,
+        turn: number,
+        text: `Player ${String(seat + 1)} started turn ${String(number)}.`,
+      },
+    ],
+  };
+}
+
+const SKIP = { id: "skip", label: "Take no Main Action" };
+
+/** The end of that round: you win what `previous` had won, or, with `kept`, they keep it. */
+export function endedAgain(round: Moment, kept = false): Moment {
+  const { view, events } = round;
+  const previousWinners = view.extraRound?.previousWinners ?? [];
+  const players = view.players.map((player) => {
+    if (kept) return { ...player, credits: 9, colonists: 4, achievements: [] };
+    return player.seat === 0 ? { ...player, credits: 24, colonists: 11 } : player;
+  });
+  const result = {
+    reason: "victory" as const,
+    winners: kept ? [...previousWinners] : [0],
+    scores: players.map(({ seat }) => (kept ? 0 : seat === 0 ? 2 : 0)),
+  };
+  const names = result.winners.map((seat) => `Player ${String(seat + 1)}`).join(" and ");
+  const end = {
+    type: "game_ended" as const,
+    ...result,
+    text: `The game ended with ${names} winning.`,
+  };
+  return {
+    view: {
+      ...view,
+      players,
+      turn: { ...view.turn, number: view.turn.number + view.players.length },
+      pending: null,
+      result,
+      extraRound: { turnsLeft: 0, previousWinners },
+    },
+    events: [...events, end],
   };
 }

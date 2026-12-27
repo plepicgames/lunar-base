@@ -1,3 +1,4 @@
+import { actionsLabel, credits } from "./actions/label.ts";
 import { cardById } from "./catalogue.ts";
 import type { Placement } from "./geometry.ts";
 import type { CardInstanceId, GameResult, Seat } from "./state.ts";
@@ -45,6 +46,7 @@ interface EventFields {
   agent_discarded: SeatCard;
   influences_revealed: { seat: Seat; cards: readonly EventCard[] };
   game_ended: GameResult;
+  extra_round_started: { turns: number };
 }
 
 type EventType = keyof EventFields;
@@ -103,6 +105,7 @@ export const EVENT_AUDIENCE = {
   agent_discarded: { public: ["seat", "card"], privateSeat: null, private: [] },
   influences_revealed: { public: ["seat", "cards"], privateSeat: null, private: [] },
   game_ended: { public: ["reason", "winners", "scores"], privateSeat: null, private: [] },
+  extra_round_started: { public: ["turns"], privateSeat: null, private: [] },
 } as const satisfies AudienceTable;
 
 type Row<K extends EventType> = (typeof EVENT_AUDIENCE)[K];
@@ -130,6 +133,12 @@ function cardName(card: EventCard): string {
   return cardById(card.cardId).name;
 }
 
+/** A Main Action box as its option names it: "Resell x2, Draw". */
+function boxName(card: EventCard, box: number): string {
+  const actions = cardById(card.cardId).main_action?.at(box);
+  return actions === undefined ? "a Main Action" : actionsLabel(actions);
+}
+
 /** Receives only projected fields, never the authoritative event. */
 function eventText(event: EventData): string {
   switch (event.type) {
@@ -138,7 +147,7 @@ function eventText(event: EventData): string {
     case "turn_started":
       return `${player(event.seat)} started turn ${String(event.turn)}.`;
     case "box_chosen":
-      return `${player(event.seat)} chose box ${String(event.box + 1)} on ${cardName(event.card)}.`;
+      return `${player(event.seat)} chose ${boxName(event.card, event.box)} on ${cardName(event.card)}.`;
     case "card_drafted":
       return `${player(event.seat)} drafted ${cardName(event.card)}.`;
     case "card_drawn":
@@ -150,16 +159,16 @@ function eventText(event: EventData): string {
         ? `${player(event.seat)} discarded ${cardName(event.card)}.`
         : `${player(event.seat)} discarded a card.`;
     case "card_resold":
-      return `${player(event.seat)} resold ${cardName(event.card)} for ${String(event.credits)} Credits.`;
+      return `${player(event.seat)} resold ${cardName(event.card)} for ${credits(event.credits)}.`;
     case "module_built":
-      return `${player(event.seat)} built ${cardName(event.card)} for ${String(event.cost)} Credits.`;
+      return `${player(event.seat)} built ${cardName(event.card)} for ${credits(event.cost)}.`;
     case "credits_changed":
-      return `${player(event.seat)} ${event.delta < 0 ? "lost" : "gained"} ${String(Math.abs(event.delta))} Credits and now has ${String(event.credits)}.`;
+      return `${player(event.seat)} ${event.delta < 0 ? "lost" : "gained"} ${credits(Math.abs(event.delta))} and now has ${String(event.credits)}.`;
     case "credits_lost":
       return event.losses
         .map(
-          ({ seat, delta, credits }) =>
-            `${player(seat)} lost ${String(Math.abs(delta))} Credits and now has ${String(credits)}.`,
+          ({ seat, delta, credits: left }) =>
+            `${player(seat)} lost ${credits(Math.abs(delta))} and now has ${String(left)}.`,
         )
         .join(" ");
     case "hand_seen":
@@ -169,7 +178,7 @@ function eventText(event: EventData): string {
     case "action_blocked":
       return `${player(event.seat)}'s ${event.action === "steal_module" ? "Steal Module" : "Steal Credits"} action did nothing because ${cardName(event.card)} is in the Supply.`;
     case "credits_stolen":
-      return `${player(event.thief)} stole ${String(event.amount)} Credits from ${player(event.victim)}.`;
+      return `${player(event.thief)} stole ${credits(event.amount)} from ${player(event.victim)}.`;
     case "module_stolen":
       return `${player(event.thief)} stole ${cardName(event.card)} from ${player(event.victim)}.`;
     case "stations_exchanged":
@@ -187,7 +196,7 @@ function eventText(event: EventData): string {
     case "text_deferred":
       return `${player(event.seat)} deferred the text of ${cardName(event.card)}.`;
     case "agent_played":
-      return `${player(event.seat)} played ${cardName(event.card)} for ${String(event.cost)} Credits.`;
+      return `${player(event.seat)} played ${cardName(event.card)} for ${credits(event.cost)}.`;
     case "agent_discarded":
       return `${player(event.seat)}'s ${cardName(event.card)} went to the Discard pile.`;
     case "influences_revealed":
@@ -196,6 +205,8 @@ function eventText(event: EventData): string {
       return event.reason === "step_limit"
         ? "The game ended at the turn step limit with no winner."
         : `The game ended with ${event.winners.map(player).join(" and ")} winning.`;
+    case "extra_round_started":
+      return "The game goes on: one more turn each.";
   }
 }
 

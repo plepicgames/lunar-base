@@ -10,15 +10,15 @@
   color: var(--paper);
   font: inherit;
 }
-/* From 1024 px wide the picture table has your counters under its top right
-   corner: Help joins Leave game in the footer band, on its left. */
-@media (min-width: 64rem) {
+/* The picture table has a player's counters under its top right corner: Help joins Leave game in
+   the footer band, on its left. */
+@media (min-width: 48rem) {
   [data-layout="picture"] ~ .helpButton {
     top: auto;
     right: 7.25rem;
     bottom: 0.375rem;
     padding: 0.2rem 0.6rem;
-    font-size: 0.8125rem;
+    font-size: var(--type-small);
     line-height: 1.2;
   }
   /* After the game, Show result and Back to lobby take Leave game's place and
@@ -26,17 +26,38 @@
   [data-layout="picture"] ~ [data-explore] ~ .helpButton {
     right: 13.5rem;
   }
+  /* After a victory One more turn each stands between them. */
+  [data-layout="picture"] ~ [data-explore]:has(> :nth-child(3)) ~ .helpButton {
+    right: 22.75rem;
+  }
+}
+/* For a finger it takes a press as Leave game does. */
+@media (min-width: 48rem) {
+  [data-coarse] ~ .helpButton::after {
+    position: absolute;
+    inset: auto -1px calc(-0.375rem - 1px);
+    height: var(--touch);
+    content: "";
+  }
+}
+[data-coarse] ~ .backdrop button {
+  min-height: var(--touch);
+}
+/* In the column it ends the page, with Leave game before it. */
+[data-column] ~ .helpButton,
+[data-column] ~ [data-explore]:has(> :last-child) ~ .helpButton {
+  position: relative;
+  inset: auto;
+  margin: 0 var(--spacing-2) var(--spacing-2) 0;
+  padding: 0.45rem 0.85rem;
+  font-size: 1rem;
 }
 .backdrop {
-  position: fixed;
-  z-index: 100;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  background: rgb(0 0 0 / 80%);
+  composes: backdrop from "../styles/shared.module.css";
 }
 .dialog {
+  display: flex;
+  flex-direction: column;
   width: min(100%, 90rem);
   max-height: 95vh;
   overflow: auto;
@@ -65,19 +86,40 @@
   font: inherit;
 }
 .dialog button:disabled {
-  opacity: 0.45;
+  opacity: var(--muted);
 }
+/* What wins, in the size of ordinary text, before the pages. */
+.goal {
+  margin-bottom: 1rem;
+  line-height: 1.4;
+}
+.goal > p {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+.goal > [data-goal] {
+  font-size: 1.25rem;
+}
+/* The page and the rulings give way to what stands over them, however much that is, so the buttons
+   under the page stay in view. In a very low window the dialog scrolls. */
 .content {
   display: grid;
+  flex: 0 1 auto;
+  min-height: 18rem;
   grid-template-columns: minmax(0, 1fr) minmax(16rem, 23rem);
+  grid-template-rows: minmax(0, 1fr);
   gap: 1.5rem;
 }
+.pages {
+  display: flex;
+  flex-direction: column;
+}
 .pages img {
-  display: block;
-  width: min(100%, 68vh);
-  max-height: 68vh;
+  width: min(100%, 68vh - 3rem);
+  min-height: 0;
+  max-height: calc(68vh - 3rem);
   object-fit: contain;
-  margin: auto;
+  margin: 0 auto;
   background: white;
 }
 .navigation {
@@ -94,8 +136,10 @@
 .readings li {
   margin-bottom: 0.65rem;
 }
+/* In one column nothing gives way: the dialog scrolls. */
 @media (max-width: 700px) {
   .content {
+    flex: none;
     grid-template-columns: 1fr;
   }
   .pages img {
@@ -119,6 +163,9 @@
     border-radius: 0;
     overscroll-behavior: contain;
   }
+  .content {
+    flex: none;
+  }
   .header {
     position: sticky;
     z-index: 1;
@@ -133,5 +180,32 @@
   .dialog button {
     min-width: 44px;
     min-height: 44px;
+  }
+}
+/* In the column of a small window (`data-column`) a page of the rulebook is as wide as the dialog,
+   and Close stays in view. */
+[data-column] ~ .backdrop {
+  padding: 0.5rem;
+
+  .header {
+    position: sticky;
+    top: -1rem;
+    margin: -1rem -1rem 0;
+    padding: 0.5rem 1rem;
+    background: var(--space-900);
+  }
+  .header h2 {
+    margin: 0;
+  }
+  .content {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pages img {
+    width: 100%;
+    max-height: none;
+  }
+  .readings {
+    max-height: none;
   }
 }

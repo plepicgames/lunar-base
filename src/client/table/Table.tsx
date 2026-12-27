@@ -1,9 +1,24 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { GameState } from "../connection.ts";
-import type { ErrorMessage } from "../../protocol/messages.ts";
+import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
+import { endOf, useFocusOnGoingOn } from "../going-on.ts";
 import { ResultDialog } from "../screens/Result.tsx";
 import { PhoneTable } from "../phone/PhoneTable.tsx";
 import { useShell } from "../phone/shell.ts";
+import {
+  choiceRefusal,
+  useContinuing,
+  useSending,
+  type Continuing,
+  type Leaving,
+  type Send,
+  type Sending,
+} from "../sending.ts";
+import { useSinceChoice } from "../since-choice.ts";
+import { distinctNames } from "../words/decisions.ts";
+import { ONE_MORE } from "../words/round.ts";
+import { useDeskChoice } from "./desk-choice.ts";
+import { StationsContext, useStations } from "./flip/selection.ts";
 import { PictureTable } from "./PictureTable.tsx";
 import { PlainTable } from "./PlainTable.tsx";
 import { Help } from "./Help.tsx";
@@ -12,68 +27,72 @@ import styles from "./Leave.module.css";
 
 interface TableProps {
   readonly game: GameState;
-  readonly onDecide: (decision: string, option: string) => void;
-  readonly onLeave: () => void;
-  /** The connection is down. Leave game may be confirmed again after it. */
+  readonly onDecide: Send<[decision: string, option: string]>;
+  /** Asks for one more turn each after the victory on `turn`. */
+  readonly onContinue?: Send<[turn: number]>;
+  readonly leaving: Leaving;
+  /** The connection is down: what was sent on it may be lost. */
   readonly interrupted?: boolean;
-  /** The server's latest refusal. */
+  /** The server's latest refusal, of whatever it was. */
   readonly refusal?: ErrorMessage | null;
 }
 
-/**
- * The picture table, the phone table on a phone (`useShell`), or the plain
- * table at `?plain=1`. Once the game has a
- * result the table stays drawn and the result opens over it as a dialog. When
- * the player closes the dialog they can look at the final table, open the
- * result again, or go back to the lobby. The phone table has the result, Leave
- * game and Help in sheets of its own.
- */
-export function Table({
-  game,
-  onDecide,
-  onLeave,
-  interrupted = false,
-  refusal = null,
-}: TableProps) {
-  const [showResult, setShowResult] = useState(true);
-  const plain = new URLSearchParams(window.location.search).get("plain") === "1";
-  const phone = useShell() === "phone" && !plain;
+/** What the browser tab says while the game waits for you, so that another tab may be in front. */
+const YOURS = "Your decision · Lunar Base";
+
+function useTitle(yours: boolean): void {
+  useEffect(() => {
+    if (!yours) return;
+    const before = document.title;
+    document.title = YOURS;
+    return () => {
+      document.title = before;
+    };
+  }, [yours]);
+}
+
+interface DesktopTableProps extends Pick<TableProps, "game"> {
+  readonly view: GameView;
+  readonly sending: Sending;
+  readonly sinceChoice: number | null;
+  readonly leaving: Leaving;
+  readonly continuing: Continuing | null;
+  readonly plain: boolean;
+}
+
+/** The picture table or the plain one, with the result, Leave game and Help beside it. */
+function DesktopTable(props: DesktopTableProps) {
+  const { game, view, sending, sinceChoice, leaving, continuing, plain } = props;
+  /** The end whose result you closed. The next one opens its own. */
+  const [closed, setClosed] = useState<string | null>(null);
   const Chosen = plain ? PlainTable : PictureTable;
   const history = game.history ?? game.events;
-  const ended = game.view.result !== null;
-  if (phone) {
-    return (
-      <PhoneTable
-        // Another game starts with nothing sent, no sheet open and no event seen.
-        key={game.game}
-        game={game.game}
-        view={game.view}
-        log={game.log}
-        history={history}
-        onDecide={onDecide}
-        onLeave={onLeave}
-        interrupted={interrupted}
-        refusal={refusal}
-      />
-    );
-  }
+  const end = endOf(view);
+  const ended = end !== null;
+  const { decide, guard } = useDeskChoice(sending, ended);
+  useFocusOnGoingOn(ended);
   return (
-    <>
+    // Every control that sends lies in it, dialogs too. It has no box of its own.
+    <div style={{ display: "contents" }} {...guard}>
       <Chosen
-        view={game.view}
+        view={view}
         log={game.log}
         history={history}
         events={game.events}
-        onDecide={onDecide}
+        sinceChoice={sinceChoice}
+        dropped={game.dropped}
+        onDecide={decide}
       />
       {ended ? (
-        showResult ? (
+        closed !== end ? (
           <ResultDialog
-            view={game.view}
+            key={end}
+            view={view}
             history={history}
-            onBack={onLeave}
+            leaving={leaving}
+            continuing={continuing}
             onClose={() => {
-              setShowResult(false);
+              setClosed(end);
             }}
           />
         ) : (
@@ -85,22 +104,80 @@ export function Table({
             <button
               type="button"
               onClick={() => {
-                setShowResult(true);
+                setClosed(null);
               }}
             >
               Show result
             </button>
-            <button type="button" onClick={onLeave}>
+            {continuing !== null && (
+              <button type="button" disabled={continuing.disabled} onClick={continuing.goOn}>
+                {ONE_MORE}
+              </button>
+            )}
+            <button type="button" disabled={leaving.disabled} onClick={leaving.leave}>
               Back to lobby
             </button>
           </nav>
         )
       ) : (
-        game.view.you !== null && (
-          <Leave onLeave={onLeave} below={!plain} interrupted={interrupted} />
-        )
+        view.you !== null && <Leave leaving={leaving} below={!plain} />
       )}
-      <Help />
-    </>
+      <Help view={view} />
+    </div>
+  );
+}
+
+/** Another game starts afresh, with no sheet open: its decisions may have the ids of the last. */
+export function Table(props: TableProps) {
+  return <GameTable key={props.game.game} {...props} />;
+}
+
+/**
+ * The picture table, the phone table on a phone (`useShell`), or the plain
+ * table at `?plain=1`. Once the game has a
+ * result the table stays drawn and the result opens over it as a dialog. When
+ * the player closes the dialog they can look at the final table, open the
+ * result again, ask for one more turn each after a victory, or go back to the
+ * lobby. The phone table has the result, Leave game and Help in sheets of its own.
+ */
+function GameTable(props: TableProps) {
+  const { game, onDecide, onContinue = () => false, leaving, interrupted = false } = props;
+  const refusal = choiceRefusal(props.refusal ?? null);
+  const plain = new URLSearchParams(window.location.search).get("plain") === "1";
+  const phone = useShell() === "phone" && !plain;
+  // Every table and its result show two players of one name apart.
+  const view = useMemo(() => distinctNames(game.view), [game.view]);
+  const continuing = useContinuing(view, onContinue, interrupted, props.refusal ?? null);
+  const once = useSending(view, onDecide, interrupted, refusal);
+  const { sending, sinceChoice } = useSinceChoice(game, once, refusal);
+  // Not while the connection is down: nothing can be answered then.
+  useTitle(!phone && !interrupted && sending.decision !== null);
+  const stations = useStations(sending.decision);
+  return (
+    <StationsContext value={stations}>
+      {phone ? (
+        <PhoneTable
+          game={game.game}
+          view={view}
+          log={game.log}
+          history={game.history ?? game.events}
+          sending={sending}
+          sinceChoice={sinceChoice}
+          dropped={game.dropped ?? 0}
+          leaving={leaving}
+          continuing={continuing}
+        />
+      ) : (
+        <DesktopTable
+          game={game}
+          view={view}
+          sending={sending}
+          sinceChoice={sinceChoice}
+          leaving={leaving}
+          continuing={continuing}
+          plain={plain}
+        />
+      )}
+    </StationsContext>
   );
 }

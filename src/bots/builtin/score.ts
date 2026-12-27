@@ -9,12 +9,11 @@ import {
   type ViewPlayer,
 } from "../../engine/index.ts";
 import type { DecisionRequest } from "../maker.ts";
+import { CREDIT, goalsOf, standingOf, WIN } from "./goals.ts";
 import { influenceScorer } from "./influences.ts";
 
 const cards = new Map(catalogue.map((card) => [card.id, card]));
-const WIN = 1_000_000;
 const CARD = 3;
-const CREDIT = 3;
 const DRAFT_FLOOR = 1;
 
 /** One evaluation context per request; placement searches are shared by its boxes. */
@@ -52,21 +51,40 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
     })),
   };
   const achievements = new Set(own.achievements);
+  const goals = goalsOf(view);
+  const standing = standingOf(own);
+  /** 4 Influences count at the end of this turn, if they are still held then. */
+  const fourWait =
+    goals.influenceVictory &&
+    view.turn.seat === seat &&
+    held.filter(({ def }) => def.type === "influence").length >= 4;
+  const discards = (card: CardDef) =>
+    (card.on_play ?? []).some(({ op }) => op === "discard" || op === "discard_hand");
+  // Nothing beyond a target counts: where one condition is no win, a met one may be passed.
+  const useful = (before: number, after: number, target: number) =>
+    Math.min(target, after) - Math.min(target, before);
   const progress = (before: number, gain: number, target: number) =>
-    20 * ((Math.min(target, before + gain) / target) ** 2 - (before / target) ** 2);
+    20 *
+    ((Math.min(target, before + gain) / target) ** 2 - (Math.min(target, before) / target) ** 2);
 
   function moduleValue(
     card: CardDef,
     price: number,
     formed: readonly string[] = [],
     instance?: string,
+    credits = own.credits,
   ): number {
     const gained = new Set(card.achievements.filter((icon) => !achievements.has(icon))).size;
-    if (
-      own.colonists + card.colonists >= view.targets.colonists ||
-      achievements.size + gained >= view.targets.achievements
-    )
-      return WIN;
+    const goal = goals.change(
+      { ...standing, credits },
+      {
+        credits: credits - price,
+        colonists: own.colonists + card.colonists,
+        achievements: achievements.size + gained,
+      },
+      fourWait && !discards(card),
+    );
+    if (Math.abs(goal) === WIN) return goal;
     const after = { ...own.base.orbs };
     for (const colour of [...formed, ...card.orbs]) {
       const orb = colour === "gray" ? "wild" : colour;
@@ -80,13 +98,14 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
       );
     return (
       4 +
-      card.colonists * 12 +
-      gained * 18 +
+      useful(own.colonists, own.colonists + card.colonists, view.targets.colonists) * 12 +
+      useful(achievements.size, achievements.size + gained, view.targets.achievements) * 18 +
       progress(own.colonists, card.colonists, view.targets.colonists) +
       progress(achievements.size, gained, view.targets.achievements) +
       savings * 5 +
-      formed.length -
-      price * CREDIT
+      formed.length +
+      goals.money(credits, credits - price) +
+      goal
     );
   }
 
@@ -105,7 +124,17 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
         def,
         (id) => visible.get(id) ?? visibleStation,
       )) {
-        best = Math.max(best, moduleValue(def, price, placement.orbs, instance));
+        best = Math.max(
+          best,
+          moduleValue(
+            def,
+            price,
+            placement.orbs,
+            instance,
+            // Where one condition wins, Credits that reach the target end the game before the Build.
+            goals.single ? own.credits : credits,
+          ),
+        );
       }
     }
     buildValues.set(credits, best);
@@ -118,7 +147,7 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
     if (card.type === "module")
       return (
         CARD +
-        Math.min(60, moduleValue(card, price)) / 4 -
+        Math.max(-60, Math.min(60, moduleValue(card, price))) / 4 -
         Math.max(0, price - own.credits) * CREDIT
       );
     if (card.type === "agent") return CARD - price;
@@ -127,14 +156,13 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
 
   // Weight public progress toward any victory condition, not just Base size.
   function threat(target: ViewPlayer): number {
-    return (
-      1 +
-      Math.max(
-        target.colonists / view.targets.colonists,
-        new Set(target.achievements).size / view.targets.achievements,
-        target.credits / view.targets.credits,
-      )
-    );
+    const nearest = [
+      target.colonists / view.targets.colonists,
+      new Set(target.achievements).size / view.targets.achievements,
+      target.credits / view.targets.credits,
+    ].sort((a, b) => b - a);
+    if (goals.single) return 1 + nearest[0];
+    return 1 + (Math.min(1, nearest[0]) + Math.min(1, nearest[1])) / 2;
   }
 
   function targetValue(option: DecisionOption): number {
@@ -145,7 +173,32 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
     return opponent.seat === seat ? -CARD : CARD * threat(opponent);
   }
 
-  function flipValue(target: ViewPlayer): number {
+  /** What a Station's other face is worth to the player who gets it. */
+  function stationGain(
+    target: ViewPlayer,
+    before: CardDef,
+    after: CardDef,
+    colonists: number,
+    icons: number,
+    credits = target.credits,
+  ): number {
+    const now = { ...standingOf(target), credits };
+    const goal = goals.change(
+      now,
+      { ...now, colonists, achievements: icons },
+      target.seat === seat && fourWait,
+    );
+    if (Math.abs(goal) === WIN) return goal;
+    return (
+      useful(now.colonists, colonists, view.targets.colonists) * 12 +
+      useful(now.achievements, icons, view.targets.achievements) * 18 +
+      (after.orbs.length - before.orbs.length) * 5 +
+      goal
+    );
+  }
+
+  /** `credits` are your own after what was paid or gained before the Flip. */
+  function flipValue(target: ViewPlayer, credits = own.credits): number {
     const station = target.base.station;
     const before = cards.get(station.cardId);
     const after = cards.get(
@@ -156,16 +209,16 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
     const moduleIcons = new Set(
       target.base.modules.flatMap((module) => cardOf(module.instance)?.achievements ?? []),
     );
-    const unique = (card: CardDef) =>
-      card.achievements.filter((icon) => !moduleIcons.has(icon)).length;
     const colonists = target.colonists + after.colonists - before.colonists;
     const icons = new Set([...moduleIcons, ...after.achievements]).size;
-    const gain =
-      colonists >= view.targets.colonists || icons >= view.targets.achievements
-        ? WIN
-        : (after.colonists - before.colonists) * 12 +
-          (unique(after) - unique(before)) * 18 +
-          (after.orbs.length - before.orbs.length) * 5;
+    const gain = stationGain(
+      target,
+      before,
+      after,
+      colonists,
+      icons,
+      target.seat === seat ? credits : target.credits,
+    );
     return target.seat === seat ? gain : -gain * threat(target);
   }
 
@@ -178,12 +231,7 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
     );
     const icons = new Set([...remaining, ...after.achievements]).size;
     const colonists = target.colonists + after.colonists - before.colonists;
-    if (colonists >= view.targets.colonists || icons >= view.targets.achievements) return WIN;
-    return (
-      (after.colonists - before.colonists) * 12 +
-      (icons - new Set(target.achievements).size) * 18 +
-      (after.orbs.length - before.orbs.length) * 5
-    );
+    return stationGain(target, before, after, colonists, icons);
   }
 
   function exchangeValue(option: DecisionOption): number {
@@ -240,6 +288,7 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
     let value = 0;
     let buildCounted = false;
     let drawable = view.deck + view.discardCount;
+    let drawn = 0;
     let top = view.deckTop ? cards.get(view.deckTop.cardId) : undefined;
     let resellable = view.supply.filter((card) => {
       const type = cards.get(card.cardId)?.type;
@@ -253,8 +302,9 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
       } else if (action.op === "draw") {
         const count = Math.min(action.n, drawable);
         value += count * CARD;
-        if (count > 0 && top) value += influences.gain(top) - CARD;
+        if (count > 0 && top) value += influences.gain(top, credits) - CARD;
         if (count > 0) top = undefined;
+        drawn += count;
         drawable -= count;
       } else if (action.op === "draft") {
         // Taking a Module or Agent brings the Shuttles nearer, so it beats a box that does nothing.
@@ -269,24 +319,32 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
         value += values.slice(0, action.n).reduce((sum, item) => sum + item, 0);
       } else if (action.op === "resell") {
         const gained = Math.min(action.n, resellable);
-        value += gained * CREDIT;
+        const earned = goals.credits(standing, credits, credits + gained, fourWait);
+        value += earned;
+        if (earned >= WIN) return value;
         credits += gained;
         resellable -= gained;
-      } else if (action.op === "gain_credit_per_hand_card") value += view.hand.length * CREDIT;
-      else if (action.op === "discard")
+      } else if (action.op === "gain_credit_per_hand_card") {
+        // The Agent that says this has left the hand.
+        const gained = view.hand.length - 1 + drawn;
+        value += goals.credits(standing, credits, credits + gained, fourWait);
+        credits += gained;
+      } else if (action.op === "discard")
         value += held
-          .map(({ def }) => influences.discard(def))
+          .map(({ def }) => influences.discard(def, credits))
           .sort((a, b) => b - a)
           .slice(0, action.n)
           .reduce((sum, item) => sum + item, 0);
       else if (action.op === "discard_hand")
-        value += held.reduce((sum, { def }) => sum + influences.discard(def), 0);
-      else if (action.op === "steal_credits") {
+        value += held.reduce((sum, { def }) => sum + influences.discard(def, credits), 0);
+      else if (action.op === "steal_credits" && !influences.stealBlocked) {
         const gained = Math.min(
           action.n,
           Math.max(0, ...view.players.filter((p) => p.seat !== seat).map((p) => p.credits)),
         );
-        value += gained * CREDIT;
+        const earned = goals.credits(standing, credits, credits + gained, fourWait);
+        value += earned;
+        if (earned >= WIN) return value;
         credits += gained;
       } else if (action.op === "that_opponent_discards") value += seenDiscardValue(action.n);
       else if (action.op === "target_discards")
@@ -309,8 +367,10 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
             ),
         );
       else if (action.op === "flip") {
-        const values = view.players.map(flipValue).sort((a, b) => b - a);
-        if (action.who === "own") value += flipValue(own);
+        const values = view.players
+          .map((player) => flipValue(player, credits))
+          .sort((a, b) => b - a);
+        if (action.who === "own") value += flipValue(own, credits);
         else if (action.who === "any_one") value += values[0];
         else if (action.who === "any_two")
           value += values.slice(0, 2).reduce((sum, value) => sum + value, 0);
@@ -372,7 +432,8 @@ export function scorer(request: DecisionRequest): (option: DecisionOption) => nu
       case "agent":
         return option.id === "go_on" || card?.type !== "agent"
           ? 0
-          : actionsValue(card.on_play ?? [], own.credits - price) - price * CREDIT;
+          : actionsValue(card.on_play ?? [], own.credits - price) +
+              goals.credits(standing, own.credits, own.credits - price, fourWait);
       case "defer":
         return option.id === "now" && card ? actionsValue(card.on_play ?? [], own.credits) : 0;
       default:

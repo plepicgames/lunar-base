@@ -13,6 +13,7 @@ data in [`cards.json`](../design/cards.json)), or a reading recorded in
 | Turn | Play Agents, then one Main Action, then the Shuttle check |
 | Win | 20 Credits, or 10 colonists, or 5 different achievements, or 4 Influences revealed at the end of your turn |
 | Kickstarter cards | Not in the rulebook. Optional, off by default (section 12) |
+| House rules | Not in the rulebook. Three settings that change how the game is won, all off by default (section 15) |
 
 Words with a capital letter (Draft, Build, Supply, Base) are game terms
 defined below. N is the number of players.
@@ -452,3 +453,22 @@ Q38).
 | E2 | A plays Spybot.py and chooses B. B holds an Influence and does not defend against the look. A sees B's hand and chooses "that opponent Discards" | B is asked again and may now defend. If B does, B does not Discard. The look stands: A has seen the hand | R10.6, R10.10 |
 | E3 | A Builds Laika Memorial with the hand Entropic Cascade, X, Y. A Discards Entropic Cascade first and Draws P, Q, R, S | The set is Entropic Cascade, X, Y. A must now Discard 3 cards from X, Y, P, Q, R, S. If A Discards X, Y, P, the set is gone and A keeps Q, R, S. If A Discards P, Q, R, A must then Discard X and Y and keeps S | R7.17, R10.7 |
 | E4 | A chooses Shackleton's box "Build x2, Draw", Builds Experimental Borehole and defers its text, then Builds Laika Memorial and defers its text | A Draws 1 for the box. Then the Borehole text: Draw 2. Then the Laika text: Discard all. A's hand is empty. To keep the Borehole cards A must resolve the Laika text at once when Laika Memorial is Built | R8.3, R8.10 |
+
+## 15. House rules
+
+These are not rules of the rulebook. R15.1 to R15.4 are three independent
+settings of the online game, all off by default. Any number of them can be
+on. With all of them off, sections 1 to 14 apply unchanged. R15.5 to R15.9
+are one more turn each: players may ask for it after a game has ended.
+
+| Rule | Text | Source |
+| --- | --- | --- |
+| R15.1 | **Two goals at once.** The game ends only when a player meets at least 2 victory conditions at the same moment. The checks of R11.2 and R11.4 come at the same times as before; a check in which nobody meets 2 changes nothing. The highest score wins and ties share the victory (R11.3). Condition 4 still counts only in the end-of-turn check. | Q50 |
+| R15.2 | The Influences of the active player are revealed only when the game ends in the end-of-turn check (R11.4), then also when that player loses. When the game goes on, the check tells nobody anything about them. | R11.4, Q50 |
+| R15.3 | **Bigger base.** The targets of conditions 1 to 3 are 30 Credits, 12 colonists and 6 different achievements. Welfare and Longevity (R12.7) still set at least 6 achievements and 12 colonists, so they raise nothing here. | Q50 |
+| R15.4 | **No Influence victory.** Condition 4 is never met and Influences are never revealed for it. The cards are in the Deck as usual and keep every other effect: defence, Discard effects, Supply effects and extra costs. The setting has no meaning in a game without Influences and is dropped there. | Q50 |
+| R15.5 | **One more turn each.** After a game that ended by victory the players may go on. The turn in which the game ended is brought to its end (R15.6). Then every player takes one whole turn, from the seat after the active one clockwise, so the player on whose turn the game ended comes last. A game that a service limit stopped (R11.5) cannot go on. | Q51 |
+| R15.6 | What the victory cut off stays cut off: no more actions, texts, effects or choices of that turn, and no Main Action if it was not taken. An Agent still in play goes to the Discard pile. If the game ended before the Shuttle step, that step takes place (R4.7). If it ended in the end-of-turn check, the Shuttle Credits are already paid; only the Shuttle deal follows, when the Shuttles had arrived. | R4.4, R4.7, Q51 |
+| R15.7 | From there to the end of the round no victory ends the game: R11.2 and R11.4 do not check, and no Influences are revealed. Only the step budget of a turn, a service limit (R11.5), can still stop it, with no winner and with score 0 for everyone, whatever goals are met; the winners from before are not kept then. | Q51 |
+| R15.8 | The last turn of the round ends with one count, at the moment of the end-of-turn check: after its Shuttle Credits, if any, and before its deal. Conditions 1 to 4 count for every player at that moment. This is an exception to R11.6: every player with 4 or more Influences reveals them, on turn or not, unless the Influence victory is off (R15.4). The house rules of the game stay. The highest score wins and ties share (R11.3). | Q51 |
+| R15.9 | If nobody meets the number of conditions that this game needs in that count, the winners from before the round keep the victory. This is an exception to R11.3: they can win with score 0. The scores and the revealed Influences are those of the new count. After it the players may ask for one more turn each again. | Q51 |

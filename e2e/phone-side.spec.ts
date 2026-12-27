@@ -2,18 +2,9 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
 import { everyKind } from "./phone/decisions.ts";
-import {
-  late,
-  openHeld,
-  openLobby,
-  openTable,
-  over,
-  six,
-  waitingOn,
-  withPiles,
-  type Moment,
-} from "./phone/games.ts";
+import { late, over, six, waitingOn, withPiles, type Moment } from "./phone/games.ts";
 import { SIDES, clock, middles, risen, tapOutside } from "./phone/touch.ts";
+import { openTable, openHeld, openLobby } from "./server.ts";
 
 // A phone on its side: the Base on the left, all that is pressed on the right. The prompt's
 // buttons lie where a sheet has its title there, so each control that opens or closes something
@@ -357,8 +348,8 @@ test.describe("a phone that is turned", () => {
             .tap();
           await dialog(page).getByRole("button", { name: "Build this Module" }).tap();
           await stage(page).locator('[data-offer-cell="-3,-3"]').tap();
+          await expect(build.getByRole("status")).toContainText("J. Lagg Telescope here?");
           const says = await build.getByRole("status").innerText();
-          expect(says).toContain("J. Lagg Telescope here?");
           await turn(to);
           expect(await build.getByRole("status").innerText(), what).toBe(says);
           for (const control of await build.getByRole("button").all()) {

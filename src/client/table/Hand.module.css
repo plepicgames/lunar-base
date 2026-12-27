@@ -5,7 +5,7 @@
 .hand {
   min-width: 0;
   flex: 1;
-  padding-top: var(--spacing-6);
+  padding-top: var(--spacing-2);
 }
 
 .fan {
@@ -15,14 +15,46 @@
   list-style: none;
 }
 
+/* In the column the hand has as many rows as it needs, with room for a tag over each. */
+.rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-4) var(--spacing-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows > .slot {
+  position: relative;
+}
+
 .slot {
   position: absolute;
   top: 0;
   transition: top 120ms ease-out;
 }
 
-.slot:hover,
-.slot:focus-within {
-  z-index: 1;
-  top: calc(-1 * var(--spacing-6));
+/* A picked card rises for the keyboard only: under the mouse that picked it, it
+   would go on covering the tag of the card beside it. */
+.slot:hover:not(:has([aria-pressed="true"])),
+.slot:has(:focus-visible) {
+  top: calc(-1 * var(--spacing-2));
+}
+
+/* In the fan a risen card holds its zoom view, so it lies above the decision and Supply. Two cards
+   can rise at once: the one with the keyboard focus lies on top. In rows no card covers another,
+   and all of them pass under the decision. */
+.fan > .slot:hover:not(:has([aria-pressed="true"])) {
+  z-index: 2;
+}
+
+.fan > .slot:has(:focus-visible) {
+  z-index: 3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot {
+    transition: none;
+  }
 }

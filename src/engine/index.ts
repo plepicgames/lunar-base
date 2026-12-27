@@ -1,14 +1,16 @@
 // The engine's interface (architecture, Interface). Code outside
 // `src/engine` imports here; bots may also reuse the pure RNG in rng.ts.
 
-export { applyChoice, createGame, startGame } from "./game.ts";
+export { applyChoice, continueGame, createGame, startGame } from "./game.ts";
 export { eventFor } from "./events.ts";
 export { viewFor } from "./view.ts";
+export { houseRulesOf } from "./victory.ts";
 
 export type {
   PlayerView,
   ViewBase,
   ViewCard,
+  ViewExtraRound,
   ViewPending,
   ViewPlayer,
   ViewStation,
@@ -28,6 +30,7 @@ export type {
   GameConfig,
   GameResult,
   GameState,
+  HouseRules,
   JsonValue,
   PendingDecision,
   Seat,

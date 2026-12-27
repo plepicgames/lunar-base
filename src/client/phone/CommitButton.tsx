@@ -31,7 +31,9 @@ export function CommitButton({ choice, className, onSent, children }: CommitButt
       committer.interrupted,
     wait: useContext(ArmContext),
     onPress: (at) => {
-      if (committer?.send(decision, option, at) === true) onSent?.();
+      if (committer?.send(decision, option) !== true) return;
+      committer.sentBy.current = at;
+      onSent?.();
     },
   });
   return (

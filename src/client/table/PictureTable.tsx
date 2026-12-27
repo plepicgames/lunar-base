@@ -5,25 +5,44 @@
 // log.
 
 import type { GameView } from "../../protocol/messages.ts";
-import { useId, useRef, useState } from "react";
-import { Card, DECK_BACK } from "../cards/Card.tsx";
-import { supplyInfluenceText } from "../cards.ts";
-import { ZoomCard } from "../cards/Zoom.tsx";
-import { useModalFocus } from "../cards/modal-focus.ts";
+import { useContext, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { influenceId } from "../cards.ts";
+import { ownInfluences } from "../words/goal.ts";
+import { AsksYou } from "../cards/reading.ts";
 import { BaseView } from "./BaseView.tsx";
 import { BUILD, BuildBar, useBuild, type Build } from "./build/Build.tsx";
-import { cardOptions, optionCard, strandedOptions, yourDecision } from "./card-options.ts";
+import { cardOptions, carriedOffers, yourDecision, type Option } from "./card-options.ts";
+import { GoToAnswers, showBase, useColumn } from "./Column.tsx";
 import { Counters } from "./Counters.tsx";
 import {
   ChoiceDialog,
   DIALOG_KINDS,
   MAIN_ACTION,
   MainActionBoxes,
-  boxCards,
+  ShowChoices,
+  showBoxes,
 } from "./Decisions.tsx";
-import { Hand, useCardWidths, type HandAction } from "./Hand.tsx";
-import { Log, type LogEvent } from "./Log.tsx";
+import { FlipButtons, PanelButton, StationButton, flipHint } from "./flip/Flip.tsx";
+import { flipOf, StationsContext, type Flip } from "./flip/selection.ts";
+import { Goal } from "./Goal.tsx";
+import { Hand, type HandAction } from "./Hand.tsx";
+import { Log, useCardReader, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
+import {
+  BASE,
+  BASE_CARD_WIDTH,
+  COARSE,
+  HAND,
+  HAND_CARD_WIDTH,
+  HAND_ORDINARY,
+  STACKED,
+  TEXT,
+  useSize,
+} from "./sizing.ts";
+import { Supply } from "./Supply.tsx";
+import { decisionTitle, ofKind, statusLine, withNames } from "../words/decisions.ts";
+import { headline } from "../words/result.ts";
+import { roundLine } from "../words/round.ts";
 import styles from "./PictureTable.module.css";
 
 interface PictureTableProps {
@@ -33,198 +52,182 @@ interface PictureTableProps {
   readonly history?: readonly LogEvent[];
   /** The events of the latest update only: they decide which cards move. */
   readonly events?: readonly LogEvent[];
+  /** The place in `log` of the first event after your last choice. */
+  readonly sinceChoice?: number | null;
+  /** How many older events were let go. */
+  readonly dropped?: number;
   readonly onDecide: (decision: string, option: string) => void;
 }
 
-type Asked = NonNullable<ReturnType<typeof yourDecision>>;
-type Option = Asked["options"][number];
-function optionSeats(option: Option): readonly number[] {
-  return Array.isArray(option.seats) ? (option.seats as number[]) : [];
-}
+/** Where to click, for the kinds that a card or a player's panel answers. */
+const WHERE: Readonly<Record<string, string>> = {
+  agent: "Click a glowing card in your hand.",
+  draft: "Click a glowing card in Supply.",
+  discard: "Click a glowing card in your hand.",
+  resell: "Click a glowing card in Supply.",
+  target: "Use the highlighted player panels.",
+  steal_module: "Click a glowing Module on an opponent's Base.",
+  exchange_station: "Use the highlighted player panels.",
+};
 
-interface DecisionProps extends Pick<PictureTableProps, "view" | "onDecide"> {
+/**
+ * A decision that a dialog answers can be set aside to look at the table: null before that, "hidden",
+ * and "shown" once the dialog is open again.
+ */
+type Aside = "hidden" | "shown" | null;
+
+interface DecisionProps extends Pick<PictureTableProps, "view" | "history" | "onDecide"> {
+  /** Your options that no card or player on the table carries: buttons in the bar. */
+  readonly inBar: readonly Option[];
   /** Your Build decision, when that is what is pending. */
   readonly build: Build | null;
+  /** Your Flip, when that is what is pending, and the seats whose Stations you chose. */
+  readonly flip: Flip | null;
   readonly selectedStations: ReadonlySet<number>;
+  readonly aside: Aside;
+  readonly onAside: (aside: Aside) => void;
+  /** In the column: the way to the answers that are on the table. */
+  readonly go: ReactNode;
 }
 
-function Decision({ view, build, onDecide, selectedStations }: DecisionProps) {
+function Decision({
+  view,
+  history,
+  inBar,
+  build,
+  flip,
+  onDecide,
+  selectedStations,
+  aside,
+  onAside,
+  go,
+}: DecisionProps) {
   const { pending } = view;
-  const yours = yourDecision(view) !== null;
+  const asked = yourDecision(view);
+  const watching = view.you === null;
   let body;
-  if (pending === null) {
-    body = (
-      <p role="status">{view.result === null ? "Nothing is pending." : "The game is over."}</p>
-    );
-  } else if ("options" in pending && pending.seat === view.you) {
-    // Options that name a card are buttons on the card, not here.
-    const stranded = strandedOptions(view);
-    // Targets and Modules are buttons on their players and cards; only what
-    // those cannot carry comes here.
-    const onTable =
-      pending.kind === "target" ||
-      pending.kind === "steal_module" ||
-      pending.kind === "exchange_station";
-    const inBar = pending.options.filter((option) =>
-      onTable
-        ? stranded.has(option.id)
-        : optionCard(pending.kind, option) === null || stranded.has(option.id),
-    );
-    const optionButtons = (
-      <ul className={styles.options}>
-        {inBar.map((option) => (
-          <li key={option.id}>
-            <button
-              type="button"
-              className={styles.option}
-              onClick={() => {
-                onDecide(pending.id, option.id);
-              }}
-            >
-              {option.label}
-            </button>
-          </li>
-        ))}
-      </ul>
-    );
-    const dialog = DIALOG_KINDS.has(pending.kind);
-    const lead = (
-      <>
-        You decide: <span data-decision-kind>{pending.kind}</span>
-      </>
-    );
-    body =
-      build !== null ? (
-        <BuildBar build={build} lead={lead} onDecide={onDecide} />
-      ) : (
-        <>
-          <p>{lead}</p>
-          {dialog ? (
-            <ChoiceDialog
-              view={view}
-              pending={pending}
-              onDecide={onDecide}
-              agentCardId={view.play.at(-1)?.cardId}
-            />
-          ) : pending.kind === MAIN_ACTION ? (
-            <MainActionBoxes view={view} pending={pending} onDecide={onDecide} />
-          ) : pending.kind === "target" ||
-            pending.kind === "steal_module" ||
-            pending.kind === "exchange_station" ? (
-            inBar.length === 0 ? null : (
-              optionButtons
-            )
-          ) : pending.kind === "flip" ? (
-            <button
-              type="button"
-              className={styles.option}
-              disabled={
-                !pending.options.some(
-                  (option) =>
-                    optionSeats(option).length === selectedStations.size &&
-                    optionSeats(option).every((seat) => selectedStations.has(seat)),
-                )
-              }
-              onClick={() => {
-                const option = pending.options.find(
-                  (candidate) =>
-                    optionSeats(candidate).length === selectedStations.size &&
-                    optionSeats(candidate).every((seat) => selectedStations.has(seat)),
-                );
-                if (option) onDecide(pending.id, option.id);
-              }}
-            >
-              Confirm Stations
-            </button>
-          ) : (
-            optionButtons
-          )}
-        </>
-      );
-  } else {
-    const who = view.players.find((player) => player.seat === pending.seat)?.name;
+  if (view.result !== null) {
+    body = <p role="status">{headline(view, view.result)}</p>;
+  } else if (asked === null) {
     body = (
       <p role="status">
-        {who ?? `Seat ${String(pending.seat + 1)}`} decides: {pending.kind}
+        {watching && "Watching · "}
+        {statusLine(view)}.
       </p>
+    );
+  } else if (build !== null) {
+    body = <BuildBar build={build} onDecide={onDecide} />;
+  } else {
+    const { id, kind, options } = asked;
+    // With no answer on the table the words point at the buttons here.
+    const place = ofKind(WHERE, kind);
+    let hint = flip === null ? undefined : flipHint(flip, selectedStations);
+    if (place !== undefined) hint = inBar.length < options.length ? place : "Choose here.";
+    let answers;
+    if (DIALOG_KINDS.has(kind)) {
+      answers =
+        aside === "hidden" ? (
+          <ul className={styles.options}>
+            <li>
+              <ShowChoices
+                className={styles.option}
+                onShow={() => {
+                  onAside("shown");
+                }}
+              />
+            </li>
+          </ul>
+        ) : (
+          <ChoiceDialog
+            key={kind}
+            view={view}
+            pending={asked}
+            onDecide={onDecide}
+            history={history}
+            reopened={aside === "shown"}
+            onHide={() => {
+              onAside("hidden");
+            }}
+          />
+        );
+    } else if (kind === MAIN_ACTION) {
+      answers = <MainActionBoxes view={view} pending={asked} onDecide={onDecide} />;
+    } else if (flip !== null) {
+      answers = (
+        <FlipButtons view={view} flip={flip} chosen={selectedStations} onDecide={onDecide} />
+      );
+    } else if (inBar.length > 0) {
+      answers = (
+        <ul className={styles.options}>
+          {inBar.map((option) => (
+            <li key={option.id}>
+              <button
+                type="button"
+                className={styles.option}
+                onClick={() => {
+                  onDecide(id, option.id);
+                }}
+              >
+                {withNames(option.label, view.players)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    body = (
+      <>
+        <p>
+          <span data-decision-kind={kind}>
+            <strong>{decisionTitle(kind)}.</strong>
+            {hint !== undefined && ` ${hint}`}
+          </span>
+        </p>
+        {answers}
+      </>
     );
   }
   return (
     <section
-      aria-label={yours ? "Your decision" : "Decision"}
+      aria-label={asked === null ? "Decision" : "Your decision"}
+      data-decision=""
       className={styles.decision}
       data-kind={pending?.kind}
+      data-yours={asked === null ? undefined : ""}
     >
       {body}
+      {go}
     </section>
   );
 }
 
 const NO_EVENTS: readonly LogEvent[] = [];
 
-function DiscardDialog({
-  cards,
-  onClose,
-}: {
-  readonly cards: GameView["discard"];
-  readonly onClose: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const title = useId();
-  useModalFocus(ref);
-  return (
-    <div className={styles.discardBackdrop}>
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={title}
-        className={styles.discardDialog}
-        tabIndex={-1}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
-        }}
-      >
-        <h2 id={title}>Discard pile</h2>
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
-        <div className={styles.discardCards}>
-          {cards.map((card) => (
-            <ZoomCard key={card.instance} cardId={card.cardId} width={90} />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PublicDiscard({
-  cards,
-  width,
-}: {
-  readonly cards: GameView["discard"];
-  readonly width: number;
-}) {
-  const [open, setOpen] = useState(false);
+/** The Influences of the game by name. A name opens its card to read, which answers nothing. */
+function InfluencesInGame({ names }: { readonly names: readonly string[] }) {
+  const { read, reader } = useCardReader();
   return (
     <>
-      <ZoomCard
-        cardId={cards.at(-1)?.cardId ?? DECK_BACK}
-        width={width}
-        pressLabel="View Discard pile"
-        onPress={() => {
-          setOpen(true);
-        }}
-      />
-      {open && (
-        <DiscardDialog
-          cards={cards}
-          onClose={() => {
-            setOpen(false);
-          }}
-        />
-      )}
+      <section aria-label="Influences in this game" className={styles.influences}>
+        <h3 className={styles.heading}>Influences in this game</h3>
+        <ul>
+          {names.map((name) => {
+            const cardId = influenceId(name);
+            return (
+              <li key={name}>
+                {cardId === undefined ? (
+                  name
+                ) : (
+                  <button type="button" aria-haspopup="dialog" onClick={read(cardId)}>
+                    {name}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      {reader}
     </>
   );
 }
@@ -234,153 +237,226 @@ export function PictureTable({
   log,
   history = [],
   events = NO_EVENTS,
+  sinceChoice = null,
+  dropped = 0,
   onDecide,
 }: PictureTableProps) {
   const root = useRef<HTMLElement>(null);
-  const widths = useCardWidths();
+  const round = roundLine(view);
+  const handCardWidth = useSize(HAND, HAND_ORDINARY, HAND_CARD_WIDTH);
+  const text = useSize(TEXT, 1, 1);
+  const widest = useSize(BASE, BASE_CARD_WIDTH, BASE_CARD_WIDTH);
+  const coarse = useSize(COARSE, false, false);
+  const column = useColumn(root);
   useCardMotion(root, events);
-  const [focus, setFocus] = useState<{ decision: string | undefined; seat: number | null }>({
-    decision: undefined,
+  const [focus, setFocus] = useState<{ during: string | undefined; seat: number | null }>({
+    during: undefined,
     seat: null,
   });
-  const [selection, setSelection] = useState<{
-    decision: string | undefined;
-    seats: ReadonlySet<number>;
-  }>({ decision: undefined, seats: new Set() });
   const me = view.players.find((player) => player.seat === view.you);
   const opponents = view.players.filter((player) => player.seat !== view.you);
-  const options = cardOptions(view);
   const asked = yourDecision(view);
-  const targetOptions =
-    asked?.kind === "target"
-      ? new Map(
-          asked.options
-            .filter((option) => typeof option.target === "number")
-            .map((option) => [option.target as number, option]),
-        )
-      : new Map<number, Option>();
-  const exchangeOptions =
-    asked?.kind === "exchange_station"
-      ? new Map(
-          asked.options
-            .filter((option) => typeof option.target === "number")
-            .map((option) => [option.target as number, option]),
-        )
-      : new Map<number, Option>();
-  const flipOptions = asked?.kind === "flip" ? asked.options : [];
-  const stationSeats = new Set(flipOptions.flatMap(optionSeats));
-  const singleStation =
-    flipOptions.length > 0 && flipOptions.every((option) => optionSeats(option).length === 1);
-  const twoStations =
-    flipOptions.length > 0 && flipOptions.every((option) => optionSeats(option).length === 2);
-  const moduleOptions = asked?.kind === "steal_module" ? asked.options : [];
-  const candidateSeats = new Set(
-    moduleOptions
-      .map((option) => option.target)
-      .filter((seat): seat is number => typeof seat === "number"),
+  const carried = asked === null ? [] : carriedOffers(view, asked);
+  const inBar = asked?.options.filter((one) => carried.every(({ option }) => option !== one)) ?? [];
+  const options = cardOptions(view, asked, carried);
+  const [selectedStations, chooseStations] = useContext(StationsContext);
+  // Whatever else is asked, or nothing, ends it: the next dialog opens by itself.
+  const askedId = view.result === null ? asked?.id : undefined;
+  const [aside, setAside] = useState<{ during: string | undefined; is: Aside }>({
+    during: askedId,
+    is: null,
+  });
+  if (aside.during !== askedId) setAside({ during: askedId, is: null });
+  // A target or a Station to exchange is a button on its player's panel.
+  const onPanels = asked?.kind === "target" || asked?.kind === "exchange_station";
+  const panelOptions = new Map(
+    (onPanels ? carried : []).map(({ player, option }) => [player?.seat, option]),
   );
+  const flip = flipOf(view, asked);
+  const moduleOptions = asked?.kind === "steal_module" ? carried : [];
+  const candidateSeats = new Set(moduleOptions.map(({ player }) => player?.seat));
   const firstCandidate = view.players.find((player) => candidateSeats.has(player.seat))?.seat;
-  const selectedStations = selection.decision === asked?.id ? selection.seats : new Set<number>();
-  const focusedSeat = focus.decision === asked?.id ? focus.seat : null;
+  // The Base you press stays until your next decision. A watcher has none, and is not told the id of
+  // the one that is open: it is over once somebody else decides, something else, or after an event.
+  const during =
+    view.you === null
+      ? [view.pending?.seat, view.pending?.kind, dropped + history.length].join(" ")
+      : asked?.id;
+  const focusedSeat = focus.during === during ? focus.seat : null;
   const effectiveFocus = focusedSeat ?? firstCandidate;
-  const shown = view.players.find((player) => player.seat === effectiveFocus) ?? me;
-  const highlighted =
-    asked?.kind === MAIN_ACTION
-      ? boxCards(asked)
-      : new Set(
-          moduleOptions
-            .map((option) => option.card)
-            .filter((card): card is string => typeof card === "string"),
-        );
-  const stationPress = (seat: number) => {
-    if (singleStation) {
-      const option = flipOptions.find(
-        (candidate) => optionSeats(candidate).length === 1 && optionSeats(candidate)[0] === seat,
-      );
-      if (option && asked) onDecide(asked.id, option.id);
-      return;
-    }
-    setSelection(() => {
-      const next = new Set(selectedStations);
-      if (next.has(seat)) next.delete(seat);
-      else if (!twoStations || next.size < 2) next.add(seat);
-      return { decision: asked?.id, seats: next };
-    });
+  const seated = (seat: number | undefined) => view.players.find((player) => player.seat === seat);
+  // A watcher has no Base of their own: theirs is the Base of the player who decides.
+  const shown =
+    seated(effectiveFocus) ??
+    me ??
+    seated(view.pending?.seat) ??
+    seated(view.turn.seat) ??
+    view.players.at(0);
+  const viewing = view.you !== null && shown?.seat !== view.you;
+  const glowing = asked?.kind === MAIN_ACTION ? carried : moduleOptions;
+  const highlighted = new Set(glowing.flatMap(({ card }) => card?.instance ?? []));
+  const stationButton = (player: GameView["players"][number]) =>
+    flip?.offered.has(player.seat) !== true ? null : (
+      <StationButton
+        view={view}
+        flip={flip}
+        chosen={selectedStations}
+        player={player}
+        onDecide={onDecide}
+        onChoose={chooseStations}
+      />
+    );
+  /** What the panel of this player answers, or null. */
+  const answerOn = (player: GameView["players"][number]) => {
+    const option = panelOptions.get(player.seat);
+    if (asked === null || option === undefined) return stationButton(player);
+    return (
+      <PanelButton
+        view={view}
+        option={option}
+        yours={player.seat === view.you}
+        onPress={() => {
+          onDecide(asked.id, option.id);
+        }}
+      />
+    );
   };
-  const stationLabel = (seat: number) =>
-    singleStation
-      ? flipOptions.find(
-          (option) => optionSeats(option).length === 1 && optionSeats(option)[0] === seat,
-        )?.label
-      : `Player ${String(seat + 1)}'s Station`;
+  const answers = flip === null ? "player" : "station";
+  const mineAnswers = me === undefined ? null : answerOn(me);
+  // Stacked, your own button has its place under your counters, not among the opponents.
+  const stacked = useSize(STACKED, false, false);
   const decide = (card: string) => {
     const option = options.get(card);
     if (option !== undefined) onDecide(option.decision, option.option);
   };
   // A Module is placed on your own Base: picking one brings it back into focus.
-  const build = useBuild(view, asked?.kind === BUILD ? asked : null, () => {
-    setFocus({ decision: asked?.id, seat: null });
-  });
+  const away = shown?.seat !== view.you;
+  const onPick = () => {
+    setFocus({ during, seat: null });
+  };
+  const build = useBuild(view, asked?.kind === BUILD ? asked : null, onPick, away);
   const handActions =
     build?.modules ??
     new Map(
-      [...options].map(([card, { label }]): [string, HandAction] => [
+      [...options].map(([card, { label, tag }]): [string, HandAction] => [
         card,
         {
           label,
+          tag,
           onPress: () => {
             decide(card);
           },
         },
       ]),
     );
-  return (
-    <section ref={root} aria-label="Table" className={styles.table} data-layout="picture">
-      <Decision view={view} build={build} onDecide={onDecide} selectedStations={selectedStations} />
+  /** Some answer is on the table and not in the bar. A Module that is picked shows its places. */
+  const onTable =
+    options.size + panelOptions.size + moduleOptions.length > 0 ||
+    flip !== null ||
+    (build !== null && build.name === null && build.modules.size > 0);
+  const again = aside.is === "shown" ? " again" : "";
+  const asks = view.result !== null ? "result" : asked === null ? null : asked.id + again;
+  const table = (
+    <section
+      ref={root}
+      aria-label="Table"
+      className={styles.table}
+      data-layout="picture"
+      // For the style sheets, also those of the buttons beside the table.
+      data-coarse={coarse ? "" : undefined}
+      data-column={column ? "" : undefined}
+      style={{ "--text": text } as CSSProperties}
+    >
+      <Decision
+        view={view}
+        history={history}
+        inBar={inBar}
+        build={build}
+        flip={flip}
+        onDecide={onDecide}
+        selectedStations={selectedStations}
+        aside={aside.is}
+        onAside={(is) => {
+          // The dialog keeps the callback it opened with, so this names no decision.
+          setAside((last) => ({ ...last, is }));
+        }}
+        go={
+          column && onTable && asked !== null ? (
+            <GoToAnswers
+              kind={asked.kind}
+              table={root}
+              onGo={() => {
+                // Your own Base, or that of somebody else, may have nothing to steal.
+                const { seat } = shown ?? {};
+                if (seat !== undefined && moduleOptions.length > 0 && !candidateSeats.has(seat))
+                  setFocus({ during, seat: firstCandidate ?? null });
+              }}
+            />
+          ) : null
+        }
+      />
       <div className={styles.mine}>
-        <Hand cards={view.hand} actions={handActions} cardWidth={widths.hand} />
+        <Hand
+          cards={view.hand}
+          actions={handActions}
+          cardWidth={handCardWidth}
+          text={text}
+          wraps={column}
+        />
         {me === undefined ? null : (
           <div className={styles.you}>
             <Counters
               player={me}
               targets={view.targets}
               label={`${me.name} (you)`}
-              influenceCount={
-                view.config.influences
-                  ? view.hand.filter(
-                      (card) => card.cardId.startsWith("inf-") || card.cardId.startsWith("ks-inf-"),
-                    ).length
-                  : undefined
-              }
+              deciding={view.pending?.seat === me.seat}
+              influenceCount={ownInfluences(view)}
             />
+            {stacked && mineAnswers}
           </div>
         )}
       </div>
       <div className={styles.board}>
-        <section aria-label="Base" className={styles.base}>
+        <section aria-label="Base" className={styles.base} data-other={viewing ? "" : undefined}>
           {shown === undefined ? null : (
             <>
-              <div className={styles.baseHeading}>
-                <h3 className={styles.heading}>
-                  {shown.seat === view.you ? "Your Base" : `${shown.name}'s Base`}
-                </h3>
-                {shown.seat !== view.you && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFocus({ decision: asked?.id, seat: view.you });
-                    }}
-                  >
-                    Your Base
-                  </button>
-                )}
-              </div>
               <BaseView
-                key={JSON.stringify(shown.base)}
                 base={shown.base}
+                widest={widest}
+                scrolls={column}
+                heading={
+                  <>
+                    <div className={styles.whose}>
+                      {viewing && <span>Viewing</span>}
+                      <h3 className={styles.heading}>
+                        {shown.seat === view.you ? "Your Base" : `${shown.name}'s Base`}
+                      </h3>
+                    </div>
+                    {viewing && (
+                      <button
+                        type="button"
+                        className={styles.away}
+                        onClick={() => {
+                          setFocus({ during, seat: view.you });
+                          // This button goes, and with it the focus.
+                          if (column) showBase(root);
+                        }}
+                      >
+                        <span aria-hidden="true">← </span>Your Base
+                      </button>
+                    )}
+                  </>
+                }
                 highlighted={
                   shown.seat === view.you || candidateSeats.has(shown.seat)
                     ? highlighted
+                    : undefined
+                }
+                onAsk={
+                  asked?.kind === MAIN_ACTION
+                    ? (card) => {
+                        showBoxes(root.current, card);
+                      }
                     : undefined
                 }
                 offer={shown.seat === view.you ? build?.offer : undefined}
@@ -392,13 +468,11 @@ export function PictureTable({
                 targets={
                   new Map(
                     moduleOptions
-                      .filter(
-                        (option) => option.target === shown.seat && typeof option.card === "string",
-                      )
-                      .map((option) => [
-                        option.card as string,
+                      .filter(({ player }) => player === shown)
+                      .map(({ card, option }) => [
+                        card?.instance ?? "",
                         {
-                          label: option.label,
+                          label: withNames(option.label, view.players),
                           onPress: () => {
                             if (asked) onDecide(asked.id, option.id);
                           },
@@ -410,168 +484,64 @@ export function PictureTable({
             </>
           )}
         </section>
-        <section aria-label="Supply" className={styles.supply}>
-          {view.supply.map((card) => (
-            <div key={card.instance} className={styles.supplyCard}>
-              <ZoomCard
-                cardId={card.cardId}
-                instance={card.instance}
-                width={widths.supply}
-                actionLabel={options.get(card.instance)?.label}
-                onPress={
-                  options.has(card.instance)
-                    ? () => {
-                        decide(card.instance);
-                      }
-                    : undefined
-                }
-              />
-              {supplyInfluenceText(card.cardId) === null ? null : (
-                <p className={styles.influenceEffect}>{supplyInfluenceText(card.cardId)}</p>
-              )}
-            </div>
-          ))}
-          <div className={styles.piles}>
-            <span data-pile="deck" aria-label={`Deck ${String(view.deck)} cards`}>
-              <ZoomCard
-                cardId={view.deckTop?.cardId ?? DECK_BACK}
-                width={Math.min(56, Math.round(widths.supply * 0.7))}
-              />
-              <span>Deck {view.deck}</span>
-            </span>
-            <span data-pile="discard" aria-label={`Discard ${String(view.discardCount)} cards`}>
-              {view.discard.length > 0 ? (
-                <PublicDiscard
-                  cards={view.discard}
-                  width={Math.min(56, Math.round(widths.supply * 0.7))}
-                />
-              ) : (
-                <Card cardId={DECK_BACK} width={Math.min(56, Math.round(widths.supply * 0.7))} />
-              )}
-              <span>Discard {view.discardCount}</span>
-            </span>
-          </div>
-        </section>
+        <Supply view={view} options={options} onPick={decide} />
       </div>
-      {view.influencesInGame.length > 0 && (
-        <section aria-label="Influences in this game" className={styles.influences}>
-          <h3 className={styles.heading}>Influences in this game</h3>
-          <ul>
-            {view.influencesInGame.map((name) => (
-              <li key={name}>{name}</li>
-            ))}
-          </ul>
-        </section>
-      )}
       <section aria-label="Opponents" className={styles.opponents}>
-        {me &&
-          (targetOptions.has(me.seat) ||
-            stationSeats.has(me.seat) ||
-            exchangeOptions.has(me.seat)) && (
-            <div className={styles.opponent} data-targeted="">
-              <span>{me.name} (you)</span>
-              {targetOptions.has(me.seat) && (
-                <button
-                  type="button"
-                  className={styles.option}
-                  onClick={() => {
-                    const option = targetOptions.get(me.seat);
-                    if (asked && option) onDecide(asked.id, option.id);
-                  }}
-                >
-                  {targetOptions.get(me.seat)?.label}
-                </button>
-              )}
-              {stationSeats.has(me.seat) && (
-                <button
-                  type="button"
-                  className={styles.option}
-                  aria-pressed={selectedStations.has(me.seat)}
-                  onClick={() => {
-                    stationPress(me.seat);
-                  }}
-                >
-                  {stationLabel(me.seat)}
-                </button>
-              )}
-              {exchangeOptions.has(me.seat) && (
-                <button
-                  type="button"
-                  className={styles.option}
-                  onClick={() => {
-                    const option = exchangeOptions.get(me.seat);
-                    if (asked && option) onDecide(asked.id, option.id);
-                  }}
-                >
-                  {exchangeOptions.get(me.seat)?.label}
-                </button>
-              )}
-            </div>
-          )}
-        {opponents.map((player) => (
-          <div
-            key={player.seat}
-            className={styles.opponent}
-            data-targeted={
-              targetOptions.has(player.seat) ||
-              candidateSeats.has(player.seat) ||
-              stationSeats.has(player.seat) ||
-              exchangeOptions.has(player.seat)
-                ? ""
-                : undefined
-            }
-          >
-            <Counters player={player} targets={view.targets} />
-            {targetOptions.has(player.seat) && (
-              <button
-                type="button"
-                className={styles.option}
-                onClick={() => {
-                  const option = targetOptions.get(player.seat);
-                  if (asked && option) onDecide(asked.id, option.id);
-                }}
-              >
-                {targetOptions.get(player.seat)?.label}
-              </button>
-            )}
-            {stationSeats.has(player.seat) && (
-              <button
-                type="button"
-                className={styles.option}
-                aria-pressed={selectedStations.has(player.seat)}
-                onClick={() => {
-                  stationPress(player.seat);
-                }}
-              >
-                {stationLabel(player.seat)}
-              </button>
-            )}
-            {exchangeOptions.has(player.seat) && (
-              <button
-                type="button"
-                className={styles.option}
-                onClick={() => {
-                  const option = exchangeOptions.get(player.seat);
-                  if (asked && option) onDecide(asked.id, option.id);
-                }}
-              >
-                {exchangeOptions.get(player.seat)?.label}
-              </button>
-            )}
-            <button
-              type="button"
-              className={styles.preview}
-              aria-label={`View ${player.name}'s Base`}
-              onClick={() => {
-                setFocus({ decision: asked?.id, seat: player.seat });
-              }}
-            >
-              <BaseView base={player.base} small />
-            </button>
+        {!stacked && mineAnswers !== null && (
+          <div className={styles.opponent} data-targeted="" data-answers={answers}>
+            {mineAnswers}
           </div>
-        ))}
+        )}
+        {opponents.map((player) => {
+          const answer = answerOn(player);
+          return (
+            <div
+              key={player.seat}
+              className={styles.opponent}
+              data-targeted={answer !== null || candidateSeats.has(player.seat) ? "" : undefined}
+              data-answers={answer === null ? undefined : answers}
+            >
+              <Counters
+                player={player}
+                targets={view.targets}
+                deciding={view.pending?.seat === player.seat}
+              />
+              {answer}
+              <button
+                type="button"
+                className={styles.preview}
+                aria-label={`View ${player.name}'s Base`}
+                onClick={() => {
+                  setFocus({ during, seat: player.seat });
+                  if (column) showBase(root);
+                }}
+              >
+                <BaseView base={player.base} small />
+              </button>
+            </div>
+          );
+        })}
       </section>
-      <Log lines={log} events={history} players={view.players} />
+      <div className={styles.beside}>
+        <div className={styles.facts}>
+          {round !== null && (
+            <p role="status" className={styles.round}>
+              {round}
+            </p>
+          )}
+          <Goal view={view} />
+          {view.influencesInGame.length > 0 && <InfluencesInGame names={view.influencesInGame} />}
+        </div>
+        <Log
+          lines={log}
+          events={history}
+          players={view.players}
+          you={view.you}
+          sinceChoice={sinceChoice}
+          dropped={dropped}
+        />
+      </div>
     </section>
   );
+  return <AsksYou value={asks}>{table}</AsksYou>;
 }

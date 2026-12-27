@@ -13,7 +13,7 @@ import type {
   Seat,
   Turn,
 } from "./state.ts";
-import { thresholds, type VictoryThresholds } from "./victory.ts";
+import { houseRulesOf, victoryRules, type VictoryThresholds } from "./victory.ts";
 
 /** The card identity uses the same instance/cardId pair as visible events. */
 export type ViewCard = EventCard;
@@ -42,6 +42,14 @@ export interface ViewPlayer {
 
 export type ViewPending = PendingDecision | Pick<PendingDecision, "seat" | "kind">;
 
+/** The round of one more turn each, or the last one there was. */
+export interface ViewExtraRound {
+  /** Turns not over yet, the current one included; 0 after the end. */
+  readonly turnsLeft: number;
+  /** Who had won before the round. */
+  readonly previousWinners: readonly Seat[];
+}
+
 /** Complete per-seat snapshot; null is the public audience. */
 export interface PlayerView {
   readonly you: Seat | null;
@@ -57,6 +65,12 @@ export interface PlayerView {
   readonly play: readonly ViewCard[];
   readonly turn: Omit<Turn, "work">;
   readonly targets: VictoryThresholds;
+  /** R15: present, as 2, only when one met condition does not win. */
+  readonly goalsNeeded?: 2;
+  /** R15: present, as false, only when 4 Influences do not win. */
+  readonly influenceVictory?: false;
+  /** R15.5: there from the first time a game goes on after its end. */
+  readonly extraRound?: ViewExtraRound;
   readonly config: GameConfig;
   readonly influencesInGame: readonly string[];
   readonly result: GameResult | null;
@@ -80,6 +94,7 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
     ({ effect }) => "rule" in effect && effect.rule === "deck_face_up_discard_face_down",
   );
   const top = state.deck.at(0);
+  const { targets, goalsNeeded, influenceVictory } = victoryRules(state);
   return {
     you: seat,
     players: state.bases.map((base, owner) => ({
@@ -112,7 +127,18 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
       seat: state.turn.seat,
       step: state.turn.step,
     },
-    targets: thresholds(state),
+    targets,
+    ...(goalsNeeded === 2 ? { goalsNeeded } : {}),
+    ...(influenceVictory ? {} : { influenceVictory }),
+    ...(state.extraRound === undefined
+      ? {}
+      : {
+          extraRound: {
+            turnsLeft:
+              state.result === null ? state.extraRound.lastTurn - state.turn.number + 1 : 0,
+            previousWinners: [...state.extraRound.previousWinners],
+          },
+        }),
     config: {
       seats: state.config.seats,
       influences: state.config.influences,
@@ -120,6 +146,7 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
       ...(state.config.startingSeat === undefined
         ? {}
         : { startingSeat: state.config.startingSeat }),
+      ...houseRulesOf(state.config),
     },
     influencesInGame: [...state.influencesInGame],
     result:

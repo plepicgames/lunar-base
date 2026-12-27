@@ -2,8 +2,10 @@
 // and client share these schemas and the types inferred from them.
 
 import { z } from "zod";
-import type { GameResult, PlayerView, ViewEvent, ViewPlayer } from "../engine/index.ts";
+import type { GameResult, HouseRules, PlayerView, ViewEvent, ViewPlayer } from "../engine/index.ts";
 
+/** The newest events that a seat keeps, on the server and in the page. */
+export const MAX_HISTORY_EVENTS = 200;
 export const PROTOCOL_VERSION = 1;
 
 export const ERROR_CODES = [
@@ -48,6 +50,14 @@ const token = z.string().regex(/^[0-9a-f]{32}$/);
 const botBrain = z.enum(["builtin", "jev"]);
 export type BotBrain = z.infer<typeof botBrain>;
 
+/** The settings that change how a game is won (rules, section 15). One that is off is left out. */
+export type { HouseRules };
+const houseRules = {
+  twoGoals: z.boolean().optional(),
+  biggerBase: z.boolean().optional(),
+  noInfluenceVictory: z.boolean().optional(),
+} satisfies Record<keyof HouseRules, z.ZodType>;
+
 const hello = z.strictObject({
   type: z.literal("hello"),
   protocol: z.literal(PROTOCOL_VERSION),
@@ -64,6 +74,7 @@ const lobbyCreate = z
     influences: z.boolean(),
     kickstarter: z.boolean(),
     botBrain: botBrain.default("builtin"),
+    ...houseRules,
   })
   .refine((message) => message.bots <= message.seats, {
     path: ["bots"],
@@ -79,12 +90,16 @@ const gameDecide = z.strictObject({
   option: id,
 });
 
+/** One more turn each. `turn` is the turn the game ended on, so a late press starts no other round. */
+const gameContinue = z.strictObject({ type: z.literal("game.continue"), game: id, turn: count });
+
 export const clientMessageSchema = z.discriminatedUnion("type", [
   hello,
   lobbyCreate,
   lobbyJoin,
   gameLeave,
   gameDecide,
+  gameContinue,
 ]);
 /** A message as the server handles it: defaults are filled in. */
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
@@ -137,7 +152,8 @@ const pending = z.union([
 
 // Strict at every level: a field of the full state does not parse as a view.
 // The annotation fails the Types step when the engine's PlayerView gains a
-// field this schema does not have.
+// field this schema does not have, unless the field is optional: those of the
+// house rules are held by a test.
 const view: z.ZodType<GameView> = z.strictObject({
   you: seat.nullable(),
   players: z.array(player),
@@ -154,11 +170,17 @@ const view: z.ZodType<GameView> = z.strictObject({
     step: z.enum(["agent", "main_action", "shuttle"]),
   }),
   targets: z.strictObject({ credits: z.int(), colonists: z.int(), achievements: z.int() }),
+  // Sent only once a game went on after its end, so that a page from before
+  // this field keeps every other game.
+  extraRound: z.strictObject({ turnsLeft: count, previousWinners: z.array(seat) }).optional(),
+  goalsNeeded: z.literal(2).optional(),
+  influenceVictory: z.literal(false).optional(),
   config: z.strictObject({
     seats,
     influences: z.boolean(),
     kickstarter: z.boolean(),
     startingSeat: seat.optional(),
+    ...houseRules,
   }),
   influencesInGame: z.array(z.string()),
   result: result.nullable(),
@@ -188,7 +210,12 @@ const lobbyGame = z.strictObject({
   /** Names of the humans who joined, in seat order. */
   humans: z.array(z.string()),
   humansWanted: count,
-  options: z.strictObject({ influences: z.boolean(), kickstarter: z.boolean(), botBrain }),
+  options: z.strictObject({
+    influences: z.boolean(),
+    kickstarter: z.boolean(),
+    botBrain,
+    ...houseRules,
+  }),
 });
 export type LobbyGame = z.infer<typeof lobbyGame>;
 

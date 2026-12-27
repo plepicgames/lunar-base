@@ -3,8 +3,8 @@
 // and the hand, over the bar. It draws `view` and holds the interface state.
 // A tap on a card opens the reader; Supply, the Discard, the Log and More open as
 // sheets, and so does the result at the end.
-// Only `CommitButton` sends: this file hands `onDecide` to the committer and
-// to nothing else. A new decision moves the table by itself only at rest
+// Only `CommitButton` sends: this file hands `sending` to it and to nothing
+// else. A new decision moves the table by itself only at rest
 // (concept, rule 6); otherwise the prompt pulses. Under a sheet or the reader
 // the table's own buttons are held, and wait anew when it closes.
 // A Build is placed on the stage: a Module picked in the reader shows its
@@ -12,17 +12,20 @@
 // hand, so the stage keeps its size. The selection is `useBuild`'s, as on the
 // desktop.
 
-import { useReducer, useState } from "react";
-import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
+import { useReducer, useRef, useState } from "react";
+import type { GameView } from "../../protocol/messages.ts";
+import type { Continuing, Leaving, Sending } from "../sending.ts";
 import { BUILD, useBuild } from "../table/build/Build.tsx";
 import type { LogEvent } from "../table/Log.tsx";
+import { goalsNeeded, TWO_GOALS } from "../words/goal.ts";
+import { roundLine } from "../words/round.ts";
+import { endOf, useFocusOnGoingOn } from "../going-on.ts";
 import { useArrival, useEnd } from "./arrival.ts";
 import { BaseCanvas } from "./BaseCanvas.tsx";
 import { BuildBar } from "./BuildBar.tsx";
-import { ARM_MS, ArmContext, CommitContext, COVERED_MS, useCommitter } from "./commit.ts";
+import { ARM_MS, ArmContext, CommitContext, COVERED_MS } from "./commit.ts";
 import { decisionModel } from "./decision-model.ts";
 import { HandDock } from "./HandDock.tsx";
-import { useLeaving } from "./LeaveButton.tsx";
 import { useLook } from "./look.ts";
 import { NavBar } from "./NavBar.tsx";
 import { SeatTabs, STAGE_ID, StageHeader } from "./Players.tsx";
@@ -40,13 +43,13 @@ interface PhoneTableProps {
   readonly log: readonly string[];
   /** The events themselves, in the same order: a hand you looked at is among them. */
   readonly history?: readonly LogEvent[];
-  readonly onDecide: (decision: string, option: string) => void;
-  /** Leaves the game: called after the player confirmed, or once the game is over. */
-  readonly onLeave: () => void;
-  /** The connection is down: a choice sent may be lost, so it may be sent again. */
-  readonly interrupted?: boolean;
-  /** The server's latest refusal: the choice it refused may be sent again. */
-  readonly refusal?: ErrorMessage | null;
+  readonly sending: Sending;
+  /** The place in `log` of the first event after your last choice, or null. */
+  readonly sinceChoice: number | null;
+  /** How many older events were let go. */
+  readonly dropped: number;
+  readonly leaving: Leaving;
+  readonly continuing: Continuing | null;
 }
 
 const NO_EVENTS: readonly LogEvent[] = [];
@@ -56,39 +59,53 @@ export function PhoneTable({
   view,
   log,
   history = NO_EVENTS,
-  onDecide,
-  onLeave,
-  interrupted = false,
-  refusal = null,
+  sending,
+  sinceChoice,
+  dropped,
+  leaving,
+  continuing,
 }: PhoneTableProps) {
   const order = seatOrder(view.players.length, view.you);
   const [ui, dispatch] = useReducer(uiReducer, view.you, initialUi);
-  const committer = useCommitter(view, onDecide, interrupted, refusal);
-  const leaving = useLeaving(onLeave, interrupted);
+  const sentBy = useRef<number | null>(null);
   const model = decisionModel(view);
   const openSheet = (sheet: SheetName | null) => {
     dispatch({ type: "sheet", sheet });
   };
+  // The game went on after its end, or has ended again since: the result, and a card read from it,
+  // are of the past. Closed while drawing, so that what comes next finds nothing over the table.
+  const end = endOf(view);
+  const [drawnEnd, setDrawnEnd] = useState(end);
+  if (drawnEnd !== end) {
+    setDrawnEnd(end);
+    if (ui.sheet === "result") {
+      dispatch({ type: "close-reader" });
+      openSheet(null);
+    }
+  }
   const covered = ui.sheet !== null || ui.reader !== null;
-  const { look, current, fresh } = useLook(history, covered, () => {
+  const { look, current, fresh } = useLook(history, dropped, covered, () => {
     dispatch({ type: "sheet", sheet: "seen", alone: true });
   });
-  useEnd(view.result !== null, covered || fresh, () => {
+  useEnd(end, covered || fresh, () => {
     dispatch({ type: "sheet", sheet: "result", alone: true });
   });
   // A hand you looked at comes first; the choice that follows it waits in the prompt.
-  const pulse = useArrival(view, model, ui, fresh, committer.sentBy, dispatch);
+  const pulse = useArrival(view, model, ui, fresh, sentBy, dispatch);
+  useFocusOnGoingOn(end !== null, pulse);
   const picks = new Set(model.cards.keys());
-  const build = useBuild(view, model.asked?.kind === BUILD ? model.asked : null, () => {
+  const round = roundLine(view);
+  const shown = view.players[ui.shown] ?? view.players[order[0]];
+  const mine = shown.seat === view.you;
+  const onPick = () => {
     // A Module was picked in the reader: its places are on your Base.
     closeAll();
     if (view.you !== null) dispatch({ type: "show", seat: view.you });
-  });
+  };
+  const build = useBuild(view, model.asked?.kind === BUILD ? model.asked : null, onPick, !mine);
   const module = build?.selection.module ?? null;
   const [places, setPlaces] = useState({ least: 1, all: true });
-  const shown = view.players[ui.shown] ?? view.players[order[0]];
   const place = order.indexOf(shown.seat);
-  const mine = shown.seat === view.you;
   const offer = mine ? build?.offer : undefined;
   const zoomed = ui.camera.scale > places.least + 0.01;
   const show = (seat: number) => {
@@ -112,7 +129,7 @@ export function PhoneTable({
     return pick === undefined ? [] : [{ label: "Build this Module", onPress: pick.onPress }];
   };
   return (
-    <CommitContext value={committer}>
+    <CommitContext value={{ ...sending, sentBy }}>
       <div
         className={styles.table}
         data-layout="phone"
@@ -170,6 +187,14 @@ export function PhoneTable({
             </button>
           )}
           <div className={styles.stageFoot}>
+            {round !== null ? (
+              <p role="status" className={styles.round}>
+                {round}
+              </p>
+            ) : (
+              goalsNeeded(view) === 2 &&
+              end === null && <p className={styles.round}>To win: {TWO_GOALS}</p>
+            )}
             <div className={styles.dots} aria-hidden="true">
               {order.map((seat) => (
                 <i key={seat} data-on={seat === shown.seat ? "" : undefined} />
@@ -208,6 +233,7 @@ export function PhoneTable({
             }
             onOpen={openSheet}
             leaving={leaving}
+            continuing={continuing}
           />
           <HandDock
             view={view}
@@ -225,7 +251,6 @@ export function PhoneTable({
               view={view}
               build={build}
               overflow={!places.all}
-              away={!mine}
               onRead={reader({ kind: "hand" })}
               onList={() => {
                 openSheet("decision");
@@ -239,7 +264,10 @@ export function PhoneTable({
           game={game}
           log={log}
           history={history}
+          sinceChoice={sinceChoice}
+          dropped={dropped}
           leaving={leaving}
+          continuing={continuing}
           model={model}
           open={ui.sheet}
           alone={ui.alone}

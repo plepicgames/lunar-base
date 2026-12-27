@@ -1,19 +1,19 @@
-import { useRef, useState, type SyntheticEvent } from "react";
-import type { BotBrain, ErrorMessage, LobbyGame } from "../../protocol/messages.ts";
+import { useId, useRef, useState, type SyntheticEvent } from "react";
+import type {
+  BotBrain,
+  ClientMessageInput,
+  HouseRules,
+  LobbyGame,
+} from "../../protocol/messages.ts";
+import { HOUSE_RULES, HOUSE_RULE_LABELS, houseRulesSaid } from "../words/house-rules.ts";
 import styles from "./Lobby.module.css";
 
 interface LobbyProps {
   readonly jev?: boolean;
   readonly games: readonly LobbyGame[];
-  /** The latest refusal, shown as the server worded it. */
-  readonly error: ErrorMessage | null;
-  readonly onCreate: (options: {
-    seats: number;
-    bots: number;
-    influences: boolean;
-    kickstarter: boolean;
-    botBrain?: BotBrain;
-  }) => void;
+  readonly onCreate: (
+    options: Omit<Extract<ClientMessageInput, { type: "lobby.create" }>, "type">,
+  ) => void;
   readonly onJoin: (game: string) => void;
 }
 
@@ -28,7 +28,9 @@ function clamp(text: string, min: number, max: number, fallback: number): number
 }
 
 interface CountProps {
-  readonly name: string;
+  readonly label: string;
+  /** What the buttons beside the field count: "More players". */
+  readonly noun: string;
   readonly value: number;
   readonly min: number;
   readonly max: number;
@@ -36,21 +38,20 @@ interface CountProps {
 }
 
 /**
- * A number held between two others. A phone has no arrows in the field, so there two buttons
- * stand beside it; and each key is held to the nearest number, so a touch selects the field's
- * content, and so does each change after it: a digit always replaces the number.
+ * A number of one digit, held between two others, so a digit typed at any place of the field is
+ * the number. A phone has no arrows in the field: there two buttons stand beside it,
+ * and a touch selects the number, as does each change after it.
  */
-function Count({ name, value, min, max, onChange }: CountProps) {
-  const noun = name.toLowerCase();
+function Count({ label, noun, value, min, max, onChange }: CountProps) {
   const touched = useRef(false);
   const steps = [
-    { by: -1, sign: "−", label: `Fewer ${noun}`, ends: value <= min },
-    { by: 1, sign: "+", label: `More ${noun}`, ends: value >= max },
+    { by: -1, sign: "−", says: `Fewer ${noun}`, ends: value <= min },
+    { by: 1, sign: "+", says: `More ${noun}`, ends: value >= max },
   ];
   return (
     <div className={styles.count}>
       <label className={styles.field}>
-        {name}
+        {label}
         <input
           type="number"
           min={min}
@@ -63,10 +64,12 @@ function Count({ name, value, min, max, onChange }: CountProps) {
           onClick={(event) => {
             if (touched.current) event.currentTarget.select();
           }}
-          onChange={(event) => {
-            const field = event.currentTarget;
-            onChange(clamp(field.value, min, max, value));
-            // The next digit replaces this one, once React has written the number held.
+          onChange={({ currentTarget: field }) => {
+            // What the field holds beside the last number is the digit typed.
+            const next = clamp(field.value.replace(String(value), ""), min, max, value);
+            // React leaves "02" in the field, because it is the same number.
+            field.value = String(next);
+            onChange(next);
             if (touched.current) {
               queueMicrotask(() => {
                 field.select();
@@ -75,12 +78,12 @@ function Count({ name, value, min, max, onChange }: CountProps) {
           }}
         />
       </label>
-      {steps.map(({ by, sign, label, ends }) => (
+      {steps.map(({ by, sign, says, ends }) => (
         <button
           key={sign}
           type="button"
           className={styles.step}
-          aria-label={label}
+          aria-label={says}
           disabled={ends}
           onClick={() => {
             onChange(value + by);
@@ -93,12 +96,19 @@ function Count({ name, value, min, max, onChange }: CountProps) {
   );
 }
 
-export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProps) {
+export function Lobby({ games, onCreate, onJoin, jev = false }: LobbyProps) {
   const [seats, setSeats] = useState(MIN_PLAYERS);
   const [bots, setBots] = useState(0);
   const [botBrain, setBotBrain] = useState<BotBrain>("builtin");
   const [influences, setInfluences] = useState(false);
   const [kickstarter, setKickstarter] = useState(false);
+  // Only what is on: a rule that is off is not sent.
+  const [houseRules, setHouseRules] = useState<HouseRules>({});
+  const needsId = useId();
+
+  function setHouseRule(rule: keyof HouseRules, on: boolean): void {
+    setHouseRules(({ [rule]: _, ...others }) => (on ? { ...others, [rule]: true } : others));
+  }
 
   function submit(event: SyntheticEvent): void {
     event.preventDefault();
@@ -108,6 +118,7 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
       influences,
       kickstarter,
       ...(jev && botBrain === "jev" ? { botBrain } : {}),
+      ...houseRules,
     });
   }
 
@@ -131,6 +142,9 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
                     Influences: {game.options.influences ? "on" : "off"} · Kickstarter cards:{" "}
                     {game.options.kickstarter ? "on" : "off"}
                   </small>
+                  {houseRulesSaid(game.options) !== null && (
+                    <span>{houseRulesSaid(game.options)}</span>
+                  )}
                 </span>
                 <button
                   className={styles.button}
@@ -145,16 +159,12 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
             ))}
           </ul>
         )}
-        {error !== null && (
-          <p className={styles.error} role="alert">
-            {error.message}
-          </p>
-        )}
       </div>
       <form className={styles.panel} onSubmit={submit}>
         <h2>Create a game</h2>
         <Count
-          name="Players"
+          label="Players, human or not"
+          noun="players"
           value={seats}
           min={MIN_PLAYERS}
           max={MAX_PLAYERS}
@@ -163,7 +173,14 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
             setBots((current) => Math.min(current, next));
           }}
         />
-        <Count name="Non-human players" value={bots} min={0} max={seats} onChange={setBots} />
+        <Count
+          label="Non-human players"
+          noun="non-human players"
+          value={bots}
+          min={0}
+          max={seats}
+          onChange={setBots}
+        />
         {jev ? (
           <label className={styles.field}>
             Non-human brain
@@ -186,6 +203,8 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
             checked={influences}
             onChange={(event) => {
               setInfluences(event.target.checked);
+              // Without the cards there is no such victory to turn off.
+              if (!event.target.checked) setHouseRule("noInfluenceVictory", false);
             }}
           />
           Influences
@@ -201,6 +220,32 @@ export function Lobby({ games, error, onCreate, onJoin, jev = false }: LobbyProp
           Kickstarter cards
         </label>
         <p>Kickstarter cards have no printed rules and follow the readings of the specification.</p>
+        <fieldset className={styles.group}>
+          <legend>{HOUSE_RULES}</legend>
+          <p>Not in the rulebook. They change how the game is won; choose any of them.</p>
+          {HOUSE_RULE_LABELS.map(([rule, label]) => {
+            const needsInfluences = rule === "noInfluenceVictory" && !influences;
+            return (
+              <div key={rule}>
+                <label className={styles.option}>
+                  <input
+                    type="checkbox"
+                    checked={houseRules[rule] === true}
+                    disabled={needsInfluences}
+                    aria-describedby={needsInfluences ? needsId : undefined}
+                    onChange={(event) => {
+                      setHouseRule(rule, event.target.checked);
+                    }}
+                  />
+                  {label}
+                </label>
+                {needsInfluences && (
+                  <small id={needsId}>Tick Influences above to choose this one.</small>
+                )}
+              </div>
+            );
+          })}
+        </fieldset>
         <button className={styles.button} type="submit">
           Create game
         </button>

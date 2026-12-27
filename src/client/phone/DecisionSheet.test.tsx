@@ -1,15 +1,17 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { GameState } from "../connection.ts";
 import type { LogEvent } from "../table/Log.tsx";
 import type { GameView } from "../../protocol/messages.ts";
 import { player, view } from "../testing/view-fixture.ts";
 import { COVER_ARM_MS } from "./commit.ts";
-import { PhoneTable } from "./PhoneTable.tsx";
+import { Table } from "../table/Table.tsx";
 
 // The decision's sheet on the phone table: what it shows, that it hides and comes back, and the
 // hand you looked at. The browser tests press the buttons by touch.
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/?shell=phone");
   vi.useFakeTimers();
   vi.stubGlobal(
     "ResizeObserver",
@@ -21,6 +23,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, "", "/");
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -36,13 +39,17 @@ const game = (kind: string, options: Options, more: Partial<GameView> = {}, id =
 function mount(first: GameView, history: readonly LogEvent[] = []) {
   const onDecide = vi.fn();
   const table = (now: GameView, events: readonly LogEvent[]) => (
-    <PhoneTable
-      game="g1"
-      view={now}
-      log={[]}
-      history={events}
+    <Table
+      game={{
+        game: "g1",
+        seq: 1,
+        view: now,
+        events: [],
+        history: events as GameState["events"],
+        log: [],
+      }}
       onDecide={onDecide}
-      onLeave={vi.fn()}
+      leaving={{ disabled: false, leave: vi.fn() }}
     />
   );
   const { rerender } = render(table(first, history));
@@ -112,15 +119,55 @@ describe("a Flip", () => {
         flips.filter(({ id }) => ["3", "5", "6"].includes(id)),
       ),
     );
+    const disabled = (name: string) =>
+      within(dialog()).getByRole<HTMLButtonElement>("button", { name }).disabled;
+    expect(disabled("Choose two Stations")).toBe(true);
     press(/^Flip Ann/, "switch");
-    const choose = within(dialog()).getByRole("button", { name: "Choose two Stations" });
-    expect((choose as HTMLButtonElement).disabled).toBe(true);
+    expect(disabled("Choose one more Station")).toBe(true);
     press(/^Flip Bea/, "switch");
     const cy = within(dialog()).getByRole("switch", { name: /^Flip Cy/ });
     expect((cy as HTMLButtonElement).disabled).toBe(true);
     expect(
       within(dialog()).getByRole("button", { name: /^Confirm: flip your Station and Bea/ }),
     ).toBeDefined();
+  });
+
+  test("one Station or two: it does not say that you may Flip none", () => {
+    mount(
+      game(
+        "flip",
+        flips.filter(({ id }) => ["1", "2", "3"].includes(id)),
+      ),
+    );
+    expect(dialog().textContent).toContain("Turn on each Station you want to Flip.");
+    expect(dialog().textContent).not.toContain("none");
+    const choose = within(dialog()).getByRole("button", { name: "Choose Stations" });
+    expect((choose as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("a Module to steal", () => {
+  const rover = { instance: "r1", cardId: "mod-rover-1", x: 1, y: 0, q: 0 as const };
+  const [ann, bea, cy] = seats(3);
+  const players = [ann, { ...bea, base: { ...bea.base, modules: [rover] } }, cy];
+  const steal = (target: number) =>
+    game("steal_module", [{ id: "r1", label: "Steal Rover", card: "r1", target }], { players });
+  const prompt = () => screen.getByRole("region", { name: "Your decision" });
+
+  test("on a Base glows there, and the list says so", () => {
+    mount(steal(1));
+    expect(prompt().textContent).toContain("Tap a glowing Module");
+    fireEvent.click(within(prompt()).getByRole("button", { name: "List…" }));
+    expect(dialog().textContent).toContain("Or tap a glowing Module");
+  });
+
+  test("that is not where its option says glows nowhere: only the list is spoken of", () => {
+    mount(steal(2));
+    expect(within(dialog()).getByRole("button", { name: "Steal Rover" })).toBeDefined();
+    expect(dialog().textContent).not.toContain("glowing");
+    press("Close");
+    expect(prompt().textContent).toContain("Choose from the list");
+    expect(prompt().textContent).not.toContain("glowing");
   });
 });
 
@@ -176,6 +223,20 @@ describe("an order", () => {
     mount(game("order", [options[0], { ...options[1], card: "p1" }], { supply, play }));
     expect(dialog().textContent).toContain("Investor");
     expect(within(dialog()).queryByRole("button", { name: /^Investor/ })).toBeNull();
+  });
+});
+
+describe("a defence", () => {
+  test("only Do not defend is drawn quieter, and it stands last", () => {
+    const play = [{ instance: "p1", cardId: "agt-investor" }];
+    const options: Options = [
+      { id: "decline", label: "Do not defend" },
+      { id: "i1", label: "Discard Quarantine to defend", card: "i1" },
+    ];
+    mount(game("defence", options, { play }));
+    const sends = [...dialog().querySelectorAll("[data-commit]")];
+    expect(sends.map(({ className }) => /quiet/.test(className))).toEqual([false, true]);
+    expect(sends[1].textContent).toBe("Do not defend");
   });
 });
 

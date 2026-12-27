@@ -3,19 +3,17 @@
 // most two buttons: the options that name no card, which send, or one button
 // that opens the decision's sheet or Supply. Another player's decision: who
 // decides and the newest log sentence, and a tap opens the Log. After the game:
-// who won, the result again, and the way back to the lobby. It pulses when a
-// decision arrives that the table did not open by itself.
+// who won, the result again, one more turn each after a victory (the strip is higher then), and the
+// way back to the lobby. It pulses when a decision arrives that the table did not open by itself.
 
-import { useContext } from "react";
-import type { ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { BUILD } from "../table/build/Build.tsx";
 import { CommitButton } from "./CommitButton.tsx";
-import { ArmContext, COVER_ARM_MS } from "./commit.ts";
-import { withNames, type DecisionModel, type Opens } from "./decision-model.ts";
-import { headline } from "../screens/Result.tsx";
-import { LeaveButton, type Leaving } from "./LeaveButton.tsx";
-import { usePress } from "./press.ts";
+import type { DecisionModel, Opens } from "./decision-model.ts";
+import { headline } from "../words/result.ts";
+import { withNames } from "../words/decisions.ts";
+import type { Continuing, Leaving } from "../sending.ts";
+import { ContinueButton, GuardedButton } from "./GuardedButton.tsx";
 import styles from "./phone.module.css";
 
 interface PromptProps {
@@ -33,32 +31,14 @@ interface PromptProps {
   } | null;
   readonly onOpen: (what: Opens | "log" | "result") => void;
   readonly leaving: Leaving;
+  readonly continuing: Continuing | null;
 }
 
 /** The kinds answered from cards on the table: their list of options is only the other way. */
 const LISTED: ReadonlySet<string> = new Set([BUILD, "steal_module"]);
 
-/**
- * The strip while another player decides. It is drawn new when the prompt stops being yours, under
- * a finger that may tap a button of it twice, so it waits as long as a sheet's buttons do.
- */
-function LogButton(props: { readonly onPress: () => void; readonly children: ReactNode }) {
-  const press = usePress({
-    does: "log",
-    disabled: false,
-    // Held under a sheet or the reader, as the buttons that send are: on a phone on its side their
-    // Close lies over it, and a second tap there must not open the Log.
-    wait: Math.max(useContext(ArmContext), COVER_ARM_MS),
-    onPress: props.onPress,
-  });
-  return (
-    <button type="button" className={styles.promptText} aria-haspopup="dialog" {...press}>
-      {props.children}
-    </button>
-  );
-}
-
-export function Prompt({ view, log, model, pulse, goTo, onOpen, leaving }: PromptProps) {
+export function Prompt(props: PromptProps) {
+  const { view, log, model, pulse, goTo, onOpen, leaving, continuing } = props;
   const yours = model.asked !== null;
   const hint = goTo === null ? model.hint : `Look on ${goTo.bases}`;
   const listed = model.asked !== null && LISTED.has(model.asked.kind);
@@ -79,22 +59,29 @@ export function Prompt({ view, log, model, pulse, goTo, onOpen, leaving }: Promp
       className={styles.prompt}
       aria-label={yours ? "Your decision" : "Decision"}
       aria-live="polite"
+      data-decision=""
       data-yours={yours ? "" : undefined}
       data-pulse={pulse ?? undefined}
     >
       {yours || result !== null ? (
         <p className={styles.promptText}>{text}</p>
       ) : (
-        <LogButton
+        // It is drawn new when the prompt stops being yours, under a finger that may tap a button of
+        // it twice. On a phone on its side the Close of a sheet or the reader lies over it too.
+        <GuardedButton
+          className={styles.promptText}
+          does="log"
+          opens
+          disabled={false}
           onPress={() => {
             onOpen("log");
           }}
         >
           {text}
-        </LogButton>
+        </GuardedButton>
       )}
       {result !== null && (
-        <div className={styles.promptButtons}>
+        <div className={styles.promptButtons} data-three={continuing === null ? undefined : ""}>
           <button
             type="button"
             className={styles.promptOpen}
@@ -106,13 +93,14 @@ export function Prompt({ view, log, model, pulse, goTo, onOpen, leaving }: Promp
           >
             Show result
           </button>
-          <LeaveButton
+          <ContinueButton className={styles.promptOpen} continuing={continuing} />
+          <GuardedButton
             className={styles.promptOpen}
             disabled={leaving.disabled}
             onPress={leaving.leave}
           >
             Back to lobby
-          </LeaveButton>
+          </GuardedButton>
         </div>
       )}
       {(model.loose.length > 0 || model.opens !== null) && (

@@ -1,9 +1,11 @@
 import type { LobbyGame } from "../../protocol/messages.ts";
+import { houseRulesSaid } from "../words/house-rules.ts";
+import type { Leaving } from "../sending.ts";
 import styles from "./Waiting.module.css";
 
 interface WaitingProps {
   readonly game: LobbyGame;
-  readonly onLeave: () => void;
+  readonly leaving: Leaving;
 }
 
 /**
@@ -22,7 +24,8 @@ function seatLabels(game: LobbyGame): string[] {
   ];
 }
 
-export function Waiting({ game, onLeave }: WaitingProps) {
+export function Waiting({ game, leaving }: WaitingProps) {
+  const houseRules = houseRulesSaid(game.options);
   return (
     <section className={styles.panel}>
       <h2>Waiting for players</h2>
@@ -31,6 +34,7 @@ export function Waiting({ game, onLeave }: WaitingProps) {
         Influences: {game.options.influences ? "on" : "off"} · Kickstarter cards:{" "}
         {game.options.kickstarter ? "on" : "off"}
       </p>
+      {houseRules !== null && <p>{houseRules}</p>}
       <p className={styles.count}>
         {game.seats - Math.max(0, game.humansWanted - game.humans.length)} of {game.seats} seats
         filled
@@ -38,12 +42,17 @@ export function Waiting({ game, onLeave }: WaitingProps) {
       <ul className={styles.seats}>
         {seatLabels(game).map((label, index) => (
           // Seats have no identity beyond their place in the list.
-          <li className={label === "Free" ? styles.free : styles.taken} key={index}>
+          <li className={label === "Free" ? styles.free : undefined} key={index}>
             <span>{label}</span>
           </li>
         ))}
       </ul>
-      <button className={styles.button} type="button" onClick={onLeave}>
+      <button
+        className={styles.button}
+        type="button"
+        disabled={leaving.disabled}
+        onClick={leaving.leave}
+      >
         Leave
       </button>
     </section>

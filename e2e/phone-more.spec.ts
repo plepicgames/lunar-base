@@ -1,17 +1,23 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import * as choices from "./phone/choices.ts";
-import { late, openHeld, over, six, waitingOn, type Moment } from "./phone/games.ts";
+import { everyKind } from "./phone/decisions.ts";
+import { late, over, six, waitingOn, type Moment } from "./phone/games.ts";
 import { PHONES, clock, middles, tapOutside } from "./phone/touch.ts";
+import { openHeld } from "./server.ts";
 
 // The bar, Log, More, Leave game and the result on the phone table, pressed by touch. In all but
 // the last group the page's clock is held still, so the time between two taps is exact.
 
 let four: Moment;
 let ended: Moment;
+let agent: Moment;
 test.beforeAll(async () => {
   four = await late();
   ended = await over();
+  const asked = everyKind(four).find(({ kind }) => kind === "agent");
+  if (asked === undefined) throw new Error("no Agent to play");
+  agent = asked.moment;
 });
 
 const dialog = (page: Page) => page.getByRole("dialog").last();
@@ -224,6 +230,125 @@ for (const [width, height] of PHONES) {
       await expect(lines.last()).toBeInViewport({ ratio: 1 });
     });
 
+    // Twenty-three events are a round of the table; six fit every sheet.
+    for (const count of [23, 6]) {
+      test(`the Log opens where the ${String(count)} events since your last choice begin`, async ({
+        page,
+      }) => {
+        const [before, after] = choices.lately(agent, count);
+        const server = await openHeld(page, before);
+        await clock.wait(page, 700);
+        await page.getByRole("button", { name: "Go on to the Main Action" }).tap();
+        server.update(after);
+        await expect(page.getByRole("region", { name: "Decision", exact: true })).toBeVisible();
+        await clock.wait(page, 700);
+        await bar(page).getByRole("button", { name: "Log" }).tap();
+        await expect(title(page)).toHaveText("Log");
+        const divider = dialog(page).getByText("Since your last choice");
+        await expect(divider).toBeInViewport({ ratio: 1 });
+        const lines = dialog(page).getByRole("listitem");
+        const heading = await dialog(page).locator("header").boundingBox();
+        const top = (await divider.boundingBox())?.y ?? NaN;
+        const under = top - (heading?.y ?? NaN) - (heading?.height ?? NaN);
+        // The label "more above" lies there, 24 px high.
+        expect(under).toBeGreaterThanOrEqual(23);
+        const end = await lines.last().evaluate((line) => {
+          const body = line.closest("ol")?.parentElement;
+          return body == null ? NaN : body.scrollHeight - body.scrollTop - body.clientHeight;
+        });
+        // At the top of the sheet, or the sheet is at its end.
+        if (end > 1) expect(under).toBeLessThanOrEqual(25);
+        else await expect(lines.last()).toBeInViewport({ ratio: 1 });
+        // An update without a new line moves nothing.
+        server.update({ ...after, view: { ...after.view, deck: 7 }, events: [] });
+        await expect(page.locator("nav")).toBeAttached();
+        await clock.wait(page, 100);
+        expect((await divider.boundingBox())?.y).toBe(top);
+        // The label says that more lies below, and is empty at the end.
+        const below = dialog(page).getByText("Swipe up for more ↓");
+        await expect(below).toBeVisible({ visible: end > 20 });
+        await lines.last().evaluate((line) => {
+          const body = line.closest("ol")?.parentElement;
+          if (body != null) body.scrollTop = body.scrollHeight;
+        });
+        await expect(below).toHaveCount(0);
+        await expect(lines.last()).toBeInViewport({ ratio: 1 });
+      });
+    }
+
+    test("a Log that fitted when it opened follows its newest line as it grows", async ({
+      page,
+    }) => {
+      const [before, after] = choices.lately(agent, 23);
+      const server = await openHeld(page, { ...before, events: before.events.slice(0, 1) });
+      await clock.wait(page, 700);
+      await page.getByRole("button", { name: "Go on to the Main Action" }).tap();
+      server.update({ ...after, events: after.events.slice(0, 1) });
+      await expect(page.getByRole("region", { name: "Decision", exact: true })).toBeVisible();
+      await clock.wait(page, 700);
+      await bar(page).getByRole("button", { name: "Log" }).tap();
+      await expect(dialog(page).getByText("Since your last choice")).toBeInViewport({ ratio: 1 });
+      const lines = dialog(page).getByRole("listitem");
+      await expect(lines).toHaveCount(2);
+      server.update({ ...after, events: after.events.slice(1) });
+      await expect(lines).toHaveCount(24);
+      await expect(lines.last()).toBeInViewport({ ratio: 1 });
+    });
+
+    test("a Log 10 px above its end follows a new line, and one further up does not", async ({
+      page,
+    }) => {
+      const server = await openHeld(page, waitingOn(four, 1));
+      await clock.wait(page, 700);
+      await bar(page).getByRole("button", { name: "Log" }).tap();
+      const lines = dialog(page).getByRole("listitem");
+      const count = await lines.count();
+      const rise = (px: number) =>
+        lines.last().evaluate(async (line, by) => {
+          const body = line.closest("ol")?.parentElement;
+          if (body == null) return;
+          body.scrollTop = body.scrollHeight - body.clientHeight - by;
+          // The sheet hears of the scroll in the next frame.
+          await new Promise((done) => {
+            body.addEventListener("scroll", done, { once: true });
+          });
+        }, px);
+      const more = { ...waitingOn(four, 1), events: [choices.naming(1, "drafted", "mod-depot")] };
+      await rise(10);
+      server.update(more);
+      await expect(lines).toHaveCount(count + 1);
+      await expect(lines.last()).toBeInViewport({ ratio: 1 });
+      await rise(60);
+      server.update(more);
+      await expect(lines).toHaveCount(count + 2);
+      await expect(lines.last()).not.toBeInViewport();
+    });
+
+    test("a full Log at its end follows each new line, as its oldest one goes", async ({
+      page,
+    }) => {
+      const drafted = (cardId: string) => choices.naming(1, "drafted", cardId);
+      const rows = Array.from({ length: 200 }, () => drafted("mod-depot"));
+      const server = await openHeld(page, { ...waitingOn(four, 1), events: rows });
+      await clock.wait(page, 700);
+      await bar(page).getByRole("button", { name: "Log" }).tap();
+      const lines = dialog(page).getByRole("listitem");
+      await expect(lines.last()).toBeInViewport({ ratio: 1 });
+      for (const [cardId, name] of [
+        ["mod-oort-dome", "Oort Dome"],
+        ["mod-bacon-printer", "Bacon Printer"],
+        ["mod-struve-dome", "Struve Dome"],
+        ["mod-oort-dome", "Oort Dome"],
+      ]) {
+        server.update({ ...waitingOn(four, 1), events: [drafted(cardId)] });
+        await expect(lines.last()).toHaveText(`Bea drafted ${name}.`);
+        await expect(lines).toHaveCount(200);
+        // The browser may hold a place of its own choice in the frame after. The page's clock is still.
+        await page.waitForTimeout(100);
+        await expect(lines.last()).toBeInViewport({ ratio: 1 });
+      }
+    });
+
     test("an opponent's Influences never show before the result", async ({ page }) => {
       const server = await openHeld(page, waitingOn(four, 1));
       const [yours, ...others] = four.view.players;
@@ -297,7 +422,7 @@ test.describe("a decision and the table's own sheets", () => {
       await expect(page.getByRole("dialog")).toHaveCount(0);
       server.update(waitingOn(four, 1));
     }
-    expect(server.sent.filter(({ type }) => type === "game.decide")).toEqual([]);
+    expect(server.decided()).toEqual([]);
   });
 
   test("one that comes while More is open waits for its tap", async ({ page }) => {

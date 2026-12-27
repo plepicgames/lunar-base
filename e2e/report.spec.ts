@@ -1,10 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
-import type { GameView } from "../src/protocol/messages.ts";
 import { REPORT_FIELDS } from "../src/client/report.ts";
 import { buildPending, view } from "../src/client/testing/view-fixture.ts";
 import { expect, test } from "./fixtures.ts";
+import { openTable } from "./server.ts";
 
-const TOKEN = "0123456789abcdef0123456789abcdef";
 const SEED = "e2e-walking-skeleton";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -47,10 +46,14 @@ async function linkQuery(page: Page, name: string, kind: Kind): Promise<URLSearc
 
 /** The query both links share. They differ in the template only. */
 async function reportQuery(page: Page, name: string): Promise<URLSearchParams> {
-  const problem = await linkQuery(page, name, "problem");
-  const idea = await linkQuery(page, name, "idea");
-  idea.set("template", LINKS.problem.template);
-  expect(Object.fromEntries(idea)).toEqual(Object.fromEntries(problem));
+  let problem = new URLSearchParams();
+  // A game with a built-in player can begin its next turn between the two links.
+  await expect(async () => {
+    problem = await linkQuery(page, name, "problem");
+    const idea = await linkQuery(page, name, "idea");
+    idea.set("template", LINKS.problem.template);
+    expect(Object.fromEntries(idea)).toEqual(Object.fromEntries(problem));
+  }).toPass({ timeout: 15_000 });
   return problem;
 }
 
@@ -74,7 +77,7 @@ test("the lobby and the table link to both forms without a seed or a token", asy
   expect(lobby.has("turn")).toBe(false);
   await expect(page.getByText("Version dev")).toBeVisible();
 
-  await page.getByRole("spinbutton", { name: "Players", exact: true }).fill("2");
+  await page.getByRole("spinbutton", { name: /^Players/ }).fill("2");
   await page.getByRole("spinbutton", { name: "Non-human players" }).fill("1");
   await page.getByRole("button", { name: "Create game" }).click();
   await expect(page.getByRole("region", { name: "Table" })).toBeVisible();
@@ -96,34 +99,12 @@ test("the lobby and the table link to both forms without a seed or a token", asy
   }
 });
 
-async function script(page: Page, scripted: Partial<GameView>): Promise<void> {
-  await page.routeWebSocket("**/ws", (socket) => {
-    socket.onMessage((raw) => {
-      if ((JSON.parse(String(raw)) as { type: string }).type !== "hello") return;
-      socket.send(
-        JSON.stringify({ type: "welcome", protocol: 1, token: TOKEN, name: "Ann", jev: false }),
-      );
-      socket.send(
-        JSON.stringify({
-          type: "game.update",
-          game: "g1",
-          seq: 1,
-          view: view(scripted),
-          events: [],
-        }),
-      );
-    });
-  });
-  await page.goto("./");
-  await page.getByRole("textbox", { name: "Name" }).fill("Ann");
-  await page.getByRole("button", { name: "Enter the lobby" }).click();
-}
-
 test("the result screen links to both forms with the game and its last turn", async ({ page }) => {
-  await script(page, {
+  const over = view({
     turn: { number: 9, seat: 0, step: "main_action" },
     result: { reason: "victory", winners: [0], scores: [3, 1] },
   });
+  await openTable(page, { view: over, events: [] });
   await expect(page.getByRole("region", { name: "Result" })).toBeVisible();
   const result = await reportQuery(page, "Ann");
   expect(Object.fromEntries(result)).toMatchObject({
@@ -135,12 +116,13 @@ test("the result screen links to both forms with the game and its last turn", as
 
 test("at 390 px both links fit the footer and cover no control of the table", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await script(page, { pending: buildPending });
+  await openTable(page, { view: view({ pending: buildPending }), events: [] });
   await expect(page.getByRole("region", { name: "Opponents" })).toBeVisible();
   const boxes: { left: number; right: number; top: number; bottom: number }[] = [];
   for (const kind of KINDS) {
     const link = reportLink(page, kind);
-    await expect(link).toBeVisible();
+    // The table is one column here and ends in the footer.
+    await link.scrollIntoViewIfNeeded();
     const measured = await link.evaluate((element) => {
       const mine = element.getBoundingClientRect();
       const footer = element.closest("footer")?.getBoundingClientRect();

@@ -12,6 +12,26 @@ export function cardName(cardId: string): string {
   return NAMES.get(cardId) ?? cardId;
 }
 
+const INFLUENCES: ReadonlyMap<string, string> = new Map(
+  source.cards
+    .filter(({ type }) => type === "influence")
+    .map((card): [string, string] => [card.name, card.id]),
+);
+
+/** The card of an Influence by its printed name: the view only names the Influences in the game. */
+export function influenceId(name: string): string | undefined {
+  return INFLUENCES.get(name);
+}
+
+const TYPES: ReadonlyMap<string, string> = new Map(
+  source.cards.map((card): [string, string] => [card.id, card.type]),
+);
+
+/** The printed type of a card, or undefined when the catalogue does not know it. */
+export function cardType(cardId: string): string | undefined {
+  return TYPES.get(cardId);
+}
+
 interface PrintedText {
   readonly id: string;
   readonly rules_text: string | null;

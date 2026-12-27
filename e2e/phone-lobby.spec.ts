@@ -1,8 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import type { LobbyGame } from "../src/protocol/messages.ts";
 import { expect, test } from "./fixtures.ts";
-import { late, openLobby, openTable, over, waitingOn, type Moment } from "./phone/games.ts";
+import { late, over, waitingOn, type Moment } from "./phone/games.ts";
 import { PHONES, Touch, clock, middles, type Spot } from "./phone/touch.ts";
+import { openTable, openLobby } from "./server.ts";
 
 // Row P7 of docs/working/mobile-take2/plan.md: the screens outside the table on a phone, and the
 // way there. A screen that replaces another under a finger takes no touch for 700 ms, so a second
@@ -230,18 +231,27 @@ for (const [width, height] of PHONES) {
       const create = page.getByRole("button", { name: "Create game" });
       await expect(create).toBeVisible();
       await whole("Lobby");
+      // Two numbers share a row: the words over one do not run into the other.
+      const between = await page.locator("form label:has([type=number])").evaluateAll((all) => {
+        const [first, second] = all.map((one) => one.getBoundingClientRect().left);
+        return second - first - all[0].scrollWidth;
+      });
+      expect(between).toBeGreaterThanOrEqual(8);
       // A tap selects the number, so that a digit replaces it; the buttons beside it count.
-      const players = page.getByRole("spinbutton", { name: "Players", exact: true });
+      const players = page.getByRole("spinbutton", { name: /^Players/ });
+      const selected = () => page.evaluate(() => String(window.getSelection()));
       await players.tap();
+      await expect.poll(selected).toBe("2");
       await page.keyboard.type("5");
       await expect(players).toHaveValue("5");
+      await expect.poll(selected).toBe("5");
       // So does the next digit, without another tap.
       await page.keyboard.type("3");
       await expect(players).toHaveValue("3");
       await page.getByRole("button", { name: "More players", exact: true }).tap();
       await page.getByRole("button", { name: "More non-human players" }).tap();
       await page.getByRole("button", { name: "More non-human players" }).tap();
-      await expect(page.getByRole("spinbutton", { name: "Players", exact: true })).toHaveValue("4");
+      await expect(page.getByRole("spinbutton", { name: /^Players/ })).toHaveValue("4");
       await expect(page.getByRole("spinbutton", { name: "Non-human players" })).toHaveValue("2");
       await page.getByRole("checkbox", { name: "Influences" }).tap();
       await create.tap();
@@ -293,4 +303,90 @@ test.describe("a window that a keyboard made low", () => {
       expect(cut, `${String(width)} wide`).toEqual([]);
     }
   });
+});
+
+for (const [width, height, rows] of [
+  [320, 568, 2],
+  [390, 844, 1],
+] as const) {
+  test.describe(`the two numbers at ${String(width)} px`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test("each has room to show, and no label runs into the other", async ({ page }) => {
+      await openLobby(page, []);
+      await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+      await page.getByRole("button", { name: "Enter the lobby" }).tap();
+      await expect(page.getByRole("button", { name: "Create game" })).toBeVisible();
+      const fields = await page.locator("form label:has([type=number])").evaluateAll((all) =>
+        all.map((one) => {
+          const words = document.createRange();
+          words.selectNode(one.firstChild ?? one);
+          const { left, right, top, bottom } = words.getBoundingClientRect();
+          const input = one.querySelector("input");
+          if (input === null) throw new Error("no field");
+          const { paddingLeft, paddingRight, borderLeftWidth } = getComputedStyle(input);
+          const edges = [paddingLeft, paddingRight, borderLeftWidth, borderLeftWidth];
+          const room = edges.reduce(
+            (left, edge) => left - parseFloat(edge),
+            input.getBoundingClientRect().width,
+          );
+          return { left, right, top, bottom, room };
+        }),
+      );
+      const [first, second] = fields;
+      expect(first.right <= second.left || first.bottom <= second.top).toBe(true);
+      expect(new Set(fields.map(({ top }) => Math.round(top))).size).toBe(rows);
+      for (const { room, right } of fields) {
+        // A digit of 16 px is about 10 px wide.
+        expect(room).toBeGreaterThanOrEqual(16);
+        expect(right).toBeLessThanOrEqual(width);
+      }
+    });
+  });
+}
+
+for (const [width, height, phone] of [
+  [320, 568, true],
+  [1280, 720, false],
+] as const) {
+  test.describe(`a refusal at ${String(width)}x${String(height)}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: phone, isMobile: phone });
+
+    test("a refused Create game says why where the player looks, once", async ({ page }) => {
+      const server = await openLobby(page, []);
+      await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+      await page.getByRole("button", { name: "Enter the lobby" }).click();
+      const create = page.getByRole("button", { name: "Create game" });
+      await expect(create).toBeVisible();
+      await page.waitForTimeout(700);
+      await create.scrollIntoViewIfNeeded();
+      await create.click();
+      await expect.poll(() => server.sent.at(-1)?.type).toBe("lobby.create");
+      server.refuse("bad_message");
+      await expect(page.getByText("Not now.")).toHaveCount(1);
+      await expect(page.getByRole("alert")).toHaveText("Not now.");
+      await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
+    });
+  });
+}
+
+test("with a keyboard a digit before or behind a number replaces it", async ({ page }) => {
+  await openLobby(page, []);
+  await page.getByRole("textbox", { name: "Name" }).fill("Ann");
+  await page.getByRole("button", { name: "Enter the lobby" }).click();
+  const players = page.getByRole("spinbutton", { name: /^Players/ });
+  await players.click();
+  for (const [at, digit, number] of [
+    ["End", "3", "3"],
+    ["Home", "5", "5"],
+    ["Home", "0", "2"],
+    ["End", "0", "2"],
+    ["End", "9", "6"],
+  ]) {
+    await players.press(at);
+    await players.press(digit);
+    await expect(players).toHaveValue(number);
+  }
+  await players.press("ArrowDown");
+  await expect(players).toHaveValue("5");
 });

@@ -5,7 +5,7 @@
 import type { ViewEvent } from "../../src/engine/index.ts";
 import { cardName } from "../../src/client/cards.ts";
 import { asking } from "./decisions.ts";
-import type { Moment } from "./games.ts";
+import { waitingOn, type Moment } from "./games.ts";
 
 const withPlay = ({ view, events }: Moment, cardId: string): Moment => ({
   view: { ...view, play: [{ instance: "p1", cardId }] },
@@ -67,10 +67,11 @@ export function defence(moment: Moment, more: readonly string[] = []): Moment {
   );
 }
 
-/** Two Influences that act together. */
+/** Two Influences that act together, for seat `actor`. */
 export function order(
   moment: Moment,
   ids: readonly string[] = ["inf-space-cowboy-capitalism", "inf-runaway-bureaucracy"],
+  actor = 0,
 ): Moment {
   const { view, events } = moment;
   const cards = ids.map((cardId, at) => ({
@@ -84,9 +85,9 @@ export function order(
       id: String(at),
       label: `Resolve ${cardName(cardId)} next`,
       card: instance,
-      actor: 0,
+      actor,
     })),
-    `d913-${ids.join()}`,
+    `d913-${ids.join()}${actor === 0 ? "" : `-by-${String(actor)}`}`,
   );
 }
 
@@ -111,17 +112,20 @@ export function target(moment: Moment): Moment {
   );
 }
 
-/** Flip `size` Stations, or any number of them, none included. */
-export function flip(moment: Moment, size: 1 | 2 | "any"): Moment {
-  const count = moment.view.players.length;
-  const options = Array.from({ length: 2 ** count }, (_, mask) => {
+/** What the engine offers for a Flip of `size` of `count` Stations, or of any number of them. */
+export const flipOptions = (count: number, size: 1 | 2 | "any") =>
+  Array.from({ length: 2 ** count }, (_, mask) => {
     const seats = Array.from({ length: count }, (_seat, seat) => seat).filter(
       (seat) => (mask & (1 << seat)) !== 0,
     );
     const label = seats.length === 0 ? "Flip no Stations" : `Flip ${seats.map(station).join(", ")}`;
     return { id: String(mask), label, seats };
   }).filter(({ seats }) => size === "any" || seats.length === size);
-  return asking(moment, "flip", options, `d915-${String(count)}-${String(size)}`);
+
+/** Flip `size` Stations, or any number of them, none included. */
+export function flip(moment: Moment, size: 1 | 2 | "any"): Moment {
+  const count = moment.view.players.length;
+  return asking(moment, "flip", flipOptions(count, size), `d915-${String(count)}-${String(size)}`);
 }
 
 /** Kafka's holder exchanges Stations with any other player. */
@@ -192,4 +196,40 @@ export function richBuild(moment: Moment): Moment {
     })),
   );
   return asking(moment, "build", [{ id: "skip", label: "Do not Build" }, ...options], "d902");
+}
+
+/** An event that names `cards`, in the engine's words. */
+export const naming = (seat: number, does: string, ...cardIds: string[]): ViewEvent => ({
+  type: "influences_revealed",
+  seat,
+  cards: cardIds.map((cardId, at) => ({ instance: `n${String(at)}`, cardId })),
+  text: `Player ${String(seat + 1)} ${does} ${cardIds.map((id) => cardName(id)).join(", ")}.`,
+});
+
+/** `moment` before its last `count` events, and the update that brings them while Bea decides. */
+export function lately({ view, events }: Moment, count: number): readonly [Moment, Moment] {
+  const cut = events.length - count;
+  const next = waitingOn({ view, events: events.slice(cut) }, 1);
+  return [{ view, events: events.slice(0, cut) }, next];
+}
+
+/** The update after a choice of yours: what you did, a turn of Bea's, and your next turn. */
+export function sinceChoice({ view }: Moment, id = "d930"): Moment {
+  if (view.pending === null) throw new Error("no decision");
+  const number = view.turn.number + 1;
+  const turn = (seat: number, at: number): ViewEvent => ({
+    type: "turn_started",
+    seat,
+    turn: number + at,
+    text: `Player ${String(seat + 1)} started turn ${String(number + at)}.`,
+  });
+  return {
+    view: { ...view, turn: { ...view.turn, number: number + 1 }, pending: { ...view.pending, id } },
+    events: [
+      naming(0, "drafted", "mod-oort-dome"),
+      turn(1, 0),
+      naming(1, "drafted", "mod-underground-headquarters"),
+      turn(0, 1),
+    ],
+  };
 }

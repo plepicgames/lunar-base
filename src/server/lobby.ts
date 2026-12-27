@@ -1,5 +1,6 @@
 // Open games and their seats. The room owns a game after onStart fires.
 import { randomUUID } from "node:crypto";
+import { houseRulesOf } from "../engine/index.ts";
 import type { ClientMessage, LobbyGame, ServerMessage } from "../protocol/messages.ts";
 import type { Session } from "./sessions.ts";
 import { MAX_GAMES } from "./limits.ts";
@@ -137,6 +138,7 @@ export function createLobby(options: LobbyOptions): Lobby {
         influences: message.influences,
         kickstarter: message.kickstarter,
         botBrain: message.botBrain,
+        ...houseRulesOf(message),
       },
       started: false,
     };
@@ -215,6 +217,7 @@ export function createLobby(options: LobbyOptions): Lobby {
           leave(session);
           break;
         case "game.decide":
+        case "game.continue":
         case "hello":
           break;
       }

@@ -7,7 +7,7 @@ import { applyChoice, push, run, type Registry } from "../loop.ts";
 import { dealGame } from "../setup.ts";
 import type { GameState } from "../state.ts";
 import { buildState, cardOfState, type BaseSpec } from "../testing/build.ts";
-import { checkVictory, thresholds } from "../victory.ts";
+import { checkVictory, victoryRules } from "../victory.ts";
 import { viewFor } from "../view.ts";
 
 const outpost: BaseSpec = { station: "stn-shackleton" };
@@ -177,7 +177,7 @@ describe("R12.7: live Supply thresholds", () => {
       ],
     });
     expect(achievementsOf(start.bases[0], cardOfState(start)).size).toBe(5);
-    expect(thresholds(start)).toEqual({ credits: 20, colonists: 10, achievements: 6 });
+    expect(victoryRules(start).targets).toEqual({ credits: 20, colonists: 10, achievements: 6 });
     expect(viewFor(start, null).targets.achievements).toBe(6);
     expect(checkVictory(start).state.result).toBeNull();
     const done = choose(draft(start).state, "welfare");
@@ -205,7 +205,7 @@ describe("R12.7: live Supply thresholds", () => {
     expect(viewFor(start, null).targets).toEqual({ credits: 20, colonists: 12, achievements: 6 });
     expect(checkVictory(start).state.result).toBeNull();
     const moved = { ...start, supply: ["welfare"], hands: [["longevity"], []] };
-    expect(thresholds(moved).colonists).toBe(10);
+    expect(victoryRules(moved).targets.colonists).toBe(10);
     expect(checkVictory(moved).state.result?.winners).toEqual([0]);
     const twelve = {
       ...start,

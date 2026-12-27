@@ -1,17 +1,18 @@
 import { useId, useRef, useState } from "react";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { LEAVE_WARNING, type Leaving } from "../sending.ts";
 import styles from "./Leave.module.css";
 
 interface LeaveDialogProps {
-  readonly onStay: () => void;
-  readonly onLeave: () => void;
+  readonly leaving: Leaving;
+  readonly onClose: () => void;
 }
 
-function LeaveDialog({ onStay, onLeave }: LeaveDialogProps) {
+function LeaveDialog({ leaving, onClose }: LeaveDialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   // Stay is first in the document: it gets the focus, so Enter does not leave.
-  useModalFocus(ref, { onEscape: onStay });
+  useModalFocus(ref, { onEscape: onClose });
   return (
     <div className={styles.backdrop}>
       <div
@@ -22,15 +23,18 @@ function LeaveDialog({ onStay, onLeave }: LeaveDialogProps) {
         className={styles.dialog}
       >
         <h2 id={titleId}>Leave game?</h2>
-        <p>
-          You cannot come back to this game. If other people are still playing, a non-human player
-          takes your seat and plays it to the end.
-        </p>
+        <p>{LEAVE_WARNING}</p>
         <div className={styles.actions}>
-          <button type="button" onClick={onStay}>
+          <button type="button" onClick={onClose}>
             Stay
           </button>
-          <button type="button" onClick={onLeave}>
+          <button
+            type="button"
+            disabled={leaving.disabled}
+            onClick={() => {
+              if (leaving.leave()) onClose();
+            }}
+          >
             Leave game
           </button>
         </div>
@@ -40,26 +44,20 @@ function LeaveDialog({ onStay, onLeave }: LeaveDialogProps) {
 }
 
 interface LeaveProps {
-  /** Called after the player confirmed: once, unless the connection dropped since. */
-  readonly onLeave: () => void;
+  readonly leaving: Leaving;
   /** The picture table: a wide window has the button in the footer band, off the table. */
   readonly below: boolean;
-  /** The connection is down, so a `game.leave` sent on it may be lost. */
-  readonly interrupted: boolean;
 }
 
 /** The way out of a running game for a seated player: a button and one confirmation. */
-export function Leave({ onLeave, below, interrupted }: LeaveProps) {
+export function Leave({ leaving, below }: LeaveProps) {
   const [open, setOpen] = useState(false);
-  // The table stays until lobby.state answers; a second game.leave would be refused.
-  const [sent, setSent] = useState(false);
-  if (sent && interrupted) setSent(false);
   return (
     <>
       <button
         type="button"
         className={`${styles.leaveButton} ${below ? styles.below : ""}`}
-        disabled={sent}
+        disabled={leaving.disabled}
         onClick={() => {
           setOpen(true);
         }}
@@ -68,13 +66,9 @@ export function Leave({ onLeave, below, interrupted }: LeaveProps) {
       </button>
       {open && (
         <LeaveDialog
-          onStay={() => {
+          leaving={leaving}
+          onClose={() => {
             setOpen(false);
-          }}
-          onLeave={() => {
-            setOpen(false);
-            setSent(true);
-            onLeave();
           }}
         />
       )}

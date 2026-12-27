@@ -29,19 +29,18 @@ export function NavBar({ view, covered, onOpen }: NavBarProps) {
     };
   }, [covered]);
   const items = [
-    ["supply", "Supply", view.supply.length, `Supply, ${cards(view.supply.length)}`],
-    ["discard", "Discard", view.discardCount, `Discard, ${cards(view.discardCount)}`],
-    ["log", "Log", "≡", "Log"],
-    ["more", "More", "⋯", "More"],
+    ["supply", "Supply", view.supply.length, `, ${cards(view.supply.length)}`],
+    ["discard", "Discard", view.discardCount, `, ${cards(view.discardCount)}`],
+    ["log", "Log", "≡", null],
+    ["more", "More", "⋯", null],
   ] as const;
   return (
     <nav className={styles.bar} aria-label="Table">
-      {items.map(([sheet, name, sign, label]) => (
+      {items.map(([sheet, name, sign, heard]) => (
         <button
           key={sheet}
           type="button"
           className={styles.barButton}
-          aria-label={label}
           aria-haspopup="dialog"
           onClick={(event) => {
             // A press of the keyboard or a screen reader has a detail of 0.
@@ -50,7 +49,10 @@ export function NavBar({ view, covered, onOpen }: NavBarProps) {
           }}
         >
           <b aria-hidden="true">{sign}</b>
-          {name}
+          <span>
+            {name}
+            {heard !== null && <span className={styles.heard}>{heard}</span>}
+          </span>
         </button>
       ))}
     </nav>

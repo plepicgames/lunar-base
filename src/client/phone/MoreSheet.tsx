@@ -5,23 +5,18 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import source from "../../../docs/design/cards.json" with { type: "json" };
 import type { GameView } from "../../protocol/messages.ts";
+import { influenceId } from "../cards.ts";
 import { BUILD, reportUrl } from "../report.ts";
 import { HelpDialog } from "../table/Help.tsx";
-import { LeaveButton, LeaveDialog, type Leaving } from "./LeaveButton.tsx";
+import type { Leaving } from "../sending.ts";
+import { GuardedButton, LeaveDialog } from "./GuardedButton.tsx";
 import { useOwnBox } from "./press.ts";
 import type { SheetParts } from "./Sheet.tsx";
-import { Standings, Targets } from "./Standings.tsx";
+import { Goal } from "../table/Goal.tsx";
+import { Standings } from "./Standings.tsx";
 import type { Group, GroupCard } from "./ui.ts";
 import styles from "./More.module.css";
-
-/** The view names the Influences in the game; the reader needs their cards. */
-const INFLUENCES: ReadonlyMap<string, string> = new Map(
-  source.cards
-    .filter(({ type }) => type === "influence")
-    .map((card): [string, string] => [card.name, card.id]),
-);
 
 interface MoreProps {
   readonly view: GameView;
@@ -33,13 +28,15 @@ interface MoreProps {
 
 function MoreBody({ view, onRead }: Pick<MoreProps, "view" | "onRead">) {
   const cards: readonly GroupCard[] = view.influencesInGame.flatMap((name) => {
-    const cardId = INFLUENCES.get(name);
+    const cardId = influenceId(name);
     return cardId === undefined ? [] : [{ instance: name, cardId }];
   });
   const group: Group = { kind: "named", from: "Influences in this game", cards };
   return (
     <>
-      <Targets view={view} />
+      <div className={styles.goal}>
+        <Goal view={view} />
+      </div>
       <Standings view={view} />
       {cards.length > 0 && (
         <section aria-label="Influences in this game" className={styles.influences}>
@@ -96,17 +93,18 @@ function MoreFoot({ view, game, leaving }: Omit<MoreProps, "onRead">) {
       </a>
       {/* As on the desktop, a watcher has no seat to leave, and a finished game has Back to lobby. */}
       {view.you !== null && view.result === null && (
-        <LeaveButton
+        <GuardedButton
           className={`${styles.way} ${styles.leave}`}
+          opens
           disabled={leaving.disabled}
           onPress={() => {
             setOver("leave");
           }}
         >
           Leave game
-        </LeaveButton>
+        </GuardedButton>
       )}
-      {over === "help" && createPortal(<HelpDialog onClose={close} />, document.body)}
+      {over === "help" && createPortal(<HelpDialog view={view} onClose={close} />, document.body)}
       {over === "leave" && <LeaveDialog leaving={leaving} onClose={close} />}
     </div>
   );

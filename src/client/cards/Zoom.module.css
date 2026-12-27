@@ -22,30 +22,7 @@
     0 0 0 3px var(--action),
     0 0 1rem 0.25rem var(--action);
   cursor: pointer;
-}
-
-/* Colour is not the only sign: a tag in the card's corner says what the card
-   is. The button has its own accessible name, so the tag is not announced. */
-.glow {
   position: relative;
-}
-.glow::after {
-  content: "Pick";
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  padding: 0 0.375rem;
-  border-radius: var(--radius-sm);
-  background: var(--action);
-  color: var(--space-900);
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.25rem;
-  pointer-events: none;
-}
-.glow[aria-pressed="true"]::after {
-  content: "✓ Picked";
-  background: var(--influence);
 }
 
 /* The picked card of a choice that goes on: the selection colour. */
@@ -69,6 +46,7 @@
   margin: auto;
   gap: var(--spacing-6);
   padding: var(--spacing-4);
+  overflow-y: auto;
   border: 1px solid color-mix(in srgb, var(--paper) 25%, transparent);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--space-900) 92%, transparent);
@@ -80,8 +58,9 @@
   pointer-events: none;
 }
 
-/* A control in a modal zoom (the log's Close) takes the pointer itself. */
-.zoom button {
+/* A view that stays open, which has a Close, takes the pointer itself: a press on it is no press
+   beside it, and the wheel scrolls one that is longer than the window. */
+.zoom:has(button) {
   pointer-events: auto;
 }
 
@@ -105,8 +84,18 @@
   overflow-wrap: anywhere;
 }
 
-.name {
+/* The tag has a line of its own: beside a short name it would lie under Help on
+   a tablet held upright. */
+.title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-1);
   margin: 0 0 var(--spacing-3);
+}
+
+.name {
+  margin: 0;
   font-size: 1.5rem;
 }
 
@@ -114,4 +103,56 @@
   margin: 0 0 var(--spacing-3);
   font-size: 1.125rem;
   line-height: 1.4;
+}
+
+.cover {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  background: var(--scrim-reader);
+}
+
+.close {
+  composes: option from "../styles/shared.module.css";
+
+  min-height: var(--touch);
+}
+
+/* Too narrow or too low for a card beside its text: the text comes first, then the card at a size
+   that can be read. */
+@media (max-width: 639px), (max-height: 400px) {
+  .zoom {
+    width: min(24rem, 100vw - var(--spacing-4));
+    max-width: none;
+    max-height: calc(100vh - var(--spacing-4));
+    flex-direction: column;
+    gap: var(--spacing-3);
+    padding: var(--spacing-3);
+  }
+
+  .text {
+    width: 100%;
+    max-width: none;
+    flex: none;
+  }
+
+  .title {
+    margin-bottom: var(--spacing-1);
+  }
+
+  .name {
+    font-size: 1.25rem;
+  }
+
+  .rules {
+    margin-bottom: var(--spacing-2);
+    font-size: 1rem;
+  }
+
+  .image {
+    width: min(18rem, 100%);
+    height: auto;
+    order: 1;
+    align-self: center;
+  }
 }

@@ -27,6 +27,9 @@ const CLOSE_PX = 80;
  */
 const MORE_PX = 20;
 
+/** The label over the body, which covers its first lines while more lies above. */
+const LABEL_PX = 24;
+
 /** When a sheet takes no touch for a while: as it opens, or also as the reader over it closes. */
 export type Settles = "opened" | "uncovered" | null;
 
@@ -70,30 +73,45 @@ function useDragDown(onClose: () => void) {
 
 /**
  * The body's scroll: whether it holds more below and above what it shows, measured after each
- * render and scroll. With `fromEnd` it shows its end first and follows it while it is there.
+ * render and scroll. With `fromEnd` it shows its end first, or from its `data-sheet-start` on if
+ * that lies higher. From then on it follows its end as it grows, while it is there.
  */
 function useEnds(fromEnd: boolean) {
   const scroller = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
   const [above, setAbove] = useState(false);
-  const atEnd = useRef(true);
+  /** How much lay below what the body showed, or null until it was placed. */
+  const left = useRef<number | null>(null);
   const touching = useRef(false);
   const panned = useRef<number | null>(null);
+  /** Says whether the label has its row under the body. */
   const measure = () => {
     const element = scroller.current;
-    if (element === null) return;
-    const left = element.scrollHeight - element.scrollTop - element.clientHeight;
-    atEnd.current = left <= MORE_PX;
-    setMore(left > MORE_PX);
-    setAbove(element.scrollTop > MORE_PX);
+    if (element === null) return false;
+    const over = element.scrollTop > MORE_PX;
+    left.current = element.scrollHeight - element.scrollTop - element.clientHeight;
+    const under = left.current > MORE_PX;
+    setMore(under);
+    setAbove(over);
+    return over || under;
   };
   useLayoutEffect(() => {
     const element = scroller.current;
-    // Never under a finger: it would lift on another line than the one it came down on.
-    if (fromEnd && atEnd.current && !touching.current && element !== null) {
-      element.scrollTop = element.scrollHeight;
+    if (element === null) return;
+    const end = element.scrollHeight - element.clientHeight;
+    const last = left.current;
+    if (fromEnd && last === null) {
+      const start = element.querySelector("[data-sheet-start]");
+      const from = start?.getBoundingClientRect().top ?? Infinity;
+      const down = from - element.getBoundingClientRect().top - LABEL_PX;
+      element.scrollTop = Math.min(end, element.scrollTop + down);
+    } else if (fromEnd && last !== null && last <= MORE_PX && !touching.current) {
+      // As near its end as it was, whatever came or went. Never under a finger: it would lift on
+      // another line than the one it came down on.
+      element.scrollTop = end - last;
     }
-    measure();
+    // The row under the body comes with a second drawing: the body is placed once that is right.
+    if (measure() !== (more || above) && last === null) left.current = null;
   });
   const lift = () => {
     touching.current = false;
@@ -137,8 +155,13 @@ export interface SheetParts {
   readonly body: ReactNode;
   /** A row pinned under the body, outside its scroll. */
   readonly foot?: ReactNode;
-  /** The body shows its end first, and follows it as it grows until you scroll away. */
+  /**
+   * The body shows its end first, or from the element with `data-sheet-start` on, and follows its
+   * end as it grows until you scroll away.
+   */
   readonly fromEnd?: boolean;
+  /** The body may have no control in it: while it scrolls it takes the focus, so that keys move it. */
+  readonly reads?: boolean;
 }
 
 interface SheetProps extends SheetParts {
@@ -154,7 +177,7 @@ interface SheetProps extends SheetParts {
 }
 
 export function Sheet(props: SheetProps) {
-  const { name, title, body, foot, fromEnd = false, onClose } = props;
+  const { name, title, body, foot, fromEnd = false, reads = false, onClose } = props;
   const { covered = false, settles = null, rises = false } = props;
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -235,11 +258,15 @@ export function Sheet(props: SheetProps) {
               </p>
             )}
           </div>
-          <div className={styles.body} {...ends.body}>
+          <div
+            className={styles.body}
+            {...(reads && scrolls ? { tabIndex: 0, role: "group", "aria-label": title } : {})}
+            {...ends.body}
+          >
             {body}
           </div>
           {scrolls && (
-            <p className={styles.more} {...ends.label}>
+            <p className={styles.more} data-upright={fromEnd ? "" : undefined} {...ends.label}>
               {ends.more && "Swipe up for more ↓"}
             </p>
           )}

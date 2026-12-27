@@ -2,15 +2,28 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-3);
-  margin: var(--spacing-2) 0 0;
   padding: 0;
   list-style: none;
+}
+
+.groups > li,
+.group,
+.boxes,
+.boxes > li {
+  min-width: 0;
 }
 
 .group {
   display: flex;
   align-items: center;
   gap: var(--spacing-2);
+}
+
+/* Which card a group is of, where there are two. */
+.card {
+  min-width: 0;
+  font-size: calc(var(--type-label) * var(--text, 1));
+  overflow-wrap: anywhere;
 }
 
 .choices {
@@ -40,15 +53,15 @@
 }
 
 .option {
-  padding: var(--spacing-2) var(--spacing-3);
-  border: 2px solid var(--action);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--paper);
+  composes: option from "../styles/shared.module.css";
+
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-align: left;
 }
 
-/* A dialog over the table: the decision cannot be missed and is not a page. */
+/* A dialog over the table: the decision cannot be missed and is not a page. The heading stands
+   still and the body under it scrolls when the window is too low. */
 .backdrop {
   position: fixed;
   z-index: 20;
@@ -61,27 +74,145 @@
 
 .dialog {
   display: flex;
-  max-width: min(32rem, calc(100vw - var(--spacing-8)));
+  width: min(42rem, calc(100vw - var(--spacing-8)));
   max-height: calc(100vh - var(--spacing-8));
   flex-direction: column;
-  align-items: center;
   gap: var(--spacing-3);
   padding: var(--spacing-4);
   border: 2px solid var(--action);
   border-radius: var(--radius-sm);
   background: var(--space-700);
-  overflow-y: auto;
+  overflow: hidden;
+}
+
+/* It has the focus when it opens; its border shows where that is. */
+.dialog:focus {
+  outline: none;
 }
 
 .title {
   margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+/* The padding leaves room for the focus outline, which the scrolling would cut. */
+.body {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin: calc(-1 * var(--spacing-2));
+  padding: var(--spacing-2);
+  overflow-y: auto;
+}
+
+.body p,
+.body h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.body h3 {
   font-size: 1rem;
 }
 
-.choices {
-  width: 100%;
+/* The focus outline of a button does not touch the next one. */
+.body .choices {
+  gap: var(--spacing-2);
 }
 
-.choices .option {
+.body .option {
   width: 100%;
+  min-height: var(--touch);
+}
+
+.effects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A card and, beside it, what it does and what you can answer. */
+.about {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-4);
+}
+
+/* The lines that describe the dialog, laid out as lines of the column. */
+.says {
+  display: contents;
+}
+
+.text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+/* "Do not defend" stands apart, in a quieter outline. */
+.apart {
+  margin-top: var(--spacing-3);
+}
+
+.apart .option {
+  border-color: var(--outline-quiet);
+}
+
+/* It answers nothing: dashed as on the phone, and apart from the answers. It keeps its height and
+   its place when the answers scroll. */
+.hide {
+  min-height: var(--touch);
+  flex: none;
+  align-self: stretch;
+  margin-top: var(--spacing-1);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1.5px dashed color-mix(in srgb, var(--paper) 50%, transparent);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--paper);
+}
+
+@media (max-height: 800px) {
+  .effectCard > span {
+    --card-width: 64px !important;
+  }
+
+  .oneCard > span {
+    --card-width: 100px !important;
+  }
+}
+
+/* In the column of a small window the card is smaller. */
+[data-column] .oneCard > span {
+  --card-width: 4rem !important;
+}
+
+/* Too low for a heading that stands still: the whole dialog scrolls, nearly as high as the window. */
+@media (max-height: 300px) {
+  .dialog {
+    display: block;
+    max-height: calc(100vh - var(--spacing-4));
+    padding: var(--spacing-3);
+    overflow-y: auto;
+  }
+
+  .dialog > :not(:first-child) {
+    margin: var(--spacing-3) 0 0;
+  }
+
+  .dialog > button {
+    width: 100%;
+  }
+
+  .body {
+    padding: 0;
+    overflow: visible;
+  }
 }

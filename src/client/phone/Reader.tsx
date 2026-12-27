@@ -17,14 +17,17 @@ import type { GameView } from "../../protocol/messages.ts";
 import { DECK_BACK } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { cardName, cardTexts } from "../cards.ts";
+import { NamedText } from "../table/NamedText.tsx";
+import { stationBack } from "../words/stations.ts";
 import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import type { Choice } from "./decision-model.ts";
 import { PhoneCard } from "./PhoneCard.tsx";
+import { useOnSide } from "./shell.ts";
 import {
   groupCards,
   groupLabel,
-  stationBack,
+  groupText,
   whereIs,
   type Group,
   type GroupCard,
@@ -110,6 +113,7 @@ export function Reader({
     fallback: '[data-layout="phone"] [role="tab"][aria-selected="true"]',
   });
   const [text, setText] = useState(false);
+  const onSide = useOnSide();
   const [flipped, setFlipped] = useState<string | null>(null);
 
   // Every card the group has shown, so a card that leaves is still drawn as itself.
@@ -212,6 +216,7 @@ export function Reader({
     if (!gone && next !== undefined) onRead(next.instance);
   };
 
+  const type = TYPES.get(face) ?? "Card";
   return createPortal(
     <ArmContext value={COVER_ARM_MS}>
       <div
@@ -226,27 +231,41 @@ export function Reader({
           event.preventDefault();
         }}
         onKeyDown={(event) => {
-          if (event.key === "ArrowRight") step(1);
-          if (event.key === "ArrowLeft") step(-1);
+          const by = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : null;
+          if (by === null) return;
+          // The cards would also scroll by themselves while they have the focus.
+          event.preventDefault();
+          step(by);
         }}
       >
         <header className={styles.head}>
           <div className={styles.titles}>
             <h2 id={titleId}>{cardName(face)}</h2>
             <p>
-              {groupLabel(view, group)} · {TYPES.get(face) ?? "Card"}
+              {group.kind === "named" ? (
+                `${group.from} · ${type}`
+              ) : (
+                <NamedText
+                  row
+                  text={`${groupText(view, group)} · ${type}`}
+                  players={view.players}
+                />
+              )}
             </p>
           </div>
-          <button
-            type="button"
-            className={styles.textButton}
-            aria-pressed={text}
-            onClick={() => {
-              setText(!text);
-            }}
-          >
-            Text
-          </button>
+          {/* On its side the text stands beside the card. Not only hidden: the focus goes in here. */}
+          {!onSide && (
+            <button
+              type="button"
+              className={styles.textButton}
+              aria-pressed={text}
+              onClick={() => {
+                setText(!text);
+              }}
+            >
+              Text
+            </button>
+          )}
           <button type="button" className={styles.round} aria-label="Close" onClick={onClose}>
             <span aria-hidden="true">✕</span>
           </button>
@@ -255,6 +274,8 @@ export function Reader({
           ref={slides}
           className={styles.slides}
           aria-label={groupLabel(view, group)}
+          // It scrolls, so the keyboard must reach it; one card alone does not.
+          tabIndex={list.length > 1 ? 0 : -1}
           onTouchStart={hold}
           onTouchEnd={liftTouch}
           onTouchCancel={liftTouch}

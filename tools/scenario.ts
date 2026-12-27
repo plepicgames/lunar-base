@@ -5,7 +5,6 @@ import { format } from "prettier";
 import { builtinMaker } from "../src/bots/builtin/index.ts";
 import {
   applyChoice,
-  catalogue,
   eventFor,
   startGame,
   viewFor,
@@ -18,9 +17,6 @@ import {
 import { MAX_TURNS } from "../src/server/limits.ts";
 
 export type Condition = "credits" | "colonists" | "achievements" | "influences";
-const influenceIds = new Set(
-  catalogue.filter((card) => card.type === "influence").map((card) => card.id),
-);
 
 export interface Scenario {
   readonly config: GameConfig;
@@ -41,15 +37,13 @@ function expectedOf(state: GameState): Scenario["expected"] {
   const conditions = new Set<Condition>();
   for (const seat of result.winners) {
     const player = view.players[seat];
-    if (player.credits >= view.targets.credits) conditions.add("credits");
-    if (player.colonists >= view.targets.colonists) conditions.add("colonists");
-    if (player.achievements.length >= view.targets.achievements) conditions.add("achievements");
-    if (
-      state.config.influences &&
-      state.turn.seat === seat &&
-      state.hands[seat].filter((card) => influenceIds.has(state.cards[card])).length >= 4
-    )
-      conditions.add("influences");
+    const met: Condition[] = [];
+    if (player.credits >= view.targets.credits) met.push("credits");
+    if (player.colonists >= view.targets.colonists) met.push("colonists");
+    if (player.achievements.length >= view.targets.achievements) met.push("achievements");
+    // The engine alone knows when 4 Influences count: they are what the score has beyond these.
+    if (result.scores[seat] > met.length) met.push("influences");
+    for (const condition of met) conditions.add(condition);
   }
   return {
     result,
@@ -113,7 +107,12 @@ async function main(args: string[]): Promise<void> {
   const seed = args[1];
   if (!seed) throw new Error("Seed must be nonempty");
   const scenario = await recordScenario(config, seed);
-  const mode = `${config.influences ? "influences" : "base"}${config.kickstarter ? "-kickstarter" : ""}`;
+  const houseRules = [
+    config.twoGoals ? "-two-goals" : "",
+    config.biggerBase ? "-bigger-base" : "",
+    config.noInfluenceVictory ? "-no-influence-victory" : "",
+  ].join("");
+  const mode = `${config.influences ? "influences" : "base"}${config.kickstarter ? "-kickstarter" : ""}${houseRules}`;
   const slug = seed.replace(/[^a-zA-Z0-9-]/g, "-").slice(0, 40);
   const tag = createHash("sha256").update(seed).digest("hex").slice(0, 8);
   const directory = fileURLToPath(new URL("../src/engine/scenarios/", import.meta.url));

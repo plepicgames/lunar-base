@@ -87,6 +87,11 @@ const clientCases: Record<ClientMessage["type"], Case> = {
   "lobby.join": { valid: { type: "lobby.join", game: "g1" }, missing: "game", wrong: { game: 1 } },
   // game.leave has no field but its type.
   "game.leave": { valid: { type: "game.leave" }, missing: "type", wrong: { type: 7 } },
+  "game.continue": {
+    valid: { type: "game.continue", game: "g1", turn: 37 },
+    missing: "turn",
+    wrong: { turn: "37" },
+  },
   "game.decide": {
     valid: { type: "game.decide", game: "g1", decision: "d3", option: "c12:0" },
     missing: "option",
@@ -140,6 +145,37 @@ describe.each([
 
   test.each(rows)("%s is rejected with a field no table names", (_type, { valid }) => {
     expect(schema.safeParse({ ...valid, seed: "s" }).success).toBe(false);
+  });
+});
+
+describe("house rules", () => {
+  const rules = { twoGoals: true, biggerBase: true, noInfluenceVictory: true };
+  const config = { seats: 2, influences: true, kickstarter: false, ...rules };
+
+  test("a game is created, listed and shown with them", () => {
+    const message = { ...create, botBrain: "builtin", ...rules };
+    expect(clientMessageSchema.parse(message)).toEqual(message);
+    const game = { ...openGame, options: { ...openGame.options, ...rules } };
+    const lobby = { type: "lobby.state", games: [game] };
+    expect(serverMessageSchema.parse(lobby)).toEqual(lobby);
+    // Every optional field that the engine's view has with them.
+    const seen = viewFor(createGame(config, "protocol-house"), null);
+    const shown = { ...update, view: { ...seen, players: gameView(null).players } };
+    expect(shown.view).toMatchObject({ goalsNeeded: 2, influenceVictory: false, config });
+    expect(serverMessageSchema.parse(shown)).toEqual(shown);
+  });
+
+  test("a message without them has no field of them, so an older page reads it", () => {
+    const parsed = JSON.stringify([
+      clientMessageSchema.parse(create),
+      serverMessageSchema.parse({ type: "lobby.state", games: [openGame] }),
+      serverMessageSchema.parse(update),
+    ]);
+    expect(parsed).not.toMatch(/twoGoals|biggerBase|nfluenceVictory|goalsNeeded/);
+  });
+
+  test.each(Object.keys(rules))("%s is on or off", (rule) => {
+    expect(clientMessageSchema.safeParse({ ...create, [rule]: "yes" }).success).toBe(false);
   });
 });
 
@@ -262,6 +298,12 @@ describe("game.update view", () => {
     };
     expect(serverMessageSchema.parse({ ...update, view })).toEqual({ ...update, view });
     expect(withView({ ...view, deckTop: { instance: "c999" } }).success).toBe(false);
+    const extraRound = { turnsLeft: 2, previousWinners: [1] };
+    expect(serverMessageSchema.parse({ ...update, view: { ...view, extraRound } })).toEqual({
+      ...update,
+      view: { ...view, extraRound },
+    });
+    expect(withView({ ...view, extraRound: { ...extraRound, lastTurn: 9 } }).success).toBe(false);
     expect(withView({ ...view, discardCount: -1 }).success).toBe(false);
   });
 

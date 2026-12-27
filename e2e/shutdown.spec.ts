@@ -31,7 +31,7 @@ test("a player at the table is told that the server restarted and can start agai
   await page.goto(`http://127.0.0.1:${String(server.port)}/`);
   await page.getByRole("textbox", { name: "Name" }).fill("Ann");
   await page.getByRole("button", { name: "Enter the lobby" }).click();
-  await page.getByRole("spinbutton", { name: "Players", exact: true }).fill("2");
+  await page.getByRole("spinbutton", { name: /^Players/ }).fill("2");
   await page.getByRole("spinbutton", { name: "Non-human players" }).fill("1");
   await page.getByRole("button", { name: "Create game" }).click();
   await expect(page.getByRole("region", { name: "Table" })).toBeVisible();

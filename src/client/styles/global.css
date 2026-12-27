@@ -7,8 +7,9 @@
   box-sizing: border-box;
 }
 
+/* 320 px less a scroll bar. */
 html {
-  min-width: 320px;
+  min-width: 304px;
   background: var(--space-900);
 }
 
@@ -88,33 +89,79 @@ button:disabled {
  * The picture table fills the window and never grows past it; its regions
  * scroll inside. The plain table and the result keep ordinary page scrolling.
  */
-.shell.table:has([data-layout="picture"]) {
+.shell.table:has([data-layout="picture"]:not([data-column])) {
   height: 100vh;
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
 }
 
-.shell.table:has([data-layout="picture"]) .main {
+.shell.table:has([data-layout="picture"]:not([data-column])) .main {
+  width: 100%;
   min-height: 0;
+  padding: 0;
 }
 
-/* Three columns from 1024 px wide: the picture table is as wide as the window. */
-@media (min-width: 64rem) {
-  .shell.table:has([data-layout="picture"]) .main {
-    width: 100%;
-    padding: 0;
-  }
-}
-
-.shell.table:has([data-layout="picture"]) .footer {
+.shell.table:has([data-layout="picture"]:not([data-column])) .footer {
   min-height: 2.25rem;
   flex-wrap: nowrap;
   padding: var(--spacing-1) var(--spacing-6);
 }
 
-.shell.table:has([data-layout="picture"]) .footer img {
+.shell.table:has([data-layout="picture"]:not([data-column])) .footer img {
   width: 100px;
+}
+
+/* A narrow footer band is shared: the links at its left, the buttons of the game at its right. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .shell.table:has([data-layout="picture"]:not([data-column])) .footer {
+    justify-content: flex-start;
+    padding-right: 17rem;
+    padding-left: var(--spacing-3);
+  }
+}
+
+/* After a victory there are three buttons: the links are at the left of a wider window too, and in a
+   narrow one the wordmark makes way. */
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+  .shell.table:has([data-layout="picture"]:not([data-column]) ~ [data-explore] > :nth-child(3))
+    .footer {
+    justify-content: flex-start;
+    padding-right: 26rem;
+    padding-left: var(--spacing-3);
+  }
+}
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .shell.table:has([data-layout="picture"]:not([data-column]) ~ [data-explore] > :nth-child(3))
+    .footer
+    img {
+    display: none;
+  }
+}
+
+/* In a small window it is one column (table/Column.tsx) and the page scrolls. The buttons of the
+   game lie in one row under it. */
+.shell.table:has([data-column]) .main {
+  width: 100%;
+  flex-flow: row wrap;
+  align-content: flex-start;
+  justify-content: flex-end;
+  padding: 0;
+}
+
+/* Low, so that the decision still has its place over it at the foot of the page. */
+.shell.table:has([data-column]) .footer {
+  min-height: 0;
+  padding: var(--spacing-2);
+}
+
+.shell.table:has([data-column]) .footer img {
+  width: 100px;
+}
+
+/* What takes the focus stays clear of the buttons that stand at the foot after the game. */
+html:has([data-column] ~ [data-explore]) {
+  scroll-padding-bottom: 4rem;
 }
 
 .header {
@@ -216,8 +263,11 @@ button:disabled {
   color: var(--space-900);
   font-weight: 700;
 }
+/* Every refusal after the Name screen, over whatever part of the page is in view. */
 .serverNotice {
   bottom: var(--spacing-3);
+  width: max-content;
+  border: 1px solid var(--credit);
 }
 
 /* A phone (phone/shell.ts), upright or on its side: the page reaches under the notch and the

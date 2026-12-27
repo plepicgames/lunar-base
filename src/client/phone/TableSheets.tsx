@@ -1,16 +1,17 @@
 // The sheet that lies over the phone table, one at a time (architecture, Phone
 // table, Sheets): Supply, the Discard, the Log, More, your decision, a hand you
 // looked at, or the result. The reader lies over it. One `Sheet` stays mounted
-// while they change. It keeps the Stations switched on for a Flip, so that
-// hiding the sheet to look at the table loses nothing.
+// while they change. The Stations switched on for a Flip are kept above it, so
+// that hiding the sheet to look at the table loses nothing.
 
-import { useState } from "react";
+import { useContext } from "react";
 import type { GameView } from "../../protocol/messages.ts";
+import { StationsContext } from "../table/flip/selection.ts";
 import type { LogEvent } from "../table/Log.tsx";
 import { DiscardBody, Piles, SupplyBody } from "./CardGrid.tsx";
 import type { DecisionModel } from "./decision-model.ts";
 import { decisionParts } from "./DecisionSheet.tsx";
-import type { Leaving } from "./LeaveButton.tsx";
+import type { Continuing, Leaving } from "../sending.ts";
 import { logParts } from "./LogSheet.tsx";
 import type { Look } from "./look.ts";
 import { moreParts } from "./MoreSheet.tsx";
@@ -25,6 +26,7 @@ interface TableSheetsProps {
   readonly game: string;
   readonly log: readonly string[];
   readonly history: readonly LogEvent[];
+  readonly sinceChoice: number | null;
   readonly model: DecisionModel;
   readonly open: SheetName | null;
   /** The sheet opened by itself. */
@@ -32,15 +34,16 @@ interface TableSheetsProps {
   /** The latest hand you looked at, and whether nothing has happened since. */
   readonly look: Look | null;
   readonly lookIsCurrent: boolean;
+  /** How many older events were let go. */
+  readonly dropped: number;
   readonly leaving: Leaving;
+  readonly continuing: Continuing | null;
   readonly onOpen: (sheet: SheetName | null) => void;
   /** The reader lies over the sheet. */
   readonly covered: boolean;
   /** Opens the reader on a card of `group`. */
   readonly onRead: (group: Group) => (instance: string) => void;
 }
-
-const NONE: ReadonlySet<number> = new Set();
 
 /**
  * These lie over the button that opens them, or over the table's own, and lead out of the game: a
@@ -55,10 +58,10 @@ const settlesOf = (open: SheetName, alone: boolean): Settles => {
 
 export function TableSheets(props: TableSheetsProps) {
   const { view, model, open, alone, look, lookIsCurrent, covered, leaving, onOpen, onRead } = props;
-  const { log, history } = props;
+  const { log, history, sinceChoice, dropped, continuing } = props;
   const { asked } = model;
   const onSide = useOnSide();
-  const [stations, setStations] = useState({ decision: "", seats: NONE });
+  const [chosen, onChoose] = useContext(StationsContext);
   const close = () => {
     onOpen(null);
   };
@@ -88,19 +91,18 @@ export function TableSheets(props: TableSheetsProps) {
           body: <DiscardBody view={view} onRead={onRead({ kind: "discard" })} />,
         };
       case "log":
-        return logParts({ view, lines: log, events: history, onRead });
+        return logParts({ view, lines: log, events: history, sinceChoice, dropped, onRead });
       case "more":
         return moreParts({ view, game: props.game, leaving, onRead });
       case "result":
-        return resultParts({ view, events: history, leaving, onRead, onClose: close });
+        return resultParts({ view, events: history, leaving, continuing, onRead, onClose: close });
       case "decision":
         return decisionParts({
           view,
           asked,
-          chosen: stations.decision === asked?.id ? stations.seats : NONE,
-          onChoose: (seats) => {
-            setStations({ decision: asked?.id ?? "", seats });
-          },
+          history,
+          chosen,
+          onChoose,
           // On its side the sheet lies beside the Base: Close alone hides it, and no row is lost.
           hides: model.autoOpen && !onSide,
           onSide,

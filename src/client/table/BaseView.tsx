@@ -1,16 +1,32 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PointerEvent } from "react";
+import type { CSSProperties, PointerEvent, ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { Card } from "../cards/Card.tsx";
+import { Tag } from "../cards/Tag.tsx";
+import { nameShowing } from "../words/names.ts";
 import { layoutOf, type Placement } from "./layout.ts";
-import { ZoomDialog } from "./Log.tsx";
+import { useCardReader } from "./Log.tsx";
+import { BASE_CARD_WIDTH } from "./sizing.ts";
 import styles from "./BaseView.module.css";
 
 type Base = GameView["players"][number]["base"];
 const CELL = 90;
-const PAD = 18;
+/** The least room between the cards and the edge of the area: a marked card has a ring. */
+const PAD = 8;
+/** Up to three cards are never fitted wider than this, and each further card may be 14 px wider. */
+const FEW = { cards: 3, more: 14 } as const;
+/** A Base drawn larger than this does not enlarge its tags further. */
+const TAG_LIMIT = BASE_CARD_WIDTH / CELL;
+/** How much a tag may grow against a Base drawn small: the widest then still fits its card. */
+const TAG_GROWTH = 1.9;
+
+/** A press on a marked card that moves less than this is a click, in CSS pixels. */
+const CLICK_PX = 5;
 
 /** What a pending decision offers on this Base: cells to pick and a card not yet in it. */
+/** What the preview of a Build shows, drawn by the style sheet over the card. */
+const PLACING = "Placing";
+
 export interface Offer {
   /** One outline per cell; each is a button with this name. */
   readonly cells: readonly { readonly x: number; readonly y: number; readonly label: string }[];
@@ -25,10 +41,21 @@ export interface Offer {
 interface BaseViewProps {
   readonly base: Base;
   readonly small?: boolean;
+  /** The widest a card may be drawn to fit the Base: only one of many cards gets there. */
+  readonly widest?: number;
+  /** The page scrolls: the wheel over the Base scrolls it and does not enlarge the cards. */
+  readonly scrolls?: boolean;
   /** Instances of cards to mark: a pending decision points at them. */
   readonly highlighted?: ReadonlySet<string>;
+  /**
+   * The bar holds the answers of the marked cards: a click on one goes there. The cards are no
+   * buttons, for a drag of the Base may begin on them, and Tab and a screen reader have the bar.
+   */
+  readonly onAsk?: (instance: string) => void;
   readonly offer?: Offer;
   readonly targets?: ReadonlyMap<string, { label: string; onPress: () => void }>;
+  /** Whose Base this is: it lies in one row with the buttons, so that they cover no card. */
+  readonly heading?: ReactNode;
   /** Names the button that shows the side of the Station that is down, when the view carries it. */
   readonly lookLabel?: string;
 }
@@ -41,17 +68,32 @@ function keepFromDrag(event: PointerEvent): void {
 export function BaseView({
   base,
   small = false,
+  widest = BASE_CARD_WIDTH,
+  scrolls = false,
   highlighted,
+  onAsk,
   offer,
   targets,
+  heading,
   lookLabel,
 }: BaseViewProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ x: number; y: number } | null>(null);
+  /** The marked card that is pressed, until the press becomes a drag of the Base. */
+  const pressed = useRef<string | null>(null);
   const [size, setSize] = useState({ width: small ? 130 : 600, height: small ? 80 : 360 });
   const [zoom, setZoom] = useState<number | null>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [looking, setLooking] = useState(false);
+  const { read, close, reader } = useCardReader();
+  // Another Base, or a changed one, starts fitted. The controls stay, and the focus on them.
+  const shape = JSON.stringify(base);
+  const [drawn, setDrawn] = useState(shape);
+  if (drawn !== shape) {
+    setDrawn(shape);
+    setZoom(null);
+    setPan({ x: 0, y: 0 });
+    close();
+  }
   // The named side lies under the Outpost; the view carries it only for those who may know it.
   const { station } = base;
   const other = station.side === "terran_outpost" ? station.named : null;
@@ -72,8 +114,10 @@ export function BaseView({
   const preview = offer?.preview ?? null;
   const previewBox = preview === null ? null : layoutOf(preview, CELL);
   const padding = small ? 3 : PAD;
+  // A Base of a card or two would look absurdly big in a large window.
+  const most = Math.min(widest, BASE_CARD_WIDTH + FEW.more * Math.max(0, cards.length - FEW.cards));
   const fit = Math.min(
-    1.5,
+    most / CELL,
     (size.width - padding * 2) / width,
     (size.height - padding * 2) / height,
   );
@@ -100,12 +144,17 @@ export function BaseView({
     };
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a drag ends with the Base it began on
+  useLayoutEffect(() => {
+    dragging.current = null;
+  }, [shape]);
+
   const changeZoom = (factor: number) => {
     setZoom(Math.max(0.15, Math.min(3, scale * factor)));
   };
   useLayoutEffect(() => {
     const element = viewport.current;
-    if (!element || small) return;
+    if (!element || small || scrolls) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       setZoom((current) =>
@@ -116,39 +165,47 @@ export function BaseView({
     return () => {
       element.removeEventListener("wheel", onWheel);
     };
-  }, [fit, small]);
+  }, [fit, small, scrolls]);
   return (
     <div className={`${styles.view} ${small ? styles.small : ""}`}>
       {!small && (
-        <div className={styles.controls}>
-          <button
-            type="button"
-            aria-label="Zoom in"
-            onClick={() => {
-              changeZoom(1.25);
-            }}
-          >
-            +
-          </button>
-          <button
-            type="button"
-            aria-label="Zoom out"
-            onClick={() => {
-              changeZoom(0.8);
-            }}
-          >
-            −
-          </button>
-          <button
-            type="button"
-            aria-label="Fit Base"
-            onClick={() => {
-              setZoom(null);
-              setPan({ x: 0, y: 0 });
-            }}
-          >
-            Fit
-          </button>
+        <div className={styles.head}>
+          {heading}
+          <div className={styles.controls}>
+            <button
+              type="button"
+              aria-label="Zoom in"
+              onClick={() => {
+                changeZoom(1.25);
+              }}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              aria-label="Zoom out"
+              onClick={() => {
+                changeZoom(0.8);
+              }}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              aria-label="Fit Base"
+              onClick={() => {
+                setZoom(null);
+                setPan({ x: 0, y: 0 });
+              }}
+            >
+              Fit
+            </button>
+            {lookLabel !== undefined && other !== null && (
+              <button type="button" aria-label={lookLabel} onClick={read(other)}>
+                Other side
+              </button>
+            )}
+          </div>
         </div>
       )}
       <div
@@ -163,7 +220,13 @@ export function BaseView({
           small
             ? undefined
             : (event) => {
-                if ((event.target as Element).closest("button")) return;
+                pressed.current = null;
+                const target = event.target as Element;
+                if (target.closest("button")) return;
+                if (onAsk !== undefined && event.button === 0) {
+                  const marked = target.closest<HTMLElement>("[data-highlighted]");
+                  pressed.current = marked?.dataset["card"] ?? null;
+                }
                 dragging.current = { x: event.clientX, y: event.clientY };
                 event.currentTarget.setPointerCapture(event.pointerId);
               }
@@ -177,6 +240,8 @@ export function BaseView({
                   x: event.clientX - dragging.current.x,
                   y: event.clientY - dragging.current.y,
                 };
+                if (pressed.current !== null && Math.hypot(delta.x, delta.y) < CLICK_PX) return;
+                pressed.current = null;
                 dragging.current = { x: event.clientX, y: event.clientY };
                 setPan((current) => ({ x: current.x + delta.x, y: current.y + delta.y }));
               }
@@ -193,8 +258,14 @@ export function BaseView({
             ? undefined
             : () => {
                 dragging.current = null;
+                pressed.current = null;
               }
         }
+        // After a tap the browser moves the focus here, and only then comes the click.
+        onClick={() => {
+          if (pressed.current !== null) onAsk?.(pressed.current);
+          pressed.current = null;
+        }}
         onKeyDown={
           small
             ? undefined
@@ -222,13 +293,20 @@ export function BaseView({
       >
         <div
           className={styles.stage}
-          style={{
-            width,
-            height,
-            left: `calc(50% + ${String(pan.x)}px)`,
-            top: `calc(50% + ${String(pan.y)}px)`,
-            transform: `translate(-50%, -50%) scale(${String(scale)})`,
-          }}
+          style={
+            {
+              width,
+              height,
+              left: `calc(50% + ${String(pan.x)}px)`,
+              top: `calc(50% + ${String(pan.y)}px)`,
+              transform: `translate(-50%, -50%) scale(${String(scale)})`,
+              "--tag-scale": Math.min(
+                TAG_GROWTH,
+                Math.max(Math.min(1, TAG_LIMIT / scale), 1 / scale),
+              ),
+              "--label-scale": Math.min(1, TAG_LIMIT / scale),
+            } as CSSProperties
+          }
         >
           {cards.map((card, index) => {
             const box = boxes[index];
@@ -251,7 +329,12 @@ export function BaseView({
                 }}
               >
                 <span className={styles.center}>
-                  <Card cardId={card.cardId} width={CELL} turns={(card as Placement).q} />
+                  <Card
+                    cardId={card.cardId}
+                    width={CELL}
+                    turns={(card as Placement).q}
+                    drawn={small ? undefined : CELL * scale}
+                  />
                 </span>
                 {!small && targets?.has(card.instance) && (
                   <button
@@ -261,22 +344,12 @@ export function BaseView({
                     onClick={targets.get(card.instance)?.onPress}
                   />
                 )}
-                {!small &&
-                  lookLabel !== undefined &&
-                  other !== null &&
-                  card.instance === station.instance && (
-                    <button
-                      type="button"
-                      className={styles.look}
-                      aria-label={lookLabel}
-                      onPointerDown={keepFromDrag}
-                      onClick={() => {
-                        setLooking(true);
-                      }}
-                    >
-                      Other side
-                    </button>
-                  )}
+                {highlighted?.has(card.instance) === true && (
+                  <Tag
+                    tag={{ verb: targets?.has(card.instance) === true ? "Steal" : "Action" }}
+                    room={box.width}
+                  />
+                )}
               </div>
             );
           })}
@@ -284,8 +357,9 @@ export function BaseView({
             <button
               type="button"
               className={`${styles.box} ${styles.preview}`}
-              aria-label={preview.label}
+              aria-label={nameShowing(PLACING, preview.label)}
               data-offer-preview=""
+              data-shows={PLACING}
               data-turns={preview.q}
               data-grid-x={previewBox.x / CELL}
               data-grid-y={previewBox.y / CELL}
@@ -327,14 +401,7 @@ export function BaseView({
         </div>
       </div>
       {/* Beside the viewport: the scaled stage would hold a fixed dialog in its own box. */}
-      {looking && other !== null && (
-        <ZoomDialog
-          cardId={other}
-          onClose={() => {
-            setLooking(false);
-          }}
-        />
-      )}
+      {reader}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { late, openTable, withPiles, type Moment } from "./phone/games.ts";
+import { late, withPiles, type Moment } from "./phone/games.ts";
 import { Touch, stageCentre } from "./phone/touch.ts";
+import { openTable } from "./server.ts";
 
 // Row P2 of docs/working/mobile-take2/plan.md: every card can be read. A tap on a card opens the
 // reader, a swipe turns through its group, and Supply and the Discard open as sheets.
@@ -69,6 +70,45 @@ test.describe("reading cards on a phone", () => {
     await expect(reader(page)).toHaveCount(0);
     await expect(card).toBeFocused();
   });
+
+  for (const [width, height, stops] of [
+    [390, 844, ["Text", "Close", "Your hand", "Close"]],
+    [844, 390, ["Close", "Your hand", "Close"]],
+  ] as const) {
+    test(`the keyboard reaches the cards of the reader and turns them at ${String(width)}x${String(height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openTable(page, moment);
+      await page
+        .getByRole("list", { name: "Your hand" })
+        .getByRole("button")
+        .first()
+        .press("Enter");
+      const at = () =>
+        page.evaluate(() => {
+          const one = document.activeElement;
+          return one?.getAttribute("aria-label") ?? one?.textContent;
+        });
+      for (const stop of [...stops, stops[0]]) {
+        await expect.poll(at).toBe(stop);
+        await page.keyboard.press("Tab");
+      }
+      const row = reader(page).getByRole("list", { name: "Your hand" });
+      while ((await at()) !== "Your hand") await page.keyboard.press("Tab");
+      await expect(row).toHaveCSS("outline-style", "solid");
+      await page.keyboard.press("ArrowRight");
+      await expect(readerTitle(page)).toHaveText("Lunar Alliance");
+      // One card a press: the browser's own scroll does not add another.
+      await page.waitForTimeout(400);
+      await expect(readerTitle(page)).toHaveText("Lunar Alliance");
+      await expect(row).toBeFocused();
+      const turned = await row.evaluate((list) => list.scrollLeft / list.clientWidth);
+      expect(turned).toBeCloseTo(1, 1);
+      await page.keyboard.press("ArrowLeft");
+      await expect(readerTitle(page)).toHaveText("Runaway Bureaucracy");
+    });
+  }
 
   test("a card of a Base opens upright, and the Station shows its other side", async ({ page }) => {
     await openTable(page, moment);

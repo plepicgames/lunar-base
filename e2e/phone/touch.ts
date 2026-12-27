@@ -104,8 +104,13 @@ export async function tapOutside(
   side: "left" | "right" | "above" | "below",
   by = 4,
 ) {
-  const box = await target.boundingBox();
-  if (box === null) throw new Error("nothing to miss");
+  // A held clock ends the wait of a sheet while it still rises: the tap would land on the button.
+  const box = await target.evaluate(async (one) => {
+    const rising = one.closest("[data-rises]")?.getAnimations() ?? [];
+    await Promise.all(rising.map(({ finished }) => finished));
+    const { x, y, width, height } = one.getBoundingClientRect();
+    return { x, y, width, height };
+  });
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   const at = {
     left: [box.x - by, y],

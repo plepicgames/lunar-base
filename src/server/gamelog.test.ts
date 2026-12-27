@@ -1,4 +1,5 @@
 import {
+  appendFileSync,
   existsSync,
   lutimesSync,
   mkdirSync,
@@ -13,7 +14,15 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { applyChoice, startGame, viewFor, type Choice, type GameConfig } from "../engine/index.ts";
+import {
+  applyChoice,
+  continueGame,
+  startGame,
+  viewFor,
+  type Choice,
+  type GameConfig,
+} from "../engine/index.ts";
+import { seededPicker } from "../engine/testing/play.ts";
 import { PROTOCOL_VERSION } from "../protocol/messages.ts";
 import {
   buildVersion,
@@ -81,6 +90,102 @@ test("creates a log and replays accepted decisions to the identical state", () =
     .map((line) => JSON.parse(line) as unknown);
   expect(lines[0]).toEqual(header("log-seed"));
   expect(lines).toHaveLength(31);
+});
+
+test("replays a game that went on after its victory, and refuses a wrong continuation", () => {
+  const log = createGameLog("went-on", config, "went-on", { ...at, directory });
+  let state = startGame(config, "went-on").state;
+  const pick = seededPicker("went-on");
+  const toTheEnd = () => {
+    while (state.pending) {
+      const { seat, id } = state.pending;
+      const choice = { seat, decision: id, option: pick(state.pending, state) };
+      const applied = applyChoice(state, choice);
+      if (!applied.ok) throw new Error("Expected accepted choice");
+      log.choice(choice, "builtin");
+      state = applied.state;
+    }
+  };
+  const lines = () => readFileSync(log.path, "utf8").trimEnd().split("\n").length - 1;
+  toTheEnd();
+  const first = state;
+  const inputs = lines();
+  const turn = first.turn.number;
+  log.continued(turn);
+  expect(readFileSync(log.path, "utf8")).toMatch(/\n\{"continue":\d+\}\n$/);
+  state = continueGame(first).state;
+  expect(replayFile(log.path).state).toEqual(state);
+  toTheEnd();
+  expect(replayFile(log.path)).toMatchObject({ state, choices: lines(), result: state.result });
+  // --at counts the continuation as one input.
+  expect(replayFile(log.path, inputs).state).toEqual(first);
+  expect(replayFile(log.path, inputs + 1).state).toEqual(continueGame(first).state);
+  for (const wrong of [turn, state.turn.number + 1]) {
+    writeFileSync(join(directory, "wrong"), readFileSync(log.path));
+    appendFileSync(join(directory, "wrong"), `${JSON.stringify({ continue: wrong })}\n`);
+    expect(() => replayFile(join(directory, "wrong"))).toThrow(`no victory on turn`);
+  }
+  const running = `${JSON.stringify(header("went-on"))}\n${JSON.stringify({ continue: 1 })}\n`;
+  writeFileSync(join(directory, "running"), running);
+  expect(() => replayFile(join(directory, "running"))).toThrow("Line 2: no victory on turn 1");
+});
+
+/** Two players who change nothing on the table, up to turn `from`, then play at random, to the end of turn `last`. */
+function passUntil(from: number, seed: string, last = 300) {
+  let state = startGame(config, "limit").state;
+  const inputs: string[] = [];
+  const pick = seededPicker(seed);
+  while (state.pending && state.turn.number <= last) {
+    const { seat, id, options } = state.pending;
+    const idle =
+      options.find((option) => ["go_on", "skip"].includes(option.id)) ??
+      options.find((option) => option.label.includes("Build")) ??
+      options[0];
+    const option = state.turn.number < from ? idle.id : pick(state.pending, state);
+    const applied = applyChoice(state, { seat, decision: id, option });
+    if (!applied.ok) throw new Error("Expected accepted choice");
+    inputs.push(JSON.stringify({ seat, decision: id, option, by: "human" }));
+    state = applied.state;
+  }
+  return { state, inputs };
+}
+const replayLines = (lines: readonly string[]) => {
+  const path = join(directory, "limit");
+  writeFileSync(path, `${[JSON.stringify(header("limit")), ...lines].join("\n")}\n`);
+  return replayFile(path);
+};
+
+test("refuses a choice after the turn limit, where the room had ended the game", () => {
+  const { state, inputs } = passUntil(Infinity, "none", 300);
+  expect(state).toMatchObject({ turn: { number: 301 }, result: null });
+  expect(replayLines(inputs).result?.reason).toBe("turn_limit");
+  const [next] = passUntil(Infinity, "none", 301).inputs.slice(inputs.length);
+  for (const line of [next, '{"continue":301}'])
+    expect(() => replayLines([...inputs, line])).toThrow("the game had ended at its turn limit");
+});
+
+test("takes a continuation from a victory on turn 300", () => {
+  // Idle turns change nothing, so the same random play wins as much later as it starts later.
+  const seeds = Array.from({ length: 50 }, (_, n) => `late:${String(n)}`);
+  const seed = seeds.find((name) => {
+    const { turn, result } = passUntil(1, name).state;
+    return result !== null && turn.number % 2 === 0;
+  });
+  if (seed === undefined) throw new Error("Expected a victory on an even turn");
+  const { state, inputs } = passUntil(301 - passUntil(1, seed).state.turn.number, seed);
+  expect(state).toMatchObject({ turn: { number: 300 }, result: { reason: "victory" } });
+  let round = continueGame(state).state;
+  const lines = [...inputs, '{"continue":300}'];
+  while (round.pending) {
+    const { seat, id, options } = round.pending;
+    const choice = { seat, decision: id, option: options[0].id };
+    const applied = applyChoice(round, choice);
+    if (!applied.ok) throw new Error("Expected accepted choice");
+    lines.push(JSON.stringify({ ...choice, by: "human" }));
+    round = applied.state;
+  }
+  expect(replayLines(lines)).toMatchObject({ state: round, result: { reason: "victory" } });
+  expect(round.turn.number).toBe(302);
 });
 
 test("creates a missing nested log directory", () => {

@@ -1,10 +1,20 @@
 import { useEffect, useRef, useState } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
-import { cardName } from "../cards.ts";
 import type { GameState } from "../connection.ts";
 import { Card } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { ZoomView } from "../cards/Zoom.tsx";
+import { readAlone, useReading } from "../cards/reading.ts";
+import { RETURN_TO, ZoomView } from "../cards/Zoom.tsx";
+import {
+  cardsOf,
+  isSeenHand,
+  sentenceParts,
+  SINCE_CHOICE,
+  turnHeading,
+  type SeenHand,
+} from "../words/log.ts";
+import { useLogPlace } from "./log-place.ts";
 import styles from "./Log.module.css";
 
 interface LogProps {
@@ -12,65 +22,48 @@ interface LogProps {
   /** The seat-projected events, in the same order as lines. */
   readonly events: readonly ViewEvent[];
   readonly players?: GameView["players"];
+  /** Your seat, or null when you only watch. */
+  readonly you?: number | null;
+  /** The place in `lines` of the first event after your last choice. */
+  readonly sinceChoice?: number | null;
+  /** How many older lines were let go. */
+  readonly dropped?: number;
 }
 
 export type LogEvent = GameState["events"][number];
 type ViewEvent = LogEvent;
 
-interface NamedCard {
-  readonly instance: string;
-  readonly cardId: string;
+/** A sentence cut as by `sentenceParts`, with the stop or comma after a name taken to its card. */
+function partsOf(text: string, event: ViewEvent | undefined, players: GameView["players"]) {
+  const parts = sentenceParts(text, cardsOf(event), players);
+  const stopAfter = (at: number) => {
+    const next = parts.at(at);
+    return typeof next === "string" && /^[.,]/.test(next) ? next[0] : "";
+  };
+  return parts.map((part, at) => {
+    if (typeof part !== "string") return { ...part, stop: stopAfter(at + 1) };
+    return at > 0 && typeof parts[at - 1] !== "string" ? part.slice(stopAfter(at).length) : part;
+  });
 }
 
-/** The cards an event names, as far as this seat was told. */
-export function cardsOf(event: ViewEvent | undefined): readonly NamedCard[] {
-  if (event === undefined) return [];
-  if ("card" in event) return [event.card];
-  if (event.type === "hand_seen" && "cards" in event) return event.cards;
-  if (event.type === "station_flipped") return event.flips.map((flip) => flip.card);
-  if (event.type === "influences_revealed") return event.cards;
-  return [];
-}
-
-/** A sentence cut at the names of `cards`: text, and each name with its card. */
-export function splitNames(
-  text: string,
-  cards: readonly NamedCard[],
-): readonly (string | { readonly name: string; readonly card: NamedCard })[] {
-  const names = cards
-    .map((card) => ({ card, name: cardName(card.cardId) }))
-    .sort((a, b) => b.name.length - a.name.length);
-  const parts = [];
-  let rest = text;
-  while (rest.length > 0) {
-    const matches = names
-      .map(({ card, name }) => ({ card, name, at: rest.indexOf(name) }))
-      .filter((match) => match.at >= 0);
-    matches.sort((a, b) => a.at - b.at || b.name.length - a.name.length);
-    if (matches.length === 0) {
-      parts.push(rest);
-      break;
-    }
-    const { card, name, at } = matches[0];
-    if (at > 0) parts.push(rest.slice(0, at));
-    parts.push({ name, card });
-    rest = rest.slice(at + name.length);
-  }
-  return parts;
-}
-
+/**
+ * One line: its cards are links and its players have names. A link is a box that text wraps
+ * around, so the stop after it lies inside it: alone it could fall on the next line.
+ */
 function Sentence({
   text,
   event,
-  onZoom,
+  players,
+  onRead,
 }: {
   readonly text: string;
   readonly event: ViewEvent | undefined;
-  readonly onZoom: (cardId: string) => void;
+  readonly players: GameView["players"];
+  readonly onRead: ReturnType<typeof useCardReader>["read"];
 }) {
   return (
     <>
-      {splitNames(text, cardsOf(event)).map((part, key) =>
+      {partsOf(text, event, players).map((part, key) =>
         typeof part === "string" ? (
           part
         ) : (
@@ -78,11 +71,11 @@ function Sentence({
             className={styles.cardLink}
             type="button"
             key={key}
-            onClick={() => {
-              onZoom(part.card.cardId);
-            }}
+            aria-label={part.name}
+            onClick={onRead(part.card.cardId)}
           >
-            {part.name}
+            <span>{part.name}</span>
+            {part.stop}
           </button>
         ),
       )}
@@ -90,8 +83,29 @@ function Sentence({
   );
 }
 
-const RETURN_TO =
-  'section[aria-label="Your decision"] button, section[aria-label="Your hand"] button';
+/** For what lies under a dialog: a press beside a button leaves the focus, so Escape is heard. */
+export function keepFocus(event: MouseEvent): void {
+  if (!(event.target instanceof Element) || event.target.closest("button") === null)
+    event.preventDefault();
+}
+
+/** Covers the table under a dialog, so that a press beside it answers nothing. */
+function Backdrop({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className={styles.backdrop} onMouseDown={keepFocus}>
+      {children}
+    </div>
+  );
+}
+
+/** The Close of a dialog that only shows cards. */
+export function CloseButton({ onClose }: { readonly onClose: () => void }) {
+  return (
+    <button type="button" className={styles.close} onClick={onClose}>
+      Close
+    </button>
+  );
+}
 
 /** Another player's hand, seen through a private look. A modal dialog. */
 function HandDialog({
@@ -106,73 +120,68 @@ function HandDialog({
   const ref = useRef<HTMLDivElement>(null);
   useModalFocus(ref, { onEscape: onClose, fallback: RETURN_TO });
   return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${name}'s hand`}
-      tabIndex={-1}
-      className={styles.dialog}
-    >
-      <h2>{name}'s hand</h2>
-      <div className={styles.cards}>
-        {cards.map((card) => (
-          <Card key={card.instance} cardId={card.cardId} width={110} />
-        ))}
+    <Backdrop>
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${name}'s hand`}
+        tabIndex={-1}
+        className={styles.dialog}
+      >
+        <h2>{name}'s hand</h2>
+        <div className={styles.cards}>
+          {cards.map((card) => (
+            <Card key={card.instance} cardId={card.cardId} width={110} />
+          ))}
+        </div>
+        <CloseButton onClose={onClose} />
       </div>
-      <button type="button" onClick={onClose}>
-        Close
-      </button>
-    </div>
+    </Backdrop>
   );
 }
 
 /**
- * A card in the zoom view with a Close button: one named in a log line, or a
- * Station's other side. A modal dialog.
+ * A card to read in the zoom view with a Close button, a modal dialog: `read` is for the press of the
+ * button that opens it, `reader` is what to draw.
  */
-export function ZoomDialog({
-  cardId,
-  onClose,
-}: {
-  readonly cardId: string;
-  readonly onClose: () => void;
-}) {
-  return (
-    <div className={styles.dialog}>
-      <ZoomView cardId={cardId} focusOnOpen modal returnTo={RETURN_TO} onEscape={onClose}>
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
-      </ZoomView>
-    </div>
-  );
+export function useCardReader() {
+  const [cardId, setCardId] = useReading<string>();
+  const close = () => {
+    setCardId(null);
+  };
+  return {
+    read: (id: string) => (event: MouseEvent<HTMLButtonElement>) => {
+      // Safari gives a pressed button no focus, and the dialog returns it here.
+      event.currentTarget.focus();
+      readAlone(setCardId, id);
+    },
+    close,
+    reader: cardId !== null && (
+      <Backdrop>
+        <ZoomView cardId={cardId} onEscape={close}>
+          <CloseButton onClose={close} />
+        </ZoomView>
+      </Backdrop>
+    ),
+  };
 }
 
 /** The visible, seat-projected event history. */
-export function Log({ lines, events, players = [] }: LogProps) {
+export function Log(props: LogProps) {
+  const { lines, events, players = [], you = null, sinceChoice = null, dropped = 0 } = props;
   const region = useRef<HTMLElement>(null);
-  const pinned = useRef(true);
-  const seenCount = useRef(events.length);
-  const [look, setLook] = useState<
-    | (Extract<ViewEvent, { type: "hand_seen" }> & {
-        readonly cards: readonly { readonly instance: string; readonly cardId: string }[];
-      })
-    | null
-  >(null);
-  const [zoom, setZoom] = useState<string | null>(null);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each new line scrolls a pinned log to the bottom
-  useEffect(() => {
-    if (pinned.current && region.current) region.current.scrollTop = region.current.scrollHeight;
-  }, [lines.length]);
+  const { onScroll, away, toEnd } = useLogPlace(region, dropped + lines.length);
+  const seenCount = useRef(dropped + events.length);
+  const [look, setLook] = useState<SeenHand | null>(null);
+  const { read, reader } = useCardReader();
 
   useEffect(() => {
-    for (const event of events.slice(seenCount.current)) {
-      if (event.type === "hand_seen" && "cards" in event) setLook(event);
+    for (const event of events.slice(Math.max(0, seenCount.current - dropped))) {
+      if (isSeenHand(event)) setLook(event);
     }
-    seenCount.current = events.length;
-  }, [events]);
+    seenCount.current = dropped + events.length;
+  }, [events, dropped]);
 
   const name =
     look === null
@@ -186,25 +195,37 @@ export function Log({ lines, events, players = [] }: LogProps) {
         aria-label="Log"
         aria-live="polite"
         className={styles.log}
-        onScroll={(event) => {
-          const node = event.currentTarget;
-          pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight <= 24;
-        }}
+        onScroll={onScroll}
       >
         <h3 className={styles.heading}>Log</h3>
         <ul className={styles.list}>
           {lines.map((line, index) => {
             const event = index < events.length ? events[index] : undefined;
+            const turn = event?.type === "turn_started" ? event : null;
+            const heading = turn === null ? null : turnHeading(turn, players, you);
             return (
-              <li key={index}>
-                {event?.type === "turn_started" && (
-                  <div className={styles.turn}>Turn {event.turn}</div>
+              <li key={dropped + index}>
+                {you !== null && index === sinceChoice && (
+                  <div className={styles.since}>{SINCE_CHOICE}</div>
                 )}
-                <Sentence text={line} event={event} onZoom={setZoom} />
+                {heading !== null ? (
+                  <h4 className={styles.turn} data-turn={turn?.turn}>
+                    {heading}
+                  </h4>
+                ) : (
+                  <Sentence text={line} event={event} players={players} onRead={read} />
+                )}
               </li>
             );
           })}
         </ul>
+        {away && (
+          <div className={styles.newest} aria-live="off">
+            <button type="button" onClick={toEnd}>
+              Newest <span aria-hidden="true">↓</span>
+            </button>
+          </div>
+        )}
       </section>
       {look === null ? null : (
         <HandDialog
@@ -215,14 +236,7 @@ export function Log({ lines, events, players = [] }: LogProps) {
           }}
         />
       )}
-      {zoom === null ? null : (
-        <ZoomDialog
-          cardId={zoom}
-          onClose={() => {
-            setZoom(null);
-          }}
-        />
-      )}
+      {reader}
     </>
   );
 }
