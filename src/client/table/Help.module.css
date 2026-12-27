@@ -39,8 +39,15 @@
     font-size: var(--type-small);
     line-height: 1.2;
   }
-  [data-layout="picture"] ~ .corner > .soundButton {
+  [data-layout="picture"] ~ .corner .soundButton {
     padding: 0.2rem 0.4rem;
+    font-size: var(--type-small);
+    line-height: 1.2;
+  }
+  /* The band is at the foot of the page: the settings open upwards. */
+  [data-layout="picture"] ~ .corner .settingsPanel {
+    top: auto;
+    bottom: calc(100% + 0.4rem);
   }
   /* After the game, Show result and Back to lobby take Leave game's place and
      are wider: Help moves further left. */
@@ -54,7 +61,7 @@
 }
 /* For a finger each takes a press as Leave game does. */
 @media (min-width: 48rem) {
-  [data-coarse] ~ .corner > button::after {
+  [data-coarse] ~ .corner button::after {
     position: absolute;
     inset: auto -1px calc(-0.375rem - 1px);
     height: var(--touch);
@@ -73,10 +80,14 @@
   align-items: stretch;
   margin: 0 var(--spacing-2) var(--spacing-2) 0;
 }
-[data-column] ~ .corner > button,
-[data-column] ~ [data-explore]:has(> :last-child) ~ .corner > button {
+[data-column] ~ .corner button,
+[data-column] ~ [data-explore]:has(> :last-child) ~ .corner button {
   padding: 0.45rem 0.85rem;
   font-size: 1rem;
+}
+[data-column] ~ .corner .settingsPanel {
+  top: auto;
+  bottom: calc(100% + 0.4rem);
 }
 .backdrop {
   composes: backdrop from "../styles/shared.module.css";

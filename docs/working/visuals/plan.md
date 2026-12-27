@@ -29,13 +29,13 @@ The operator approved this plan on 2026-12-27.
 - No row changes `src/engine`, `src/server`, `src/bots` or `src/protocol`.
 - No effect blocks input. A control is at its final place from the start, as
   today, and a flying picture lets every press through.
-- Two switches, "Fancy visuals" and "Sound", and the browser keeps both. Both
-  are off at first (the operator, 2026-12-27). With both off the game looks
-  and sounds as it did before this plan: a card slides to its place in 250 ms,
-  and nothing else. No row changes that path.
-- "Sound" is one press away during a game, as an icon on the table. "Fancy
-  visuals" is in the lobby and in the Help dialog, so it changes during a game
-  too.
+- Three switches, and the browser keeps each (the operator, 2026-12-27, after
+  the first round on test). "Sound" is off at first and rules all sound.
+  "Fancy visuals" and "Background music" are on at first. With the visuals off
+  a card slides to its place in 250 ms, and nothing else moves: no row changes
+  that path.
+- The switches are on the table, not in the lobby: a loudspeaker for the
+  sound, and a cogwheel that opens the other two.
 - `prefers-reduced-motion` turns the fancy visuals off, whatever the switch
   says.
 - One implementation serves both tables and both states of a switch. A row
@@ -84,6 +84,12 @@ The operator approved this plan on 2026-12-27.
 - [x] **6. Sound set.** 20 sounds: 19 tied to events, and the switch's own.
   No bed under them yet: a loop must be heard to be judged, and the
   implementer cannot hear. It waits for the operator's ear, as do the levels.
+- [x] **6c. Settings and music.** The lobby loses its switches. The desktop
+  table gets a cogwheel beside the loudspeaker, with "Fancy visuals" and
+  "Background music". Fancy visuals are on at first. The music, "Regolith
+  Drift", is synthesized by `npm run assets:music`. Nobody has heard it but the
+  operator. The phone keeps "Sound" and "Background music" in its Help until
+  row 10.
 - [ ] **Slice 1 to test.** Review, `deploy-test`, the operator's acceptance.
 
 ### Slice 2: rhythm, ending and phone

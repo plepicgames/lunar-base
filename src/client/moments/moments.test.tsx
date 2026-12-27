@@ -9,7 +9,7 @@ import { FLOAT_MS } from "./credits.ts";
 import { FANCY_MS } from "./flight.ts";
 import { RING_MS } from "./landing.ts";
 import { STEP_MS } from "./queue.ts";
-import { fancyWanted, setFancyWanted } from "./switches.ts";
+import { fancyWanted, resetSwitches, setFancyWanted } from "./switches.ts";
 
 type Events = GameState["events"];
 
@@ -28,8 +28,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  setFancyWanted(false);
-  window.localStorage.clear();
+  resetSwitches();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -158,32 +157,48 @@ describe("Moments", () => {
 });
 
 describe("The Fancy visuals switch", () => {
-  const help = () => {
-    fireEvent.click(screen.getByRole("button", { name: "Help" }));
-    return within(screen.getByRole("dialog", { name: "Rulebook help" }));
+  const settings = () => {
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    return within(screen.getByRole("group", { name: "Settings" }));
   };
 
-  test("is off at first: no moment is shown", () => {
+  test("is on at first: a moment is shown", () => {
     const { update } = mount();
     update([paid(0, 1)]);
-    pass(STEP_MS);
-    expect(layer()).toBeNull();
+    pass(0);
+    expect(floats()).toHaveLength(1);
   });
 
-  test("switches the moments on during a game, and the browser keeps the choice", () => {
+  test("switches the moments off and on during a game, and the browser keeps the choice", () => {
     const { update } = mount();
-    const fancy = help().getByRole("switch", { name: "Fancy visuals" });
-    expect(fancy).toHaveProperty("checked", false);
-    fireEvent.click(fancy);
+    const fancy = settings().getByRole("switch", { name: "Fancy visuals" });
     expect(fancy).toHaveProperty("checked", true);
-    expect(fancyWanted()).toBe(true);
-    expect(window.localStorage.getItem("lunar-base.fancy")).toBe("on");
     update([paid(0, 1)]);
     pass(0);
     expect(floats()).toHaveLength(1);
     fireEvent.click(fancy);
+    expect(fancy).toHaveProperty("checked", false);
+    expect(fancyWanted()).toBe(false);
     expect(window.localStorage.getItem("lunar-base.fancy")).toBe("off");
     expect(layer()).toBeNull();
+    fireEvent.click(fancy);
+    expect(window.localStorage.getItem("lunar-base.fancy")).toBe("on");
+  });
+
+  test("the settings close at Escape, at a second press and at a press elsewhere", () => {
+    mount();
+    const button = screen.getByRole("button", { name: "Settings" });
+    const open = () => screen.queryByRole("group", { name: "Settings" }) !== null;
+    fireEvent.click(button);
+    expect([open(), button.getAttribute("aria-expanded")]).toEqual([true, "true"]);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect([open(), document.activeElement]).toEqual([false, button]);
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(open()).toBe(false);
+    fireEvent.click(button);
+    fireEvent.pointerDown(document.body);
+    expect(open()).toBe(false);
   });
 
   test("off or on, a card slides to its place as it always did", () => {
@@ -210,11 +225,11 @@ describe("The Fancy visuals switch", () => {
     reduced = true;
     mount();
     setFancyWanted(true);
-    const fancy = help().getByRole("switch", { name: /^Fancy visuals/ });
+    const fancy = settings().getByRole("switch", { name: /^Fancy visuals/ });
     expect(fancy).toHaveProperty("checked", false);
     expect(fancy).toHaveProperty("disabled", true);
     expect(fancy.getAttribute("aria-describedby")).not.toBeNull();
-    expect(help().getByText("Off: your system asks for less motion")).toBeTruthy();
+    expect(screen.getByText("Off: your system asks for less motion")).toBeTruthy();
   });
 });
 

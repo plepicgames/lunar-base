@@ -41,11 +41,20 @@ const loaded = new Map<SoundName, Promise<AudioBuffer | null>>();
 /** What plays now. Switching the sound off stops it, so that it cannot go on when the sound comes back. */
 const playing = new Set<AudioBufferSourceNode>();
 
-function audio(): AudioContext | null {
+/** The audio device of the page, opened at the first call. Null where a browser has none. */
+export function audio(): AudioContext | null {
   if (context !== null) return context;
   if (typeof window.AudioContext !== "function") return null;
   context = new window.AudioContext();
   return context;
+}
+
+const woken = new Set<() => void>();
+
+/** Tells `listener` each time the audio was woken: what could not play before may play now. */
+export function watchAudio(listener: () => void): () => void {
+  woken.add(listener);
+  return () => woken.delete(listener);
 }
 
 function load(name: SoundName, on: AudioContext): Promise<AudioBuffer | null> {
@@ -85,7 +94,12 @@ export function play(name: SoundName): void {
 export function wake(): void {
   if (!soundWanted()) return;
   const on = audio();
-  if (on !== null && on.state === "suspended") void on.resume();
+  if (on === null) return;
+  const tell = () => {
+    for (const listener of woken) listener();
+  };
+  if (on.state === "suspended") void on.resume().then(tell);
+  else tell();
 }
 
 /** Every press and key wakes the audio while the sound is on, and switching it off silences it. */
