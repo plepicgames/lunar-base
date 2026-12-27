@@ -479,6 +479,7 @@
   font-size: 12px;
   font-weight: 700;
   line-height: 14px;
+  pointer-events: none;
 }
 
 /* The dots make room at the right, but where the way back to your Base lies there they stay in the
@@ -492,6 +493,11 @@
   .round + .dots {
     margin-left: auto;
     padding-right: 10px;
+  }
+  /* The foot is 11 or 12 px high there, and a larger Base reaches down to it. */
+  .round {
+    bottom: 0;
+    line-height: 11px;
   }
 }
 

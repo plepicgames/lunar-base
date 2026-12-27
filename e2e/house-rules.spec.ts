@@ -118,7 +118,7 @@ for (const { name: size, phone, viewport } of WINDOWS) {
   });
 }
 
-/** The boxes on the stage: its own, the line on the goals, each dot that is drawn, the way back. */
+/** The boxes on the stage: its own, its foot, the line on the goals, each dot that is drawn, the way back. */
 const stageOf = (page: Page) =>
   page.getByRole("tabpanel").evaluate((stage) => {
     const box = (one: Element) => {
@@ -129,6 +129,7 @@ const stageOf = (page: Page) =>
       [...all].map(box).filter(({ left, right }) => right > left);
     return {
       stage: box(stage),
+      foot: drawn([...stage.children].slice(-1)),
       line: drawn([...stage.querySelectorAll("p")].filter(({ textContent }) => textContent)),
       dots: drawn(stage.querySelector("i[data-on]")?.parentElement?.children ?? []),
       back: drawn(
@@ -169,6 +170,8 @@ test.describe("the phone's stage says that two goals are needed", () => {
         const now = await stageOf(page);
         expect(now.stage).toEqual(plain.stage);
         expect(now.line).toHaveLength(1);
+        // It lies on no Module, also when the Base is drawn larger.
+        expect(now.line[0].top).toBeGreaterThanOrEqual(now.foot[0].top);
         expect(now.back).toHaveLength(seat === 0 ? 0 : 1);
         // The narrowest stage has no room for both, and the tabs say what the dots do.
         expect(now.dots).toHaveLength(width === 568 ? 0 : 6);

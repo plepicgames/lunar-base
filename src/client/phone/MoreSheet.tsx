@@ -95,6 +95,7 @@ function MoreFoot({ view, game, leaving }: Omit<MoreProps, "onRead">) {
       {view.you !== null && view.result === null && (
         <GuardedButton
           className={`${styles.way} ${styles.leave}`}
+          opens
           disabled={leaving.disabled}
           onPress={() => {
             setOver("leave");

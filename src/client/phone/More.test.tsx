@@ -200,6 +200,8 @@ describe("Leave game", () => {
   const ask = () => {
     press("More");
     wait();
+    const leave = within(top()).getByRole("button", { name: "Leave game" });
+    expect(leave.getAttribute("aria-haspopup")).toBe("dialog");
     press("Leave game", top());
     expect(within(top()).getByRole("heading", { name: "Leave game?" })).toBeDefined();
   };
