@@ -10,9 +10,31 @@ import { soundWanted, watchSwitches } from "./switches.ts";
 const LEVELS = {
   "switch-on": 0.5,
   "your-turn": 0.55,
+  // The cards and coins were recorded quietly, the signals and machines loudly.
+  "card-slide": 0.8,
+  "card-place": 0.9,
+  "card-shove": 0.8,
+  agent: 0.9,
+  deal: 0.6,
+  shuffle: 0.8,
+  flip: 0.6,
+  "coins-gain": 0.9,
+  "coins-pay": 0.8,
+  "coins-lost": 0.9,
+  "coins-stolen": 0.9,
+  "module-stolen": 0.6,
+  blocked: 0.35,
+  exchange: 0.45,
+  look: 0.35,
+  shuttles: 0.35,
+  "one-more": 0.5,
+  win: 0.6,
 } as const;
 
 export type SoundName = keyof typeof LEVELS;
+
+/** Every sound the game can play. */
+export const SOUND_NAMES = Object.keys(LEVELS) as SoundName[];
 
 let context: AudioContext | null = null;
 const loaded = new Map<SoundName, Promise<AudioBuffer | null>>();

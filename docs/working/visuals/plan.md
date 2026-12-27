@@ -81,8 +81,9 @@ The operator approved this plan on 2026-12-27.
   first press. The pipeline of the samples, `npm run assets:sounds`. Two
   sounds prove it: the switch, and your own turn. On the phone the switch is in
   Help, two taps away; row 10 gives the phone table its loudspeaker.
-- [ ] **6. Sound set.** About 15 to 20 sounds tied to events, and a quiet bed
-  under them.
+- [x] **6. Sound set.** 20 sounds: 19 tied to events, and the switch's own.
+  No bed under them yet: a loop must be heard to be judged, and the
+  implementer cannot hear. It waits for the operator's ear, as do the levels.
 - [ ] **Slice 1 to test.** Review, `deploy-test`, the operator's acceptance.
 
 ### Slice 2: rhythm, ending and phone
