@@ -3,8 +3,9 @@
 // the credits of each player it belongs to, and the credits pulse. The counters
 // themselves show the new total at once.
 
-import { creditsKey, pileKey, type Box } from "./anchors.ts";
+import { creditsKey, pileKey } from "./anchors.ts";
 import type { Cast, Stage, TableEvent } from "./stage.ts";
+import { middle, thrown, type Point } from "./throw.ts";
 
 export const FLOAT_MS = 900;
 export const COIN_MS = 520;
@@ -75,16 +76,6 @@ export function creditChanges(event: TableEvent): readonly CreditChange[] {
 /** "+2" or "−3": the sign is said, not only coloured. */
 export const signed = (delta: number) => `${delta < 0 ? "−" : "+"}${String(Math.abs(delta))}`;
 
-interface Point {
-  readonly x: number;
-  readonly y: number;
-}
-
-const middle = ({ left, top, width, height }: Box): Point => ({
-  x: left + width / 2,
-  y: top + height / 2,
-});
-
 function pointOf(place: Place, stage: Stage): Point | null {
   if (place.at === "bank") return null;
   const box = stage.boxOf(place.at === "seat" ? creditsKey(place.seat) : pileKey("discard"));
@@ -142,9 +133,6 @@ function coin(
   const one = document.createElement("span");
   one.dataset["coin"] = "";
   Object.assign(one.style, {
-    position: "absolute",
-    left: `${String(from.x - 8)}px`,
-    top: `${String(from.y - 8)}px`,
     width: "16px",
     height: "16px",
     boxSizing: "border-box",
@@ -152,27 +140,8 @@ function coin(
     border: "2px solid color-mix(in srgb, var(--credit) 60%, black)",
     background: "radial-gradient(circle at 35% 30%, #fff3c4, var(--credit) 55%)",
     boxShadow: "0 0 6px var(--credit)",
-    willChange: "transform, opacity",
-    opacity: "0",
   });
-  const [dx, dy] = [to.x - from.x, to.y - from.y];
-  // The way bends: a coin is thrown, not pushed.
-  const bend = Math.min(60, Math.hypot(dx, dy) / 4);
-  stage.show(
-    one,
-    [
-      { transform: "translate(0, 0) scale(0.6)", opacity: fades === "in" ? 0 : 1 },
-      {
-        transform: `translate(${String(dx / 2)}px, ${String(dy / 2 - bend)}px) scale(1.15)`,
-        opacity: 1,
-      },
-      {
-        transform: `translate(${String(dx)}px, ${String(dy)}px) scale(0.8)`,
-        opacity: fades === "out" ? 0 : 1,
-      },
-    ],
-    { duration: COIN_MS, delay, easing: "cubic-bezier(0.3, 0, 0.4, 1)" },
-  );
+  thrown(one, from, to, { ms: COIN_MS, delay, fades, sizes: [0.6, 1.15, 0.8] }, stage);
 }
 
 /** The credits of a player swell for a moment as coins arrive or leave. */

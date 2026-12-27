@@ -290,3 +290,64 @@ describe("Coins", () => {
     ]);
   });
 });
+
+describe("What one player does to another", () => {
+  const stamps = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-stamp]")].map((one) => one.textContent);
+  const depot = { instance: "m-depot", cardId: "mod-depot" };
+
+  beforeEach(() => {
+    setFancyWanted(true);
+  });
+
+  test("a stolen Module flies from the victim, and the word says what happened", () => {
+    const { update } = mount();
+    update([{ type: "module_stolen", thief: 0, victim: 1, card: depot, text: "" }], false, view());
+    pass(0);
+    expect(stamps()).toEqual(["Stolen"]);
+    const stolen = document.querySelector<HTMLImageElement>("[data-stolen]");
+    expect(stolen?.getAttribute("src")).toContain("cards/w240/mod-depot.webp");
+    expect(stolen?.alt).toBe("");
+  });
+
+  test("stolen credits are a theft, not a payment: the victim is marked", () => {
+    const { update } = mount();
+    update([{ type: "credits_stolen", thief: 0, victim: 1, amount: 2, text: "" }]);
+    pass(0);
+    expect(stamps()).toEqual(["Robbed"]);
+    expect(document.querySelectorAll("[data-coin]")).toHaveLength(2);
+  });
+
+  test("a blocked action is stamped on the player whose action it was", () => {
+    const { update } = mount();
+    update([
+      {
+        type: "action_blocked",
+        seat: 1,
+        action: "steal_module",
+        card: { instance: "i-1", cardId: "inf-terran-embargo" },
+        text: "",
+      },
+    ]);
+    pass(0);
+    expect(stamps()).toEqual(["Blocked"]);
+  });
+
+  test("exchanged Stations cross between the two players", () => {
+    const { update } = mount();
+    update([{ type: "stations_exchanged", seats: [0, 1], text: "" }]);
+    pass(0);
+    expect(
+      [...document.querySelectorAll<HTMLElement>("[data-swap]")].map((one) => one.dataset["swap"]),
+    ).toEqual(["0", "1"]);
+    expect(stamps()).toEqual(["Exchanged", "Exchanged"]);
+  });
+
+  test("a look at a hand marks the player whose hand it is, and shows no card", () => {
+    const { update } = mount();
+    update([{ type: "hand_seen", looker: 1, opponent: 0, text: "" }]);
+    pass(0);
+    expect(stamps()).toEqual(["Hand seen"]);
+    expect(document.querySelector("[data-moments] img")).toBeNull();
+  });
+});

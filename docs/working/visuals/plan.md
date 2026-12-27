@@ -73,8 +73,9 @@ The operator approved this plan on 2026-12-27.
   as coins between players, the bank and the Discard, and the credits swell as
   they change. The total itself is real text and changes at once, so it does
   not roll.
-- [ ] **4. Set-pieces.** A Module is stolen, credits are stolen, an action is
-  blocked, Stations are exchanged, a hand is looked at.
+- [x] **4. Set-pieces.** A Module is stolen, credits are stolen, an action is
+  blocked, Stations are exchanged, a hand is looked at. Each is stamped with a
+  word on the player it happened to.
 - [ ] **5. Sound engine.** Web Audio, the "Sound" switch in the lobby and as an
   icon on both tables, and the unlock at the first press.
 - [ ] **6. Sound set.** About 15 to 20 sounds tied to events, and a quiet bed

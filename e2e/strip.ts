@@ -50,7 +50,8 @@ async function advance(page: Page, ms: number): Promise<void> {
         if (!starts.has(animation)) starts.set(animation, now - tick);
         const at = now - (starts.get(animation) ?? now);
         const end = animation.effect?.getComputedTiming().endTime;
-        if (typeof end === "number" && at >= end) {
+        // A paused animation that is set to its very end is over and never says so: end it here.
+        if (typeof end === "number" && at >= end - 1) {
           animation.finish();
           continue;
         }
