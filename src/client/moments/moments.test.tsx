@@ -218,7 +218,7 @@ describe("The Fancy visuals switch", () => {
   });
 });
 
-test("the number starts at the player's credits, not at the middle of the panel", () => {
+test("the number of a gain starts over the player's credits, clear of the total", () => {
   setFancyWanted(true);
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     return this.matches("[data-credits]")
@@ -228,7 +228,7 @@ test("the number starts at the player's credits, not at the middle of the panel"
   const { update } = mount();
   update([paid(1, 2)]);
   pass(0);
-  expect([floats()[0]?.style.left, floats()[0]?.style.top]).toEqual(["50px", "70px"]);
+  expect([floats()[0]?.style.left, floats()[0]?.style.top]).toEqual(["50px", "50px"]);
 });
 
 test("a ring opens around a Module that was built, and around the player's panel where its Base is not shown", () => {
@@ -259,4 +259,34 @@ test("a ring opens around a Module that was built, and around the player's panel
   ]);
   pass(FANCY_MS + RING_MS);
   expect(document.querySelectorAll("[data-landing]")).toHaveLength(0);
+});
+
+describe("Coins", () => {
+  const coins = () => document.querySelectorAll("[data-coin]");
+
+  beforeEach(() => {
+    setFancyWanted(true);
+  });
+
+  test("a coin flies for each credit, and at most six", () => {
+    const { update } = mount();
+    update([paid(1, -2)]);
+    pass(0);
+    expect(coins()).toHaveLength(2);
+    update([paid(0, 9)]);
+    pass(STEP_MS);
+    expect(coins()).toHaveLength(2 + 6);
+    expect(floats().map((float) => float.textContent)).toEqual(["−2", "+9"]);
+  });
+
+  test("stolen credits fly once, and both players get their number", () => {
+    const { update } = mount();
+    update([{ type: "credits_stolen", thief: 0, victim: 1, amount: 3, text: "" }]);
+    pass(0);
+    expect(coins()).toHaveLength(3);
+    expect(floats().map((float) => [float.dataset["creditFloat"], float.textContent])).toEqual([
+      ["1", "−3"],
+      ["0", "+3"],
+    ]);
+  });
 });

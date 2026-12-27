@@ -69,8 +69,10 @@ The operator approved this plan on 2026-12-27.
 - [x] **2. Desktop card motion.** With fancy visuals on, a card flies in an
   arc, turns over in depth and lands in a ring. It is the present `motion.ts`
   with other numbers (`moments/flight.ts`), not a second copy.
-- [ ] **3. Particles and credits.** One overlay canvas. Credits fly as coins
-  between seats, and the counters roll to their new number.
+- [x] **3. Particles and credits.** One overlay canvas for sparks. Credits fly
+  as coins between players, the bank and the Discard, and the credits swell as
+  they change. The total itself is real text and changes at once, so it does
+  not roll.
 - [ ] **4. Set-pieces.** A Module is stolen, credits are stolen, an action is
   blocked, Stations are exchanged, a hand is looked at.
 - [ ] **5. Sound engine.** Web Audio, the "Sound" switch in the lobby and as an
