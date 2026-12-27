@@ -193,10 +193,11 @@ test("a blocked action bounces off the Influence in the Supply", async ({ page }
   if (guard === undefined) throw new Error("the Supply is empty");
   const server = await openHeld(page, moment);
   await strip(page, "blocked", {
-    clip: WHOLE,
-    shrink: 3,
-    frames: 9,
-    every: 150,
+    // The upper half: from the player whose action it was to the Supply.
+    clip: { ...WHOLE, height: 300 },
+    shrink: 2,
+    frames: 12,
+    every: 130,
     start: () => {
       server.update(
         then(moment, [

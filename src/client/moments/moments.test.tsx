@@ -9,6 +9,7 @@ import { FLOAT_MS } from "./credits.ts";
 import { FANCY_MS } from "./flight.ts";
 import { RING_MS } from "./landing.ts";
 import { STEP_MS } from "./queue.ts";
+import { BOLT_MS, STAMP_MS } from "./setpieces.ts";
 import { fancyWanted, resetSwitches, setFancyWanted } from "./switches.ts";
 
 type Events = GameState["events"];
@@ -346,6 +347,30 @@ describe("What one player does to another", () => {
     ]);
     pass(0);
     expect(stamps()).toEqual(["Blocked"]);
+  });
+
+  test("where the card that guards is on the table, the action flies at it, meets a shield and is thrown back", () => {
+    const { update } = mount();
+    const guard = document.createElement("span");
+    guard.dataset["card"] = "i-1";
+    document.querySelector('[data-layout="picture"]')?.append(guard);
+    update([
+      {
+        type: "action_blocked",
+        seat: 1,
+        action: "steal_module",
+        card: { instance: "i-1", cardId: "inf-terran-embargo" },
+        text: "",
+      },
+    ]);
+    pass(0);
+    expect(document.querySelectorAll("[data-bolt]")).toHaveLength(2);
+    expect(document.querySelector("[data-shield]")).not.toBeNull();
+    expect(document.querySelector("[data-contact]")).not.toBeNull();
+    // The word comes when the action has been thrown back.
+    expect(stamps()).toEqual(["Blocked"]);
+    pass(BOLT_MS + STAMP_MS + 200);
+    expect(layer()?.childElementCount ?? 0).toBe(0);
   });
 
   test("exchanged Stations cross between the two players", () => {

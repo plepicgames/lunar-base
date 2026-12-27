@@ -1,6 +1,7 @@
 // The sound of each event (architecture, Moments). A voice says which sound an
 // event makes for the player of this browser, or none.
 
+import { FANCY_MS, MOTION_MS } from "./flight.ts";
 import type { SoundName } from "./sound.ts";
 import type { TableEvent } from "./stage.ts";
 
@@ -46,4 +47,17 @@ export const VOICES: Voices = {
 export function voiceOf(voices: Voices, event: TableEvent, you: number | null): SoundName | null {
   const voice = voices[event.type] as Voice<TableEvent["type"]> | undefined;
   return voice?.(event, you) ?? null;
+}
+
+/** How long after a card-place sample starts its loudest point comes, in ms. */
+const PLACE_PEAK_MS = 185;
+
+/**
+ * How many seconds after its event `sound` is played. A Module is heard when
+ * it touches the table: its card is in the air until then, longer with the
+ * fancy visuals on.
+ */
+export function leadOf(sound: SoundName, fancy: boolean): number {
+  if (sound !== "card-place") return 0;
+  return ((fancy ? FANCY_MS : MOTION_MS) - PLACE_PEAK_MS) / 1000;
 }

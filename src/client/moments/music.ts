@@ -1,8 +1,9 @@
-// The background music (architecture, Moments): one piece that goes round, for
-// as long as a table is open, the sound is on and the music is on. The file
-// holds one round and a tail that repeats its beginning; it fades in at its
-// start and out over the tail. Each round is started over the tail of the one
-// before, and the two add up to an unbroken sound.
+// The background music (architecture, Moments): one piece of two and a half
+// minutes that the browser plays over and over, for as long as a table is
+// open, the sound is on and the music is on. The browser plays it as it
+// arrives and keeps none of it decoded, so a long piece costs a phone no
+// memory. The piece is quiet at its ends: the short silence that an MP3 has
+// there is a breath and not a gap.
 
 import { useEffect } from "react";
 import { assetUrl } from "../base.ts";
@@ -11,72 +12,50 @@ import { musicWanted, soundWanted, watchSwitches } from "./switches.ts";
 
 /** Under the sounds of the game: it is the room, not the event. */
 const LEVEL = 0.3;
-/** The tail of the file, in seconds: tools/assets/music.ts renders it. */
-const TAIL_S = 3;
 
 let tables = 0;
-let piece: Promise<AudioBuffer | null> | null = null;
+let player: HTMLAudioElement | null = null;
 let going = false;
-let timer: number | null = null;
-const rounds = new Set<AudioBufferSourceNode>();
-
-function load(on: AudioContext): Promise<AudioBuffer | null> {
-  piece ??= fetch(assetUrl("music/regolith-drift.mp3"))
-    .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error())))
-    .then((bytes) => on.decodeAudioData(bytes))
-    // Music that cannot be had is left out: the game goes on without it.
-    .catch(() => null);
-  return piece;
-}
 
 function wanted(): boolean {
   return tables > 0 && soundWanted() && musicWanted();
 }
 
-function round(on: AudioContext, buffer: AudioBuffer, at: number): void {
-  const source = on.createBufferSource();
+/** The player of the piece, made at the first call: its sound goes through the audio device, which sets how loud it is. */
+function piece(on: AudioContext): HTMLAudioElement {
+  if (player !== null) return player;
+  player = new Audio(assetUrl("music/regolith-drift.mp3"));
+  player.loop = true;
+  player.preload = "none";
   const gain = on.createGain();
-  source.buffer = buffer;
   gain.gain.value = LEVEL;
-  source.connect(gain).connect(on.destination);
-  rounds.add(source);
-  source.onended = () => rounds.delete(source);
-  source.start(at);
-  // The next round begins where the tail of this one does, and is asked for a second before.
-  const next = at + buffer.duration - TAIL_S;
-  timer = window.setTimeout(
-    () => {
-      timer = null;
-      if (going) round(on, buffer, Math.max(next, on.currentTime));
-    },
-    Math.max(0, (next - on.currentTime - 1) * 1000),
-  );
+  on.createMediaElementSource(player).connect(gain).connect(on.destination);
+  return player;
 }
 
 function stop(): void {
   going = false;
-  if (timer !== null) window.clearTimeout(timer);
-  timer = null;
-  for (const source of rounds) source.stop();
-  rounds.clear();
+  player?.pause();
 }
 
-/** Starts or stops the music, to fit what is wanted now and whether the audio is awake. */
+/**
+ * Starts or stops the music, to fit what is wanted now. A browser lets it
+ * start only inside a press or a key: a start that is refused is tried again
+ * when the audio is woken.
+ */
 function fit(): void {
   if (!wanted()) {
     stop();
     return;
   }
   const on = audio();
-  if (going || on === null || on.state !== "running") return;
+  if (going || on === null) return;
   going = true;
-  void load(on).then((buffer) => {
-    // Asked for and stopped again while it loaded, or started by another call.
-    if (buffer === null || !going || rounds.size > 0 || !wanted()) {
-      if (buffer === null) going = false;
-      return;
-    }
-    round(on, buffer, on.currentTime + 0.05);
+  const playing = piece(on);
+  // From its beginning: it fades in there.
+  playing.currentTime = 0;
+  void playing.play().catch(() => {
+    going = false;
   });
 }
 
@@ -96,9 +75,9 @@ export function useMusic(): void {
   }, []);
 }
 
-/** For tests: forget what was loaded and what plays. */
+/** For tests: forget the player and what plays. */
 export function resetMusic(): void {
   stop();
-  piece = null;
+  player = null;
   tables = 0;
 }

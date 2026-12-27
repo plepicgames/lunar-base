@@ -1,17 +1,31 @@
 import { expect, test } from "vitest";
+import music from "../../../assets/music/manifest.json" with { type: "json" };
 import manifest from "../../../assets/sounds/manifest.json" with { type: "json" };
+import { FANCY_MS, MOTION_MS } from "./flight.ts";
 import { SOUND_NAMES } from "./sound.ts";
 import type { TableEvent } from "./stage.ts";
-import { VOICES, voiceOf } from "./voices.ts";
+import { VOICES, leadOf, voiceOf } from "./voices.ts";
 
 const text = "";
 const card = { instance: "c1", cardId: "mod-depot" };
 const says = (event: TableEvent, you: number | null = 0) => voiceOf(VOICES, event, you);
 
 test("every sound of the game is a file of the build, and every file is a sound", () => {
+  // The victory is no sample: it was written for the game, as the music was.
   expect(manifest.files.map(({ file }) => file).sort()).toEqual(
-    SOUND_NAMES.map((name) => `${name}.mp3`).sort(),
+    SOUND_NAMES.filter((name) => name !== "win")
+      .map((name) => `${name}.mp3`)
+      .sort(),
   );
+  expect(music.files.map(({ file }) => file)).toContain("touchdown.mp3");
+});
+
+test("a Module is heard when it lands, later with the fancy visuals, which carry it longer", () => {
+  expect(leadOf("card-place", false)).toBeGreaterThan(0);
+  expect(leadOf("card-place", true) - leadOf("card-place", false)).toBeCloseTo(
+    (FANCY_MS - MOTION_MS) / 1000,
+  );
+  expect(leadOf("coins-gain", true)).toBe(0);
 });
 
 test("every sound but the switch's is the voice of some event", () => {
