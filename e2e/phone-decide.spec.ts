@@ -138,7 +138,9 @@ test.describe("what take 1 got wrong", () => {
     await clock.wait(page, 500);
     expect(server.decided()).toEqual([]);
     await press(draft);
-    expect(server.decided()).toEqual([{ decision: moment.view.pending?.id, option: "c1:0" }]);
+    const { pending } = moment.view;
+    if (pending === null || !("id" in pending)) throw new Error("nothing is asked");
+    expect(server.decided()).toEqual([{ decision: pending.id, option: "c1:0" }]);
   });
 
   test("an update that changes Supply under the reader keeps every button on its own card", async ({
