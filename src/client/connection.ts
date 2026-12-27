@@ -36,6 +36,12 @@ export interface GameState {
   readonly view: Message<"game.update">["view"];
   /** The events of the latest update only. */
   readonly events: Message<"game.update">["events"];
+  /**
+   * The latest update brought a history, not news: the first update of a game
+   * on this page, or the first after the connection came back. Nothing in it
+   * is shown as happening now.
+   */
+  readonly restored?: boolean;
   /** The newest events up to now, at most 200, with private fields only for this seat. */
   readonly history?: Message<"game.update">["events"];
   /** One sentence for each of them, oldest first. */
@@ -176,6 +182,7 @@ export function createConnection(): Connection {
             seq: message.seq,
             view: message.view,
             events: message.events,
+            restored: prior === null,
             history: history.slice(over),
             log: log.slice(over),
             dropped: (prior?.dropped ?? 0) + over,

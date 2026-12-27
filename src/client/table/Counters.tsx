@@ -53,7 +53,7 @@ function CreditDial({ of: { value, target, says } }: { readonly of: Condition })
   const angle = -150 + (300 * Math.max(0, value)) / limit;
   const position = (number: number) => ((-240 + (number * 300) / limit) * Math.PI) / 180;
   return (
-    <span {...called(says)} className={styles.dial}>
+    <span {...called(says)} className={styles.dial} data-credits="">
       <svg className={styles.dialRing} viewBox="0 0 80 80" aria-hidden="true">
         <circle cx="40" cy="40" r="35" fill="none" stroke="currentColor" strokeWidth="1" />
         {Array.from({ length: limit + 1 }, (_, number) => {

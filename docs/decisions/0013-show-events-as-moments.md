@@ -28,10 +28,11 @@ Chose the first two, in that order, and sound with the first
 
 - Every effect starts from an event of the player's own seat and shows what
   that event says. The first render and a restored history show none.
-- No effect blocks input or moves a control. `prefers-reduced-motion`, an
-  "Effects" switch and a "Sound" switch turn them off.
-- Sounds are CC0 samples, each named in `THIRD-PARTY-NOTICES.md`. Sound stays
-  off until the first press, as browsers require.
+- No effect blocks input or moves a control.
+- Two switches of the browser, "Fancy visuals" and "Sound", turn them on. Both
+  are off at first, and the game is then as it was before. The operator chose
+  that default on 2026-12-27. `prefers-reduced-motion` keeps the visuals off.
+- Sounds are CC0 samples, each named in `THIRD-PARTY-NOTICES.md`.
 - The scene is drawn with three.js, loaded only when the scene is on. A still
   picture stands in where WebGL or the frame rate fails.
 

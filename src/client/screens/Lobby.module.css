@@ -72,6 +72,19 @@
   color: var(--space-900);
 }
 
+/* What holds for this browser and no other player, apart from the games. */
+.device {
+  margin-top: var(--spacing-6);
+  padding-top: var(--spacing-4);
+  border-top: 1px solid color-mix(in srgb, var(--paper) 22%, transparent);
+}
+
+.device h3 {
+  margin: 0 0 var(--spacing-1);
+  font-size: var(--type-label);
+  color: color-mix(in srgb, var(--paper) 65%, transparent);
+}
+
 .option {
   display: flex;
   align-items: center;

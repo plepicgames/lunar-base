@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import { Switches } from "../moments/Switches.tsx";
 import { goalsNeeded, influencesWin, oneCount } from "../words/goal.ts";
 import { houseRulesSaid } from "../words/house-rules.ts";
 import { ONE_MORE, whoKeeps } from "../words/round.ts";
@@ -37,6 +38,7 @@ interface HelpDialogProps {
 export function HelpDialog({ view, onClose, returnTo, rulingsScroll = false }: HelpDialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const deviceId = useId();
   const [index, setIndex] = useState(0);
   useModalFocus(ref, { onEscape: onClose, fallback: returnTo });
   useEffect(() => {
@@ -97,6 +99,11 @@ export function HelpDialog({ view, onClose, returnTo, rulingsScroll = false }: H
                 " Four Influences do not win; the cards do everything else."}
             </p>
           )}
+        </section>
+        {/* After how to win, which Help begins with, and after Close, which takes the focus. */}
+        <section className={styles.device} aria-labelledby={deviceId}>
+          <h3 id={deviceId}>On this device</h3>
+          <Switches />
         </section>
         <div className={styles.content}>
           <section className={styles.pages} aria-label="Rulebook pages">
