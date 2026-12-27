@@ -18,6 +18,9 @@ export const INFLUENCES = ["influences", "Influences", "influence"] as const;
 /** How many of the ways a player must meet at the same moment (R15.1). */
 export const goalsNeeded = (view: GameView): number => view.goalsNeeded ?? 1;
 
+/** What wins there, in the middle of a sentence. */
+export const TWO_GOALS = "two goals at once";
+
 /** Whether the game is, or was, decided by the one count after one more turn each (R15.8). */
 export const oneCount = (view: GameView): boolean => view.extraRound !== undefined;
 

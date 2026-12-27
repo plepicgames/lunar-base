@@ -116,7 +116,7 @@ for (const { width, height, bar, base, station, touch = false } of WINDOWS) {
         'section[aria-label="Your decision"] > p, section[aria-label="Decision"] > p',
       );
       for (const [what, moment, sentence] of [
-        ["nothing pending", nobody, "Nothing is pending."],
+        ["nothing pending", nobody, "Waiting for the next decision."],
         ["an Agent or go on", asking(game, "agent", [...cards, goOn]), ASKS.agent],
         ...everyKind(game)
           // Build has its steps below.

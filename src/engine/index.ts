@@ -4,6 +4,7 @@
 export { applyChoice, continueGame, createGame, startGame } from "./game.ts";
 export { eventFor } from "./events.ts";
 export { viewFor } from "./view.ts";
+export { houseRulesOf } from "./victory.ts";
 
 export type {
   PlayerView,
@@ -29,6 +30,7 @@ export type {
   GameConfig,
   GameResult,
   GameState,
+  HouseRules,
   JsonValue,
   PendingDecision,
   Seat,

@@ -337,7 +337,7 @@ class Tour {
   }
 
   async result(game: Moment) {
-    await this.table(ended(game), /The game is over/);
+    await this.table(ended(game), /Bea wins/);
     await expect(this.heading("Bea wins")).toBeVisible();
     await this.read("the result", [this.phone ? "Bea wins" : "Game result"]);
     await this.button("Explore the table").press("Enter");
@@ -356,7 +356,7 @@ class Tour {
     await this.read("house rules, what wins", under);
     const help = this.button(/^(Rules help|Help)$/);
     await this.readOver("house rules, Help", help, [...under, "Rulebook help"]);
-    await this.table(houseRulesOver(game), /The game is over/);
+    await this.table(houseRulesOver(game), /Bea wins/);
     await expect(this.page.getByText(/two goals at once were needed/)).toBeVisible();
     await this.read("house rules, the result", [this.phone ? "Bea wins" : "Game result"]);
   }

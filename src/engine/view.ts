@@ -13,7 +13,7 @@ import type {
   Seat,
   Turn,
 } from "./state.ts";
-import { victoryRules, type VictoryThresholds } from "./victory.ts";
+import { houseRulesOf, victoryRules, type VictoryThresholds } from "./victory.ts";
 
 /** The card identity uses the same instance/cardId pair as visible events. */
 export type ViewCard = EventCard;
@@ -95,7 +95,6 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
   );
   const top = state.deck.at(0);
   const { targets, goalsNeeded, influenceVictory } = victoryRules(state);
-  const { twoGoals, biggerBase, noInfluenceVictory } = state.config;
   return {
     you: seat,
     players: state.bases.map((base, owner) => ({
@@ -147,9 +146,7 @@ export function viewFor(state: GameState, seat: Seat | null): PlayerView {
       ...(state.config.startingSeat === undefined
         ? {}
         : { startingSeat: state.config.startingSeat }),
-      ...(twoGoals ? { twoGoals } : {}),
-      ...(biggerBase ? { biggerBase } : {}),
-      ...(noInfluenceVictory ? { noInfluenceVictory } : {}),
+      ...houseRulesOf(state.config),
     },
     influencesInGame: [...state.influencesInGame],
     result:

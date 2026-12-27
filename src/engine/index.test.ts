@@ -25,6 +25,7 @@ test("the engine publishes game operations and pure visible-card evaluation help
     "continueGame",
     "createGame",
     "eventFor",
+    "houseRulesOf",
     "legalPlacements",
     "priceOf",
     "startGame",

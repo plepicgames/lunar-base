@@ -2,7 +2,7 @@
 // and client share these schemas and the types inferred from them.
 
 import { z } from "zod";
-import type { GameConfig, GameResult, PlayerView, ViewEvent, ViewPlayer } from "../engine/index.ts";
+import type { GameResult, HouseRules, PlayerView, ViewEvent, ViewPlayer } from "../engine/index.ts";
 
 /** The newest events that a seat keeps, on the server and in the page. */
 export const MAX_HISTORY_EVENTS = 200;
@@ -51,7 +51,7 @@ const botBrain = z.enum(["builtin", "jev"]);
 export type BotBrain = z.infer<typeof botBrain>;
 
 /** The settings that change how a game is won (rules, section 15). One that is off is left out. */
-export type HouseRules = Pick<GameConfig, "twoGoals" | "biggerBase" | "noInfluenceVictory">;
+export type { HouseRules };
 const houseRules = {
   twoGoals: z.boolean().optional(),
   biggerBase: z.boolean().optional(),

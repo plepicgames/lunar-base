@@ -2,6 +2,7 @@ import type { Base } from "./base.ts";
 import { deckCards, influenceCards, stationSides } from "./catalogue.ts";
 import { nextInt, seedToState, shuffle } from "./rng.ts";
 import type { GameConfig, GameState } from "./state.ts";
+import { houseRulesOf } from "./victory.ts";
 
 function validateConfig(config: unknown): GameConfig {
   if (typeof config !== "object" || config === null || Array.isArray(config)) {
@@ -38,16 +39,13 @@ function validateConfig(config: unknown): GameConfig {
   ) {
     throw new TypeError("Invalid config: house rules must be booleans");
   }
-  // Copy only known fields; never store an undefined optional value in state. A house
-  // rule that is off is left out, so old games keep the state they had.
+  // Copy only known fields; never store an undefined optional value in state.
   return {
     seats,
     influences,
     kickstarter,
     ...(startingSeat === undefined ? {} : { startingSeat }),
-    ...(twoGoals ? { twoGoals } : {}),
-    ...(biggerBase ? { biggerBase } : {}),
-    ...(influences && noInfluenceVictory ? { noInfluenceVictory } : {}),
+    ...houseRulesOf({ influences, twoGoals, biggerBase, noInfluenceVictory }),
   };
 }
 

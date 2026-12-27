@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { createElement } from "react";
+import { createElement, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "./App.tsx";
-import { Result } from "./screens/Result.tsx";
+import { ResultDialog } from "./screens/Result.tsx";
 import { PlainTable } from "./table/PlainTable.tsx";
 import { FakeWebSocket } from "./testing/fake-socket.ts";
 import { buildPending, player, view } from "./testing/view-fixture.ts";
@@ -126,6 +126,20 @@ describe("Result screen", () => {
     players = [player(0, { credits: 20 }), player(1)],
   ) => view({ players, result: { reason, winners, scores } });
 
+  const show = (
+    game: ReturnType<typeof view>,
+    history: ComponentProps<typeof ResultDialog>["history"] = [],
+  ) =>
+    render(
+      createElement(ResultDialog, {
+        view: game,
+        history,
+        leaving,
+        continuing: null,
+        onClose: vi.fn(),
+      }),
+    );
+
   /** Each row as it is seen, and its counters as they are heard. */
   const rows = () =>
     within(screen.getByRole("list", { name: "Players" }))
@@ -138,7 +152,7 @@ describe("Result screen", () => {
       }));
 
   test("a victory has a row a player with the score and each counter against its target", () => {
-    render(createElement(Result, { view: ended("victory", [0], [1, 0]), leaving }));
+    show(ended("victory", [0], [1, 0]));
     expect(screen.getByRole("heading", { name: "Ann wins" })).toBeTruthy();
     const [ann, bea] = rows();
     expect(ann).toEqual({
@@ -168,13 +182,7 @@ describe("Result screen", () => {
       end([0], [1, 0]),
     ];
     const players = [player(0, { credits: 3 }), player(1)];
-    render(
-      createElement(Result, {
-        view: ended("victory", [0], [1, 0], players),
-        history,
-        leaving,
-      }),
-    );
+    show(ended("victory", [0], [1, 0], players), history);
     const [ann, bea] = rows();
     expect(ann.text).toBe(
       "AnnWinnerscore 1Credits 3/20Colonists 0/10Achievements 0/5Influences 4/4 ✓",
@@ -191,13 +199,7 @@ describe("Result screen", () => {
       end([1], [1, 2]),
     ];
     const players = [player(0, { credits: 3 }), player(1, { credits: 20, colonists: 10 })];
-    render(
-      createElement(Result, {
-        view: ended("victory", [1], [1, 2], players),
-        history,
-        leaving,
-      }),
-    );
+    show(ended("victory", [1], [1, 2], players), history);
     expect(rows().map((row) => row.text.replace(/.*Achievements 0\/5/, ""))).toEqual([
       "",
       "Influences 4/4 ✓",
@@ -207,12 +209,7 @@ describe("Result screen", () => {
   test("the winners come first, then the others, each in seat order", () => {
     const names = ["Ann", "Bea", "Cy", "Dee"];
     const players = names.map((name, seat) => player(seat, { name }));
-    render(
-      createElement(Result, {
-        view: ended("victory", [3, 1], [0, 2, 1, 2], players),
-        leaving,
-      }),
-    );
+    show(ended("victory", [3, 1], [0, 2, 1, 2], players));
     expect(rows().map(({ text }) => text.replace(/Credits.*/, ""))).toEqual([
       "BeaWinnerscore 2",
       "DeeWinnerscore 2",
@@ -222,34 +219,23 @@ describe("Result screen", () => {
   });
 
   test("a shared victory names every winner", () => {
-    render(
-      createElement(Result, {
-        view: ended(
-          "victory",
-          [0, 1],
-          [1, 1],
-          [player(0, { credits: 20 }), player(1, { credits: 21 })],
-        ),
-        leaving,
-      }),
+    show(
+      ended("victory", [0, 1], [1, 1], [player(0, { credits: 20 }), player(1, { credits: 21 })]),
     );
     expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("Ann and Bea");
   });
 
   test("a shared victory marks each player's met conditions", () => {
-    render(
-      createElement(Result, {
-        view: ended(
-          "victory",
-          [0, 1],
-          [2, 1],
-          [
-            player(0, { credits: 20, colonists: 10 }),
-            player(1, { credits: 2, achievements: ["a", "b", "c", "d", "e"] }),
-          ],
-        ),
-        leaving,
-      }),
+    show(
+      ended(
+        "victory",
+        [0, 1],
+        [2, 1],
+        [
+          player(0, { credits: 20, colonists: 10 }),
+          player(1, { credits: 2, achievements: ["a", "b", "c", "d", "e"] }),
+        ],
+      ),
     );
     expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("Ann and Bea");
     const [ann, bea] = rows();
@@ -263,19 +249,19 @@ describe("Result screen", () => {
 
   test("a turn_limit result says the game was stopped without naming a winner", () => {
     const game = view({ result: { reason: "turn_limit", winners: [], scores: [0, 0] } });
-    render(createElement(Result, { view: game, leaving }));
+    show(game);
     expect(screen.getByRole("heading", { level: 2 }).textContent).toMatch(/stopped/i);
     expect(screen.queryByText(/wins|winner/i)).toBeNull();
   });
 
   test("a step_limit result says the game was stopped and names no winner", () => {
-    render(createElement(Result, { view: ended("step_limit", [], [0, 0]), leaving }));
+    show(ended("step_limit", [], [0, 0]));
     expect(screen.getByRole("heading", { level: 2 }).textContent).toMatch(/stopped/i);
     expect(screen.queryByText(/wins|winner/i)).toBeNull();
   });
 
   test("a game that an error stopped says so, names no winner and still has its rows", () => {
-    render(createElement(Result, { view: ended("engine_error", [], [1, 0]), leaving }));
+    show(ended("engine_error", [], [1, 0]));
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
       "The game was stopped by an error. Nobody won.",
     );
@@ -284,7 +270,7 @@ describe("Result screen", () => {
   });
 
   test("Back to lobby leaves", () => {
-    render(createElement(Result, { view: ended("victory", [0], [1, 0]), leaving }));
+    show(ended("victory", [0], [1, 0]));
     fireEvent.click(screen.getByRole("button", { name: "Back to lobby" }));
     expect(leaving.leave).toHaveBeenCalledOnce();
   });

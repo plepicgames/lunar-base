@@ -10,7 +10,7 @@ import { influenceId } from "../cards.ts";
 import { BUILD, reportUrl } from "../report.ts";
 import { HelpDialog } from "../table/Help.tsx";
 import type { Leaving } from "../sending.ts";
-import { LeaveButton, LeaveDialog } from "./LeaveButton.tsx";
+import { GuardedButton, LeaveDialog } from "./GuardedButton.tsx";
 import { useOwnBox } from "./press.ts";
 import type { SheetParts } from "./Sheet.tsx";
 import { Goal } from "../table/Goal.tsx";
@@ -93,7 +93,7 @@ function MoreFoot({ view, game, leaving }: Omit<MoreProps, "onRead">) {
       </a>
       {/* As on the desktop, a watcher has no seat to leave, and a finished game has Back to lobby. */}
       {view.you !== null && view.result === null && (
-        <LeaveButton
+        <GuardedButton
           className={`${styles.way} ${styles.leave}`}
           disabled={leaving.disabled}
           onPress={() => {
@@ -101,7 +101,7 @@ function MoreFoot({ view, game, leaving }: Omit<MoreProps, "onRead">) {
           }}
         >
           Leave game
-        </LeaveButton>
+        </GuardedButton>
       )}
       {over === "help" && createPortal(<HelpDialog view={view} onClose={close} />, document.body)}
       {over === "leave" && <LeaveDialog leaving={leaving} onClose={close} />}

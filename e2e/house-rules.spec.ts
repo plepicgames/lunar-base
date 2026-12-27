@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
-import { houseRulesOver, late } from "./phone/games.ts";
+import { houseRulesOver, late, six, withHouseRules } from "./phone/games.ts";
 import { openTable } from "./server.ts";
 
 // The house rules from the form to the table, on the real server: what is ticked is what the open
@@ -117,3 +117,64 @@ for (const { name: size, phone, viewport } of WINDOWS) {
     });
   });
 }
+
+/** The boxes on the stage: its own, the line on the goals, each dot that is drawn, the way back. */
+const stageOf = (page: Page) =>
+  page.getByRole("tabpanel").evaluate((stage) => {
+    const box = (one: Element) => {
+      const { left, top, right, bottom } = one.getBoundingClientRect();
+      return { left, top, right, bottom };
+    };
+    const drawn = (all: Iterable<Element>) =>
+      [...all].map(box).filter(({ left, right }) => right > left);
+    return {
+      stage: box(stage),
+      line: drawn([...stage.querySelectorAll("p")].filter(({ textContent }) => textContent)),
+      dots: drawn(stage.querySelector("i[data-on]")?.parentElement?.children ?? []),
+      back: drawn(
+        [...stage.querySelectorAll("button")].filter((one) =>
+          one.textContent.includes("Your Base"),
+        ),
+      ),
+    };
+  });
+type Box = Awaited<ReturnType<typeof stageOf>>["stage"];
+const meet = (a: Box, b: Box) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+test.describe("the phone's stage says that two goals are needed", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [390, 844],
+    [844, 390],
+  ])
+    test(`in its foot, clear of the dots, at ${String(width)}x${String(height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const game = await six();
+      const server = await openTable(page, game);
+      const line = page.getByRole("tabpanel").getByText("To win: two goals at once");
+      for (const seat of [0, 2]) {
+        await page.getByRole("tab").nth(seat).tap();
+        await expect(page.getByRole("tab").nth(seat)).toHaveAttribute("aria-selected", "true");
+        server.update(game);
+        await expect(line).toHaveCount(0);
+        const plain = await stageOf(page);
+        expect(plain.dots).toHaveLength(6);
+        server.update(withHouseRules(game));
+        await expect(line).toBeInViewport({ ratio: 1 });
+        const now = await stageOf(page);
+        expect(now.stage).toEqual(plain.stage);
+        expect(now.line).toHaveLength(1);
+        expect(now.back).toHaveLength(seat === 0 ? 0 : 1);
+        // The narrowest stage has no room for both, and the tabs say what the dots do.
+        expect(now.dots).toHaveLength(width === 568 ? 0 : 6);
+        for (const dot of now.dots)
+          for (const other of [...now.line, ...now.back]) expect(meet(dot, other)).toBe(false);
+        for (const back of now.back) expect(meet(now.line[0], back)).toBe(false);
+      }
+    });
+});

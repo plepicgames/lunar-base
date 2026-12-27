@@ -15,7 +15,7 @@ import {
   type Option,
   type Where,
 } from "../table/card-options.ts";
-import { ASKS, decisionTitle, ofKind, waitingLine, withNames } from "../words/decisions.ts";
+import { ASKS, decisionTitle, ofKind, statusLine, withNames } from "../words/decisions.ts";
 
 export type { Asked, Option };
 
@@ -73,17 +73,10 @@ function othersOf({ you }: GameView, offers: readonly Offer[]): readonly number[
 }
 
 export function decisionModel(view: GameView): DecisionModel {
-  const { pending } = view;
   const asked = yourDecision(view);
   const empty = new Map<string, readonly Choice[]>();
   if (asked === null) {
-    let line: string;
-    if (view.result !== null) line = "The game is over";
-    else if (pending === null) line = "Waiting for the next decision";
-    else {
-      const who = view.players[pending.seat]?.name ?? `Seat ${String(pending.seat + 1)}`;
-      line = waitingLine(pending.kind, who);
-    }
+    const line = view.result === null ? statusLine(view) : "The game is over";
     const none = { cards: empty, where: null, loose: [], opens: null, seats: [], autoOpen: false };
     return { asked: null, line, hint: null, ...none };
   }

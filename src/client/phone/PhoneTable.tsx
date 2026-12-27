@@ -17,6 +17,7 @@ import type { GameView } from "../../protocol/messages.ts";
 import type { Continuing, Leaving, Sending } from "../sending.ts";
 import { BUILD, useBuild } from "../table/build/Build.tsx";
 import type { LogEvent } from "../table/Log.tsx";
+import { goalsNeeded, TWO_GOALS } from "../words/goal.ts";
 import { roundLine } from "../words/round.ts";
 import { endOf, useFocusOnGoingOn } from "../going-on.ts";
 import { useArrival, useEnd } from "./arrival.ts";
@@ -186,10 +187,13 @@ export function PhoneTable({
             </button>
           )}
           <div className={styles.stageFoot}>
-            {round !== null && (
+            {round !== null ? (
               <p role="status" className={styles.round}>
                 {round}
               </p>
+            ) : (
+              goalsNeeded(view) === 2 &&
+              end === null && <p className={styles.round}>To win: {TWO_GOALS}</p>
             )}
             <div className={styles.dots} aria-hidden="true">
               {order.map((seat) => (

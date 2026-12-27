@@ -6,18 +6,14 @@
 // who won, the result again, one more turn each after a victory (the strip is higher then), and the
 // way back to the lobby. It pulses when a decision arrives that the table did not open by itself.
 
-import { useContext } from "react";
-import type { ReactNode } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { BUILD } from "../table/build/Build.tsx";
 import { CommitButton } from "./CommitButton.tsx";
-import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import type { DecisionModel, Opens } from "./decision-model.ts";
 import { headline } from "../words/result.ts";
 import { withNames } from "../words/decisions.ts";
 import type { Continuing, Leaving } from "../sending.ts";
-import { ContinueButton, LeaveButton } from "./LeaveButton.tsx";
-import { usePress } from "./press.ts";
+import { ContinueButton, GuardedButton } from "./GuardedButton.tsx";
 import styles from "./phone.module.css";
 
 interface PromptProps {
@@ -40,26 +36,6 @@ interface PromptProps {
 
 /** The kinds answered from cards on the table: their list of options is only the other way. */
 const LISTED: ReadonlySet<string> = new Set([BUILD, "steal_module"]);
-
-/**
- * The strip while another player decides. It is drawn new when the prompt stops being yours, under
- * a finger that may tap a button of it twice, so it waits as long as a sheet's buttons do.
- */
-function LogButton(props: { readonly onPress: () => void; readonly children: ReactNode }) {
-  const press = usePress({
-    does: "log",
-    disabled: false,
-    // Held under a sheet or the reader, as the buttons that send are: on a phone on its side their
-    // Close lies over it, and a second tap there must not open the Log.
-    wait: Math.max(useContext(ArmContext), COVER_ARM_MS),
-    onPress: props.onPress,
-  });
-  return (
-    <button type="button" className={styles.promptText} aria-haspopup="dialog" {...press}>
-      {props.children}
-    </button>
-  );
-}
 
 export function Prompt(props: PromptProps) {
   const { view, log, model, pulse, goTo, onOpen, leaving, continuing } = props;
@@ -90,13 +66,19 @@ export function Prompt(props: PromptProps) {
       {yours || result !== null ? (
         <p className={styles.promptText}>{text}</p>
       ) : (
-        <LogButton
+        // It is drawn new when the prompt stops being yours, under a finger that may tap a button of
+        // it twice. On a phone on its side the Close of a sheet or the reader lies over it too.
+        <GuardedButton
+          className={styles.promptText}
+          does="log"
+          opens
+          disabled={false}
           onPress={() => {
             onOpen("log");
           }}
         >
           {text}
-        </LogButton>
+        </GuardedButton>
       )}
       {result !== null && (
         <div className={styles.promptButtons} data-three={continuing === null ? undefined : ""}>
@@ -112,13 +94,13 @@ export function Prompt(props: PromptProps) {
             Show result
           </button>
           <ContinueButton className={styles.promptOpen} continuing={continuing} />
-          <LeaveButton
+          <GuardedButton
             className={styles.promptOpen}
             disabled={leaving.disabled}
             onPress={leaving.leave}
           >
             Back to lobby
-          </LeaveButton>
+          </GuardedButton>
         </div>
       )}
       {(model.loose.length > 0 || model.opens !== null) && (

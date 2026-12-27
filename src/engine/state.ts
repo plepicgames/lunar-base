@@ -16,6 +16,8 @@ export interface GameConfig extends CatalogueConfig {
   readonly noInfluenceVictory?: boolean;
 }
 
+export type HouseRules = Pick<GameConfig, "twoGoals" | "biggerBase" | "noInfluenceVictory">;
+
 /** Extensible frame/option data must remain serializable without an adapter. */
 export type JsonValue =
   null | boolean | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };

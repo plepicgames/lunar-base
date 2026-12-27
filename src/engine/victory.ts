@@ -3,7 +3,7 @@ import { cardById } from "./catalogue.ts";
 import type { GameEvent } from "./events.ts";
 import { supplyEffects } from "./influences/supply.ts";
 import type { AfterStep, Step } from "./loop.ts";
-import type { ExtraRound, GameResult, GameState, Seat } from "./state.ts";
+import type { ExtraRound, GameConfig, GameResult, GameState, HouseRules, Seat } from "./state.ts";
 
 export interface VictoryThresholds {
   readonly credits: number;
@@ -18,6 +18,18 @@ export interface VictoryRules {
   readonly goalsNeeded: 1 | 2;
   /** Whether 4 Influences meet condition 4. */
   readonly influenceVictory: boolean;
+}
+
+/**
+ * R15: the house rules that are on. One that is off is left out, so old games and old pages see
+ * none; without Influences there is no Influence victory to turn off.
+ */
+export function houseRulesOf(config: HouseRules & Pick<GameConfig, "influences">): HouseRules {
+  return {
+    ...(config.twoGoals ? { twoGoals: true } : {}),
+    ...(config.biggerBase ? { biggerBase: true } : {}),
+    ...(config.influences && config.noInfluenceVictory ? { noInfluenceVictory: true } : {}),
+  };
 }
 
 /** R11.1 / R12.7 / R15: derived from the config and the Supply at each check; decided here alone. */

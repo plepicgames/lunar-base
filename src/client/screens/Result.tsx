@@ -15,12 +15,10 @@ interface ResultProps {
   readonly view: GameView;
   readonly leaving: Leaving;
   /** One more turn each, for a player after a victory. */
-  readonly continuing?: Continuing | null;
-  readonly history?: GameState["events"];
-  /** Closes the result so the player can look at the final table. */
-  readonly onExplore?: () => void;
-  /** An id for the headline, which describes the dialog. */
-  readonly headlineId?: string;
+  readonly continuing: Continuing | null;
+  readonly history: GameState["events"];
+  /** Closes the result so the player can look at the final table. Escape does the same. */
+  readonly onClose: () => void;
 }
 
 /** One player in one row, or in two lines of a narrow window. */
@@ -68,8 +66,8 @@ function RevealedCards({ player, cards }: Revealed) {
 }
 
 /** Who won stays above and the ways on stay below; only what is between them scrolls. */
-export function Result(props: ResultProps) {
-  const { view, history = [], leaving, continuing = null, onExplore, headlineId } = props;
+function Result(props: ResultProps & { readonly headlineId: string }) {
+  const { view, history, leaving, continuing, onClose, headlineId } = props;
   const outcome = outcomeOf(view, history);
   if (outcome === null) return null;
   const { headline, needed, before, standings, revealed } = outcome;
@@ -99,11 +97,9 @@ export function Result(props: ResultProps) {
         ))}
       </div>
       <footer className={styles.actions}>
-        {onExplore && (
-          <button className={styles.secondary} type="button" onClick={onExplore}>
-            Explore the table
-          </button>
-        )}
+        <button className={styles.secondary} type="button" onClick={onClose}>
+          Explore the table
+        </button>
         {continuing !== null && (
           <button
             className={styles.secondary}
@@ -127,13 +123,8 @@ export function Result(props: ResultProps) {
   );
 }
 
-interface ResultDialogProps extends Omit<ResultProps, "onExplore" | "headlineId"> {
-  /** Closes the dialog. Escape does the same. */
-  readonly onClose: () => void;
-}
-
 /** The result as a modal dialog over the final table, which stays drawn behind it. */
-export function ResultDialog({ onClose, ...props }: ResultDialogProps) {
+export function ResultDialog(props: ResultProps) {
   const ref = useRef<HTMLDivElement>(null);
   const headlineId = useId();
   // The second click of a double click on the last choice must not leave the game.
@@ -144,7 +135,7 @@ export function ResultDialog({ onClose, ...props }: ResultDialogProps) {
   // that had the focus may be gone with its decision or with this dialog: then Show result has it, unless
   // a dialog that made way for this one, or lay over it, still owes the focus to its own control.
   useModalFocus(ref, {
-    onEscape: onClose,
+    onEscape: props.onClose,
     initialFocus: "root",
     owedFirst: true,
     fallback: "[data-explore] button",
@@ -161,7 +152,7 @@ export function ResultDialog({ onClose, ...props }: ResultDialogProps) {
         data-focus-self=""
         className={styles.dialog}
       >
-        <Result {...props} headlineId={headlineId} onExplore={onClose} />
+        <Result {...props} headlineId={headlineId} />
       </div>
     </div>
   );

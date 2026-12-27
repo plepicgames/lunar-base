@@ -40,7 +40,8 @@ import {
   useSize,
 } from "./sizing.ts";
 import { Supply } from "./Supply.tsx";
-import { decisionTitle, ofKind, waitingLine, withNames } from "../words/decisions.ts";
+import { decisionTitle, ofKind, statusLine, withNames } from "../words/decisions.ts";
+import { headline } from "../words/result.ts";
 import { roundLine } from "../words/round.ts";
 import styles from "./PictureTable.module.css";
 
@@ -105,16 +106,13 @@ function Decision({
   const asked = yourDecision(view);
   const watching = view.you === null;
   let body;
-  if (pending === null) {
-    const idle = watching ? "Watching." : "Nothing is pending.";
-    body = <p role="status">{view.result === null ? idle : "The game is over."}</p>;
+  if (view.result !== null) {
+    body = <p role="status">{headline(view, view.result)}</p>;
   } else if (asked === null) {
-    const who = view.players.find((player) => player.seat === pending.seat)?.name;
-    const line = waitingLine(pending.kind, who ?? `Seat ${String(pending.seat + 1)}`);
     body = (
       <p role="status">
         {watching && "Watching · "}
-        {line}.
+        {statusLine(view)}.
       </p>
     );
   } else if (build !== null) {

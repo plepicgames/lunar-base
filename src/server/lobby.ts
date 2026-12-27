@@ -1,6 +1,7 @@
 // Open games and their seats. The room owns a game after onStart fires.
 import { randomUUID } from "node:crypto";
-import type { ClientMessage, HouseRules, LobbyGame, ServerMessage } from "../protocol/messages.ts";
+import { houseRulesOf } from "../engine/index.ts";
+import type { ClientMessage, LobbyGame, ServerMessage } from "../protocol/messages.ts";
 import type { Session } from "./sessions.ts";
 import { MAX_GAMES } from "./limits.ts";
 
@@ -47,19 +48,6 @@ export interface Lobby {
   /** Pass these to createSessions. */
   onBound(session: Session): void;
   onMessage(session: Session, message: ClientMessage): void;
-}
-
-/**
- * The house rules that are on. The others are left out, so a page from before
- * them still reads a game without any; without Influences there is no
- * Influence victory to turn off.
- */
-function houseRulesOf(options: HouseRules & Pick<LobbyGame["options"], "influences">): HouseRules {
-  return {
-    ...(options.twoGoals ? { twoGoals: true } : {}),
-    ...(options.biggerBase ? { biggerBase: true } : {}),
-    ...(options.influences && options.noInfluenceVictory ? { noInfluenceVictory: true } : {}),
-  };
 }
 
 export function createLobby(options: LobbyOptions): Lobby {

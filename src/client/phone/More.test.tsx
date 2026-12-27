@@ -414,6 +414,22 @@ describe("the end of the game", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  test("where two goals are needed the stage says so, but for the round and the end", () => {
+    const two = { ...influences, goalsNeeded: 2 as const };
+    const said = () => screen.queryByText("To win: two goals at once");
+    const { update } = mount(view(two));
+    expect(said()).not.toBeNull();
+    // It is no news, so nothing announces it.
+    expect(screen.queryByRole("status")).toBeNull();
+    update(view({ ...two, extraRound: { turnsLeft: 2, previousWinners: [1] } }));
+    expect(said()).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("One more turn each: 2 turns left");
+    update({ ...over, goalsNeeded: 2 });
+    expect(said()).toBeNull();
+    update(view(influences));
+    expect(said()).toBeNull();
+  });
+
   test("the next end that comes while the result is open does not open it twice", () => {
     const { update } = mount(over);
     update({ ...over, turn: { ...over.turn, number: 5 } });

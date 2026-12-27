@@ -56,6 +56,13 @@ export function waitingLine(kind: string, name: string): string {
   return `${name} ${ofKind(ASKS, kind)?.[1] ?? "is deciding"}`;
 }
 
+/** What a table says while it asks you nothing, without a full stop. */
+export function statusLine({ pending, players }: GameView): string {
+  if (pending === null) return "Waiting for the next decision";
+  const { kind, seat } = pending;
+  return waitingLine(kind, players[seat]?.name ?? `Seat ${String(seat + 1)}`);
+}
+
 /** A player as a table names them: `own` is the name alone where `distinctNames` put a seat behind it. */
 export interface Named {
   readonly name: string;

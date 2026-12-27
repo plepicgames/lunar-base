@@ -1,7 +1,7 @@
 // The words of one more turn each (rules, R15.5 to R15.9), which both tables use.
 
 import type { GameView } from "../../protocol/messages.ts";
-import { goalsNeeded } from "./goal.ts";
+import { goalsNeeded, TWO_GOALS } from "./goal.ts";
 
 /** The button after a victory, and what the round is called. */
 export const ONE_MORE = "One more turn each";
@@ -36,7 +36,7 @@ export function beforeRound(view: GameView): string | null {
   const names = before(view);
   const needed = goalsNeeded(view);
   if (result.reason === "victory" && Math.max(...result.scores) < needed)
-    return `After one more turn each nobody meets ${needed === 2 ? "two goals at once" : "a goal"}, so ${keep(names)}.`;
+    return `After one more turn each nobody meets ${needed === 2 ? TWO_GOALS : "a goal"}, so ${keep(names)}.`;
   const same =
     result.winners.length === names.length &&
     extraRound.previousWinners.every((seat) => result.winners.includes(seat));

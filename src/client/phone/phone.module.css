@@ -468,7 +468,8 @@
   height: 52px;
 }
 
-/* One more turn each, with the turns that are left: in the foot of the stage, which keeps its size. */
+/* The turns that are left of one more turn each, or that two goals are needed: in the foot of the
+   stage, which keeps its size. */
 .round {
   position: absolute;
   bottom: 3px;
@@ -480,9 +481,18 @@
   line-height: 14px;
 }
 
-.round + .dots {
+/* The dots make room at the right, but where the way back to your Base lies there they stay in the
+   middle, over the line. */
+.stage[data-mine] .round + .dots {
   margin-left: auto;
   padding-right: 10px;
+}
+@media (max-height: 419px),
+  (orientation: landscape) and (min-width: 560px) and (max-height: 500px) {
+  .round + .dots {
+    margin-left: auto;
+    padding-right: 10px;
+  }
 }
 
 .dots {
@@ -1181,7 +1191,7 @@ button.promptText {
   }
 }
 
-/* Beside the turns that are left the stage has no room for six dots: the tabs say it too. */
+/* Beside the line in its foot the stage has no room for six dots: the tabs say it too. */
 @media (orientation: landscape) and (min-width: 560px) and (max-width: 639px) and (max-height: 500px) {
   .round + .dots {
     display: none;

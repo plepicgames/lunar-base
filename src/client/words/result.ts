@@ -3,7 +3,7 @@
 
 import type { GameView } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
-import { conditionsOf, goalsNeeded, type Condition } from "./goal.ts";
+import { conditionsOf, goalsNeeded, TWO_GOALS, type Condition } from "./goal.ts";
 import { beforeRound, namesOf } from "./round.ts";
 
 type Player = GameView["players"][number];
@@ -85,7 +85,7 @@ export function outcomeOf(view: GameView, history: GameState["events"]): Outcome
     headline: headline(view, result),
     needed:
       result.reason === "victory" && goalsNeeded(view) === 2
-        ? "House rule: two goals at once were needed."
+        ? `House rule: ${TWO_GOALS} were needed.`
         : null,
     before: beforeRound(view),
     standings: [...standings.filter(({ won }) => won), ...standings.filter(({ won }) => !won)],

@@ -479,12 +479,16 @@ describe("Decision bar", () => {
     expect(bar.textContent).toBe("Watching · Ann is discarding.");
     result.unmount();
     mount(threeSeats({ you: null, hand: [] }));
-    expect(screen.getByRole("region", { name: "Decision" }).textContent).toBe("Watching.");
+    expect(screen.getByRole("region", { name: "Decision" }).textContent).toBe(
+      "Watching · Waiting for the next decision.",
+    );
   });
 
   test("nothing pending says so", () => {
     mount(threeSeats());
-    expect(screen.getByRole("region", { name: "Decision" }).textContent).toContain("Nothing");
+    expect(screen.getByRole("region", { name: "Decision" }).textContent).toBe(
+      "Waiting for the next decision.",
+    );
   });
 });
 
@@ -908,9 +912,17 @@ describe("After the game ends", () => {
     expect(resultDialog()).toBeNull();
     expect(screen.getByRole("region", { name: "Table" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show result" })).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toBe("The game is over.");
+    expect(screen.getByRole("status").textContent).toBe("Bea wins");
     expect(leaveButtons()).toHaveLength(0);
     expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  test("with the result closed the bar says why a game without a winner ended", () => {
+    mount(threeSeats({ result: { reason: "step_limit", winners: [], scores: [0, 0, 0] } }));
+    fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
+    expect(screen.getByRole("status").textContent).toBe(
+      "The game was stopped: it ran past its step limit. Nobody won.",
+    );
   });
 
   test("Escape closes the result and Show result opens it again", () => {

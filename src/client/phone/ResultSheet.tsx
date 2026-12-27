@@ -8,7 +8,7 @@ import type { LogEvent } from "../table/Log.tsx";
 import { outcomeOf, type Revealed } from "../words/result.ts";
 import { CardGrid } from "./CardGrid.tsx";
 import type { Continuing, Leaving } from "../sending.ts";
-import { ContinueButton, LeaveButton } from "./LeaveButton.tsx";
+import { ContinueButton, GuardedButton } from "./GuardedButton.tsx";
 import type { SheetParts } from "./Sheet.tsx";
 import { Standings } from "./Standings.tsx";
 import type { Group } from "./ui.ts";
@@ -63,13 +63,13 @@ export function resultParts({
           Explore the table
         </button>
         <ContinueButton className={`${styles.way} ${styles.again}`} continuing={continuing} />
-        <LeaveButton
+        <GuardedButton
           className={`${styles.way} ${styles.lobby}`}
           disabled={leaving.disabled}
           onPress={leaving.leave}
         >
           Back to lobby
-        </LeaveButton>
+        </GuardedButton>
       </div>
     ),
   };

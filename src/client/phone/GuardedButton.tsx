@@ -1,5 +1,5 @@
-// The buttons that lead out of a game (architecture, Phone table, Leave), and the one that lets it
-// go on after its end. The
+// The guarded button that sends no choice (architecture, Phone table, Leave): it leads out of a
+// game, lets it go on after its end, or opens the Log from the prompt. The
 // guard of `usePress` holds for each, with the wait of a sheet wherever it
 // lies, so no double tap leaves. A running game asks once more: "Leave game"
 // in the More sheet stands at the foot of the screen, and the dialog that
@@ -15,10 +15,12 @@ import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import { usePress } from "./press.ts";
 import styles from "./More.module.css";
 
-interface LeaveButtonProps {
+interface GuardedButtonProps {
   readonly className?: string;
   /** What the press does, when that is not to leave. */
   readonly does?: string;
+  /** It opens a dialog. */
+  readonly opens?: boolean;
   /** It stands beside the main way on, and is drawn so. */
   readonly quiet?: boolean;
   readonly disabled: boolean;
@@ -26,12 +28,18 @@ interface LeaveButtonProps {
   readonly children: ReactNode;
 }
 
-export function LeaveButton(props: LeaveButtonProps) {
-  const { className, disabled, onPress, does = "leave", quiet, children } = props;
+export function GuardedButton(props: GuardedButtonProps) {
+  const { className, disabled, onPress, does = "leave", opens, quiet, children } = props;
   const wait = Math.max(useContext(ArmContext), COVER_ARM_MS);
   const press = usePress({ does, disabled, wait, onPress });
   return (
-    <button type="button" className={className} data-quiet={quiet ? "" : undefined} {...press}>
+    <button
+      type="button"
+      className={className}
+      aria-haspopup={opens ? "dialog" : undefined}
+      data-quiet={quiet ? "" : undefined}
+      {...press}
+    >
       {children}
     </button>
   );
@@ -46,7 +54,7 @@ interface ContinueButtonProps {
 export function ContinueButton({ className, continuing }: ContinueButtonProps) {
   if (continuing === null) return null;
   return (
-    <LeaveButton
+    <GuardedButton
       className={className}
       does="continue"
       quiet
@@ -54,7 +62,7 @@ export function ContinueButton({ className, continuing }: ContinueButtonProps) {
       onPress={continuing.goOn}
     >
       {ONE_MORE}
-    </LeaveButton>
+    </GuardedButton>
   );
 }
 
@@ -82,7 +90,7 @@ export function LeaveDialog({ leaving, onClose }: LeaveDialogProps) {
           <button type="button" className={styles.way} onClick={onClose}>
             Stay
           </button>
-          <LeaveButton
+          <GuardedButton
             className={`${styles.way} ${styles.leave}`}
             disabled={leaving.disabled}
             onPress={() => {
@@ -90,7 +98,7 @@ export function LeaveDialog({ leaving, onClose }: LeaveDialogProps) {
             }}
           >
             Leave game
-          </LeaveButton>
+          </GuardedButton>
         </div>
       </div>
     </div>,
