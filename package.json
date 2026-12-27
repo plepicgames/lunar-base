@@ -10,6 +10,7 @@
     "check": "scripts/check.sh",
     "shots": "playwright test --config playwright.shots.config.ts --project shots",
     "shots:desk": "playwright test --config playwright.shots.config.ts --project desk --workers 3",
+    "shots:motion": "playwright test --config playwright.shots.config.ts --project motion",
     "soak": "node tools/soak.ts",
     "replay": "node tools/replay.ts",
     "scenario:record": "node tools/scenario.ts",

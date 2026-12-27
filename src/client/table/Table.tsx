@@ -51,6 +51,9 @@ function useTitle(yours: boolean): void {
   }, [yours]);
 }
 
+/** What a restored history brings as news: nothing moves and no moment is shown. */
+const NO_NEWS: GameState["events"] = [];
+
 interface DesktopTableProps extends Pick<TableProps, "game"> {
   readonly view: GameView;
   readonly sending: Sending;
@@ -78,7 +81,7 @@ function DesktopTable(props: DesktopTableProps) {
         view={view}
         log={game.log}
         history={history}
-        events={game.events}
+        events={game.restored === true ? NO_NEWS : game.events}
         sinceChoice={sinceChoice}
         dropped={game.dropped}
         onDecide={decide}

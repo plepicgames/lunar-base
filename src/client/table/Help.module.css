@@ -77,6 +77,20 @@
 .header h2 {
   margin: 0 0 0.75rem;
 }
+/* The switches of this browser, in one row under the title. */
+.device {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+  margin-bottom: 0.5rem;
+}
+.device h3 {
+  margin: 0;
+  font-size: var(--type-label);
+  font-weight: 400;
+  opacity: 0.8;
+}
 .dialog button {
   padding: 0.4rem 0.8rem;
   border: 1px solid var(--action);

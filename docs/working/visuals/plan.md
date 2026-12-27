@@ -29,9 +29,17 @@ The operator approved this plan on 2026-12-27.
 - No row changes `src/engine`, `src/server`, `src/bots` or `src/protocol`.
 - No effect blocks input. A control is at its final place from the start, as
   today, and a flying picture lets every press through.
-- `prefers-reduced-motion` turns motion off. An "Effects" switch and a "Sound"
-  switch do the same by hand, and the browser keeps both. Sound is off until
-  the first press.
+- Two switches, "Fancy visuals" and "Sound", and the browser keeps both. Both
+  are off at first (the operator, 2026-12-27). With both off the game looks
+  and sounds as it did before this plan: a card slides to its place in 250 ms,
+  and nothing else. No row changes that path.
+- "Sound" is one press away during a game, as an icon on the table. "Fancy
+  visuals" is in the lobby and in the Help dialog, so it changes during a game
+  too.
+- `prefers-reduced-motion` turns the fancy visuals off, whatever the switch
+  says.
+- One implementation serves both tables and both states of a switch. A row
+  adds to `src/client/moments/`; it does not copy what a table has.
 - An effect shows only an event that the player's seat was sent. Motion and
   sound never tell what the view hides.
 - Each effect says what happened: who, what, from where, to where. None is
@@ -52,17 +60,21 @@ The operator approved this plan on 2026-12-27.
 
 ### Slice 1: desktop moments and sound
 
-- [ ] **1. Moments layer.** New events become a queue of staged effects that
-  both tables can read. The "Effects" switch. A tool that draws the frame strip
-  of a motion as evidence.
-- [ ] **2. Desktop card motion.** A card flies in an arc, turns over in depth
-  and lands, on the present `motion.ts`.
+- [x] **1. Moments layer.** New events become a queue of staged effects that
+  both tables can read. The "Fancy visuals" switch, in the lobby and in the
+  Help dialog. A tool that
+  draws the frame strip of a motion as evidence, `npm run shots:motion`. The
+  first moment proves the layer: a credit change comes up as a number at the
+  player's credits. Row 3 adds the coins to it.
+- [ ] **2. Desktop card motion.** With fancy visuals on, a card flies in an
+  arc, turns over in depth and lands. It is the present `motion.ts` with other
+  numbers, not a second copy.
 - [ ] **3. Particles and credits.** One overlay canvas. Credits fly as coins
   between seats, and the counters roll to their new number.
 - [ ] **4. Set-pieces.** A Module is stolen, credits are stolen, an action is
   blocked, Stations are exchanged, a hand is looked at.
-- [ ] **5. Sound engine.** Web Audio, the "Sound" switch and a volume that the
-  browser keeps, and the unlock at the first press.
+- [ ] **5. Sound engine.** Web Audio, the "Sound" switch in the lobby and as an
+  icon on both tables, and the unlock at the first press.
 - [ ] **6. Sound set.** About 15 to 20 sounds tied to events, and a quiet bed
   under them.
 - [ ] **Slice 1 to test.** Review, `deploy-test`, the operator's acceptance.

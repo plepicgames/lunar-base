@@ -2541,7 +2541,9 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   | `module_built` | Hand or opponent's counters to its place in the Base shown |
   | `station_flipped` | The Station turns over in place |
 
-  The first render and a restored history do not move. A card that lands
+  The first render and a restored history do not move: `connection.ts` marks
+  an update that brought a history as `restored`, and `Table.tsx` gives the
+  table no news then. A card that lands
   in the hand is a button at its final place from the start; only the picture
   in it moves, by an inline `transform` with `pointer-events: none`. So a press
   on the place answers at once, and a press on what the picture flies over
@@ -2555,6 +2557,23 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   "where it was" are re-measured whenever the layout settles. A newer update
   ends the running motion and removes every inline style it set before it
   measures.
+- Events drive moments (`src/client/moments/`,
+  [decision 0013](../decisions/0013-show-events-as-moments.md)): an effect that
+  shows what an event says, on a layer over the page.
+
+  | Part | Does |
+  | --- | --- |
+  | `stage.ts` | `useMoments(root, news, cast)`. The layer is one `div` at the end of the page, fixed over the window at the level of the flying cards: under every dialog and sheet. It is `aria-hidden` and takes no press, for the log says each event in words. A performer gets its event and a `Stage`: `boxOf(key)` for where a card, pile, seat or a seat's credits is now, and `show(element, keyframes, options)`, which puts an element on the layer and takes it away when its animation ends |
+  | `queue.ts` | When each moment starts. The moments of one update start 140 ms apart, after those of the update before. None starts later than 1,200 ms after its update arrived, so a burst of updates never leaves the table behind the game |
+  | `anchors.ts` | The names both tables give their parts: `data-card`, `data-pile`, `data-seat`, and `data-credits` inside a seat's panel. Card motion finds its boxes by the same names |
+  | `cast.ts` | Every event that has a moment |
+  | `credits.ts` | `credits_changed`, `credits_lost`, `shuttles_arrived`, `credits_stolen` and `card_resold`: the number with its sign, "+2" or "−3", comes up at the credits of each player it belongs to for 900 ms. A gain is in the credit colour and rises; a loss falls. The counters show the new total at once |
+  | `switches.ts`, `Switches.tsx` | The "Fancy visuals" switch: in the lobby and in the Help dialog of both tables, each time under "On this device", so it can be changed during a game. In Help it comes after how to win, and Close takes the focus. It is off at first, and the table is then as it was before the moments: a card slides to its place and nothing else moves. `localStorage` keeps the choice under `lunar-base.fancy`; where storage is blocked the choice lasts as long as the page. `fancyOn()` is the one question a moment asks: the player's choice, unless the system asks for less motion. Then the switch is off, takes no press and says "Off: your system asks for less motion" |
+
+  The first render and a restored history show no moment. Switching the
+  fancy visuals off, and leaving the table, end the moments that run and those
+  that wait. A moment never moves, hides or covers a control for a press: nothing
+  waits for one.
 - The table log keeps seat-projected events in arrival order and announces new
   lines politely. A turn is one heading in place of the engine's sentence, "Turn
   21 · Ann (you)" (`turnHeading` in `src/client/words/log.ts`, which the phone
@@ -2718,7 +2737,10 @@ Module and a seen hand, the Name, Lobby and Waiting screens, and the table, a sh
 the lobby around a notch, into `test-results/phone-shots/`. The pictures
 are evidence for a reviewer, not a baseline, and the picture run asserts nothing that another
 spec does not, so `playwright test` and `npm run check` leave it out: `npm run shots` draws them
-(`playwright.shots.config.ts`). The games are played by the
+(`playwright.shots.config.ts`). `npm run shots:motion` draws what a still picture cannot show:
+`e2e/motion-strips.spec.ts` holds the page's clock, steps it, sets every animation to the time of
+its frame (`e2e/strip.ts`) and writes each motion as a sheet of frames to
+`test-results/motion-strips/`. The games are played by the
 built-in players from fixed seeds; the late game is the game of the
 concept's mockups.
 

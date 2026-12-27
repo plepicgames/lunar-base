@@ -1,0 +1,230 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { GameView } from "../../protocol/messages.ts";
+import type { GameState } from "../connection.ts";
+import { Table } from "../table/Table.tsx";
+import { player, view } from "../testing/view-fixture.ts";
+import { FLOAT_MS } from "./credits.ts";
+import { STEP_MS } from "./queue.ts";
+import { fancyWanted, setFancyWanted } from "./switches.ts";
+
+type Events = GameState["events"];
+
+let reduced = false;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  reduced = false;
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: reduced && query.includes("prefers-reduced-motion"),
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+});
+
+afterEach(() => {
+  cleanup();
+  setFancyWanted(false);
+  window.localStorage.clear();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const table = view({ players: [player(0), player(1)] });
+const paid = (seat: number, delta: number): Events[number] => ({
+  type: "credits_changed",
+  seat,
+  delta,
+  credits: 3 + delta,
+  text: "",
+});
+
+function game(gameView: GameView, events: Events, seq: number, restored = false): GameState {
+  return { game: "g1", seq, view: gameView, events, restored, log: [], history: events };
+}
+
+function mount(first: Events = []) {
+  const props = { onDecide: vi.fn(), leaving: { disabled: false, leave: vi.fn() } };
+  const drawn = render(createElement(Table, { game: game(table, first, 1), ...props }));
+  let seq = 1;
+  const update = (events: Events, restored = false, next = table) => {
+    seq += 1;
+    drawn.rerender(createElement(Table, { game: game(next, events, seq, restored), ...props }));
+  };
+  return { update, unmount: drawn.unmount };
+}
+
+const pass = (ms: number) => {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+};
+const floats = () => [...document.querySelectorAll<HTMLElement>("[data-credit-float]")];
+const layer = () => document.querySelector<HTMLElement>("[data-moments]");
+
+describe("Moments", () => {
+  beforeEach(() => {
+    setFancyWanted(true);
+  });
+
+  test("credits that a player pays fall from that player's counters as a number with its sign", () => {
+    const { update } = mount();
+    update([paid(1, -2)]);
+    pass(0);
+    expect(floats().map((float) => [float.dataset["creditFloat"], float.textContent])).toEqual([
+      ["1", "−2"],
+    ]);
+    pass(FLOAT_MS);
+    expect(floats()).toEqual([]);
+  });
+
+  test("the layer takes no press and no screen reader sees it", () => {
+    const { update } = mount();
+    update([paid(0, 1)]);
+    pass(0);
+    expect(layer()?.getAttribute("aria-hidden")).toBe("true");
+    expect(layer()?.style.pointerEvents).toBe("none");
+    expect(layer()?.parentElement).toBe(document.body);
+  });
+
+  test("the moments of one update start one after another", () => {
+    const { update } = mount();
+    update([paid(0, -1), paid(1, 2)]);
+    pass(0);
+    expect(floats().map((float) => float.textContent)).toEqual(["−1"]);
+    pass(STEP_MS);
+    expect(floats().map((float) => float.textContent)).toEqual(["−1", "+2"]);
+  });
+
+  test("the first render shows no moment, and neither does a restored history", () => {
+    const { update } = mount([paid(0, 1)]);
+    pass(STEP_MS);
+    expect(floats()).toEqual([]);
+    update([paid(0, 1), paid(1, 1)], true);
+    pass(STEP_MS * 3);
+    expect(floats()).toEqual([]);
+  });
+
+  test("an event with no moment starts nothing", () => {
+    const { update } = mount();
+    update([{ type: "turn_started", seat: 1, turn: 4, text: "" }]);
+    pass(STEP_MS);
+    expect(layer()).toBeNull();
+  });
+
+  test("with fancy visuals switched off nothing is shown", () => {
+    setFancyWanted(false);
+    const { update } = mount();
+    update([paid(0, 1)]);
+    pass(STEP_MS);
+    expect(layer()).toBeNull();
+  });
+
+  test("where the system asks for less motion nothing is shown", () => {
+    reduced = true;
+    const { update } = mount();
+    update([paid(0, 1)]);
+    pass(STEP_MS);
+    expect(layer()).toBeNull();
+  });
+
+  test("switching fancy visuals off ends the moments that run and those that wait", () => {
+    const { update } = mount();
+    update([paid(0, -1), paid(1, 2)]);
+    pass(0);
+    expect(floats()).toHaveLength(1);
+    act(() => {
+      setFancyWanted(false);
+    });
+    expect(layer()).toBeNull();
+    pass(STEP_MS * 2);
+    expect(floats()).toEqual([]);
+  });
+
+  test("leaving the table takes the layer away", () => {
+    const { update, unmount } = mount();
+    update([paid(0, -1), paid(1, 2)]);
+    pass(0);
+    unmount();
+    expect(layer()).toBeNull();
+    pass(STEP_MS * 2);
+    expect(floats()).toEqual([]);
+  });
+});
+
+describe("The Fancy visuals switch", () => {
+  const help = () => {
+    fireEvent.click(screen.getByRole("button", { name: "Help" }));
+    return within(screen.getByRole("dialog", { name: "Rulebook help" }));
+  };
+
+  test("is off at first: no moment is shown", () => {
+    const { update } = mount();
+    update([paid(0, 1)]);
+    pass(STEP_MS);
+    expect(layer()).toBeNull();
+  });
+
+  test("switches the moments on during a game, and the browser keeps the choice", () => {
+    const { update } = mount();
+    const fancy = help().getByRole("switch", { name: "Fancy visuals" });
+    expect(fancy).toHaveProperty("checked", false);
+    fireEvent.click(fancy);
+    expect(fancy).toHaveProperty("checked", true);
+    expect(fancyWanted()).toBe(true);
+    expect(window.localStorage.getItem("lunar-base.fancy")).toBe("on");
+    update([paid(0, 1)]);
+    pass(0);
+    expect(floats()).toHaveLength(1);
+    fireEvent.click(fancy);
+    expect(window.localStorage.getItem("lunar-base.fancy")).toBe("off");
+    expect(layer()).toBeNull();
+  });
+
+  test("off or on, a card slides to its place as it always did", () => {
+    // jsdom has no layout: the Discard lies apart from everything else.
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      return new DOMRect(this.closest('[data-pile="discard"]') === null ? 0 : 500, 20, 110, 220);
+    });
+    const discarded: Events = [
+      { type: "card_discarded", seat: 0, card: { instance: "c-1", cardId: "mod-depot" }, text: "" },
+    ];
+    const after = view({ players: [player(0), player(1)], hand: [], discardCount: 1 });
+    for (const fancy of [false, true]) {
+      setFancyWanted(fancy);
+      const { update, unmount } = mount();
+      update(discarded, false, after);
+      expect(document.querySelector("[data-motion-ghost]")).not.toBeNull();
+      unmount();
+    }
+  });
+
+  test("is off and says why where the system asks for less motion", () => {
+    reduced = true;
+    mount();
+    setFancyWanted(true);
+    const fancy = help().getByRole("switch", { name: /^Fancy visuals/ });
+    expect(fancy).toHaveProperty("checked", false);
+    expect(fancy).toHaveProperty("disabled", true);
+    expect(fancy.getAttribute("aria-describedby")).not.toBeNull();
+    expect(help().getByText("Off: your system asks for less motion")).toBeTruthy();
+  });
+});
+
+test("the number starts at the player's credits, not at the middle of the panel", () => {
+  setFancyWanted(true);
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return this.matches("[data-credits]")
+      ? new DOMRect(40, 60, 20, 20)
+      : new DOMRect(0, 0, 400, 300);
+  });
+  const { update } = mount();
+  update([paid(1, 2)]);
+  pass(0);
+  expect([floats()[0]?.style.left, floats()[0]?.style.top]).toEqual(["50px", "70px"]);
+});

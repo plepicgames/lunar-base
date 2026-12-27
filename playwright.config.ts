@@ -40,8 +40,11 @@ export default defineConfig({
     launchOptions: { executablePath: chromium },
   },
   projects: [
-    // Not the pictures, which are for a reviewer: `npm run shots` and `npm run shots:desk`.
-    { name: "real", testIgnore: [QUICK, "phone-shots.spec.ts", "desk-shots.spec.ts"] },
+    // Not the pictures, which are for a reviewer: `npm run shots`, `shots:desk` and `shots:motion`.
+    {
+      name: "real",
+      testIgnore: [QUICK, "phone-shots.spec.ts", "desk-shots.spec.ts", "motion-strips.spec.ts"],
+    },
     {
       name: "quick",
       testMatch: QUICK,

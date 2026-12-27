@@ -166,7 +166,9 @@ async function roundHelp(page: Page): Promise<string[]> {
     stops.push(
       await page.evaluate(() => {
         const at = document.activeElement;
-        return at?.getAttribute("aria-label") ?? at?.textContent ?? "";
+        // A switch is named by the label around it.
+        const named = at?.closest("label") ?? at;
+        return at?.getAttribute("aria-label") ?? named?.textContent ?? "";
       }),
     );
     await page.keyboard.press("Tab");
@@ -185,7 +187,7 @@ test("Tab in Help stops at the rulings on the desktop, where they scroll on thei
   await page.setViewportSize({ width: 1280, height: 720 });
   await show(page, mainActionView());
   await page.getByRole("button", { name: "Help", exact: true }).click();
-  expect(await roundHelp(page)).toEqual(["Close", "Next", "Lunar Base rulings"]);
+  expect(await roundHelp(page)).toEqual(["Close", "Fancy visuals", "Next", "Lunar Base rulings"]);
 });
 
 test.describe("on a phone", () => {
@@ -200,7 +202,7 @@ test.describe("on a phone", () => {
       await page.getByRole("button", { name: "Rules help" }).tap({ timeout: 1000 });
       await expect(help).toBeVisible({ timeout: 500 });
     }).toPass();
-    expect(await roundHelp(page)).toEqual(["Close", "Next"]);
+    expect(await roundHelp(page)).toEqual(["Close", "Fancy visuals", "Next"]);
   });
 });
 

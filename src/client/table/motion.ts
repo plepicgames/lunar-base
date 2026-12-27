@@ -16,28 +16,14 @@ import type { RefObject } from "react";
 import { assetUrl } from "../base.ts";
 import type { GameState } from "../connection.ts";
 import { DECK_BACK } from "../cards/Card.tsx";
+import { boxOf, cardKey, locate, pileKey, seatKey, type Box as Point } from "../moments/anchors.ts";
+import { reducedMotion } from "../moments/switches.ts";
 
 export const MOTION_MS = 250;
 
 type Event = GameState["events"][number];
 
-interface Point {
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly height: number;
-}
-
 type Boxes = ReadonlyMap<string, Point>;
-
-const cardKey = (instance: string) => `card:${instance}`;
-const pileKey = (pile: string) => `pile:${pile}`;
-const seatKey = (seat: number) => `seat:${String(seat)}`;
-
-function boxOf(element: Element): Point {
-  const { left, top, width, height } = element.getBoundingClientRect();
-  return { left, top, width, height };
-}
 
 /** The box of a card; one scrolled out of its region has its place at the edge it went past. */
 function visibleBoxOf(card: Element): Point {
@@ -47,13 +33,6 @@ function visibleBoxOf(card: Element): Point {
   const { top, height } = boxOf(region);
   if (box.top >= top + height) return { ...box, top: top + height - box.height };
   return box.top + box.height <= top ? { ...box, top } : box;
-}
-
-/** The element a card, pile or seat key names, as the table is now. */
-function locate(root: HTMLElement, key: string): Element | null {
-  const [kind, id = ""] = key.split(/:(.*)/s);
-  const attribute = kind === "card" ? "data-card" : kind === "pile" ? "data-pile" : "data-seat";
-  return root.querySelector(`[${attribute}="${CSS.escape(id)}"]`);
 }
 
 /** Where each card, pile and seat panel of the table is now. */
@@ -225,13 +204,6 @@ function fly(ghost: HTMLElement, from: Point, resolve: () => Point | null, frame
     if (t < 1) frames.push(window.requestAnimationFrame(tick));
   };
   frames.push(window.requestAnimationFrame(tick));
-}
-
-function reducedMotion(): boolean {
-  return (
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
 }
 
 /**

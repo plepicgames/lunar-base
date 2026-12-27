@@ -6,6 +6,7 @@ import type {
   LobbyGame,
 } from "../../protocol/messages.ts";
 import { HOUSE_RULES, HOUSE_RULE_LABELS, houseRulesSaid } from "../words/house-rules.ts";
+import { Switches } from "../moments/Switches.tsx";
 import styles from "./Lobby.module.css";
 
 interface LobbyProps {
@@ -105,6 +106,7 @@ export function Lobby({ games, onCreate, onJoin, jev = false }: LobbyProps) {
   // Only what is on: a rule that is off is not sent.
   const [houseRules, setHouseRules] = useState<HouseRules>({});
   const needsId = useId();
+  const deviceId = useId();
 
   function setHouseRule(rule: keyof HouseRules, on: boolean): void {
     setHouseRules(({ [rule]: _, ...others }) => (on ? { ...others, [rule]: true } : others));
@@ -159,6 +161,10 @@ export function Lobby({ games, onCreate, onJoin, jev = false }: LobbyProps) {
             ))}
           </ul>
         )}
+        <section className={styles.device} aria-labelledby={deviceId}>
+          <h3 id={deviceId}>On this device</h3>
+          <Switches />
+        </section>
       </div>
       <form className={styles.panel} onSubmit={submit}>
         <h2>Create a game</h2>
