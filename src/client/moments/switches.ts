@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from "react";
 
 const FANCY = "lunar-base.fancy";
+const SOUND = "lunar-base.sound";
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
 const kept = new Map<string, string>();
@@ -62,11 +63,24 @@ export function fancyOn(): boolean {
   return fancyWanted() && !reducedMotion();
 }
 
+/** The player's own choice of sound. Off until they switch it on. */
+export function soundWanted(): boolean {
+  return read(SOUND) === "on";
+}
+
+export function setSoundWanted(on: boolean): void {
+  write(SOUND, on ? "on" : "off");
+}
+
 /** Tells `listener` when a switch or the system's setting changes. */
 export const watchSwitches = subscribe;
 
 export function useFancyWanted(): boolean {
   return useSyncExternalStore(subscribe, fancyWanted);
+}
+
+export function useSoundWanted(): boolean {
+  return useSyncExternalStore(subscribe, soundWanted);
 }
 
 export function useReducedMotion(): boolean {

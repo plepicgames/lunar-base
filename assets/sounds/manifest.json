@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "file": "switch-on.mp3",
+      "source": "kenney_interfaceSounds/Audio/toggle_001.ogg",
+      "sha256": "a23afebff95e8cca74cffa6128c4cd2eeb45bac87ade88e5e804444e0af0ae81"
+    },
+    {
+      "file": "your-turn.mp3",
+      "source": "kenney_interfaceSounds/Audio/confirmation_001.ogg",
+      "sha256": "772d3077e3602297c8f8aae2ff6d0f67cc428068f4b83dca7133b76b8765e97a"
+    }
+  ]
+}

@@ -1,7 +1,9 @@
 import "./styles/global.css";
+import { useEffect } from "react";
 import { PROTOCOL_VERSION } from "../protocol/messages.ts";
 import { useConnection } from "./connection.ts";
 import type { ReportContext } from "./ReportLink.tsx";
+import { listenForSound } from "./moments/sound.ts";
 import { Shell } from "./Shell.tsx";
 import { Lobby } from "./screens/Lobby.tsx";
 import { Name } from "./screens/Name.tsx";
@@ -10,6 +12,8 @@ import { useLeaving } from "./sending.ts";
 import { Table } from "./table/Table.tsx";
 
 export function App() {
+  // On every screen: the lobby has the Sound switch too.
+  useEffect(listenForSound, []);
   const connection = useConnection();
   const { session } = connection;
   const interrupted = connection.interruption !== "none";

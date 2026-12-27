@@ -9,7 +9,9 @@ import type { GameState } from "../connection.ts";
 import { boxOf, locate, type Box } from "./anchors.ts";
 import { slots } from "./queue.ts";
 import { sparksOn } from "./sparks.ts";
-import { fancyOn, watchSwitches } from "./switches.ts";
+import { play } from "./sound.ts";
+import { fancyOn, soundWanted, watchSwitches } from "./switches.ts";
+import { voiceOf, type Voices } from "./voices.ts";
 
 export type TableEvent = GameState["events"][number];
 
@@ -85,15 +87,21 @@ function perform(cast: Cast, event: TableEvent, stage: Stage): void {
 }
 
 /**
- * Show the moments of `news` on the table in `root`. `news` is what happened
- * since the last update: a new array each update, and empty for a history that
- * was restored. The first render shows nothing, and neither does a browser
- * whose fancy visuals are off.
+ * Show the moments of `news` on the table in `root`, and play their sounds.
+ * `news` is what happened since the last update: a new array each update, and
+ * empty for a history that was restored. The first render shows and plays
+ * nothing. The two switches of the browser are apart: with the fancy visuals
+ * off nothing is shown, with the sound off nothing is heard, and a sound comes
+ * when its moment would.
  */
 export function useMoments(
   root: RefObject<HTMLElement | null>,
   news: readonly TableEvent[],
-  cast: Cast,
+  {
+    cast,
+    voices,
+    you,
+  }: { readonly cast: Cast; readonly voices: Voices; readonly you: number | null },
 ): void {
   const seen = useRef(news);
   const cursor = useRef(0);
@@ -131,8 +139,13 @@ export function useMoments(
     if (news === seen.current) return;
     seen.current = news;
     const table = root.current;
-    if (table === null || !fancyOn()) return;
-    const shown = news.filter((event) => cast[event.type] !== undefined);
+    if (table === null) return;
+    const [looks, heard] = [fancyOn(), soundWanted()];
+    const shown = news.flatMap((event) => {
+      const visible = looks && cast[event.type] !== undefined;
+      const sound = heard ? voiceOf(voices, event, you) : null;
+      return visible || sound !== null ? [{ event, visible, sound }] : [];
+    });
     if (shown.length === 0) return;
 
     const stage: Stage = {
@@ -182,15 +195,16 @@ export function useMoments(
     const now = performance.now();
     const next = slots(cursor.current, now, shown.length);
     cursor.current = next.cursor;
-    shown.forEach((event, index) => {
+    shown.forEach(({ event, visible, sound }, index) => {
       const timer = window.setTimeout(
         () => {
           timers.current.delete(timer);
-          perform(cast, event, stage);
+          if (visible) perform(cast, event, stage);
+          if (sound !== null) play(sound);
         },
         (next.times[index] ?? now) - now,
       );
       timers.current.add(timer);
     });
-  }, [news, root, cast]);
+  }, [news, root, cast, voices, you]);
 }

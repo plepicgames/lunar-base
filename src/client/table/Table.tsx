@@ -56,6 +56,8 @@ const NO_NEWS: GameState["events"] = [];
 
 interface DesktopTableProps extends Pick<TableProps, "game"> {
   readonly view: GameView;
+  /** What happened since the last update. */
+  readonly news: GameState["events"];
   readonly sending: Sending;
   readonly sinceChoice: number | null;
   readonly leaving: Leaving;
@@ -65,7 +67,7 @@ interface DesktopTableProps extends Pick<TableProps, "game"> {
 
 /** The picture table or the plain one, with the result, Leave game and Help beside it. */
 function DesktopTable(props: DesktopTableProps) {
-  const { game, view, sending, sinceChoice, leaving, continuing, plain } = props;
+  const { game, view, news, sending, sinceChoice, leaving, continuing, plain } = props;
   /** The end whose result you closed. The next one opens its own. */
   const [closed, setClosed] = useState<string | null>(null);
   const Chosen = plain ? PlainTable : PictureTable;
@@ -81,7 +83,7 @@ function DesktopTable(props: DesktopTableProps) {
         view={view}
         log={game.log}
         history={history}
-        events={game.restored === true ? NO_NEWS : game.events}
+        events={news}
         sinceChoice={sinceChoice}
         dropped={game.dropped}
         onDecide={decide}
@@ -156,6 +158,7 @@ function GameTable(props: TableProps) {
   // Not while the connection is down: nothing can be answered then.
   useTitle(!phone && !interrupted && sending.decision !== null);
   const stations = useStations(sending.decision);
+  const news = game.restored === true ? NO_NEWS : game.events;
   return (
     <StationsContext value={stations}>
       {phone ? (
@@ -164,6 +167,7 @@ function GameTable(props: TableProps) {
           view={view}
           log={game.log}
           history={game.history ?? game.events}
+          news={news}
           sending={sending}
           sinceChoice={sinceChoice}
           dropped={game.dropped ?? 0}
@@ -174,6 +178,7 @@ function GameTable(props: TableProps) {
         <DesktopTable
           game={game}
           view={view}
+          news={news}
           sending={sending}
           sinceChoice={sinceChoice}
           leaving={leaving}
