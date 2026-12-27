@@ -37,6 +37,10 @@ more games.
 - **One click sends on the desktop, before the card is read.** Decision
   [0012](../../decisions/0012-give-the-phone-its-own-table.md) chooses this. A
   tablet gets the desktop table and has no hover, so it is the place to judge it.
+  The first phone table (take 1, not merged) had an answer for it: a mouse click sends at
+  once, and a tap opens the card with one labelled button that sends. It read the
+  event's `pointerType`, not the width, so a laptop with a touch screen gets both. The
+  button ignored a press in the first 400 ms after it appeared or changed.
 - **Nobody is told who leads**, and "Discard all your cards" has no warning at
   Confirm.
 - **Flat, wide Bases have cards up to 25 % smaller** at 1280 to 1440 px wide, in
@@ -54,6 +58,12 @@ more games.
   rule or an extra round appears. A reload cures it. The protocol version was not
   raised.
 - The names of the piles say "1 cards" to a screen reader.
+- While the screen is locked (reconnecting), keys still reach the table: `?` opens Help,
+  which is still open when the game is back, and Escape takes back a step of a Build.
+  Nothing is sent. `Help.tsx` and `Build.tsx` listen on the document, which the lock does
+  not reach.
+- A finger held on a card of the desktop table while the connection drops opens the
+  card's view on the locked screen. It closes when the finger lifts and sends nothing.
 
 ## 4. Code
 
@@ -80,6 +90,13 @@ there. Look at them before the next feature that adds a state.
 
 - **Not tested by anyone or anything here:** Safari, a screen reader, the zoom of a
   real browser, and an iPad. The tests imitate zoom with small windows.
+- Chromium's imitation of a phone cannot show these, so look at them by hand on an iPhone
+  in Safari and an Android phone in Chrome, upright and on its side: the browser's bars
+  as they show and hide, the notch and the home bar, the menu of a long press, a double
+  tap, a pull to reload, and the keyboard over the Name field.
+- Measure sideways scroll with `clientWidth`, never `innerWidth`. A phone, and
+  Chromium's imitation of one, widens `innerWidth` with the page: with a part 600 px wide
+  on a 390 px screen both numbers are 600, and the check passes whatever it measures.
 - `src/bots/builtin/index.test.ts` has a limit of 20 s and passes it on a busy
   machine. Alone it takes about 7 s.
 - The browser tests of a pull request run in three parts, 5 to 8 minutes each. The

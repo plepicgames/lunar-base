@@ -4,8 +4,8 @@
 A player on a phone sees a whole Base, changes between Bases, reads the hand
 and every card, and answers every decision. The desktop table does not change.
 
-Take 1 is rejected and kept on the branch `mobile/take1-reference` for
-reference. This plan replaces its plan.
+Take 1 is rejected; its code is in the closed pull request 74. This plan
+replaces its plan.
 
 This plan follows the
 [planning standard](https://github.com/hannosirkel/architecture/blob/main/standards/planning.md):
