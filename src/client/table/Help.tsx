@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { Switches } from "../moments/Switches.tsx";
+import { SoundButton, Switches } from "../moments/Switches.tsx";
 import { goalsNeeded, influencesWin, oneCount } from "../words/goal.ts";
 import { houseRulesSaid } from "../words/house-rules.ts";
 import { ONE_MORE, whoKeeps } from "../words/round.ts";
@@ -175,15 +175,18 @@ export function Help({ view }: { readonly view: GameView }) {
   }, []);
   return (
     <>
-      <button
-        type="button"
-        className={styles.helpButton}
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        Help
-      </button>
+      <div className={styles.corner}>
+        <SoundButton className={styles.soundButton} />
+        <button
+          type="button"
+          className={styles.helpButton}
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          Help
+        </button>
+      </div>
       {open && (
         <HelpDialog
           view={view}

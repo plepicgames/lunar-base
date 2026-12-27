@@ -1,0 +1,83 @@
+// The sounds of the game (architecture, Moments): samples that the browser
+// plays with Web Audio. Nothing is loaded and no audio device is opened until
+// the player has switched the sound on. A browser plays no sound before the
+// first press on the page, so the first press wakes the audio.
+
+import { assetUrl } from "../base.ts";
+import { soundWanted, watchSwitches } from "./switches.ts";
+
+/** Every sound, with how loud it is played: 1 is as loud as the file. */
+const LEVELS = {
+  "switch-on": 0.5,
+  "your-turn": 0.55,
+} as const;
+
+export type SoundName = keyof typeof LEVELS;
+
+let context: AudioContext | null = null;
+const loaded = new Map<SoundName, Promise<AudioBuffer | null>>();
+
+function audio(): AudioContext | null {
+  if (context !== null) return context;
+  if (typeof window.AudioContext !== "function") return null;
+  context = new window.AudioContext();
+  return context;
+}
+
+function load(name: SoundName, on: AudioContext): Promise<AudioBuffer | null> {
+  const before = loaded.get(name);
+  if (before !== undefined) return before;
+  const buffer = fetch(assetUrl(`sounds/${name}.mp3`))
+    .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(name))))
+    .then((bytes) => on.decodeAudioData(bytes))
+    // A sound that cannot be had is left out: the game goes on without it.
+    .catch(() => null);
+  loaded.set(name, buffer);
+  return buffer;
+}
+
+/** Plays `name` now, if the player has the sound on. */
+export function play(name: SoundName): void {
+  if (!soundWanted()) return;
+  const on = audio();
+  if (on === null) return;
+  const asked = on.currentTime;
+  void load(name, on).then((buffer) => {
+    // Still wanted, and not so late that it would belong to something else.
+    if (buffer === null || !soundWanted() || on.state !== "running") return;
+    if (on.currentTime - asked > 0.5) return;
+    const source = on.createBufferSource();
+    const gain = on.createGain();
+    source.buffer = buffer;
+    gain.gain.value = LEVELS[name];
+    source.connect(gain).connect(on.destination);
+    source.start();
+  });
+}
+
+/** Wakes the audio. A browser lets it start only inside a press or a key. */
+export function wake(): void {
+  if (!soundWanted()) return;
+  const on = audio();
+  if (on !== null && on.state === "suspended") void on.resume();
+}
+
+/** Every press and key wakes the audio while the sound is on, and switching it off silences it. */
+export function listenForSound(): () => void {
+  const off = watchSwitches(() => {
+    if (!soundWanted() && context !== null && context.state === "running") void context.suspend();
+  });
+  window.addEventListener("pointerdown", wake, true);
+  window.addEventListener("keydown", wake, true);
+  return () => {
+    off();
+    window.removeEventListener("pointerdown", wake, true);
+    window.removeEventListener("keydown", wake, true);
+  };
+}
+
+/** For tests: forget the audio device and what was loaded. */
+export function resetSound(): void {
+  context = null;
+  loaded.clear();
+}

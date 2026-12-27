@@ -76,8 +76,11 @@ The operator approved this plan on 2026-12-27.
 - [x] **4. Set-pieces.** A Module is stolen, credits are stolen, an action is
   blocked, Stations are exchanged, a hand is looked at. Each is stamped with a
   word on the player it happened to.
-- [ ] **5. Sound engine.** Web Audio, the "Sound" switch in the lobby and as an
-  icon on both tables, and the unlock at the first press.
+- [x] **5. Sound engine.** Web Audio, the "Sound" switch in the lobby and in
+  Help, a loudspeaker before Help on the desktop table, and the unlock at the
+  first press. The pipeline of the samples, `npm run assets:sounds`. Two
+  sounds prove it: the switch, and your own turn. On the phone the switch is in
+  Help, two taps away; row 10 gives the phone table its loudspeaker.
 - [ ] **6. Sound set.** About 15 to 20 sounds tied to events, and a quiet bed
   under them.
 - [ ] **Slice 1 to test.** Review, `deploy-test`, the operator's acceptance.

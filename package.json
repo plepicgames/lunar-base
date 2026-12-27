@@ -20,6 +20,7 @@
     "assets:build": "node tools/assets/cards.ts",
     "assets:brand": "node tools/assets/brand.ts",
     "assets:help": "node tools/assets/help.ts",
+    "assets:sounds": "node tools/assets/sounds.ts",
     "assets:verify": "node tools/assets/verify.ts"
   },
   "prettier": {

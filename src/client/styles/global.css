@@ -116,7 +116,7 @@ button:disabled {
 @media (min-width: 48rem) and (max-width: 63.99rem) {
   .shell.table:has([data-layout="picture"]:not([data-column])) .footer {
     justify-content: flex-start;
-    padding-right: 17rem;
+    padding-right: 19.5rem;
     padding-left: var(--spacing-3);
   }
 }
@@ -127,7 +127,7 @@ button:disabled {
   .shell.table:has([data-layout="picture"]:not([data-column]) ~ [data-explore] > :nth-child(3))
     .footer {
     justify-content: flex-start;
-    padding-right: 26rem;
+    padding-right: 28.5rem;
     padding-left: var(--spacing-3);
   }
 }

@@ -6,6 +6,7 @@ import sharp from "sharp";
 import { faces, type CardManifest, type Catalogue } from "./cards.ts";
 import { verifyBrandAssets } from "./brand.ts";
 import { verifyHelpAssets } from "./help.ts";
+import { verifySoundAssets } from "./sounds.ts";
 
 export async function verifyAssets(catalogue: Catalogue, assetsDir: string): Promise<void> {
   let manifest: CardManifest;
@@ -72,6 +73,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   await verifyAssets(catalogue, join(root, "assets/cards"));
   await verifyBrandAssets(join(root, "assets/brand"));
   await verifyHelpAssets(join(root, "assets/help"));
+  await verifySoundAssets(join(root, "assets/sounds"));
   const all = faces(catalogue);
   const playing = all.filter((face) => face.id !== "back-deck").length;
   process.stdout.write(
@@ -79,4 +81,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   );
   process.stdout.write("Brand assets verified.\n");
   process.stdout.write("Help assets verified.\n");
+  process.stdout.write("Sound assets verified.\n");
 }

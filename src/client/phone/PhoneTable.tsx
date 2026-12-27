@@ -33,6 +33,8 @@ import { Prompt } from "./Prompt.tsx";
 import { Reader } from "./Reader.tsx";
 import { TableSheets } from "./TableSheets.tsx";
 import { initialUi, seatOrder, uiReducer, type Group, type SheetName } from "./ui.ts";
+import { useMoments, type Cast } from "../moments/stage.ts";
+import { VOICES } from "../moments/voices.ts";
 import styles from "./phone.module.css";
 
 interface PhoneTableProps {
@@ -43,6 +45,8 @@ interface PhoneTableProps {
   readonly log: readonly string[];
   /** The events themselves, in the same order: a hand you looked at is among them. */
   readonly history?: readonly LogEvent[];
+  /** What happened since the last update: it decides which sounds play. */
+  readonly news?: readonly LogEvent[];
   readonly sending: Sending;
   /** The place in `log` of the first event after your last choice, or null. */
   readonly sinceChoice: number | null;
@@ -53,18 +57,23 @@ interface PhoneTableProps {
 }
 
 const NO_EVENTS: readonly LogEvent[] = [];
+const NO_CAST: Cast = {};
 
 export function PhoneTable({
   game,
   view,
   log,
   history = NO_EVENTS,
+  news = NO_EVENTS,
   sending,
   sinceChoice,
   dropped,
   leaving,
   continuing,
 }: PhoneTableProps) {
+  const root = useRef<HTMLDivElement>(null);
+  // The phone table shows no moment yet: it has their sounds.
+  useMoments(root, news, { cast: NO_CAST, voices: VOICES, you: view.you });
   const order = seatOrder(view.players.length, view.you);
   const [ui, dispatch] = useReducer(uiReducer, view.you, initialUi);
   const sentBy = useRef<number | null>(null);
@@ -131,6 +140,7 @@ export function PhoneTable({
   return (
     <CommitContext value={{ ...sending, sentBy }}>
       <div
+        ref={root}
         className={styles.table}
         data-layout="phone"
         data-placing={module === null ? undefined : ""}

@@ -18,3 +18,16 @@
 .why {
   font-size: var(--type-small);
 }
+.switches {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--spacing-6);
+}
+/* The loudspeaker: the picture is the whole button. */
+.sound {
+  display: inline-grid;
+  place-items: center;
+}
+.sound svg {
+  display: block;
+}
