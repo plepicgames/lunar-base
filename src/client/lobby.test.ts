@@ -388,11 +388,7 @@ test.each([false, true])("the welcome Jev flag %s controls the brain choice", (j
   expect(FakeWebSocket.current.messages.at(-1)).not.toHaveProperty("botBrain");
 });
 
-test("the lobby has the switches of this browser, apart from the games", () => {
+test("the lobby has no switch of the sound or the visuals: they are on the table", () => {
   render(createElement(Lobby, lobbyProps()));
-  const device = screen.getByRole("region", { name: "On this device" });
-  expect(within(device).getByRole("switch", { name: "Fancy visuals" })).toHaveProperty(
-    "checked",
-    false,
-  );
+  expect(screen.queryByRole("switch")).toBeNull();
 });

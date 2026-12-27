@@ -1,3 +1,4 @@
+import { useMusic } from "../moments/music.ts";
 import { useEffect, useMemo, useState } from "react";
 import type { GameState } from "../connection.ts";
 import type { ErrorMessage, GameView } from "../../protocol/messages.ts";
@@ -158,6 +159,8 @@ function GameTable(props: TableProps) {
   // Not while the connection is down: nothing can be answered then.
   useTitle(!phone && !interrupted && sending.decision !== null);
   const stations = useStations(sending.decision);
+  // On both tables, for as long as one is open.
+  useMusic();
   const news = game.restored === true ? NO_NEWS : game.events;
   return (
     <StationsContext value={stations}>

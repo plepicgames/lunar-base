@@ -2,79 +2,36 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { GameState } from "../connection.ts";
-import { Lobby } from "../screens/Lobby.tsx";
+import { HelpDialog } from "../table/Help.tsx";
 import { Table } from "../table/Table.tsx";
 import { player, view } from "../testing/view-fixture.ts";
+import { fakeAudio, type FakeAudio } from "../testing/fake-audio.ts";
+import { resetMusic } from "./music.ts";
 import { listenForSound, resetSound } from "./sound.ts";
-import { setFancyWanted, setSoundWanted, soundWanted } from "./switches.ts";
+import {
+  resetSwitches,
+  setFancyWanted,
+  setMusicWanted,
+  setSoundWanted,
+  soundWanted,
+} from "./switches.ts";
 
 type Events = GameState["events"];
 
-/** What the page asked the audio device to do. */
-let started: { readonly url: string; readonly level: number }[];
-let fetched: string[];
-let state: "suspended" | "running";
-
-class FakeAudioContext {
-  readonly destination = {};
-  currentTime = 0;
-  get state() {
-    return state;
-  }
-  resume = vi.fn(() => {
-    state = "running";
-    return Promise.resolve();
-  });
-  suspend = vi.fn(() => {
-    state = "suspended";
-    return Promise.resolve();
-  });
-  decodeAudioData = (bytes: ArrayBuffer) =>
-    Promise.resolve({ url: new TextDecoder().decode(bytes) });
-  createGain() {
-    const gain = { gain: { value: 1 }, connect: (to: unknown) => to };
-    last = gain;
-    return gain;
-  }
-  createBufferSource() {
-    const source = {
-      buffer: null as { url: string } | null,
-      connect: (to: unknown) => to,
-      onended: null as (() => void) | null,
-      stop: () => {
-        stopped += 1;
-      },
-      start: () => {
-        started.push({ url: source.buffer?.url ?? "", level: last.gain.value });
-      },
-    };
-    return source;
-  }
-}
-let last = { gain: { value: 1 } };
-let stopped = 0;
+let heard: FakeAudio;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  started = [];
-  fetched = [];
-  state = "suspended";
-  vi.stubGlobal("AudioContext", FakeAudioContext);
-  vi.stubGlobal("fetch", (url: string) => {
-    fetched.push(url);
-    return Promise.resolve({
-      ok: true,
-      arrayBuffer: () => Promise.resolve(new TextEncoder().encode(url).buffer),
-    });
-  });
+  heard = fakeAudio(vi.stubGlobal.bind(vi));
+  // The sounds of what happens: the music has its own tests.
+  setMusicWanted(false);
 });
 
 afterEach(() => {
   cleanup();
-  setSoundWanted(false);
-  setFancyWanted(false);
+  resetSwitches();
   resetSound();
-  window.localStorage.clear();
+  resetMusic();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -118,8 +75,8 @@ test("with the sound off, which it is at first, nothing is loaded and no audio i
   update([turnOf(0)]);
   await settle();
   expect(soundWanted()).toBe(false);
-  expect(fetched).toEqual([]);
-  expect(started).toEqual([]);
+  expect(heard.fetched).toEqual([]);
+  expect(heard.started).toEqual([]);
 });
 
 test("the loudspeaker on the table switches the sound on inside the press, and plays its own sound", async () => {
@@ -130,8 +87,8 @@ test("the loudspeaker on the table switches the sound on inside the press, and p
   await settle();
   expect(sound.getAttribute("aria-pressed")).toBe("true");
   expect(window.localStorage.getItem("lunar-base.sound")).toBe("on");
-  expect(state).toBe("running");
-  expect(started.map(({ url }) => url)).toEqual(["/sounds/switch-on.mp3"]);
+  expect(heard.state).toBe("running");
+  expect(heard.started.map(({ url }) => url)).toEqual(["/sounds/switch-on.mp3"]);
   fireEvent.click(sound);
   expect(sound.getAttribute("aria-pressed")).toBe("false");
   expect(window.localStorage.getItem("lunar-base.sound")).toBe("off");
@@ -139,28 +96,28 @@ test("the loudspeaker on the table switches the sound on inside the press, and p
 
 test("your own turn calls you, and another player's turn is silent, with the fancy visuals off", async () => {
   setSoundWanted(true);
-  state = "running";
+  heard.state = "running";
   const update = mount();
   update([turnOf(1)]);
   await settle();
-  expect(started).toEqual([]);
+  expect(heard.started).toEqual([]);
   update([turnOf(0)]);
   await settle();
-  expect(started.map(({ url }) => url)).toEqual(["/sounds/your-turn.mp3"]);
-  expect(started[0]?.level).toBeLessThan(1);
+  expect(heard.started.map(({ url }) => url)).toEqual(["/sounds/your-turn.mp3"]);
+  expect(heard.started[0]?.level).toBeLessThan(1);
   expect(document.querySelector("[data-moments]")).toBeNull();
 });
 
 test("a sound is loaded once", async () => {
   setSoundWanted(true);
-  state = "running";
+  heard.state = "running";
   const update = mount();
   update([turnOf(0)]);
   await settle();
   update([turnOf(0)]);
   await settle();
-  expect(fetched).toEqual(["/sounds/your-turn.mp3"]);
-  expect(started).toHaveLength(2);
+  expect(heard.fetched).toEqual(["/sounds/your-turn.mp3"]);
+  expect(heard.started).toHaveLength(2);
 });
 
 test("a page that was loaded with the sound on is silent until the first press wakes the audio", async () => {
@@ -169,38 +126,38 @@ test("a page that was loaded with the sound on is silent until the first press w
   const update = mount();
   update([turnOf(0)]);
   await settle();
-  expect(started).toEqual([]);
+  expect(heard.started).toEqual([]);
   fireEvent.pointerDown(document.body);
-  expect(state).toBe("running");
+  expect(heard.state).toBe("running");
   update([turnOf(0)]);
   await settle();
-  expect(started).toHaveLength(1);
+  expect(heard.started).toHaveLength(1);
   // Switching the sound off stops what plays, so that it cannot go on when the sound comes back.
-  stopped = 0;
+  heard.stopped = 0;
   act(() => {
     setSoundWanted(false);
   });
-  expect(stopped).toBe(1);
-  expect(state).toBe("suspended");
+  expect(heard.stopped).toBe(1);
+  expect(heard.state).toBe("suspended");
   stop();
 });
 
 test("switching the fancy visuals off keeps the sounds that wait for their time", async () => {
   setSoundWanted(true);
   setFancyWanted(true);
-  state = "running";
+  heard.state = "running";
   const update = mount();
   update([turnOf(0)]);
   act(() => {
     setFancyWanted(false);
   });
   await settle();
-  expect(started.map(({ url }) => url)).toEqual(["/sounds/your-turn.mp3"]);
+  expect(heard.started.map(({ url }) => url)).toEqual(["/sounds/your-turn.mp3"]);
 });
 
 test("a restored history plays nothing", async () => {
   setSoundWanted(true);
-  state = "running";
+  heard.state = "running";
   const props = { onDecide: vi.fn(), leaving: { disabled: false, leave: vi.fn() } };
   const game = (seq: number): GameState => ({
     game: "g1",
@@ -214,24 +171,22 @@ test("a restored history plays nothing", async () => {
   const drawn = render(createElement(Table, { game: game(1), ...props }));
   drawn.rerender(createElement(Table, { game: game(2), ...props }));
   await settle();
-  expect(started).toEqual([]);
+  expect(heard.started).toEqual([]);
 });
 
-test("the lobby and Help have the Sound switch before Fancy visuals", () => {
-  render(createElement(Lobby, { games: [], onCreate: vi.fn(), onJoin: vi.fn() }));
+test("the phone table, which has no loudspeaker yet, has the switches of the sound in its Help", () => {
+  render(createElement(HelpDialog, { view: table, onClose: vi.fn(), device: true }));
   const device = within(screen.getByRole("region", { name: "On this device" }));
   expect(device.getAllByRole("switch").map((one) => one.closest("label")?.textContent)).toEqual([
     "Sound",
-    "Fancy visuals",
+    "Background musicPlays when the sound is on",
   ]);
   fireEvent.click(device.getByRole("switch", { name: "Sound" }));
   expect(soundWanted()).toBe(true);
+  expect(device.queryByText("Plays when the sound is on")).toBeNull();
 });
 
-test("a table without moments offers the sound alone", async () => {
-  const { Switches } = await import("./Switches.tsx");
-  render(createElement(Switches, { fancy: false }));
-  expect(screen.getAllByRole("switch").map((one) => one.closest("label")?.textContent)).toEqual([
-    "Sound",
-  ]);
+test("the desktop table's Help has no switch: they are behind the loudspeaker and the cogwheel", () => {
+  render(createElement(HelpDialog, { view: table, onClose: vi.fn() }));
+  expect(screen.queryByRole("switch")).toBeNull();
 });

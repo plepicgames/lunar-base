@@ -187,13 +187,34 @@ test("Tab in Help stops at the rulings on the desktop, where they scroll on thei
   await page.setViewportSize({ width: 1280, height: 720 });
   await show(page, mainActionView());
   await page.getByRole("button", { name: "Help", exact: true }).click();
-  expect(await roundHelp(page)).toEqual([
-    "Close",
-    "Sound",
-    "Fancy visuals",
-    "Next",
-    "Lunar Base rulings",
-  ]);
+  expect(await roundHelp(page)).toEqual(["Close", "Next", "Lunar Base rulings"]);
+});
+
+test("the settings open at the cogwheel, take Tab through both switches and close at Escape", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await show(page, mainActionView());
+  const settings = page.getByRole("button", { name: "Settings" });
+  await settings.focus();
+  await page.keyboard.press("Enter");
+  const fancy = page.getByRole("switch", { name: "Fancy visuals" });
+  const music = page.getByRole("switch", { name: /^Background music/ });
+  await page.keyboard.press("Tab");
+  await expect(fancy).toBeFocused();
+  await page.keyboard.press("Space");
+  // The browser tests begin with the fancy visuals off (fixtures.ts).
+  await expect(fancy).toBeChecked();
+  await page.keyboard.press("Tab");
+  await expect(music).toBeFocused();
+  await expect(music).toBeChecked();
+  // The settings are whole on the screen.
+  const box = await page.getByRole("group", { name: "Settings" }).boundingBox();
+  expect(box !== null && box.y >= 0 && box.x >= 0 && box.x + box.width <= 1280).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(fancy).toBeHidden();
+  await expect(settings).toBeFocused();
+  expect(await page.evaluate(() => window.localStorage.getItem("lunar-base.fancy"))).toBe("on");
 });
 
 test.describe("on a phone", () => {
@@ -208,7 +229,12 @@ test.describe("on a phone", () => {
       await page.getByRole("button", { name: "Rules help" }).tap({ timeout: 1000 });
       await expect(help).toBeVisible({ timeout: 500 });
     }).toPass();
-    expect(await roundHelp(page)).toEqual(["Close", "Sound", "Next"]);
+    expect(await roundHelp(page)).toEqual([
+      "Close",
+      "Sound",
+      "Background musicPlays when the sound is on",
+      "Next",
+    ]);
   });
 });
 

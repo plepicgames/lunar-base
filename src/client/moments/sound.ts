@@ -8,30 +8,34 @@ import { soundWanted, watchSwitches } from "./switches.ts";
 
 /** Every sound, with how loud it is played: 1 is as loud as the file. */
 const LEVELS = {
-  "switch-on": 0.5,
-  "your-turn": 0.55,
-  // The cards and coins were recorded quietly, the signals and machines loudly.
-  "card-slide": 0.8,
-  "card-place": 0.9,
-  "card-shove": 0.8,
-  agent: 0.9,
-  deal: 0.6,
-  shuffle: 0.8,
-  flip: 0.6,
-  "coins-gain": 0.9,
-  "coins-pay": 0.8,
-  "coins-lost": 0.9,
-  "coins-stolen": 0.9,
-  "module-stolen": 0.6,
-  blocked: 0.35,
-  exchange: 0.45,
-  look: 0.35,
-  shuttles: 0.35,
-  "one-more": 0.5,
-  win: 0.6,
+  "switch-on": 0.4,
+  "your-turn": 0.32,
+  // Measured with these levels: none comes near the top of the scale, so that
+  // two at once do not distort. The signals and machines were recorded loudly.
+  "card-slide": 0.5,
+  "card-place": 0.55,
+  "card-shove": 0.5,
+  agent: 0.55,
+  deal: 0.4,
+  shuffle: 0.5,
+  flip: 0.45,
+  "coins-gain": 0.55,
+  "coins-pay": 0.5,
+  "coins-lost": 0.55,
+  "coins-stolen": 0.55,
+  "module-stolen": 0.5,
+  blocked: 0.24,
+  exchange: 0.4,
+  look: 0.28,
+  shuttles: 0.3,
+  "one-more": 0.4,
+  win: 0.55,
 } as const;
 
 export type SoundName = keyof typeof LEVELS;
+
+/** The sounds of things in the hand, which come often. */
+const VARIED = /^(card|coins)-|^agent$/;
 
 /** Every sound the game can play. */
 export const SOUND_NAMES = Object.keys(LEVELS) as SoundName[];
@@ -41,11 +45,20 @@ const loaded = new Map<SoundName, Promise<AudioBuffer | null>>();
 /** What plays now. Switching the sound off stops it, so that it cannot go on when the sound comes back. */
 const playing = new Set<AudioBufferSourceNode>();
 
-function audio(): AudioContext | null {
+/** The audio device of the page, opened at the first call. Null where a browser has none. */
+export function audio(): AudioContext | null {
   if (context !== null) return context;
   if (typeof window.AudioContext !== "function") return null;
   context = new window.AudioContext();
   return context;
+}
+
+const woken = new Set<() => void>();
+
+/** Tells `listener` each time the audio was woken: what could not play before may play now. */
+export function watchAudio(listener: () => void): () => void {
+  woken.add(listener);
+  return () => woken.delete(listener);
 }
 
 function load(name: SoundName, on: AudioContext): Promise<AudioBuffer | null> {
@@ -74,6 +87,8 @@ export function play(name: SoundName): void {
     const gain = on.createGain();
     source.buffer = buffer;
     gain.gain.value = LEVELS[name];
+    // Paper and chips never sound twice the same: a little higher or lower each time.
+    if (VARIED.test(name)) source.playbackRate.value = 0.96 + Math.random() * 0.08;
     source.connect(gain).connect(on.destination);
     playing.add(source);
     source.onended = () => playing.delete(source);
@@ -85,7 +100,12 @@ export function play(name: SoundName): void {
 export function wake(): void {
   if (!soundWanted()) return;
   const on = audio();
-  if (on !== null && on.state === "suspended") void on.resume();
+  if (on === null) return;
+  const tell = () => {
+    for (const listener of woken) listener();
+  };
+  if (on.state === "suspended") void on.resume().then(tell);
+  else tell();
 }
 
 /** Every press and key wakes the audio while the sound is on, and switching it off silences it. */

@@ -32,6 +32,8 @@ let reduced = false;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // The plain slide: the fancy look has its own tests below.
+  setFancyWanted(false);
   reduced = false;
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: reduced && query.includes("prefers-reduced-motion"),

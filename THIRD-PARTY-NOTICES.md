@@ -29,6 +29,10 @@ from.
 | Casino Audio | 1.1 | CC0-1.0 |
 | Sci-Fi Sounds | 1.0 | CC0-1.0 |
 
+The music of `assets/music/` is not third-party work: `tools/assets/music.ts`
+makes it from nothing but its own code, and it is under the licence of this
+repository.
+
 ## Runtime npm dependencies
 
 These are the `dependencies` of the game's `package.json`. Each licence was

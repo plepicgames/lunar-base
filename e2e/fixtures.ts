@@ -56,6 +56,13 @@ export const test = base.extend<{ guard: Guard; newPlayer: () => Promise<Page> }
         });
       };
       await attach(context);
+      // The specs describe the table at rest and the plain slide of a card: they begin with the
+      // fancy visuals off, which a player has on at first. A spec of the moments switches them on.
+      await context.addInitScript(() => {
+        if (window.localStorage.getItem("lunar-base.fancy") === null) {
+          window.localStorage.setItem("lunar-base.fancy", "off");
+        }
+      });
       const extra: BrowserContext[] = [];
       await use({
         urls,
