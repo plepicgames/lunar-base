@@ -1,6 +1,7 @@
 // Card motion (architecture, Behaviour): an update's events say which cards
 // moved. A card travels from where it was drawn to where it now is in about
-// 250 ms: measure the old box, render, animate the difference (FLIP). The
+// 250 ms: measure the old box, render, animate the difference (FLIP). With the
+// fancy visuals on, the same motion takes 460 ms and lifts the card on its way. The
 // motion is inline `transform` on what the card's button draws, never on the
 // button; a card that lands inside
 // a scaled or clipped region (a Base) or that has no box of its own (an
@@ -17,9 +18,10 @@ import { assetUrl } from "../base.ts";
 import type { GameState } from "../connection.ts";
 import { DECK_BACK } from "../cards/Card.tsx";
 import { boxOf, cardKey, locate, pileKey, seatKey, type Box as Point } from "../moments/anchors.ts";
+import { inTheAir, lookNow, MOTION_MS, type Look } from "../moments/flight.ts";
 import { reducedMotion } from "../moments/switches.ts";
 
-export const MOTION_MS = 250;
+export { MOTION_MS };
 
 type Event = GameState["events"][number];
 
@@ -64,6 +66,8 @@ interface Move {
   readonly seat?: number;
   /** The card ends inside a scaled or clipped region: fly it as a ghost. */
   readonly fly?: boolean;
+  /** The card leaves the Deck: with the fancy look it turns its face up on the way. */
+  readonly drawn?: boolean;
 }
 
 function asCard(value: unknown): { instance: string; cardId: string } | null {
@@ -92,6 +96,7 @@ function movesOf(event: Event): Move[] {
               seat,
               from: pileKey("deck"),
               to: seatKey(seat),
+              drawn: true,
             },
           ];
     case "card_discarded":
@@ -138,7 +143,11 @@ const PROPERTIES = ["transform", "transition", "will-change", "visibility", "poi
 
 /** Removes the motion's styles, and a transition that began late and would run on without them. */
 function stop(elements: readonly HTMLElement[]) {
-  for (const element of elements) element.style.setProperty("transition", "none");
+  for (const element of elements) {
+    element.style.setProperty("transition", "none");
+    // The fancy look runs as animations of its own.
+    for (const animation of element.getAnimations?.() ?? []) animation.cancel();
+  }
   // Flush it: without a transition of its own a running one ends.
   elements.at(0)?.getBoundingClientRect();
   for (const element of elements) {
@@ -147,15 +156,40 @@ function stop(elements: readonly HTMLElement[]) {
   }
 }
 
-function start(element: HTMLElement, from: string, schedule: (run: () => void) => void) {
+function start(
+  element: HTMLElement,
+  from: string,
+  look: Look,
+  schedule: (run: () => void) => void,
+) {
+  // A card in the air needs frames between its ends: the browser's own animation draws them.
+  if (look.lift > 0 && typeof element.animate === "function") {
+    element.style.setProperty("will-change", "transform");
+    element.animate(
+      [
+        { transform: from },
+        { transform: `${midway(from)} ${inTheAir(look, 0.5)}` },
+        { transform: "none" },
+      ],
+      { duration: look.ms, easing: look.easing },
+    );
+    return;
+  }
   element.style.setProperty("transform", from);
   element.style.setProperty("will-change", "transform");
   // Flush the start state so the transition has something to leave from.
   element.getBoundingClientRect();
-  element.style.setProperty("transition", `transform ${String(MOTION_MS)}ms ease-out`);
+  element.style.setProperty("transition", `transform ${String(look.ms)}ms ${look.easing}`);
   schedule(() => {
     element.style.setProperty("transform", "");
   });
+}
+
+/** Half of a `translate(xpx, ypx)`; a turn in place has no way to halve. */
+function midway(from: string): string {
+  const way = /^translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(from);
+  if (way === null) return "";
+  return `translate(${String(Number(way[1]) / 2)}px, ${String(Number(way[2]) / 2)}px)`;
 }
 
 function ghostOf(cardId: string, at: Point): HTMLElement {
@@ -182,18 +216,34 @@ function ghostOf(cardId: string, at: Point): HTMLElement {
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/** A card seen from its edge, as it is halfway through turning over. */
+const TURN_IN_DEPTH = "perspective(600px) rotateY(90deg)";
+
 /**
  * Move `ghost` from `from` to wherever `resolve` says the destination is, one
  * frame at a time. The destination is read every frame: layout that settles
  * during the move (the Base re-fits, the hand shrinks) moves it, and the ghost
  * follows. Fixed positioning keeps it clear of scaled and clipped parents.
  */
-function fly(ghost: HTMLElement, from: Point, resolve: () => Point | null, frames: number[]): void {
+function fly(
+  ghost: HTMLElement,
+  from: Point,
+  resolve: () => Point | null,
+  look: Look,
+  frames: number[],
+): void {
   const startedAt = performance.now();
   let to = resolve() ?? from;
   const tick = () => {
-    const t = Math.min(1, (performance.now() - startedAt) / MOTION_MS);
+    const t = Math.min(1, (performance.now() - startedAt) / look.ms);
     const eased = 1 - (1 - t) * (1 - t);
+    if (look.lift > 0) {
+      // Over the table it casts a shadow, which grows with its height.
+      const up = Math.sin(Math.PI * eased);
+      ghost.style.transform = t < 1 ? inTheAir(look, eased) : "";
+      ghost.style.filter =
+        t < 1 ? `drop-shadow(0 ${String(14 * up)}px ${String(12 * up)}px rgb(0 0 0 / 55%))` : "";
+    }
     to = resolve() ?? to;
     Object.assign(ghost.style, {
       left: `${String(lerp(from.left, to.left, eased))}px`,
@@ -264,6 +314,7 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, events: reado
     boxes.current = next;
     settle();
     if (reducedMotion()) return;
+    const look = lookNow();
 
     const touched: HTMLElement[] = [];
     const ghosts: HTMLElement[] = [];
@@ -277,7 +328,7 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, events: reado
       );
       if (move.turn === true) {
         if (target !== null) {
-          start(target, "scaleX(0)", schedule);
+          start(target, look.lift > 0 ? TURN_IN_DEPTH : "scaleX(0)", look, schedule);
           touched.push(target);
         }
         continue;
@@ -298,7 +349,10 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, events: reado
         for (const drawn of target.children) {
           if (!(drawn instanceof HTMLElement)) continue;
           drawn.style.setProperty("pointer-events", "none");
-          start(drawn, `translate(${String(dx)}px, ${String(dy)}px)`, schedule);
+          const way = `translate(${String(dx)}px, ${String(dy)}px)`;
+          // A card of the Deck lies face down: it turns up as it leaves.
+          const turned = move.drawn === true && look.lift > 0 ? ` ${TURN_IN_DEPTH}` : "";
+          start(drawn, `${way}${turned}`, look, schedule);
           touched.push(drawn);
         }
         continue;
@@ -321,6 +375,7 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, events: reado
               : locate(element, destination);
           return now === null ? null : boxOf(now);
         },
+        look,
         frames,
       );
     }
@@ -338,7 +393,7 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, events: reado
       }
     };
     running.current = end;
-    timer = window.setTimeout(end, MOTION_MS + 30);
+    timer = window.setTimeout(end, look.ms + 30);
   });
 
   useLayoutEffect(

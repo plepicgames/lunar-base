@@ -107,10 +107,13 @@ export function useMoments(
         };
         // jsdom has no animations: there the element only comes and goes.
         if (typeof element.animate !== "function") {
-          const timer = window.setTimeout(() => {
-            timers.current.delete(timer);
-            leave();
-          }, options.duration);
+          const timer = window.setTimeout(
+            () => {
+              timers.current.delete(timer);
+              leave();
+            },
+            options.duration + (options.delay ?? 0),
+          );
           timers.current.add(timer);
           return;
         }

@@ -2531,7 +2531,11 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   revealed cards.
 - Events drive motion (`src/client/table/motion.ts`): a card moves from where
   it was to where it is in about 250 ms. `prefers-reduced-motion` turns motion
-  off. No motion blocks input.
+  off. No motion blocks input. With the fancy visuals on (see Moments below)
+  it is the same motion with another look (`moments/flight.ts`): 460 ms, and
+  at the middle of its way the card is 36 px over a straight slide, 14% larger
+  and leans 5 degrees; a flying picture casts a shadow there. A card of the
+  Deck and a Station that flips start seen from the edge and turn in depth.
 
   | Event | Motion |
   | --- | --- |
@@ -2567,6 +2571,8 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   | `queue.ts` | When each moment starts. The moments of one update start 140 ms apart, after those of the update before. None starts later than 1,200 ms after its update arrived, so a burst of updates never leaves the table behind the game |
   | `anchors.ts` | The names both tables give their parts: `data-card`, `data-pile`, `data-seat`, and `data-credits` inside a seat's panel. Card motion finds its boxes by the same names |
   | `cast.ts` | Every event that has a moment |
+  | `flight.ts` | The two looks of a card's motion, plain and fancy, and `lookNow()`, which picks one when a motion starts. Card motion has one implementation and reads its numbers here |
+  | `landing.ts` | `module_built`: as the card arrives, a ring in the credit colour opens around its place for 420 ms and fades. Where that player's Base is not the one shown, it opens around the player's panel |
   | `credits.ts` | `credits_changed`, `credits_lost`, `shuttles_arrived`, `credits_stolen` and `card_resold`: the number with its sign, "+2" or "−3", comes up at the credits of each player it belongs to for 900 ms. A gain is in the credit colour and rises; a loss falls. The counters show the new total at once |
   | `switches.ts`, `Switches.tsx` | The "Fancy visuals" switch: in the lobby and in the Help dialog of both tables, each time under "On this device", so it can be changed during a game. In Help it comes after how to win, and Close takes the focus. It is off at first, and the table is then as it was before the moments: a card slides to its place and nothing else moves. `localStorage` keeps the choice under `lunar-base.fancy`; where storage is blocked the choice lasts as long as the page. `fancyOn()` is the one question a moment asks: the player's choice, unless the system asks for less motion. Then the switch is off, takes no press and says "Off: your system asks for less motion" |
 
