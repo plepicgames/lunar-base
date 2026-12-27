@@ -38,6 +38,7 @@ function rulesOf(view: PlayerView): string {
     "Orbs reduce costs and matching edges can form Orbs. Resell removes a Supply card for Credits. " +
     goalOf(view) +
     "An affected player may Discard an Influence to defend against the current and later actions of that Agent, including their own Agent. " +
+    "An Influence stops an effect of another player's Main Action on its holder in the same way, but not the text of a built Module or of an Influence. " +
     "The discarded Influence's immediate effect still resolves in full before the Agent resumes. " +
     "Drafting an Influence triggers all matching Supply effects, including its own: Runaway Bureaucracy makes the drafter Discard 2; Space Cowboy Capitalism makes them Steal 2 Credits. " +
     "Quarantine forbids Drafting other Influences; Lunar Alliance blocks Stealing Credits while in Supply. " +
@@ -68,7 +69,7 @@ const DECISIONS: Readonly<Record<string, string>> = {
   target: "Choose the player or players affected by the current effect.",
   flip: "Choose the Station or Stations to Flip.",
   steal_module: "Choose an opponent's Module to steal into your hand.",
-  defence: "Decline or Discard an Influence to defend against this Agent.",
+  defence: "Decline or Discard an Influence to defend against the threatened action.",
   order: "Choose the next whole immediate Influence effect to resolve.",
   exchange_station: "Kafka: choose another Station to Exchange with; both keep their showing side.",
 };

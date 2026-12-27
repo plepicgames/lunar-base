@@ -139,23 +139,140 @@ describe("R10.6 / R10.10 single-target Agent defence", () => {
     expect(seen).not.toContain("defence");
   });
 
-  it("Imbrium's Station box Steal offers no defence", () => {
-    const start = fixture();
-    const station = run(
+  /** Seat 0 has chosen this Main Action box, of the card `source`. */
+  function box(start: GameState, source: string, actions: readonly ActionDef[]) {
+    return run(
       push(push(start, "stop"), "box", {
-        source: start.bases[0].station.card,
+        source,
         seat: 0,
-        actions: cardById("stn-imbrium").main_action?.[1] ?? [],
+        actions,
         position: 0,
         repeated: 0,
         deferred: [],
       }),
       registry,
     );
-    const done = choose(station.state, "1");
+  }
+  const imbrium = (start: GameState) =>
+    box(start, start.bases[0].station.card, cardById("stn-imbrium").main_action?.[1] ?? []);
+
+  it("Imbrium's Steal asks its victim, and every option names the Station", () => {
+    const start = fixture();
+    const waiting = choose(imbrium(start).state, "1");
+    expect(waiting.state.pending).toMatchObject({ kind: "defence", seat: 1 });
+    expect(waiting.state.pending?.options).toEqual(
+      ["decline", "alliance"].map((id): unknown =>
+        expect.objectContaining({
+          id,
+          source: start.bases[0].station.card,
+          action: steal,
+          actor: 0,
+        }),
+      ),
+    );
+    expect(waiting.state.credits).toEqual([5, 5, 5]);
+  });
+
+  it("an Influence Discarded against Imbrium stops the Steal, and Imbrium still Builds", () => {
+    const start = { ...fixture(), hands: [["P"], ["alliance", "X"], []], deck: ["Q", "R", "S"] };
+    const waiting = choose(imbrium(start).state, "1");
+    const defended = choose(waiting.state, "alliance");
+    expect(defended.state.credits).toEqual([5, 5, 5]);
+    expect(defended.state.hands[1]).toEqual(["X"]);
+    expect(defended.state.discard).toEqual(["alliance"]);
+    expect(defended.events.some(({ type }) => type === "credits_stolen")).toBe(false);
+    expect(defended.state.pending).toMatchObject({ kind: "build", seat: 0 });
+  });
+
+  it("declining lets Imbrium Steal", () => {
+    const waiting = choose(imbrium(fixture()).state, "1");
+    const done = choose(waiting.state, "decline");
+    expect(done.state.credits).toEqual([8, 2, 5]);
+    expect(done.state.hands[1]).toEqual(["alliance", "X"]);
+    expect(done.state.pending?.kind).toBe("finished");
+  });
+
+  it("Imbrium's Steal asks nobody who holds no Influence", () => {
+    const done = choose(imbrium(fixture(["X"])).state, "1");
     expect(done.state.credits).toEqual([8, 2, 5]);
     expect(done.state.pending?.kind).toBe("finished");
-    expect(done.state.hands[1]).toEqual(["alliance", "X"]);
+  });
+
+  it.each([
+    { id: "mod-helium-factory", at: 0, action: "steal_credits" },
+    { id: "stn-dark-side", at: 2, action: "target_discards" },
+    { id: "ks-stn-braun", at: 2, action: "opponent_resells" },
+  ])("$id: an Influence stops its $action, and the rest goes on", ({ id, at, action }) => {
+    const base = fixture();
+    const start = { ...base, cards: { ...base.cards, source: id } };
+    let next = box(start, "source", cardById(id).main_action?.[at] ?? []);
+    // Nobody can Build; Dark Side Drafts before its target is chosen.
+    if (next.state.pending?.kind === "draft") next = choose(next.state, "sale1");
+    const waiting = choose(next.state, "1");
+    expect(waiting.state.pending).toMatchObject({ kind: "defence", seat: 1 });
+    for (const option of waiting.state.pending?.options ?? [])
+      expect(option).toMatchObject({ source: "source", actor: 0, action: { op: action } });
+    const before = waiting.state;
+    let done = choose(before, "alliance");
+    expect(done.state.credits).toEqual(before.credits);
+    expect(done.state.hands[1]).toEqual(["X"]);
+    // Braun Drafts after the Resell that did not happen.
+    if (id === "ks-stn-braun") {
+      expect(done.state.supply).toEqual(before.supply);
+      expect(done.state.pending).toMatchObject({ kind: "draft", seat: 0 });
+      done = choose(done.state, "sale1");
+    }
+    expect(done.state.pending?.kind).toBe("finished");
+    // Helium Factory Flips its owner's Station.
+    const { side } = start.bases[0].station;
+    expect(done.state.bases[0].station.side !== side).toBe(id === "mod-helium-factory");
+  });
+
+  it("a declined Discard of Dark Side is made once, with no second question", () => {
+    const base = fixture(["alliance", "X"]);
+    const start = { ...base, cards: { ...base.cards, dark: "stn-dark-side" } };
+    const waiting = choose(box(start, "dark", [{ op: "target_discards", n: 1 }]).state, "1");
+    const declined = choose(waiting.state, "decline");
+    expect(declined.state.pending).toMatchObject({ kind: "discard", seat: 1 });
+    const done = choose(declined.state, "X");
+    expect(done.state.hands[1]).toEqual(["alliance"]);
+    expect(done.state.pending?.kind).toBe("finished");
+  });
+
+  it("your own Main Action asks you for no defence", () => {
+    const base = fixture();
+    const start = {
+      ...base,
+      cards: { ...base.cards, dark: "stn-dark-side" },
+      hands: [["cascade", "P"], [], []],
+      deck: ["Q", "R", "S"],
+    };
+    const target = choose(box(start, "dark", [{ op: "target_discards", n: 1 }]).state, "0");
+    expect(target.state.pending).toMatchObject({ kind: "discard", seat: 0 });
+    const own = box(start, "dark", [
+      { op: "discard", n: 1 },
+      { op: "flip", who: "own" },
+    ]);
+    expect(own.state.pending).toMatchObject({ kind: "discard", seat: 0 });
+    expect(choose(own.state, "P").state.pending?.kind).toBe("finished");
+  });
+
+  it("the text of a Module built in a Main Action offers no defence", () => {
+    const base = fixture();
+    const start = { ...base, cards: { ...base.cards, dome: "mod-oort-dome" } };
+    const waiting = box(start, start.bases[0].station.card, []);
+    const text = run(
+      push({ ...waiting.state, pending: null }, "on_play", {
+        card: "dome",
+        seat: 0,
+        actions: [{ op: "opponent_resells", n: 2 }],
+        position: 0,
+        repeated: 0,
+        deferred: [],
+      }),
+      registry,
+    );
+    expect(choose(text.state, "1").state.pending).toMatchObject({ kind: "resell", seat: 1 });
   });
 
   it("Entropic Cascade finishes Draw 4, Discard 3 before the Agent's next action", () => {

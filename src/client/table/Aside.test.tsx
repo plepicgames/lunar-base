@@ -196,7 +196,7 @@ test("a card opened to read while it is aside makes way for a new choice only", 
   isAside();
   press("Welfare");
   show(ask("defence", "d2"));
-  expect(screen.getByRole("dialog").textContent).toContain("Defend against Agent");
+  expect(screen.getByRole("dialog").textContent).toContain("Defend against an effect");
 });
 
 describe.each(READERS)("%s, opened while a choice is aside,", (_, name, space) => {

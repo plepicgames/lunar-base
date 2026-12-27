@@ -131,9 +131,9 @@ test.each([
 
 test.each([
   ["your own Agent", defending(0), "You played Spybot.py", true],
-  ["no actor", defending(), "Defend against Agent: Spybot.py", true],
-  ["an actor who is not in the game", defending(5), "Defend against Agent: Spybot.py", true],
-  ["no Agent in play", defending(1, []), "Defend against Agent", false],
+  ["no actor", defending(), "Defend against an effect: Spybot.py", true],
+  ["an actor who is not in the game", defending(5), "Defend against an effect: Spybot.py", true],
+  ["no Agent in play", defending(1, []), "Defend against an effect", false],
 ])("D12 with %s says only what the view knows", (_, asked, title, shown) => {
   mount(asked);
   const dialog = screen.getByRole("dialog");
@@ -141,7 +141,7 @@ test.each([
   // An Influence that would defend is never drawn as the Agent.
   expect(within(dialog).queryAllByRole("img")).toHaveLength(shown ? 1 : 0);
   if (!shown)
-    expect(dialog.textContent).toContain("An Agent action is about to affect you or your Base.");
+    expect(dialog.textContent).toContain("An action is about to affect you or your Base.");
   expect(namesOf(dialog)).toHaveLength(3);
 });
 
@@ -163,10 +163,34 @@ test.each([
     onBoth(defending(1, play, op), (dialog) => {
       expect(screen.queryByText("You are a target.") !== null).toBe(said);
       expect(within(dialog).queryAllByRole("img")).toHaveLength(play.length);
-      const does = play.length > 0 ? /Look at an opponent's hand/ : /An Agent action is about/;
+      const does = play.length > 0 ? /Look at an opponent's hand/ : /An action is about/;
       expect(dialog.textContent).toMatch(does);
       expect(dialog.textContent).toContain("You may defend with an Influence from your hand.");
     });
+});
+
+test.each([
+  [1, "Bea chose Imbrium"],
+  [0, "You chose Imbrium"],
+])("D12 against a Station's Steal shows the Station, chosen by seat %s", (actor, title) => {
+  const asked = defending(actor, [], "steal_credits");
+  const { pending } = asked;
+  if (pending === null || !("options" in pending)) throw new Error("nothing is asked");
+  const bea = player(1);
+  const station = { ...bea.base.station, instance: "s1", cardId: "stn-imbrium" };
+  const gameView = {
+    ...asked,
+    players: [player(0), { ...bea, base: { ...bea.base, station } }],
+    pending: {
+      ...pending,
+      options: pending.options.map((option) => ({ ...option, source: "s1" })),
+    },
+  };
+  onBoth(gameView, (dialog) => {
+    expect(within(dialog).getAllByRole("heading")[0].textContent).toBe(title);
+    expect(within(dialog).getByRole("img", { name: "Imbrium" })).toBeTruthy();
+    expect(dialog.textContent).toMatch(/You are a target\..*Steal ¢3 Credits/);
+  });
 });
 
 test.each(["choose_one", "defer"])("%s says what the card says", (kind) => {
