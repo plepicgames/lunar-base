@@ -2584,7 +2584,7 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   The stage serves both switches, apart: an event with a moment or a sound gets
   a place in the queue; its moment is shown if the fancy visuals are on and its
   sound is played if the sound is on, at the same time. The phone table has the
-  sounds already and no moment yet.
+  sounds already and no moment yet, so its Help leaves "Fancy visuals" out.
 
   The first render and a restored history show no moment and play no sound. Switching the
   fancy visuals off, and leaving the table, end the moments that run and those

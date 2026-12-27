@@ -208,7 +208,7 @@ test.describe("on a phone", () => {
       await page.getByRole("button", { name: "Rules help" }).tap({ timeout: 1000 });
       await expect(help).toBeVisible({ timeout: 500 });
     }).toPass();
-    expect(await roundHelp(page)).toEqual(["Close", "Sound", "Fancy visuals", "Next"]);
+    expect(await roundHelp(page)).toEqual(["Close", "Sound", "Next"]);
   });
 });
 

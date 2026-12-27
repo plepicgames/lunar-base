@@ -23,9 +23,10 @@ function switchSound(on: boolean): void {
  * tables. Both are off at first. "Sound" plays the sounds of the game. "Fancy
  * visuals" turns the moments of the table on and off, also during a game;
  * where the system asks for less motion it is off, cannot be turned on, and
- * says why.
+ * says why. A table that shows no moment yet leaves that switch out: a switch
+ * that changes nothing is not offered.
  */
-export function Switches() {
+export function Switches({ fancy: offered = true }: { readonly fancy?: boolean }) {
   const sound = useSoundWanted();
   const fancy = useFancyWanted();
   const reduced = useReducedMotion();
@@ -43,24 +44,26 @@ export function Switches() {
         />
         Sound
       </label>
-      <label className={styles.switch}>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={fancy && !reduced}
-          disabled={reduced}
-          aria-describedby={reduced ? why : undefined}
-          onChange={(event) => {
-            setFancyWanted(event.target.checked);
-          }}
-        />
-        Fancy visuals
-        {reduced && (
-          <span id={why} className={styles.why}>
-            Off: your system asks for less motion
-          </span>
-        )}
-      </label>
+      {offered && (
+        <label className={styles.switch}>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={fancy && !reduced}
+            disabled={reduced}
+            aria-describedby={reduced ? why : undefined}
+            onChange={(event) => {
+              setFancyWanted(event.target.checked);
+            }}
+          />
+          Fancy visuals
+          {reduced && (
+            <span id={why} className={styles.why}>
+              Off: your system asks for less motion
+            </span>
+          )}
+        </label>
+      )}
     </span>
   );
 }
