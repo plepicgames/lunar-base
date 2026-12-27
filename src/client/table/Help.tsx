@@ -33,9 +33,17 @@ interface HelpDialogProps {
   readonly returnTo?: string;
   /** The rulings scroll on their own beside the pages, so the keyboard must reach them. */
   readonly rulingsScroll?: boolean;
+  /** Whether the table that opened it shows moments: the phone table does not yet. */
+  readonly moments?: boolean;
 }
 
-export function HelpDialog({ view, onClose, returnTo, rulingsScroll = false }: HelpDialogProps) {
+export function HelpDialog({
+  view,
+  onClose,
+  returnTo,
+  rulingsScroll = false,
+  moments = true,
+}: HelpDialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const deviceId = useId();
@@ -103,7 +111,7 @@ export function HelpDialog({ view, onClose, returnTo, rulingsScroll = false }: H
         {/* After how to win, which Help begins with, and after Close, which takes the focus. */}
         <section className={styles.device} aria-labelledby={deviceId}>
           <h3 id={deviceId}>On this device</h3>
-          <Switches />
+          <Switches fancy={moments} />
         </section>
         <div className={styles.content}>
           <section className={styles.pages} aria-label="Rulebook pages">

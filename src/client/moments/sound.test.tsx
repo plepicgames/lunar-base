@@ -227,3 +227,11 @@ test("the lobby and Help have the Sound switch before Fancy visuals", () => {
   fireEvent.click(device.getByRole("switch", { name: "Sound" }));
   expect(soundWanted()).toBe(true);
 });
+
+test("a table without moments offers the sound alone", async () => {
+  const { Switches } = await import("./Switches.tsx");
+  render(createElement(Switches, { fancy: false }));
+  expect(screen.getAllByRole("switch").map((one) => one.closest("label")?.textContent)).toEqual([
+    "Sound",
+  ]);
+});
