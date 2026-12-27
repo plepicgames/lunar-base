@@ -132,15 +132,31 @@ function coin(
 ): void {
   const one = document.createElement("span");
   one.dataset["coin"] = "";
-  Object.assign(one.style, {
-    width: "16px",
-    height: "16px",
+  Object.assign(one.style, { width: "16px", height: "16px" });
+  // The face turns on the way, edge on twice, and catches the light as it comes round.
+  const face = document.createElement("span");
+  Object.assign(face.style, {
+    display: "block",
+    width: "100%",
+    height: "100%",
     boxSizing: "border-box",
     borderRadius: "50%",
-    border: "2px solid color-mix(in srgb, var(--credit) 60%, black)",
-    background: "radial-gradient(circle at 35% 30%, #fff3c4, var(--credit) 55%)",
+    border: "2px solid color-mix(in srgb, var(--credit) 55%, black)",
+    background:
+      "linear-gradient(115deg, transparent 38%, #fffbe6 50%, transparent 62%), radial-gradient(circle at 35% 30%, #fff3c4, var(--credit) 55%)",
     boxShadow: "0 0 6px var(--credit)",
   });
+  one.append(face);
+  if (typeof face.animate === "function") {
+    face.animate(
+      [
+        { transform: "rotateY(0deg)", filter: "brightness(1)" },
+        { transform: "rotateY(180deg)", filter: "brightness(1.5)", offset: 0.5 },
+        { transform: "rotateY(360deg)", filter: "brightness(1)" },
+      ],
+      { duration: COIN_MS, delay, fill: "backwards" },
+    );
+  }
   thrown(one, from, to, { ms: COIN_MS, delay, fades, sizes: [0.6, 1.15, 0.8] }, stage);
 }
 

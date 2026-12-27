@@ -45,7 +45,6 @@ export const soundSources: readonly SoundSource[] = [
   // The turn and the end.
   { name: "shuttles", pack: "sci-fi_sounds", file: "thrusterFire_000.ogg", seconds: 1.4 },
   { name: "one-more", pack: "kenney_interfaceSounds", file: "open_002.ogg" },
-  { name: "win", pack: "kenney_interfaceSounds", file: "confirmation_004.ogg" },
 ];
 
 interface SoundManifest {

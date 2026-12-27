@@ -11,7 +11,7 @@ import { slots } from "./queue.ts";
 import { sparksOn } from "./sparks.ts";
 import { play } from "./sound.ts";
 import { fancyOn, soundWanted, watchSwitches } from "./switches.ts";
-import { voiceOf, type Voices } from "./voices.ts";
+import { leadOf, voiceOf, type Voices } from "./voices.ts";
 
 export type TableEvent = GameState["events"][number];
 
@@ -213,7 +213,7 @@ export function useMoments(
       if (sound !== null) {
         const call = window.setTimeout(() => {
           calls.current.delete(call);
-          play(sound);
+          play(sound, leadOf(sound, looks));
         }, wait);
         calls.current.add(call);
       }

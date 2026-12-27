@@ -95,11 +95,6 @@
       "file": "one-more.mp3",
       "source": "kenney_interfaceSounds/Audio/open_002.ogg",
       "sha256": "3b72ea8e00aa3c32d76a9b43f0f84fe226e3267b67400a9c97fd3702f9655608"
-    },
-    {
-      "file": "win.mp3",
-      "source": "kenney_interfaceSounds/Audio/confirmation_004.ogg",
-      "sha256": "3c25691f54e4d2e5b49dd78d5220fdd8011874fc0a71b02c90e5c17597cde3b7"
     }
   ]
 }

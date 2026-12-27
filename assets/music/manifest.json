@@ -1,6 +1,14 @@
 {
   "version": 1,
-  "file": "regolith-drift.mp3",
   "source": "tools/assets/music.ts",
-  "sha256": "3a3fd1bd43676a10bfcabe5658f1aa85770f80cbce3dcbbc6efbd1dfde28aece"
+  "files": [
+    {
+      "file": "regolith-drift.mp3",
+      "sha256": "34bc7ebe3969aafe2502e78551295aa535731234daf80de14708c51709d39561"
+    },
+    {
+      "file": "touchdown.mp3",
+      "sha256": "289c444ccc10a166674c1026a5e41ca801316c8c1ecc9d718c8f72e92b857768"
+    }
+  ]
 }

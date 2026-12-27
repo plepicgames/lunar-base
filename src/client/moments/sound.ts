@@ -34,6 +34,9 @@ const LEVELS = {
 
 export type SoundName = keyof typeof LEVELS;
 
+/** The sounds that were written for the game, and are not samples: tools/assets/music.ts. */
+const OWN: Partial<Record<SoundName, string>> = { win: "music/touchdown.mp3" };
+
 /** The sounds of things in the hand, which come often. */
 const VARIED = /^(card|coins)-|^agent$/;
 
@@ -64,7 +67,7 @@ export function watchAudio(listener: () => void): () => void {
 function load(name: SoundName, on: AudioContext): Promise<AudioBuffer | null> {
   const before = loaded.get(name);
   if (before !== undefined) return before;
-  const buffer = fetch(assetUrl(`sounds/${name}.mp3`))
+  const buffer = fetch(assetUrl(OWN[name] ?? `sounds/${name}.mp3`))
     .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(name))))
     .then((bytes) => on.decodeAudioData(bytes))
     // A sound that cannot be had is left out: the game goes on without it.
@@ -73,8 +76,11 @@ function load(name: SoundName, on: AudioContext): Promise<AudioBuffer | null> {
   return buffer;
 }
 
-/** Plays `name` now, if the player has the sound on. */
-export function play(name: SoundName): void {
+/**
+ * Plays `name`, if the player has the sound on: now, or `lead` seconds from
+ * now, for a sound whose moment comes a little later than its event.
+ */
+export function play(name: SoundName, lead = 0): void {
   if (!soundWanted()) return;
   const on = audio();
   if (on === null) return;
@@ -83,6 +89,7 @@ export function play(name: SoundName): void {
     // Still wanted, and not so late that it would belong to something else.
     if (buffer === null || !soundWanted() || on.state !== "running") return;
     if (on.currentTime - asked > 0.5) return;
+    const at = Math.max(on.currentTime, asked + lead);
     const source = on.createBufferSource();
     const gain = on.createGain();
     source.buffer = buffer;
@@ -92,7 +99,7 @@ export function play(name: SoundName): void {
     source.connect(gain).connect(on.destination);
     playing.add(source);
     source.onended = () => playing.delete(source);
-    source.start();
+    source.start(at);
   });
 }
 
@@ -104,8 +111,10 @@ export function wake(): void {
   const tell = () => {
     for (const listener of woken) listener();
   };
+  // At once, while the press still counts for what must start inside one, and
+  // again when the device runs.
+  tell();
   if (on.state === "suspended") void on.resume().then(tell);
-  else tell();
 }
 
 /** Every press and key wakes the audio while the sound is on, and switching it off silences it. */

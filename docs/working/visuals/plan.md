@@ -90,6 +90,11 @@ The operator approved this plan on 2026-12-27.
   Drift", is synthesized by `npm run assets:music`. Nobody has heard it but the
   operator. The phone keeps "Sound" and "Background music" in its Help until
   row 10.
+- [x] **6d. Weight.** After an opinion of Codex (Astra 6.3): a Module gives as
+  it lands and is heard then; a blocked action flies at a shield and is thrown
+  back; a stolen card stays whole on its way; sparks are streaks and coins
+  turn. The music is 144 s in three parts, and a victory has its own two
+  seconds, "Touchdown".
 - [ ] **Slice 1 to test.** Review, `deploy-test`, the operator's acceptance.
 
 ### Slice 2: rhythm, ending and phone

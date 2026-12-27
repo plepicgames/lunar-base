@@ -3,7 +3,9 @@
 // lives, and is as inert as the layer it lies on.
 
 const LIFE_MS = 520;
-const GRAVITY = 0.0009;
+const GRAVITY = 0.0004;
+/** A streak is as long as its spark flies in this time. */
+const TAIL_MS = 55;
 
 interface Spark {
   x: number;
@@ -45,11 +47,15 @@ export function sparksOn(layer: () => HTMLElement): Sparks {
       spark.vy += GRAVITY * passed;
       spark.x += spark.vx * passed;
       spark.y += spark.vy * passed;
+      // A streak along its way, not a dot: energy, not confetti.
       context.globalAlpha = 1 - age * age;
-      context.fillStyle = spark.colour;
+      context.strokeStyle = spark.colour;
+      context.lineWidth = spark.size * (1 - age / 2);
+      context.lineCap = "round";
       context.beginPath();
-      context.arc(spark.x, spark.y, spark.size * (1 - age / 2), 0, Math.PI * 2);
-      context.fill();
+      context.moveTo(spark.x, spark.y);
+      context.lineTo(spark.x - spark.vx * TAIL_MS, spark.y - spark.vy * TAIL_MS);
+      context.stroke();
     }
     frame = live.length > 0 ? window.requestAnimationFrame(draw) : 0;
     if (frame === 0) {
@@ -79,15 +85,15 @@ export function sparksOn(layer: () => HTMLElement): Sparks {
       for (let one = 0; one < count; one += 1) {
         // Evenly around, each a little off, so that a burst is round and not a wheel.
         const angle = ((one + Math.random() * 0.8) / count) * Math.PI * 2;
-        const speed = 0.08 + Math.random() * 0.14;
+        const speed = 0.12 + Math.random() * 0.2;
         live.push({
           x,
           y,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 0.06,
+          vy: Math.sin(angle) * speed - 0.03,
           born: now,
           colour,
-          size: 1.5 + Math.random() * 2,
+          size: 1.2 + Math.random() * 1.4,
         });
       }
       if (frame === 0) {

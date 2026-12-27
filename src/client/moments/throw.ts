@@ -3,6 +3,9 @@
 
 import type { Stage } from "./stage.ts";
 
+/** How far into the second half of its way a thing that fades late is still whole. */
+const LATE = 0.7;
+
 export interface Point {
   readonly x: number;
   readonly y: number;
@@ -11,8 +14,11 @@ export interface Point {
 interface Throw {
   readonly ms: number;
   readonly delay?: number;
-  /** It comes out of nothing or goes into nothing: the bank has no place on the table. */
-  readonly fades?: "in" | "out" | null;
+  /**
+   * It comes out of nothing or goes into nothing: the bank has no place on the
+   * table. "late" goes only at the end of its way: it is seen whole until then.
+   */
+  readonly fades?: "in" | "out" | "late" | null;
   /** Its size on the way, against its size at rest: at the start, the middle and the end. */
   readonly sizes?: readonly [number, number, number];
   /** How far it turns on the way, in degrees. */
@@ -52,9 +58,19 @@ export function thrown(
         transform: `${centred} translate(${String(dx / 2)}px, ${String(dy / 2 - bend)}px) scale(${String(sizes[1])}) rotate(${String(spin / 2)}deg)`,
         opacity: 1,
       },
+      // The same way as without it: a point on the second half, where it is still whole.
+      ...(fades === "late"
+        ? [
+            {
+              transform: `${centred} translate(${String(dx * (0.5 + LATE / 2))}px, ${String(dy / 2 - bend + (dy / 2 + bend) * LATE)}px) scale(${String(sizes[1] + (sizes[2] - sizes[1]) * LATE)}) rotate(${String((spin / 2) * (1 + LATE))}deg)`,
+              opacity: 1,
+              offset: 0.5 + LATE / 2,
+            },
+          ]
+        : []),
       {
         transform: `${centred} translate(${String(dx)}px, ${String(dy)}px) scale(${String(sizes[2])}) rotate(${String(spin)}deg)`,
-        opacity: fades === "out" ? 0 : 1,
+        opacity: fades === "out" || fades === "late" ? 0 : 1,
       },
     ],
     { duration: ms, delay, easing: "cubic-bezier(0.3, 0, 0.4, 1)" },
