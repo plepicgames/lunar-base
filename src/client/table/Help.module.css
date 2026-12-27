@@ -26,6 +26,10 @@
   [data-layout="picture"] ~ [data-explore] ~ .helpButton {
     right: 13.5rem;
   }
+  /* After a victory One more turn each stands between them. */
+  [data-layout="picture"] ~ [data-explore]:has(> :nth-child(3)) ~ .helpButton {
+    right: 22.75rem;
+  }
 }
 /* For a finger it takes a press as Leave game does. */
 @media (min-width: 48rem) {
@@ -41,7 +45,7 @@
 }
 /* In the column it ends the page, with Leave game before it. */
 [data-column] ~ .helpButton,
-[data-column] ~ [data-explore] ~ .helpButton {
+[data-column] ~ [data-explore]:has(> :last-child) ~ .helpButton {
   position: relative;
   inset: auto;
   margin: 0 var(--spacing-2) var(--spacing-2) 0;

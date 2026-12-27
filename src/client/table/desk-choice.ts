@@ -112,7 +112,8 @@ export function useArming<Root extends HTMLElement>(waits = true) {
   };
 }
 
-export function useDeskChoice({ decision, interrupted, send }: Sending): DeskChoice {
+/** `ended`: the game has a result. The first decision after it may come under a press meant for it. */
+export function useDeskChoice({ decision, interrupted, send }: Sending, ended = false): DeskChoice {
   const ref = useRef<HTMLDivElement>(null);
   /** The decision you answered last, until the next one of yours appears. */
   const answered = useRef<string | null>(null);
@@ -132,6 +133,7 @@ export function useDeskChoice({ decision, interrupted, send }: Sending): DeskCho
       presses.kill();
       return;
     }
+    if (ended) answered.current = "";
     if (decision === null || answered.current === null || answered.current === decision) return;
     answered.current = null;
     ready.current = performance.now() + DESK_ARM_MS;
@@ -141,7 +143,7 @@ export function useDeskChoice({ decision, interrupted, send }: Sending): DeskCho
     timer.current = window.setTimeout(() => {
       ref.current?.removeAttribute("data-arming");
     }, DESK_ARM_MS + 1);
-  }, [decision, interrupted, presses]);
+  }, [decision, ended, interrupted, presses]);
   useEffect(
     () => () => {
       window.clearTimeout(timer.current);

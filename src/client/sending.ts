@@ -1,10 +1,11 @@
-// The one way a choice, and the wish to leave, go out to the server, above the choice of the
-// table: a window that turns from one table to the other keeps what is on its way. Each is sent
-// once. It may be sent again when it did not go out, when the server refused it, or when the
-// connection dropped, for then it may be lost.
+// The one way a choice, and the wish to leave or to go on after the end, go out to the server, above
+// the choice of the table: a window that turns from one table to the other keeps what is on its way.
+// Each is sent once. It may be sent again when it did not go out, when the server refused it, or
+// when the connection dropped, for then it may be lost.
 
 import { useEffect, useReducer, useRef } from "react";
 import type { ErrorCode, ErrorMessage, GameView } from "../protocol/messages.ts";
+import { endOf } from "./going-on.ts";
 import { yourDecision } from "./table/card-options.ts";
 
 /** Sends one message. False says that it was not sent. */
@@ -94,6 +95,35 @@ export interface Leaving {
   readonly disabled: boolean;
   /** Says whether it was sent. The screen stays until the server answers. */
   readonly leave: () => boolean;
+}
+
+export interface Continuing {
+  /** It is on its way, or the connection is down. */
+  readonly disabled: boolean;
+  /** Asks for one more turn each. Says whether it was sent. */
+  readonly goOn: () => boolean;
+}
+
+/** One more turn each after a victory, asked once for each end. Null where you cannot ask for it. */
+export function useContinuing(
+  view: GameView,
+  onContinue: Send<[turn: number]>,
+  interrupted: boolean,
+  /** The server's latest refusal of anything, a new object each time, or null. */
+  refusal: ErrorMessage | null,
+): Continuing | null {
+  const { sent, send, release } = useOnce(interrupted);
+  const { you, result, turn } = view;
+  const end = endOf(view);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once for each refusal
+  useEffect(() => {
+    if (refusal !== null) release();
+  }, [refusal]);
+  if (you === null || end === null || result?.reason !== "victory") return null;
+  return {
+    disabled: interrupted || sent.current === end,
+    goOn: () => send(end, () => onContinue(turn.number)),
+  };
 }
 
 /** `game` is the one you are in, waiting or playing, or null: its start does not open the lock. */

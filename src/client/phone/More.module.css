@@ -212,7 +212,14 @@
   color: var(--space-900);
 }
 
+/* Three buttons after a victory: the way out has a row of its own. */
+.foot .again + .lobby {
+  grid-column: 1 / -1;
+}
+
 .leave:not([data-armed]),
+.again:not([data-armed]),
+.again:disabled,
 .lobby:not([data-armed]),
 .leave:disabled,
 .lobby:disabled {
@@ -270,6 +277,9 @@
     grid-template-columns: none;
     gap: 6px;
     padding-top: 8px;
+  }
+  .foot .again + .lobby {
+    grid-column: auto;
   }
   .foot .way {
     padding: 2px 4px;

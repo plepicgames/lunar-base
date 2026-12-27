@@ -53,7 +53,7 @@ change the label at triage; see [`AGENTS.md`](../../AGENTS.md).
 
 | Path | Holds |
 | --- | --- |
-| `src/engine/` | The rules: state, setup, actions, resolution, victory with the [house rules](./rules.md#15-house-rules), per-seat views |
+| `src/engine/` | The rules: state, setup, actions, resolution, victory with the [house rules](./rules.md#15-house-rules), one more turn each after it, per-seat views |
 | `src/protocol/` | Message schemas (`zod`), view and event types, protocol version |
 | `src/bots/` | The `DecisionMaker` interface, the built-in player, the Jev adapter |
 | `src/server/` | HTTP, WebSocket, sessions, lobby, game rooms, game log |

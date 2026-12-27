@@ -41,6 +41,7 @@ import {
 } from "./sizing.ts";
 import { Supply } from "./Supply.tsx";
 import { decisionTitle, ofKind, waitingLine, withNames } from "../words/decisions.ts";
+import { roundLine } from "../words/round.ts";
 import styles from "./PictureTable.module.css";
 
 interface PictureTableProps {
@@ -191,6 +192,7 @@ function Decision({
   return (
     <section
       aria-label={asked === null ? "Decision" : "Your decision"}
+      data-decision=""
       className={styles.decision}
       data-kind={pending?.kind}
       data-yours={asked === null ? undefined : ""}
@@ -242,6 +244,7 @@ export function PictureTable({
   onDecide,
 }: PictureTableProps) {
   const root = useRef<HTMLElement>(null);
+  const round = roundLine(view);
   const handCardWidth = useSize(HAND, HAND_ORDINARY, HAND_CARD_WIDTH);
   const text = useSize(TEXT, 1, 1);
   const widest = useSize(BASE, BASE_CARD_WIDTH, BASE_CARD_WIDTH);
@@ -523,6 +526,11 @@ export function PictureTable({
       </section>
       <div className={styles.beside}>
         <div className={styles.facts}>
+          {round !== null && (
+            <p role="status" className={styles.round}>
+              {round}
+            </p>
+          )}
           <Goal view={view} />
           {view.influencesInGame.length > 0 && <InfluencesInGame names={view.influencesInGame} />}
         </div>

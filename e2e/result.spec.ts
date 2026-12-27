@@ -77,7 +77,7 @@ test("the result opens at who won, and again after it was scrolled and closed", 
   }
 });
 
-test("the keys reach the standings, both buttons, and nothing behind the result", async ({
+test("the keys reach the standings, the three buttons, and nothing behind the result", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 480 });
@@ -86,6 +86,7 @@ test("the keys reach the standings, both buttons, and nothing behind the result"
   const stops = [
     bodyOf(page),
     page.getByRole("button", { name: "Explore the table" }),
+    page.getByRole("button", { name: "One more turn each" }),
     page.getByRole("button", { name: "Back to lobby" }),
   ];
   for (const stop of [...stops, stops[0]]) {
@@ -94,7 +95,7 @@ test("the keys reach the standings, both buttons, and nothing behind the result"
   }
   await page.keyboard.press("End");
   await expect(page.getByRole("img", { name: "Terran Embargo" })).toBeInViewport({ ratio: 0.99 });
-  for (const stop of [stops[2], stops[1], stops[0]]) {
+  for (const stop of [stops[3], stops[2], stops[1], stops[0]]) {
     await page.keyboard.press("Shift+Tab");
     await expect(stop).toBeFocused();
   }

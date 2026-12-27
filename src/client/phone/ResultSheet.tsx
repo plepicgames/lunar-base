@@ -1,14 +1,14 @@
 // The result of the game (architecture, Phone table, Result): who won, what
 // each player had met, and the winner's Influences once they are revealed. It
 // opens by itself once, as soon as nothing lies over the table; after "Explore
-// the table" the prompt opens it again, and has "Back to lobby" too.
+// the table" the prompt opens it again, and has the other two buttons too.
 
 import type { GameView } from "../../protocol/messages.ts";
 import type { LogEvent } from "../table/Log.tsx";
-import { outcomeOf, type Outcome } from "../words/result.ts";
+import { outcomeOf, type Revealed } from "../words/result.ts";
 import { CardGrid } from "./CardGrid.tsx";
-import type { Leaving } from "../sending.ts";
-import { LeaveButton } from "./LeaveButton.tsx";
+import type { Continuing, Leaving } from "../sending.ts";
+import { ContinueButton, LeaveButton } from "./LeaveButton.tsx";
 import type { SheetParts } from "./Sheet.tsx";
 import { Standings } from "./Standings.tsx";
 import type { Group } from "./ui.ts";
@@ -18,16 +18,13 @@ interface ResultProps {
   readonly view: GameView;
   readonly events: readonly LogEvent[];
   readonly leaving: Leaving;
+  readonly continuing: Continuing | null;
   readonly onRead: (group: Group) => (instance: string) => void;
   readonly onClose: () => void;
 }
 
 /** The Influences that made `player` win. */
-function Revealed({
-  player,
-  cards,
-  onRead,
-}: NonNullable<Outcome["revealed"]> & Pick<ResultProps, "onRead">) {
+function RevealedCards({ player, cards, onRead }: Revealed & Pick<ResultProps, "onRead">) {
   const from = `${player.name}’s Influences`;
   return (
     <section aria-label="Revealed Influences" className={styles.revealed}>
@@ -41,6 +38,7 @@ export function resultParts({
   view,
   events,
   leaving,
+  continuing,
   onRead,
   onClose,
 }: ResultProps): SheetParts | null {
@@ -48,11 +46,15 @@ export function resultParts({
   if (outcome === null) return null;
   return {
     title: outcome.headline,
+    reads: true,
     body: (
       <>
+        {outcome.before !== null && <p className={styles.needed}>{outcome.before}</p>}
         {outcome.needed !== null && <p className={styles.needed}>{outcome.needed}</p>}
         <Standings view={view} final={outcome.standings} />
-        {outcome.revealed && <Revealed {...outcome.revealed} onRead={onRead} />}
+        {outcome.revealed.map((one) => (
+          <RevealedCards key={one.player.seat} {...one} onRead={onRead} />
+        ))}
       </>
     ),
     foot: (
@@ -60,6 +62,7 @@ export function resultParts({
         <button type="button" className={styles.way} onClick={onClose}>
           Explore the table
         </button>
+        <ContinueButton className={`${styles.way} ${styles.again}`} continuing={continuing} />
         <LeaveButton
           className={`${styles.way} ${styles.lobby}`}
           disabled={leaving.disabled}

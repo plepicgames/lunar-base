@@ -1,4 +1,5 @@
-// The buttons that lead out of a game (architecture, Phone table, Leave). The
+// The buttons that lead out of a game (architecture, Phone table, Leave), and the one that lets it
+// go on after its end. The
 // guard of `usePress` holds for each, with the wait of a sheet wherever it
 // lies, so no double tap leaves. A running game asks once more: "Leave game"
 // in the More sheet stands at the foot of the screen, and the dialog that
@@ -8,25 +9,52 @@ import { useContext, useRef } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { LEAVE_WARNING, type Leaving } from "../sending.ts";
+import { LEAVE_WARNING, type Continuing, type Leaving } from "../sending.ts";
+import { ONE_MORE } from "../words/round.ts";
 import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import { usePress } from "./press.ts";
 import styles from "./More.module.css";
 
 interface LeaveButtonProps {
   readonly className?: string;
+  /** What the press does, when that is not to leave. */
+  readonly does?: string;
+  /** It stands beside the main way on, and is drawn so. */
+  readonly quiet?: boolean;
   readonly disabled: boolean;
   readonly onPress: () => void;
   readonly children: ReactNode;
 }
 
-export function LeaveButton({ className, disabled, onPress, children }: LeaveButtonProps) {
+export function LeaveButton(props: LeaveButtonProps) {
+  const { className, disabled, onPress, does = "leave", quiet, children } = props;
   const wait = Math.max(useContext(ArmContext), COVER_ARM_MS);
-  const press = usePress({ does: "leave", disabled, wait, onPress });
+  const press = usePress({ does, disabled, wait, onPress });
   return (
-    <button type="button" className={className} {...press}>
+    <button type="button" className={className} data-quiet={quiet ? "" : undefined} {...press}>
       {children}
     </button>
+  );
+}
+
+interface ContinueButtonProps {
+  readonly className?: string;
+  readonly continuing: Continuing | null;
+}
+
+/** "One more turn each", for a player after a victory. */
+export function ContinueButton({ className, continuing }: ContinueButtonProps) {
+  if (continuing === null) return null;
+  return (
+    <LeaveButton
+      className={className}
+      does="continue"
+      quiet
+      disabled={continuing.disabled}
+      onPress={continuing.goOn}
+    >
+      {ONE_MORE}
+    </LeaveButton>
   );
 }
 

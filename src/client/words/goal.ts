@@ -18,9 +18,16 @@ export const INFLUENCES = ["influences", "Influences", "influence"] as const;
 /** How many of the ways a player must meet at the same moment (R15.1). */
 export const goalsNeeded = (view: GameView): number => view.goalsNeeded ?? 1;
 
+/** Whether the game is, or was, decided by the one count after one more turn each (R15.8). */
+export const oneCount = (view: GameView): boolean => view.extraRound !== undefined;
+
 /** What stands before the ways to win. */
-export const toWin = (view: GameView): string =>
-  goalsNeeded(view) === 2 ? "To win, any two at once:" : "To win:";
+export function toWin(view: GameView): string {
+  const two = goalsNeeded(view) === 2;
+  if (oneCount(view))
+    return two ? "Most of these at the end wins, at least two:" : "Most of these at the end wins:";
+  return two ? "To win, any two at once:" : "To win:";
+}
 
 /** Whether four Influences are one of the ways: with the option, unless a house rule says no. */
 export const influencesWin = (view: GameView): boolean =>
@@ -31,7 +38,8 @@ const INFLUENCES_TO_WIN = 4;
 
 /** The fourth way, where `influencesWin` (R11.4): its number, which has a badge, and when it counts. */
 export const FOUR_INFLUENCES = `${String(INFLUENCES_TO_WIN)} Influences`;
-export const AT_TURN_END = "in your hand at the end of your turn";
+export const influencesCount = (view: GameView): string =>
+  oneCount(view) ? "in the hand" : "in your hand at the end of your turn";
 
 /** One way to win as far as a player is: the number against its target. */
 export interface Condition {

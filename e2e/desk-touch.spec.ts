@@ -58,7 +58,9 @@ const headOf = (page: Page) =>
     .getByRole("button")
     .filter({ hasText: /^(\+|−|Fit|Other side|← Your Base)$/ });
 const footerOf = (page: Page) =>
-  page.getByRole("button", { name: /^(Help|Leave game|Show result|Back to lobby)$/ });
+  page.getByRole("button", {
+    name: /^(Help|Leave game|Show result|One more turn each|Back to lobby)$/,
+  });
 
 const barOf = (page: Page) => region(page, "Your decision").getByRole("button");
 
@@ -109,9 +111,9 @@ for (const { width, height } of [
       server.update(ended(await late()));
       await expect(page.locator("[data-arming]")).toHaveCount(0);
       const result = page.getByRole("dialog", { name: "Game result" });
-      await expectForFinger(result.getByRole("button"), 2, "result");
+      await expectForFinger(result.getByRole("button"), 3, "result");
       await page.getByRole("button", { name: "Explore the table" }).click();
-      await expectForFinger(footerOf(page), 3, "footer after the game");
+      await expectForFinger(footerOf(page), 4, "footer after the game");
     });
 
     test("six players answer on 44 px, all in view, and the Base keeps its size", async ({

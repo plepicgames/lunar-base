@@ -11,7 +11,7 @@ import type { LogEvent } from "../table/Log.tsx";
 import { DiscardBody, Piles, SupplyBody } from "./CardGrid.tsx";
 import type { DecisionModel } from "./decision-model.ts";
 import { decisionParts } from "./DecisionSheet.tsx";
-import type { Leaving } from "../sending.ts";
+import type { Continuing, Leaving } from "../sending.ts";
 import { logParts } from "./LogSheet.tsx";
 import type { Look } from "./look.ts";
 import { moreParts } from "./MoreSheet.tsx";
@@ -37,6 +37,7 @@ interface TableSheetsProps {
   /** How many older events were let go. */
   readonly dropped: number;
   readonly leaving: Leaving;
+  readonly continuing: Continuing | null;
   readonly onOpen: (sheet: SheetName | null) => void;
   /** The reader lies over the sheet. */
   readonly covered: boolean;
@@ -57,7 +58,7 @@ const settlesOf = (open: SheetName, alone: boolean): Settles => {
 
 export function TableSheets(props: TableSheetsProps) {
   const { view, model, open, alone, look, lookIsCurrent, covered, leaving, onOpen, onRead } = props;
-  const { log, history, sinceChoice, dropped } = props;
+  const { log, history, sinceChoice, dropped, continuing } = props;
   const { asked } = model;
   const onSide = useOnSide();
   const [chosen, onChoose] = useContext(StationsContext);
@@ -94,7 +95,7 @@ export function TableSheets(props: TableSheetsProps) {
       case "more":
         return moreParts({ view, game: props.game, leaving, onRead });
       case "result":
-        return resultParts({ view, events: history, leaving, onRead, onClose: close });
+        return resultParts({ view, events: history, leaving, continuing, onRead, onClose: close });
       case "decision":
         return decisionParts({
           view,

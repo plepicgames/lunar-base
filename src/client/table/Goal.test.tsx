@@ -122,6 +122,54 @@ test("Help promises no check of four Influences in a game without them", () => {
   expect(help.textContent).not.toContain("active player's four Influences");
 });
 
+const round = { turnsLeft: 3, previousWinners: [1] };
+
+test("in one more turn each it says how many turns are left, and what the one count does", () => {
+  const { rerender } = mount({ config: influences, extraRound: round });
+  const table = screen.getByRole("region", { name: "Table" });
+  const left = () => within(table).getByText(/^One more turn each/).textContent;
+  expect(left()).toBe("One more turn each: 3 turns left");
+  expect(goalIn(table)).toBe(
+    "Most of these at the end wins: 20 Credits, 10 colonists, 5 achievements, 4 Influences in the hand",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Help" }));
+  const help = screen.getByRole("dialog", { name: "Rulebook help" }).textContent;
+  expect(help).toContain("no goal ends the game at once");
+  expect(help).toContain("Four Influences count in every hand");
+  expect(help).toContain("If nobody has reached any of them, Bea keeps the victory.");
+  expect(help).not.toMatch(/The game ends as soon as|after each state change|active player's four/);
+  rerender(
+    <Table
+      game={{
+        game: "g1",
+        seq: 2,
+        view: view({ extraRound: { ...round, turnsLeft: 1 } }),
+        events: [],
+        log: [],
+      }}
+      onDecide={vi.fn()}
+      leaving={{ disabled: false, leave: vi.fn() }}
+    />,
+  );
+  expect(left()).toBe("One more turn each: 1 turn left");
+});
+
+test("one more turn each keeps to the house rules of the game", () => {
+  mount({
+    config: { ...influences, twoGoals: true, noInfluenceVictory: true },
+    goalsNeeded: 2,
+    influenceVictory: false,
+    extraRound: { ...round, previousWinners: [0, 1] },
+  });
+  expect(goalIn(screen.getByRole("region", { name: "Table" }))).toBe(
+    "Most of these at the end wins, at least two: 20 Credits, 10 colonists, 5 achievements",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Help" }));
+  const help = screen.getByRole("dialog", { name: "Rulebook help" }).textContent;
+  expect(help).toContain("If nobody has reached two of them, Ann and Bea keep the victory.");
+  expect(help).not.toContain("Four Influences count");
+});
+
 test("Help says nothing of house rules in a game without any", () => {
   mount({ config: influences });
   fireEvent.click(screen.getByRole("button", { name: "Help" }));

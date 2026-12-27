@@ -152,10 +152,21 @@ describe("Result screen", () => {
     expect(bea.text).toBe("Beascore 0Credits 3/20Colonists 0/10Achievements 0/5");
   });
 
+  const end = (winners: number[], scores: number[]) => ({
+    type: "game_ended" as const,
+    reason: "victory" as const,
+    winners,
+    scores,
+    text: "The game ended.",
+  });
+
   test("Influences that were revealed are a condition in that player's row, and in no other", () => {
     const cards = ["a", "b", "c", "d"].map((instance) => ({ instance, cardId: "inf-quarantine" }));
     const text = "Player 1 revealed 4 Influences.";
-    const history = [{ type: "influences_revealed" as const, seat: 0, cards, text }];
+    const history = [
+      { type: "influences_revealed" as const, seat: 0, cards, text },
+      end([0], [1, 0]),
+    ];
     const players = [player(0, { credits: 3 }), player(1)];
     render(
       createElement(Result, {
@@ -175,7 +186,10 @@ describe("Result screen", () => {
   test("a player who revealed four Influences and did not win has them in the row too", () => {
     const cards = ["a", "b", "c", "d"].map((instance) => ({ instance, cardId: "inf-quarantine" }));
     const text = "Player 1 revealed 4 Influences.";
-    const history = [{ type: "influences_revealed" as const, seat: 0, cards, text }];
+    const history = [
+      { type: "influences_revealed" as const, seat: 0, cards, text },
+      end([1], [1, 2]),
+    ];
     const players = [player(0, { credits: 3 }), player(1, { credits: 20, colonists: 10 })];
     render(
       createElement(Result, {

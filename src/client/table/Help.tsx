@@ -2,8 +2,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
 import { useModalFocus } from "../cards/modal-focus.ts";
-import { goalsNeeded, influencesWin } from "../words/goal.ts";
+import { goalsNeeded, influencesWin, oneCount } from "../words/goal.ts";
 import { houseRulesSaid } from "../words/house-rules.ts";
+import { ONE_MORE, whoKeeps } from "../words/round.ts";
 import { Goal } from "./Goal.tsx";
 import styles from "./Help.module.css";
 
@@ -11,13 +12,16 @@ const pages = [4, 21, 22, 23, 24, 25, 26] as const;
 
 const readingsOf = (view: GameView): readonly string[] => [
   "Placement: Modules cover two grid cells; touching Orb halves must match. Blank edges may touch.",
-  influencesWin(view)
-    ? "Game end: victory is checked after each state change. At turn end, Shuttle Credits and the active player's four Influences are checked together."
-    : "Game end: victory is checked after each state change, and at turn end after the Shuttle Credits. Influences are never counted.",
+  oneCount(view)
+    ? `${ONE_MORE}: victory is not checked in these turns. All players are counted once, after the Shuttle Credits of the last turn.`
+    : influencesWin(view)
+      ? "Game end: victory is checked after each state change. At turn end, Shuttle Credits and the active player's four Influences are checked together."
+      : "Game end: victory is checked after each state change, and at turn end after the Shuttle Credits. Influences are never counted.",
   "Achievements: only icons printed on cards count. Asteroid Grinder and Inflatable Habitat have none.",
   "Influence defence: an affected player may ignore an Agent's remaining effects on them or their Base, after the Agent's choices and before the effect.",
   "Kickstarter cards: optional, with eight Influences per game. Transparency shows only the Deck top and hides the Discard pile while active.",
   "Non-human seats: any number, including every seat. An all-bot game's creator watches the public view.",
+  `After a victory: any player may ask for ${ONE_MORE.toLowerCase()}. Then all players are counted once more. This is not in the rulebook.`,
   "Service limits: a game with no winner stops after 300 turns; a turn stops after 5,000 engine steps.",
 ];
 
@@ -69,13 +73,23 @@ export function HelpDialog({ view, onClose, returnTo, rulingsScroll = false }: H
         </header>
         <section className={styles.goal} aria-label="How to win">
           <Goal view={view} />
-          <p>
-            {two
-              ? "The game ends as soon as somebody has reached two of these goals at the same moment; one alone does not end it. "
-              : "The game ends as soon as somebody gets there. "}
-            The achievements must all be different. When several players get there together, the one
-            who has reached the most of these goals wins, and a tie is shared.
-          </p>
+          {oneCount(view) ? (
+            <p>
+              {ONE_MORE}: no goal ends the game at once. After the last of these turns all players
+              are counted, whoever had won before, and the one who has reached the most of these
+              goals wins; a tie is shared. The achievements must all be different.
+              {influencesWin(view) && " Four Influences count in every hand, and are shown."}{" "}
+              {whoKeeps(view)}
+            </p>
+          ) : (
+            <p>
+              {two
+                ? "The game ends as soon as somebody has reached two of these goals at the same moment; one alone does not end it. "
+                : "The game ends as soon as somebody gets there. "}
+              The achievements must all be different. When several players get there together, the
+              one who has reached the most of these goals wins, and a tie is shared.
+            </p>
+          )}
           {houseRules !== null && (
             <p>
               {houseRules}. These are not in the rulebook, and count instead of what its pages say.

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ErrorCode, GameView } from "../protocol/messages.ts";
 import { App } from "./App.tsx";
@@ -199,6 +199,162 @@ describe.each(TABLES)("A choice at %s", (address) => {
     show(ask("d1"), "g2");
     pressTwice("Second");
     expect(choices()).toEqual(["d1 a", "d1 b"]);
+  });
+});
+
+describe.each(TABLES)("One more turn each at %s", (address) => {
+  const ONE_MORE = "One more turn each";
+  const on = (number: number) => ({ number, seat: 0, step: "shuttle" as const });
+  const end = (turn: number) => ({ ...over(), turn: on(turn) });
+  const asked = () => sent("game.continue").map(({ game, turn }) => [game, turn]);
+  const running = (turn: number) =>
+    view({ turn: on(turn), extraRound: { turnsLeft: 2, previousWinners: [1] } });
+
+  test("is asked once for each end, from the result and beside the table", () => {
+    enter(address, end(7));
+    pressTwice(ONE_MORE);
+    expect(asked()).toEqual([["g1", 7]]);
+    fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
+    wait();
+    pressTwice(ONE_MORE);
+    expect(asked()).toHaveLength(1);
+    show(running(8));
+    expect(screen.queryByRole("button", { name: ONE_MORE })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getAllByRole("status").map(({ textContent }) => textContent)).toContain(
+      "One more turn each: 2 turns left",
+    );
+    // Closed at the first end, the result opens by itself at the second.
+    show(end(9));
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
+    wait();
+    pressTwice(ONE_MORE);
+    expect(asked()).toEqual([
+      ["g1", 7],
+      ["g1", 9],
+    ]);
+  });
+
+  test("is no choice of yours: the divider of the log stays, also when its line is let go", () => {
+    const events = (count: number, text: string) =>
+      Array.from({ length: count }, () => ({ type: "card_drawn" as const, seat: 1, text }));
+    const divided = () => {
+      const log = screen.queryByRole("button", { name: "Log" });
+      if (log !== null) fireEvent.click(log);
+      const lines = within(
+        screen.getByRole(address.includes("phone") ? "list" : "region", { name: "Log" }),
+      )
+        .getAllByRole("listitem")
+        .map(({ textContent }) => textContent);
+      const close = screen.queryByRole("button", { name: "Close" });
+      if (close !== null) fireEvent.click(close);
+      const at = lines.findIndex((text) => text.startsWith("Since your last choice"));
+      return [at, lines[at], lines.length];
+    };
+    enter(address, ask("d1"));
+    show(ask("d1"), "g1", events(3, "Old."));
+    pressTwice("First");
+    wait();
+    show(end(7), "g1", events(1, "End."));
+    pressTwice(ONE_MORE);
+    show(running(8), "g1", events(1, "On."));
+    expect(divided()).toEqual([3, "Since your last choiceEnd.", 5]);
+    show(running(8), "g1", events(250, "More."));
+    show(running(8), "g1", events(9, "Last."));
+    expect(divided()).toEqual([0, "Since your last choiceMore.", 200]);
+  });
+
+  test("can be asked again when the connection dropped or the server refused", () => {
+    enter(address, end(7));
+    pressTwice(ONE_MORE);
+    act(() => {
+      FakeWebSocket.current.drop();
+    });
+    wait();
+    pressTwice(ONE_MORE);
+    expect(asked()).toHaveLength(1);
+    connect();
+    show(end(7));
+    pressTwice(ONE_MORE);
+    expect(asked()).toHaveLength(2);
+    refuse("bad_message");
+    pressTwice(ONE_MORE);
+    expect(asked()).toHaveLength(3);
+  });
+
+  test("an end that comes with the reconnect opens its result", () => {
+    enter(address, end(7));
+    fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
+    act(() => {
+      FakeWebSocket.current.drop();
+    });
+    wait();
+    connect();
+    show(end(9));
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("a round that fails on the same turn opens the result of the stop", () => {
+    enter(address, end(7));
+    fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
+    wait();
+    pressTwice(ONE_MORE);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    show({ ...end(7), result: { reason: "engine_error", winners: [], scores: [0, 0] } });
+    expect(screen.getByRole("dialog").textContent).toContain("stopped by an error");
+  });
+
+  const decision = () => document.querySelector("[data-decision]");
+  /** A control of the table that is there before, during and after the result. */
+  const kept = () =>
+    address.includes("phone")
+      ? screen.getByRole("tab", { name: /Ann/ })
+      : screen.getByRole("button", { name: "Help" });
+
+  test("gives the focus to the decision, not to the control that had it before the end", () => {
+    enter(address, view({ turn: on(6) }));
+    kept().focus();
+    show(end(7));
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+    show(running(8));
+    expect(decision()).not.toBeNull();
+    expect(document.activeElement).toBe(decision());
+  });
+
+  test("gives it once the dialog closes that lay over the table", () => {
+    enter(address, end(7));
+    fireEvent.click(screen.getByRole("button", { name: "Explore the table" }));
+    wait();
+    const opener = address.includes("phone")
+      ? screen.getByRole("button", { name: "More" })
+      : kept();
+    opener.focus();
+    fireEvent.click(opener);
+    const over = screen.getByRole("dialog");
+    show(running(8));
+    expect(over.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(decision());
+    // Only that once.
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(document.activeElement).toBe(opener);
+  });
+
+  test("is not there for a watcher, nor after a stop by the service", () => {
+    enter(address, { ...end(7), you: null, hand: [] });
+    expect(screen.getAllByRole("button", { name: "Back to lobby" })).not.toHaveLength(0);
+    expect(screen.queryAllByRole("button", { name: ONE_MORE })).toEqual([]);
+    for (const reason of ["step_limit", "turn_limit", "engine_error"] as const) {
+      show(view({ result: { reason, winners: [], scores: [0, 0] } }), reason);
+      expect(screen.getAllByRole("button", { name: "Back to lobby" })).not.toHaveLength(0);
+      expect(screen.queryAllByRole("button", { name: ONE_MORE })).toEqual([]);
+    }
   });
 });
 
@@ -412,4 +568,20 @@ describe.each(TABLES)("Leaving the waiting room as the game starts at %s", (addr
     pressTwice("Leave");
     expect(sent("game.leave")).toHaveLength(2);
   });
+});
+
+test("a card that the result leaves under a still mouse opens no zoom when the game goes on", () => {
+  const hand = [{ instance: "c1", cardId: "mod-depot" }];
+  enter("/?shell=desk", { ...over(), hand });
+  expect(screen.getByRole("dialog", { name: "Game result" })).toBeDefined();
+  show(view({ hand, turn: { number: 8, seat: 1, step: "shuttle" } }));
+  const card = within(screen.getByRole("region", { name: "Your hand" })).getByRole("button");
+  const at = { clientX: 40, clientY: 50, pointerType: "mouse" };
+  // The browser finds the card under the mouse, which nobody moved.
+  fireEvent.pointerEnter(card, at);
+  wait();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.pointerMove(card, { ...at, clientX: 42 });
+  wait();
+  expect(screen.queryByRole("dialog")).not.toBeNull();
 });

@@ -3,8 +3,8 @@
 // most two buttons: the options that name no card, which send, or one button
 // that opens the decision's sheet or Supply. Another player's decision: who
 // decides and the newest log sentence, and a tap opens the Log. After the game:
-// who won, the result again, and the way back to the lobby. It pulses when a
-// decision arrives that the table did not open by itself.
+// who won, the result again, one more turn each after a victory (the strip is higher then), and the
+// way back to the lobby. It pulses when a decision arrives that the table did not open by itself.
 
 import { useContext } from "react";
 import type { ReactNode } from "react";
@@ -15,8 +15,8 @@ import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import type { DecisionModel, Opens } from "./decision-model.ts";
 import { headline } from "../words/result.ts";
 import { withNames } from "../words/decisions.ts";
-import type { Leaving } from "../sending.ts";
-import { LeaveButton } from "./LeaveButton.tsx";
+import type { Continuing, Leaving } from "../sending.ts";
+import { ContinueButton, LeaveButton } from "./LeaveButton.tsx";
 import { usePress } from "./press.ts";
 import styles from "./phone.module.css";
 
@@ -35,6 +35,7 @@ interface PromptProps {
   } | null;
   readonly onOpen: (what: Opens | "log" | "result") => void;
   readonly leaving: Leaving;
+  readonly continuing: Continuing | null;
 }
 
 /** The kinds answered from cards on the table: their list of options is only the other way. */
@@ -60,7 +61,8 @@ function LogButton(props: { readonly onPress: () => void; readonly children: Rea
   );
 }
 
-export function Prompt({ view, log, model, pulse, goTo, onOpen, leaving }: PromptProps) {
+export function Prompt(props: PromptProps) {
+  const { view, log, model, pulse, goTo, onOpen, leaving, continuing } = props;
   const yours = model.asked !== null;
   const hint = goTo === null ? model.hint : `Look on ${goTo.bases}`;
   const listed = model.asked !== null && LISTED.has(model.asked.kind);
@@ -81,6 +83,7 @@ export function Prompt({ view, log, model, pulse, goTo, onOpen, leaving }: Promp
       className={styles.prompt}
       aria-label={yours ? "Your decision" : "Decision"}
       aria-live="polite"
+      data-decision=""
       data-yours={yours ? "" : undefined}
       data-pulse={pulse ?? undefined}
     >
@@ -96,7 +99,7 @@ export function Prompt({ view, log, model, pulse, goTo, onOpen, leaving }: Promp
         </LogButton>
       )}
       {result !== null && (
-        <div className={styles.promptButtons}>
+        <div className={styles.promptButtons} data-three={continuing === null ? undefined : ""}>
           <button
             type="button"
             className={styles.promptOpen}
@@ -108,6 +111,7 @@ export function Prompt({ view, log, model, pulse, goTo, onOpen, leaving }: Promp
           >
             Show result
           </button>
+          <ContinueButton className={styles.promptOpen} continuing={continuing} />
           <LeaveButton
             className={styles.promptOpen}
             disabled={leaving.disabled}

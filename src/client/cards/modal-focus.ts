@@ -33,6 +33,16 @@ const MODAL = `${DIALOG}[aria-modal="true"]`;
  */
 let owed: HTMLElement | null = null;
 
+/** What takes the focus when the last open modal closes, in place of the control that had it. */
+let instead: (() => void) | null = null;
+
+/** Calls `focus` now, or when the last open modal has closed. Null takes back what still waits. */
+export function focusInstead(focus: (() => void) | null): void {
+  const waits = focus !== null && document.querySelector(MODAL) !== null;
+  instead = waits ? focus : null;
+  if (!waits) focus?.();
+}
+
 function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
 }
@@ -111,6 +121,11 @@ export function useModalFocus(
       document.removeEventListener("keydown", onKey);
       // One that closes together with the dialog it lies in leaves the focus to that dialog.
       if (!modal || outer?.isConnected === false) return;
+      if (instead !== null && document.querySelector(MODAL) === null) {
+        owed = null;
+        focusInstead(instead);
+        return;
+      }
       const back = origin?.isConnected === true && origin !== document.body ? origin : null;
       const other = fallback === undefined ? null : document.querySelector<HTMLElement>(fallback);
       const debt = origin?.isConnected === false && owed?.isConnected === true ? owed : null;

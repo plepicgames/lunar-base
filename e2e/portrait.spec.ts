@@ -283,5 +283,5 @@ test("the buttons in the footer cover neither its links nor each other, also aft
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator("[data-arming]")).toHaveCount(0);
   await page.getByRole("button", { name: "Explore the table" }).click();
-  await apart("Help", "Show result", "Back to lobby");
+  await apart("Help", "Show result", "One more turn each", "Back to lobby");
 });

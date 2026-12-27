@@ -54,6 +54,7 @@ export function App() {
         onDecide={(decision, option) =>
           connection.send({ type: "game.decide", game, decision, option })
         }
+        onContinue={(turn) => connection.send({ type: "game.continue", game, turn })}
         leaving={leaving}
         interrupted={interrupted}
         refusal={connection.error}

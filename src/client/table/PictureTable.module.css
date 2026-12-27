@@ -120,6 +120,14 @@
   gap: var(--spacing-2);
   padding: 0 var(--spacing-2);
 }
+/* One more turn each, with the turns that are left. */
+.round {
+  margin: 0;
+  color: var(--action);
+  font-size: calc(0.875rem * var(--text, 1));
+  font-weight: 700;
+  line-height: 1.2;
+}
 /* Two columns of names. Each takes a press on at least 24 px of height. */
 .influences ul {
   display: grid;

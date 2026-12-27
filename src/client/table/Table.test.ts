@@ -925,7 +925,7 @@ describe("After the game ends", () => {
     mount(ended());
     const dialog = screen.getByRole("dialog", { name: "Game result", description: "Bea wins" });
     expect(document.activeElement).toBe(dialog);
-    const [explore, back] = within(dialog).getAllByRole("button");
+    const [explore, , back] = within(dialog).getAllByRole("button");
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(back);
     fireEvent.keyDown(document, { key: "Tab" });

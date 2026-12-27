@@ -160,6 +160,8 @@ export interface SheetParts {
    * end as it grows until you scroll away.
    */
   readonly fromEnd?: boolean;
+  /** The body may have no control in it: while it scrolls it takes the focus, so that keys move it. */
+  readonly reads?: boolean;
 }
 
 interface SheetProps extends SheetParts {
@@ -175,7 +177,7 @@ interface SheetProps extends SheetParts {
 }
 
 export function Sheet(props: SheetProps) {
-  const { name, title, body, foot, fromEnd = false, onClose } = props;
+  const { name, title, body, foot, fromEnd = false, reads = false, onClose } = props;
   const { covered = false, settles = null, rises = false } = props;
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -256,7 +258,11 @@ export function Sheet(props: SheetProps) {
               </p>
             )}
           </div>
-          <div className={styles.body} {...ends.body}>
+          <div
+            className={styles.body}
+            {...(reads && scrolls ? { tabIndex: 0, role: "group", "aria-label": title } : {})}
+            {...ends.body}
+          >
             {body}
           </div>
           {scrolls && (

@@ -385,3 +385,69 @@ export function withPiles({ view, events }: Moment, supply: number, discard: num
     events,
   };
 }
+
+/** One more turn each after `end`: the same table with `turnsLeft`, while `seat` decides. */
+export function goingOn({ view, events }: Moment, turnsLeft: number, seat = 1): Moment {
+  const number = view.turn.number + 1;
+  const kind = "main_action";
+  return {
+    view: {
+      ...view,
+      turn: { number, seat, step: kind },
+      result: null,
+      extraRound: { turnsLeft, previousWinners: view.result?.winners ?? [] },
+      pending:
+        seat === view.you
+          ? { id: `d${String(9000 + number)}`, seat, kind, options: [SKIP] }
+          : { seat, kind },
+    },
+    events: [
+      ...events,
+      {
+        type: "extra_round_started",
+        turns: view.players.length,
+        text: "The game goes on: one more turn each.",
+      },
+      {
+        type: "turn_started",
+        seat,
+        turn: number,
+        text: `Player ${String(seat + 1)} started turn ${String(number)}.`,
+      },
+    ],
+  };
+}
+
+const SKIP = { id: "skip", label: "Take no Main Action" };
+
+/** The end of that round: you win what `previous` had won, or, with `kept`, they keep it. */
+export function endedAgain(round: Moment, kept = false): Moment {
+  const { view, events } = round;
+  const previousWinners = view.extraRound?.previousWinners ?? [];
+  const players = view.players.map((player) => {
+    if (kept) return { ...player, credits: 9, colonists: 4, achievements: [] };
+    return player.seat === 0 ? { ...player, credits: 24, colonists: 11 } : player;
+  });
+  const result = {
+    reason: "victory" as const,
+    winners: kept ? [...previousWinners] : [0],
+    scores: players.map(({ seat }) => (kept ? 0 : seat === 0 ? 2 : 0)),
+  };
+  const names = result.winners.map((seat) => `Player ${String(seat + 1)}`).join(" and ");
+  const end = {
+    type: "game_ended" as const,
+    ...result,
+    text: `The game ended with ${names} winning.`,
+  };
+  return {
+    view: {
+      ...view,
+      players,
+      turn: { ...view.turn, number: view.turn.number + view.players.length },
+      pending: null,
+      result,
+      extraRound: { turnsLeft: 0, previousWinners },
+    },
+    events: [...events, end],
+  };
+}

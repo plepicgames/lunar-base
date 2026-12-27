@@ -352,6 +352,15 @@ test("only your counters show Influence progress from your hand", () => {
   expect(opponent.querySelector('[aria-label*="Influence"]')).toBeNull();
 });
 
+const end = (winner: number, scores: number[]) =>
+  ({
+    type: "game_ended",
+    reason: "victory",
+    winners: [winner],
+    scores,
+    text: "The game ended.",
+  }) as const;
+
 test("a public reveal appears in the log and under the winner's name in the result", () => {
   const cards = [
     ...held,
@@ -369,7 +378,7 @@ test("a public reveal appears in the log and under the winner's name in the resu
       config: { seats: 2, influences: true, kickstarter: false },
       result: { reason: "victory", winners: [1], scores: [0, 1] },
     }),
-    [reveal],
+    [reveal, end(1, [0, 1])],
   );
   const revealed = screen.getByRole("region", { name: "Bea's Influences" });
   expect(
@@ -393,7 +402,7 @@ test("the result shows no cards of a player who did not win, and none that were 
     text: "Bea revealed.",
   } as const;
   const revealed = () => screen.queryByRole("region", { name: /'s Influences$/ });
-  mount(ended(0), [reveal]);
+  mount(ended(0), [reveal, end(0, [1, 1])]);
   expect(screen.getByRole("dialog", { name: "Game result" })).toBeTruthy();
   expect(revealed()).toBeNull();
   cleanup();

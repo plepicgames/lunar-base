@@ -377,8 +377,52 @@ describe("the end of the game", () => {
     cards: [{ instance: "i1", cardId: "inf-quarantine" }],
   });
 
+  const end = event("game_ended", "The game ended.", over.result ?? {});
+
+  test("the next end that comes at once closes a card read from the result before it", () => {
+    const { update } = mount(over, [reveal, end]);
+    wait();
+    fireEvent.click(within(top()).getByRole("button", { name: /Quarantine/ }));
+    expect(screen.getAllByRole("dialog")).toHaveLength(2);
+    const next = {
+      ...over,
+      turn: { ...over.turn, number: over.turn.number + 2 },
+      result: { reason: "victory" as const, winners: [0], scores: [1, 0] },
+      extraRound: { turnsLeft: 0, previousWinners: [1] },
+    };
+    update(next, [reveal, end, event("game_ended", "The game ended.", next.result)]);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(within(top()).getByRole("heading", { level: 2 }).textContent).toBe("Ann wins");
+    expect(within(top()).queryByRole("button", { name: /Quarantine/ })).toBeNull();
+  });
+
+  test("a game that goes on closes the result and a card over it; its next end opens anew", () => {
+    const { update } = mount(over, [reveal, end]);
+    wait();
+    fireEvent.click(within(top()).getByRole("button", { name: /Quarantine/ }));
+    expect(screen.getAllByRole("dialog")).toHaveLength(2);
+    const extraRound = { turnsLeft: 2, previousWinners: [1] };
+    update({ ...over, result: null, turn: { ...over.turn, number: 4 }, extraRound });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("One more turn each: 2 turns left");
+    const turn = { ...over.turn, number: 5 };
+    update({ ...over, turn, extraRound: { ...extraRound, turnsLeft: 0 } });
+    expect(within(top()).getByRole("heading", { level: 2 }).textContent).toBe("Bea wins");
+    press("Explore the table", top());
+    update({ ...over, turn, extraRound: { ...extraRound, turnsLeft: 0 }, deck: 1 });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  test("the next end that comes while the result is open does not open it twice", () => {
+    const { update } = mount(over);
+    update({ ...over, turn: { ...over.turn, number: 5 } });
+    press("Explore the table", top());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   test("the result opens by itself once, says who won with what, and shows their Influences", () => {
-    mount(over, [reveal]);
+    mount(over, [reveal, end]);
     expect(within(top()).getByRole("heading", { level: 2 }).textContent).toBe("Bea wins");
     expect(within(top()).getByRole("img", { name: "Credits 21 of 20, met" })).toBeDefined();
     const revealed = within(top()).getByRole("region", { name: "Revealed Influences" });
@@ -395,7 +439,7 @@ describe("the end of the game", () => {
       instance,
       cardId: "inf-quarantine",
     }));
-    mount({ ...over, players: [player(0), player(1)] }, [{ ...reveal, cards } as LogEvent]);
+    mount({ ...over, players: [player(0), player(1)] }, [{ ...reveal, cards } as LogEvent, end]);
     const rows = within(within(top()).getByRole("list", { name: "Players" })).getAllByRole(
       "listitem",
     );

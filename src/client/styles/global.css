@@ -121,6 +121,24 @@ button:disabled {
   }
 }
 
+/* After a victory there are three buttons: the links are at the left of a wider window too, and in a
+   narrow one the wordmark makes way. */
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+  .shell.table:has([data-layout="picture"]:not([data-column]) ~ [data-explore] > :nth-child(3))
+    .footer {
+    justify-content: flex-start;
+    padding-right: 26rem;
+    padding-left: var(--spacing-3);
+  }
+}
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .shell.table:has([data-layout="picture"]:not([data-column]) ~ [data-explore] > :nth-child(3))
+    .footer
+    img {
+    display: none;
+  }
+}
+
 /* In a small window it is one column (table/Column.tsx) and the page scrolls. The buttons of the
    game lie in one row under it. */
 .shell.table:has([data-column]) .main {

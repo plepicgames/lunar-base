@@ -5,6 +5,7 @@ import { cardName } from "../cards.ts";
 import { AsksYou } from "../cards/reading.ts";
 import type { GameView } from "../../protocol/messages.ts";
 import { withNames } from "../words/decisions.ts";
+import { roundLine } from "../words/round.ts";
 import { Log, type LogEvent } from "./Log.tsx";
 
 type Card = GameView["hand"][number];
@@ -76,11 +77,13 @@ function Decision({ view, onDecide }: Pick<PlainTableProps, "view" | "onDecide">
   const { pending } = view;
   if (pending === null)
     return (
-      <p role="status">{view.result === null ? "Nothing is pending." : "The game is over."}</p>
+      <p role="status" data-decision="">
+        {view.result === null ? "Nothing is pending." : "The game is over."}
+      </p>
     );
   if ("options" in pending && pending.seat === view.you) {
     return (
-      <section aria-label="Your decision">
+      <section aria-label="Your decision" data-decision="">
         <p>
           You decide: <span data-decision-kind>{pending.kind}</span>
         </p>
@@ -103,7 +106,7 @@ function Decision({ view, onDecide }: Pick<PlainTableProps, "view" | "onDecide">
   }
   const who = view.players.find((player) => player.seat === pending.seat)?.name;
   return (
-    <p role="status">
+    <p role="status" data-decision="">
       {who ?? `Seat ${String(pending.seat + 1)}`} decides: {pending.kind}
     </p>
   );
@@ -118,12 +121,14 @@ export function PlainTable({
   onDecide,
 }: PlainTableProps) {
   const active = view.players.find((player) => player.seat === view.turn.seat);
+  const round = roundLine(view);
   return (
     <section aria-label="Table">
       <p>
         Turn {view.turn.number}, {active?.name ?? `seat ${String(view.turn.seat + 1)}`} is active (
         {view.turn.step.replace("_", " ")})
       </p>
+      {round !== null && <p role="status">{round}</p>}
       {view.players.map((player) => (
         <PlayerSection key={player.seat} player={player} targets={view.targets} />
       ))}

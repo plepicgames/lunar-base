@@ -1,18 +1,21 @@
-import { useId, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
 import { Card } from "../cards/Card.tsx";
 import { useModalFocus } from "../cards/modal-focus.ts";
 import { holdHover } from "../cards/still-pointer.ts";
-import type { Leaving } from "../sending.ts";
+import type { Continuing, Leaving } from "../sending.ts";
 import { useArming } from "../table/desk-choice.ts";
 import { assetUrl } from "../base.ts";
-import { heardAtEnd, outcomeOf, type Outcome, type Standing } from "../words/result.ts";
+import { heardAtEnd, outcomeOf, type Revealed, type Standing } from "../words/result.ts";
+import { ONE_MORE } from "../words/round.ts";
 import styles from "./Result.module.css";
 
 interface ResultProps {
   readonly view: GameView;
   readonly leaving: Leaving;
+  /** One more turn each, for a player after a victory. */
+  readonly continuing?: Continuing | null;
   readonly history?: GameState["events"];
   /** Closes the result so the player can look at the final table. */
   readonly onExplore?: () => void;
@@ -50,7 +53,7 @@ function Row({ player, won, score, conditions }: Standing) {
 }
 
 /** The cards of the Influences that a winner showed. */
-function Revealed({ player, cards }: NonNullable<Outcome["revealed"]>) {
+function RevealedCards({ player, cards }: Revealed) {
   const titleId = useId();
   return (
     <section aria-labelledby={titleId}>
@@ -65,10 +68,11 @@ function Revealed({ player, cards }: NonNullable<Outcome["revealed"]>) {
 }
 
 /** Who won stays above and the ways on stay below; only what is between them scrolls. */
-export function Result({ view, history = [], leaving, onExplore, headlineId }: ResultProps) {
+export function Result(props: ResultProps) {
+  const { view, history = [], leaving, continuing = null, onExplore, headlineId } = props;
   const outcome = outcomeOf(view, history);
   if (outcome === null) return null;
-  const { headline, needed, standings, revealed } = outcome;
+  const { headline, needed, before, standings, revealed } = outcome;
   // A row with the Influences that were revealed has a fourth condition.
   const influences = standings.some(({ conditions }) => conditions.length > 3);
   return (
@@ -76,6 +80,7 @@ export function Result({ view, history = [], leaving, onExplore, headlineId }: R
       <header>
         <p className={styles.eyebrow}>Game result</p>
         <h2 id={headlineId}>{headline}</h2>
+        {before !== null && <p className={styles.needed}>{before}</p>}
         {needed !== null && <p className={styles.needed}>{needed}</p>}
       </header>
       {/* It takes the focus, so that the keys scroll it. */}
@@ -89,12 +94,24 @@ export function Result({ view, history = [], leaving, onExplore, headlineId }: R
             <Row key={standing.player.seat} {...standing} />
           ))}
         </ul>
-        {revealed && <Revealed {...revealed} />}
+        {revealed.map((one) => (
+          <RevealedCards key={one.player.seat} {...one} />
+        ))}
       </div>
       <footer className={styles.actions}>
         {onExplore && (
           <button className={styles.secondary} type="button" onClick={onExplore}>
             Explore the table
+          </button>
+        )}
+        {continuing !== null && (
+          <button
+            className={styles.secondary}
+            type="button"
+            disabled={continuing.disabled}
+            onClick={continuing.goOn}
+          >
+            {ONE_MORE}
           </button>
         )}
         <button
@@ -121,15 +138,13 @@ export function ResultDialog({ onClose, ...props }: ResultDialogProps) {
   const headlineId = useId();
   // The second click of a double click on the last choice must not leave the game.
   const arming = useArming<HTMLDivElement>();
-  const close = () => {
-    holdHover();
-    onClose();
-  };
+  // However it goes, also by itself when somebody lets the game go on.
+  useLayoutEffect(() => holdHover, []);
   // It opens on itself, not on a control, so that it is read from who won. On closing, the control
   // that had the focus may be gone with its decision or with this dialog: then Show result has it, unless
   // a dialog that made way for this one, or lay over it, still owes the focus to its own control.
   useModalFocus(ref, {
-    onEscape: close,
+    onEscape: onClose,
     initialFocus: "root",
     owedFirst: true,
     fallback: "[data-explore] button",
@@ -146,7 +161,7 @@ export function ResultDialog({ onClose, ...props }: ResultDialogProps) {
         data-focus-self=""
         className={styles.dialog}
       >
-        <Result {...props} headlineId={headlineId} onExplore={close} />
+        <Result {...props} headlineId={headlineId} onExplore={onClose} />
       </div>
     </div>
   );

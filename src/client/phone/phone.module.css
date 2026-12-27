@@ -468,6 +468,23 @@
   height: 52px;
 }
 
+/* One more turn each, with the turns that are left: in the foot of the stage, which keeps its size. */
+.round {
+  position: absolute;
+  bottom: 3px;
+  left: 10px;
+  margin: 0;
+  color: var(--action);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 14px;
+}
+
+.round + .dots {
+  margin-left: auto;
+  padding-right: 10px;
+}
+
 .dots {
   display: flex;
   gap: 6px;
@@ -590,6 +607,38 @@ button.promptText {
   max-width: 52%;
   flex: 0 1 auto;
   gap: 6px;
+}
+
+/* After a victory there are three: they share a row of their own, and who won stands over them. The
+   table is still then, so the strip may be higher. */
+.table .prompt:has([data-three]) {
+  height: 78px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-left-width: 0;
+}
+.prompt:has([data-three]) .promptText {
+  flex: none;
+  padding: 0 6px;
+}
+.prompt:has([data-three]) .promptLine {
+  font-size: 0;
+  line-height: 0;
+}
+.prompt:has([data-three]) .promptLast {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 1;
+}
+.promptButtons[data-three] {
+  max-width: none;
+}
+.prompt .promptButtons[data-three] .promptOpen {
+  flex: 1;
 }
 
 .prompt .promptSend,
@@ -965,7 +1014,7 @@ button.promptText {
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 500px) {
   .table {
     grid-template-columns: minmax(0, 1fr) 330px;
-    grid-template-rows: 48px 10px minmax(0, 1fr) auto;
+    grid-template-rows: 48px minmax(10px, auto) minmax(0, 1fr) auto;
     column-gap: 6px;
     padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
       max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
@@ -1132,11 +1181,18 @@ button.promptText {
   }
 }
 
+/* Beside the turns that are left the stage has no room for six dots: the tabs say it too. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 639px) and (max-height: 500px) {
+  .round + .dots {
+    display: none;
+  }
+}
+
 /* Five or six tabs beside the right column would be too narrow for a sign and a count of two
    digits: they take the whole width, and the prompt, the hand and the Build bar begin under them. */
 @media (orientation: landscape) and (min-width: 560px) and (max-width: 719px) and (max-height: 500px) {
   .table:has(.tab:nth-child(5)) {
-    grid-template-rows: 48px 58px minmax(0, 1fr) auto;
+    grid-template-rows: 48px minmax(58px, auto) minmax(0, 1fr) auto;
   }
   .table:has(.tab:nth-child(5)) .tabs {
     grid-column: 1 / 3;
