@@ -334,7 +334,7 @@ continue.
 | Resolve a built Module's text now or later (R8.3) | Now: push its frame. Later: append it to the `deferred` list of the text frame that holds the Build (below) |
 | Several deferred texts (R8.10) | A text frame that finishes its actions pushes its `deferred` entries one at a time, first deferred first |
 | Immediate effects interrupt (R8.4, R10.7) | Pushed on top of the stack. Several at once: a D13 decision orders them |
-| Defence (R10.6, R10.10, R10.11) | Before the first step of an Agent action or of Imbrium's Steal the engine lists the affected players clockwise and asks each one who holds an Influence. The Agent frame keeps the set of players who defended; later actions skip them |
+| Defence (R10.6, R10.10, R10.11) | Before the first step of an Agent action or of a Main Action that reaches another player the engine lists the affected players clockwise and asks each one who holds an Influence. The Agent frame keeps the set of players who defended; later actions skip them |
 | Discard all (R7.17) | The frame stores the instance ids of the hand at its start and works that list down |
 | Game ends at once (R11.2) | The check sets `result` and clears the stack |
 | Kickstarter cards (section 12) | More handlers and Supply-effect flags. No new mechanism |
@@ -772,8 +772,8 @@ own Discards. Defence choices finish before the action applies to anyone.
 | Mechanism | Contract |
 | --- | --- |
 | `affectedBy(action, choices, state)` | Lists the selected targets, Station owners or discarding seats. Empty-hand Discards, impossible Resells or Module thefts, and Supply-blocked Steals affect nobody. A Steal from zero Credits still affects its target |
-| Source | Choice boxes inherit the enclosing Agent. A Module text or an immediate Influence text is its own source, even with an Agent waiting below it; its actions cannot be defended against. The exception is Steal Credits in the Main Action box of a Station (R10.11): there the `box` frame stands in for the Agent frame and keeps `defenders` |
-| D12, kind `defence` | Ask only an affected seat holding an Influence. Options are `decline` followed by Influence instance ids in hand order, each with its `card` and name. Every option carries the public `action` and its performing `actor` seat for decision makers, and against a Station its instance as `source`; no stack or hidden hand is exposed. The action frame saves the attacker's answer as JSON while waiting |
+| Source | Choice boxes inherit the enclosing Agent. A Module text or an immediate Influence text is its own source, even with an Agent waiting below it; its actions cannot be defended against. A Main Action box (R10.11) is the frame that names its card as `source`. It stands in for the Agent frame and keeps `defenders`, and the seat that chose it is never asked |
+| D12, kind `defence` | Ask only an affected seat holding an Influence. Options are `decline` followed by Influence instance ids in hand order, each with its `card` and name. Every option carries the public `action` and its performing `actor` seat for decision makers, and against a Main Action its card's instance as `source`; no stack or hidden hand is exposed. The action frame saves the attacker's answer as JSON while waiting |
 | Decline | Continue to the next affected seat clockwise from the active player. Each seat gets one chance for this action; a later action may ask again |
 | Defend | Append the seat to the Agent frame's `defenders` and use `discardCard` for the named Influence. Its complete text resolves before the next defence decision. Exclude the defender from this action; the action still reaches other selected seats |
 | Later actions | Keep every chosen target and Station set. A defender is neither asked again nor affected for the lifetime of this Agent; other players remain eligible. Resolved effects stand |
@@ -1534,7 +1534,7 @@ the 255-option Choice limit follow the
 The rules digest states the goal of the game at hand, with its house rules
 (R15), and in a round of one more turn each the turns left, the count at its
 end and who keeps the victory if nobody qualifies. It includes the four-Influence end-of-own-turn win where that counts, defence
-against current and later Agent actions and against Imbrium's Steal, Discard text, Supply Draft triggers,
+against current and later Agent actions and another player's Main Action, Discard text, Supply Draft triggers,
 Quarantine and Alliance, and simultaneous-effect ordering. D12 includes the
 public threatened action and actor; D13 includes each effect's actor and actions.
 
@@ -1940,7 +1940,7 @@ keeps the generic bar:
 | D3 `choose_one` | A dialog over the table shows the card named by the options' `card`, its printed text beside it as real text and one button per printed option. With no `card`, or one that is not found, it shows the buttons alone |
 | D6 `build` | Module, place, turn, Confirm: [Build](#build-interaction) below |
 | D7 `defer` | The same dialog shows the built Module, its text and the two buttons, resolve now or after the current card |
-| D12 `defence` | A dialog titled "Bea played Double Agent", or "You played ..." (`defenceTitle`). The Agent in play stands beside "You are a target." when that is so, its printed actions, "You may defend with an Influence from your hand." and the buttons. "Do not defend" is the last, apart from the others in a quieter outline. Against a Station the options name it as `source`: the title is "Bea chose Imbrium" and that card stands there. When the view does not say who played it, the title is "Defend against an effect: Spybot.py"; with neither an Agent nor a Station it is "Defend against an effect", with no card, and "An action is about to affect you or your Base." stands for its actions |
+| D12 `defence` | A dialog titled "Bea played Double Agent", or "You played ..." (`defenceTitle`). The Agent in play stands beside "You are a target." when that is so, its printed actions, "You may defend with an Influence from your hand." and the buttons. "Do not defend" is the last, apart from the others in a quieter outline. Against a Main Action the options name its card as `source`: the title is "Bea chose Imbrium" and that card stands there. When the view does not say who played it, the title is "Defend against an effect: Spybot.py"; with neither it is "Defend against an effect", with no card, and "An action is about to affect you or your Base." stands for its actions |
 | D13 `order` | A dialog titled "Choose the order" that asks "Which effect resolves next?" Each effect has a row, in the engine's order: its card, name, first printed block and button. "Bea resolves this effect." stands there when the option's `actor` is another player than the one who chooses. A card that is nowhere on the table is named by its `card_drafted` event; one that is not found leaves that sentence and its button |
 
 What a question tells is the same on the phone: `src/client/words/question.ts` finds the card, its

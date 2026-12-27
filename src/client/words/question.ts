@@ -15,7 +15,7 @@ type History = GameState["events"];
 /** The id of the option of a defence that does nothing. */
 export const DECLINE = "decline";
 
-/** What a defence is against: the Station its options name as `source`, else the Agent in play. */
+/** What a defence is against: the card of a Main Action, which its options name as `source`, else the Agent in play. */
 function threatOf(view: GameView, { options }: Asked): { cardId: string; verb: string } | null {
   const source = options.find((option) => typeof option.source === "string")?.source;
   if (typeof source === "string") {

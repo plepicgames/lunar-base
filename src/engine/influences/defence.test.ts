@@ -198,12 +198,81 @@ describe("R10.6 / R10.10 single-target Agent defence", () => {
     expect(done.state.pending?.kind).toBe("finished");
   });
 
-  it("a Module's Main Action Steal offers no defence", () => {
-    const start = fixture();
-    const factory = { ...start, cards: { ...start.cards, factory: "mod-helium-factory" } };
-    const done = choose(box(factory, "factory", [steal]).state, "1");
-    expect(done.state.credits).toEqual([8, 2, 5]);
+  it.each([
+    { id: "mod-helium-factory", at: 0, action: "steal_credits" },
+    { id: "stn-dark-side", at: 2, action: "target_discards" },
+    { id: "ks-stn-braun", at: 2, action: "opponent_resells" },
+  ])("$id: an Influence stops its $action, and the rest goes on", ({ id, at, action }) => {
+    const base = fixture();
+    const start = { ...base, cards: { ...base.cards, source: id } };
+    let next = box(start, "source", cardById(id).main_action?.[at] ?? []);
+    // Nobody can Build; Dark Side Drafts before its target is chosen.
+    if (next.state.pending?.kind === "draft") next = choose(next.state, "sale1");
+    const waiting = choose(next.state, "1");
+    expect(waiting.state.pending).toMatchObject({ kind: "defence", seat: 1 });
+    for (const option of waiting.state.pending?.options ?? [])
+      expect(option).toMatchObject({ source: "source", actor: 0, action: { op: action } });
+    const before = waiting.state;
+    let done = choose(before, "alliance");
+    expect(done.state.credits).toEqual(before.credits);
+    expect(done.state.hands[1]).toEqual(["X"]);
+    // Braun Drafts after the Resell that did not happen.
+    if (id === "ks-stn-braun") {
+      expect(done.state.supply).toEqual(before.supply);
+      expect(done.state.pending).toMatchObject({ kind: "draft", seat: 0 });
+      done = choose(done.state, "sale1");
+    }
     expect(done.state.pending?.kind).toBe("finished");
+    // Helium Factory Flips its owner's Station.
+    const { side } = start.bases[0].station;
+    expect(done.state.bases[0].station.side !== side).toBe(id === "mod-helium-factory");
+  });
+
+  it("a declined Discard of Dark Side is made once, with no second question", () => {
+    const base = fixture(["alliance", "X"]);
+    const start = { ...base, cards: { ...base.cards, dark: "stn-dark-side" } };
+    const waiting = choose(box(start, "dark", [{ op: "target_discards", n: 1 }]).state, "1");
+    const declined = choose(waiting.state, "decline");
+    expect(declined.state.pending).toMatchObject({ kind: "discard", seat: 1 });
+    const done = choose(declined.state, "X");
+    expect(done.state.hands[1]).toEqual(["alliance"]);
+    expect(done.state.pending?.kind).toBe("finished");
+  });
+
+  it("your own Main Action asks you for no defence", () => {
+    const base = fixture();
+    const start = {
+      ...base,
+      cards: { ...base.cards, dark: "stn-dark-side" },
+      hands: [["cascade", "P"], [], []],
+      deck: ["Q", "R", "S"],
+    };
+    const target = choose(box(start, "dark", [{ op: "target_discards", n: 1 }]).state, "0");
+    expect(target.state.pending).toMatchObject({ kind: "discard", seat: 0 });
+    const own = box(start, "dark", [
+      { op: "discard", n: 1 },
+      { op: "flip", who: "own" },
+    ]);
+    expect(own.state.pending).toMatchObject({ kind: "discard", seat: 0 });
+    expect(choose(own.state, "P").state.pending?.kind).toBe("finished");
+  });
+
+  it("the text of a Module built in a Main Action offers no defence", () => {
+    const base = fixture();
+    const start = { ...base, cards: { ...base.cards, dome: "mod-oort-dome" } };
+    const waiting = box(start, start.bases[0].station.card, []);
+    const text = run(
+      push({ ...waiting.state, pending: null }, "on_play", {
+        card: "dome",
+        seat: 0,
+        actions: [{ op: "opponent_resells", n: 2 }],
+        position: 0,
+        repeated: 0,
+        deferred: [],
+      }),
+      registry,
+    );
+    expect(choose(text.state, "1").state.pending).toMatchObject({ kind: "resell", seat: 1 });
   });
 
   it("Entropic Cascade finishes Draw 4, Discard 3 before the Agent's next action", () => {

@@ -100,30 +100,18 @@ export function affectedBy(
   }
 }
 
-/** R10.11: the Station whose Main Action box this frame is, when the action Steals Credits. */
-function stealingStation(state: GameState, frame: Frame, action: ActionDef): string | undefined {
-  const { source } = frame;
-  return action.op === "steal_credits" &&
-    typeof source === "string" &&
-    cardById(state.cards[source]).type === "station"
-    ? source
-    : undefined;
-}
-
 /**
- * The frame of the text that an Influence can ignore: an Agent's, or a Station's for its Steal.
- * Choice boxes inherit their text's source; an interrupt or Module text does not.
+ * The frame of the text that an Influence can ignore: an Agent's, or that of a Main Action box
+ * (R10.11), which names its card as `source`. Choice boxes inherit their text's source; an
+ * interrupt or Module text does not.
  */
-function defendedText(state: GameState, action: ActionDef): Frame | undefined {
+function defendedText(state: GameState): Frame | undefined {
   for (const frame of state.stack.toReversed()) {
     if (frame.defenceCovered === true) return undefined;
     if (frame.kind === "agent") return frame;
-    if (
-      isTextFrame(frame) &&
-      (typeof frame.card === "string" || typeof frame.source === "string")
-    ) {
-      return stealingStation(state, frame, action) === undefined ? undefined : frame;
-    }
+    if (!isTextFrame(frame)) continue;
+    if (typeof frame.source === "string") return frame;
+    if (typeof frame.card === "string") return undefined;
   }
   return undefined;
 }
@@ -153,7 +141,7 @@ export function withDefence(
   answer: Answer | null,
   handler: ActionHandler,
 ): Step {
-  const text = defendedText(state, frame.action);
+  const text = defendedText(state);
   if (!text) return handler(state, frame, answer);
   const waiting = frame as WaitingAction;
   // A multi-step handler has already completed this action's defence window.
@@ -181,7 +169,8 @@ export function withDefence(
           : {}),
       },
       state,
-    );
+      // A Main Action box reaches the player who chose it without a defence (R10.11).
+    ).filter((seat) => text.kind === "agent" || seat !== frame.seat);
     // Actions with a target or Station-set choice reach here again after it.
     if (affected.length === 0) return handler(state, frame, answer);
     const remembered =
@@ -216,12 +205,11 @@ export function withDefence(
       (instance) => cardById(state.cards[instance]).type === "influence",
     );
     if (influences.length === 0) continue;
-    const source = stealingStation(state, text, frame.action);
     const about = {
       action: frame.action,
       actor: frame.seat,
-      // The Agent lies in the play area; a Station is named here instead.
-      ...(source === undefined ? {} : { source }),
+      // The Agent lies in the play area; the card of a Main Action is named here instead.
+      ...(text.source === undefined ? {} : { source: text.source }),
     };
     return {
       state: ask(update(state, { ...frame, defenceAsked: [...asked, target] }), {

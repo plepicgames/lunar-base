@@ -220,7 +220,7 @@ Flip actions.
 | R8.6 | When several players must choose in one action, they choose clockwise from the active player. | Q13 |
 | R8.7 | When a card must come from an empty Deck, shuffle the Discard pile to form the new Deck and continue. If the Discard pile is empty too, the rest of the Draw or deal is skipped. | p. 15, 21, Q22 |
 | R8.8 | An Agent in the play area is not in the Discard pile and is not shuffled into a new Deck. | p. 12, Q27 |
-| R8.9 | Before an Agent action affects a player, that player may use an Influence to ignore it (R10.6). The same goes for the Steal of Imbrium (R10.11). | p. 35, Q52 |
+| R8.9 | Before an Agent action affects a player, that player may use an Influence to ignore it (R10.6). The same goes for a Main Action of another player (R10.11). | p. 35, Q52 |
 | R8.10 | Several texts deferred during one card (R8.3) are resolved in the order in which they were deferred, first deferred first. Each is resolved in full, with everything it causes, before the next begins. A text deferred while another "On playing this card" text is resolved waits only for the end of that text. Example E4. | Q38 |
 
 ## 9. Card types and effects
@@ -258,7 +258,7 @@ and Laika's Paradise), `tags`.
 | Taikotech | yellow, yellow | 2 | none | Build / Draft, Resell x2 |
 | The Oasis | blue, red | 1 | lotus | Draft / Build, Draw x2 |
 | Dark Side | red, yellow | 1 | cyber head | Draft / Build / Build, Draft, Target Discards |
-| Imbrium | blue, yellow | 2 | helmet | Draft / Steal 3 Credits, Build. R10.11 |
+| Imbrium | blue, yellow | 2 | helmet | Draft / Steal 3 Credits, Build |
 
 Every Station side has the half-orbs T red, RU gray, RL yellow, LL blue,
 LU blue and none at B.
@@ -331,7 +331,7 @@ LU blue and none at B.
 | R10.8 | "When any player Builds a Dome or a Laika Memorial" triggers after the Module is placed (R7.7 c) and before its "On playing this card" text. A Dome is any of the four. | p. 37, Q33 |
 | R10.9 | "When any player Drafts an Influence (incl. this one)" triggers after the Drafted Influence is in the hand. It triggers for every such card that was in the Supply when the Draft began, the Drafted card included. The drafter resolves the effects; the active player orders them (R8.4). | card, Q19 |
 | R10.10 | A player gets one chance to defend for each Agent action that is about to affect them, before the first step of that action. Declining does not stop a defence against a later action of the same Agent. A player who has defended is not asked again for that Agent. A player with no Influence in hand is not asked. Several affected players decide clockwise, the active player first. | p. 35, Q18 |
-| R10.11 | **Defence against Imbrium.** A player chosen for the Steal Credits of a Station's Main Action box, which only Imbrium has, may defend as in R10.6 and R10.10: the chance comes after the choice of the opponent and before the Steal, and also with 0 Credits. A Discarded Influence stops the Steal; the rest of the box goes on. No action of a Module or of an Influence can be ignored. This is a ruling of the operator, not of the rulebook. | Q52 |
+| R10.11 | **Defence against a Main Action.** When an action of a Main Action box is about to affect another player than the one who chose the box, that player may defend as in R10.6 and R10.10. The boxes with such an action are those of Imbrium and Helium Factory (Steal Credits), Dark Side (Target Discards) and Braun (an opponent Resells). A Discarded Influence stops that action for the defender; the rest of the box goes on. The player who chose the box is never asked. The "On playing this card" text of a Module, also of one Built in a Main Action, the Exchange of Kafka and the effects of Influences cannot be ignored. This is a ruling of the operator, not of the rulebook. | Q52 |
 
 An Agent action affects a player when it would Flip their Station, make them
 Discard, make them Resell as the chosen opponent, take their Credits, take a
@@ -438,7 +438,7 @@ With one legal option the engine may apply it without asking.
 | D9 | Acting player | Which opponent or target: opponent Resells, Steal Credits, Look, Target Discards, Double Agent | R7.10 to R7.16 |
 | D10 | Acting player | Flip: which Station or Stations | R7.8 |
 | D11 | Acting player | Steal Module: which Module in which Base | R7.14 |
-| D12 | Affected player, the acting player included | Discard an Influence to ignore an Agent or the Steal of Imbrium, and which one | R10.6, R10.10, R10.11 |
+| D12 | Affected player, the acting player included | Discard an Influence to ignore an Agent or another player's Main Action, and which one | R10.6, R10.10, R10.11 |
 | D13 | Active player | Order of several immediate actions | R8.4 |
 | D14 | Station's holder | Kafka: which Station to Exchange with | R12.4 |
 
