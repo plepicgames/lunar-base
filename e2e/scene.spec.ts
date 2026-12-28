@@ -51,6 +51,21 @@ for (const { name, viewport, hasTouch } of WINDOWS) {
       await expect(canvas).toHaveCount(1);
       await expect(canvas).toHaveAttribute("aria-hidden", "true");
       await expect(canvas).toHaveCSS("pointer-events", "none");
+      // Nothing between the canvas and the cards keeps the picture the table had before.
+      const pictures = await page.locator("[data-layout]").evaluate((table) => {
+        const kept: string[] = [];
+        for (let at: Element | null = table; at !== null; at = at.parentElement) {
+          const { backgroundImage, backgroundColor } = getComputedStyle(at);
+          if (backgroundImage.includes("url(")) kept.push(backgroundImage);
+          const alpha = /rgba\(.*,\s*([\d.]+)\)$/.exec(backgroundColor)?.[1];
+          if (backgroundColor.startsWith("rgb(") || Number(alpha ?? 1) > 0.9)
+            kept.push(backgroundColor);
+          // The canvas is the first child of the shell: what is behind the shell is behind it too.
+          if (at.classList.contains("shell")) break;
+        }
+        return kept;
+      });
+      expect(pictures).toEqual([]);
       // The picture is not one colour: the sky is dark and the ground is lit. A canvas of WebGL
       // can be read only in the frame it was drawn in, so some frames are tried.
       const shades = await canvas.evaluate(
