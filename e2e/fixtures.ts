@@ -3,6 +3,8 @@ import { test as base, expect, type BrowserContext, type Page } from "@playwrigh
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 const LOCAL_SCHEMES = new Set(["data:", "blob:", "about:"]);
 
+const SCENE_FILE = /\/moon-[^/]*\.js$/;
+
 /** The requests the guard aborted in one test. */
 export interface Guard {
   /** Every URL aborted because its host is not the loopback. */
@@ -29,14 +31,26 @@ function isLocal(url: string): boolean {
  * the spec acknowledged it. The Vitest guard of T002 does not reach these
  * processes.
  */
-export const test = base.extend<{ guard: Guard; newPlayer: () => Promise<Page> }>({
+export const test = base.extend<{
+  guard: Guard;
+  newPlayer: () => Promise<Page>;
+  /** Whether the moon scene may load. Only its own spec says so. */
+  scene: boolean;
+}>({
+  scene: [false, { option: true }],
   guard: [
-    async ({ context, browser }, use) => {
+    async ({ context, browser, scene }, use) => {
       const state = { acknowledged: false };
       const urls: string[] = [];
       const attach = async (target: BrowserContext): Promise<void> => {
         await target.route("**/*", async (route) => {
           const url = route.request().url();
+          // The browser of the tests draws the moon scene in software, which is slow enough to
+          // hold up a spec with the fancy visuals on. Without its file the table keeps its picture.
+          if (!scene && SCENE_FILE.test(url)) {
+            await route.abort();
+            return;
+          }
           if (isLocal(url)) {
             await route.continue();
             return;

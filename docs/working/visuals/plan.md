@@ -117,16 +117,19 @@ The operator approved this plan on 2026-12-27.
   reader. In the zoom view it also leans towards the pointer, at most 7
   degrees. The cards of the table themselves do not lean: they are buttons, and
   a button that moves under the pointer is harder to press.
-- [ ] **Slice 2 to test.** Review, `deploy-test`, a trial on a real phone, the
-  operator's acceptance.
+- [x] **Slice 2 to test.** Reviewed by Codex and a screen run, on test, and
+  accepted by the operator: merged to `main` on 2026-12-28 (#163).
 
 ### Slice 3: living moon
 
-- [ ] **12. Scene shell.** The scene library loads only when the scene is on. A
-  still picture stands in where WebGL or the frame rate fails.
-- [ ] **13. The scene.** The surface, the stars, Earth on the horizon, in a
-  light that suits the card art. The row starts with two or three still
-  mock-ups, and the operator chooses.
+- [x] **12. Scene shell.** The scene library loads only when the scene is on. A
+  still picture stands in where WebGL or the frame rate fails. The scene is
+  part of the fancy visuals and has no switch of its own. It is three.js, in a
+  file of 135 kB (gzip) that the table fetches after it is drawn.
+- [x] **13. The scene.** The surface, the stars, Earth on the horizon, in a
+  light that suits the card art. Codex (Astra) built the picture in three
+  looks, Horizon, Orbit and Dusk, and the operator chose Dusk on 2026-12-28:
+  a low warm Sun and a large waning Earth at the left.
 - [ ] **14. Events in the scene.** The shuttles land. Your Base lights up as it
   grows.
 - [ ] **15. Phone fit.** A budget for frame rate and battery, measured on a
@@ -136,7 +139,5 @@ The operator approved this plan on 2026-12-27.
 
 ## Open
 
-- The look of the scene is the least sure part; row 13 settles it with
-  mock-ups.
 - Take 1 of the phone table failed only on a real phone. Slices 2 and 3 are not
   done before that trial.

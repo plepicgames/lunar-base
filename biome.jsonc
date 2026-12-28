@@ -982,6 +982,40 @@
       },
     },
     {
+      // The moon scene alone draws with three.js, and loads it only when the scene is shown.
+      "includes": ["src/client/scene/moon.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!./**",
+                      "!../**",
+                      "../../**",
+                      "../..",
+                      "!../../protocol/**",
+                      "!react",
+                      "!react-dom",
+                      "!react-dom/**",
+                      "!../../../docs/design/cards.json",
+                      "!@fontsource-variable/outfit",
+                      "!three",
+                    ],
+                    "message": "Import crosses a directory boundary or uses an unapproved package.",
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
       "includes": [
         "src/client/*/*/*.ts",
         "src/client/*/*/*.tsx",
