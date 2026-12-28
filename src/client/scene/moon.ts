@@ -2,6 +2,9 @@ import {
   Camera,
   Color,
   DataTexture,
+  DynamicDrawUsage,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
@@ -290,6 +293,222 @@ const SKY_FRAGMENT = /* glsl */ `
   }
 `;
 
+// Local distances are pixels at a window height of 900. Up is positive.
+const SITE_VERTEX = /* glsl */ `
+  uniform float horizon;
+  uniform float aspect;
+  uniform vec2 sway;
+  attribute vec4 bounds;
+  attribute vec4 tint;
+  attribute float shape;
+  varying vec2 local;
+  varying vec4 paint;
+  varying float profile;
+
+  void main(){
+    local = position.xy * 2.0;
+    paint = tint;
+    profile = shape;
+    vec2 offset = bounds.xy + local * bounds.zw;
+    vec2 site = vec2(0.55, horizon - 0.041);
+    vec2 scale = vec2(1.0 / aspect, 1.0);
+    vec2 p = site + (offset / 900.0 + vec2(-sway.x, sway.y)) * scale;
+    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+  }
+`;
+
+const SITE_FRAGMENT = /* glsl */ `
+  varying vec2 local;
+  varying vec4 paint;
+  varying float profile;
+
+  void main(){
+    float d = profile < 0.5 ? max(abs(local.x), abs(local.y)) : length(local);
+    float edge = max(0.001, 0.5 * fwidth(d));
+    float alpha = 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d);
+    if(profile > 1.5) alpha = pow(max(0.0, 1.0 - d * d), 3.0);
+    gl_FragColor = vec4(paint.rgb, paint.a * alpha);
+    #include <colorspace_fragment>
+  }
+`;
+
+const BOX = 0;
+const OVAL = 1;
+const GLOW = 2;
+const PAD = -117;
+const DESCENT = 2.7;
+const FADE = 0.65;
+
+function ease(t: number) {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+}
+
+// The two wings grow outwards. Smaller habitats sit along the near edge.
+const lots = [
+  [-23, 1, 9],
+  [24, 2, 10],
+  [2, -9, 7],
+  [44, 0, 8],
+  [-42, 3, 8],
+  [-15, -10, 6],
+  [18, -8, 6],
+  [62, 3, 9],
+  [34, -11, 7],
+  [-32, -8, 7],
+  [-58, 0, 6],
+  [51, -9, 6],
+  [80, 0, 7],
+  [-48, -12, 6],
+  [68, -8, 7],
+  [94, 1, 5],
+];
+
+function settlement() {
+  // One batch holds the Station, sixteen habitats and six flights.
+  const geometry = new InstancedBufferGeometry();
+  const plane = new PlaneGeometry();
+  geometry.setIndex(plane.index);
+  geometry.setAttribute("position", plane.getAttribute("position"));
+  function attribute(name: string, size: number) {
+    const data = new InstancedBufferAttribute(new Float32Array(384 * size), size);
+    geometry.setAttribute(name, data.setUsage(DynamicDrawUsage));
+    return data;
+  }
+  const bounds = attribute("bounds", 4);
+  const tint = attribute("tint", 4);
+  const shape = attribute("shape", 1);
+  const colour = new Color();
+  let count = 0;
+
+  function mark(
+    kind: number,
+    x: number,
+    y: number,
+    rx: number,
+    ry: number,
+    hex: number,
+    opacity: number,
+  ) {
+    colour.setHex(hex);
+    bounds.setXYZW(count, x, y, rx, ry);
+    tint.setXYZW(count, colour.r, colour.g, colour.b, opacity);
+    shape.setX(count++, kind);
+  }
+
+  function habitat(x: number, y: number, r: number, level: number, station = false) {
+    if (level <= 0) return;
+    const light = station ? 0.62 : level;
+    mark(OVAL, x - r * 0.6, y, r * 1.8, r * 0.26, 0x090c24, level * 0.8);
+    mark(GLOW, x, y - 2, r * 2, r * 0.69, 0xffae42, light * 0.47);
+    // Catch the low Sun along the right edge of the roof.
+    mark(OVAL, x, y + r * 0.37, r, r * 0.77, 0xd7b4a1, level);
+    mark(OVAL, x - 1, y + r * 0.32, r * 0.94, r * 0.72, 0x545372, level);
+    mark(BOX, x, y + 1, r, r * 0.29, 0x191b36, level);
+    mark(GLOW, x, y + 2, r * 1.7, r * 1.5, 0xff922c, light * 0.44);
+    for (const side of [-1, 1]) {
+      mark(BOX, x + side * r * 0.32, y + 2, r * 0.23, 1.35, 0xffdc79, light);
+    }
+  }
+
+  function flight(lane: number, age: number) {
+    const t = Math.min(1, age / DESCENT);
+    const remaining = 1 - t;
+    const height = 328 * remaining ** 2;
+    const x = PAD + (lane + 0.5) * 10 + (lane * 52 - 94) * remaining ** 4;
+    const y = height + 1;
+    const visible = ease(age / 0.16) * ease((DESCENT + FADE - age) / 0.32);
+    const thrust = visible * ease(remaining * 12);
+    const plume = Math.min(height, 18 + 2 * Math.sin(age * 31));
+    mark(GLOW, x, 0, 22, 5, 0xffbd66, thrust * ease(1 - height / 40));
+    if (plume > 0) {
+      mark(GLOW, x, y - plume / 2, 3, plume * 0.65, 0xffb450, thrust);
+    }
+    mark(BOX, x, y + 3, 5, 1, 0x9396ae, visible);
+    mark(OVAL, x, y + 5, 3.4, 5, 0xcac9d3, visible);
+    mark(BOX, x, y + 6, 2.8, 1, 0x204562, visible);
+    mark(GLOW, x, y, 14, 14, 0x5bcaff, thrust * 0.65);
+    mark(OVAL, x, y, 2.6, 2.6, 0xfff9db, thrust);
+    const dust = (age - DESCENT) / FADE;
+    if (dust >= 0) {
+      const bloom = ease(dust * 6) * (1 - dust);
+      mark(GLOW, x, 1, 15 + dust * 25, 6, 0xffd385, bloom);
+      for (const side of [-1, 1]) {
+        mark(
+          GLOW,
+          x + side * 22 * dust,
+          13 * dust * (1 - dust),
+          12,
+          3 + dust * 6,
+          0xe7c2ae,
+          bloom * 0.7,
+        );
+      }
+    }
+  }
+
+  const lights = lots.map(() => ({ from: 0, to: 0, since: 0 }));
+  let now = 0;
+  let initialized = false;
+  // Camera sway stays in the shader. Only rebuild while something changes.
+  let dirty = true;
+  function brightness(light: (typeof lights)[number]) {
+    return light.from + (light.to - light.from) * ease((now - light.since) / 1.5);
+  }
+  const flights = [0, -1, 1, -2, 2, -3].map((lane) => ({ lane, start: -Infinity }));
+  function active(start: number) {
+    return now - start < DESCENT + FADE;
+  }
+
+  return {
+    geometry,
+    settle(modules: number) {
+      const n = Math.min(lots.length, Math.max(0, Math.floor(modules)));
+      lights.forEach((light, i) => {
+        const to = i < n ? 1 : 0;
+        if (light.to === to) return;
+        dirty = true;
+        light.from = initialized ? brightness(light) : to;
+        light.to = to;
+        light.since = now;
+      });
+      initialized = true;
+    },
+    land() {
+      const slot = flights.find((f) => !active(f.start));
+      if (!slot) return;
+      let start = now;
+      for (const other of flights) start = Math.max(start, other.start + 0.05);
+      slot.start = start;
+      dirty = true;
+    },
+    draw(seconds: number) {
+      now = seconds;
+      if (!dirty) return;
+      dirty =
+        flights.some((f) => active(f.start)) ||
+        lights.some((light) => light.from !== light.to && now - light.since < 1.5);
+      count = 0;
+      mark(OVAL, PAD, 0, 39, 5, 0x171730, 0.9);
+      mark(OVAL, PAD, 1, 36, 3, 0x68617b, 0.85);
+      for (const x of [PAD - 35, PAD + 35]) {
+        mark(GLOW, x, 1, 7, 6, 0x25a8c5, 0.55);
+        mark(OVAL, x, 1, 1.4, 1, 0x83efff, 0.95);
+      }
+      mark(BOX, -10, 13, 0.65, 12, 0xada7b8, 1);
+      mark(GLOW, -10, 25, 6, 6, 0x25a8c5, 0.7);
+      mark(OVAL, -10, 25, 1.25, 1.25, 0xb7f8ff, 1);
+      habitat(0, 0, 13, 1, true);
+      lots.forEach(([x, y, r], i) => habitat(x, y, r, brightness(lights[i])));
+      for (const f of flights) {
+        if (active(f.start) && now >= f.start) flight(f.lane, now - f.start);
+      }
+      geometry.instanceCount = count;
+      bounds.needsUpdate = tint.needsUpdate = shape.needsUpdate = true;
+    },
+  };
+}
+
 export function startMoon(canvas: HTMLCanvasElement, look: Look): Moon {
   const renderer = new WebGLRenderer({ canvas, powerPreference: "low-power" });
   const scene = new Scene();
@@ -314,7 +533,11 @@ export function startMoon(canvas: HTMLCanvasElement, look: Look): Moon {
     time: { value: 0 },
     sway: { value: new Vector2() },
   };
-  function layer(geometry: PlaneGeometry, vertexShader: string, fragmentShader: string) {
+  function layer(
+    geometry: PlaneGeometry | InstancedBufferGeometry,
+    vertexShader: string,
+    fragmentShader: string,
+  ) {
     const material = new ShaderMaterial({ uniforms, vertexShader, fragmentShader });
     const mesh = new Mesh(geometry, material);
     mesh.frustumCulled = false;
@@ -325,6 +548,10 @@ export function startMoon(canvas: HTMLCanvasElement, look: Look): Moon {
   const ground = layer(new PlaneGeometry(1, 1, 288, 176), GROUND_VERTEX, GROUND_FRAGMENT);
   const sky = layer(new PlaneGeometry(), SKY_VERTEX, SKY_FRAGMENT);
   sky.renderOrder = 1;
+  const site = settlement();
+  const buildings = layer(site.geometry, SITE_VERTEX, SITE_FRAGMENT);
+  buildings.material.transparent = true;
+  buildings.material.depthTest = buildings.material.depthWrite = false;
 
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = canvas;
@@ -345,12 +572,13 @@ export function startMoon(canvas: HTMLCanvasElement, look: Look): Moon {
     draw(seconds) {
       uniforms.time.value = seconds;
       uniforms.sway.value.set(0.005 * Math.sin(seconds * 0.057), 0.002 * Math.sin(seconds * 0.081));
+      site.draw(seconds);
       renderer.render(scene, camera);
     },
-    settle() {},
-    land() {},
+    settle: site.settle,
+    land: site.land,
     stop() {
-      for (const mesh of [ground, sky]) {
+      for (const mesh of [ground, sky, buildings]) {
         mesh.geometry.dispose();
         mesh.material.dispose();
       }
