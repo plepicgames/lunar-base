@@ -1,57 +1,59 @@
-// The looks of the moon scene (docs/working/visuals/plan.md, row 13). A look is
-// numbers alone, so the shell can name one without loading the scene library.
-
+// The shell can select a view without loading three.js.
 export interface Look {
-  /** How high the camera stands over the ground, in units of the scene (a crater is 4 to 18 wide). */
-  readonly height: number;
-  /** Where the horizon lies in the window, from 0 at its foot to 1 at its top. */
+  readonly seed: number;
+  /** Distance to shift the near craters in texels. */
+  readonly craterOffset: number;
+  /** Height of the skyline as a fraction of the window. */
   readonly horizon: number;
-  /** The radius of the Moon: a small one bends the horizon. */
+  /** Lunar radius and width of one terrain patch in camera heights. */
   readonly radius: number;
-  /** How far the ground reaches, as a factor on its 240 units. */
-  readonly reach: number;
-  /** Earth: degrees right of the middle, degrees over the horizon, and its radius in degrees. */
-  readonly earth: { readonly right: number; readonly up: number; readonly size: number };
-  /** The Sun: degrees right of the middle (behind the camera at 180) and over the horizon. */
-  readonly sun: { readonly right: number; readonly up: number; readonly colour: number };
-  /** The colour of the ground in full light, and the light that the shade keeps. */
-  readonly ground: number;
+  readonly span: number;
+  /** Signed slope of the sunlight. Negative puts the Sun on the left. */
+  readonly slope: number;
+  readonly light: number;
   readonly shade: number;
+  /** Centre in window fractions, radius in window heights and phase toward the viewer. */
+  readonly earth: {
+    readonly x: number;
+    readonly y: number;
+    readonly size: number;
+    readonly phase: number;
+  };
 }
 
 export const LOOKS = {
-  /** From the ground: the regolith runs to a near horizon, Earth stands over it. */
   horizon: {
-    height: 3.2,
-    horizon: 0.36,
-    radius: 1500,
-    reach: 1,
-    earth: { right: 17, up: 13, size: 6.5 },
-    sun: { right: -62, up: 13, colour: 0xf1f4ff },
-    ground: 0x9aa1b4,
-    shade: 0x1c2748,
+    seed: 17,
+    craterOffset: 0,
+    horizon: 0.39,
+    radius: 105,
+    span: 8,
+    slope: -0.24,
+    light: 0xc3d3ee,
+    shade: 0x172446,
+    earth: { x: 0.73, y: 0.735, size: 0.126, phase: 0.34 },
   },
-  /** From low orbit: the limb of the Moon bends across the window, Earth is small and far. */
   orbit: {
-    height: 40,
-    horizon: 0.42,
-    radius: 2600,
-    reach: 2.6,
-    earth: { right: -19, up: 12, size: 3.2 },
-    sun: { right: 118, up: 30, colour: 0xffffff },
-    ground: 0xa6a9b3,
-    shade: 0x141d3a,
+    seed: 71,
+    craterOffset: 26,
+    horizon: 0.52,
+    radius: 5,
+    span: 2.55,
+    slope: 0.49,
+    light: 0xdcdde5,
+    shade: 0x192644,
+    earth: { x: 0.28, y: 0.74, size: 0.071, phase: 0.82 },
   },
-  /** From the ground at the end of a lunar day: a low warm Sun, long shade, a large Earth. */
   dusk: {
-    height: 2.4,
-    horizon: 0.42,
-    radius: 1500,
-    reach: 1,
-    earth: { right: -21, up: 16, size: 6.5 },
-    sun: { right: 74, up: 5, colour: 0xffd2a0 },
-    ground: 0xb3a69c,
-    shade: 0x2a1d44,
+    seed: 52,
+    craterOffset: -115,
+    horizon: 0.44,
+    radius: 145,
+    span: 6.2,
+    slope: 0.077,
+    light: 0xffc595,
+    shade: 0x282044,
+    earth: { x: 0.26, y: 0.748, size: 0.149, phase: -0.24 },
   },
 } as const satisfies Record<string, Look>;
 

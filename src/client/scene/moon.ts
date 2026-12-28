@@ -1,25 +1,15 @@
-// The moon scene itself: the ground, the stars and Earth, drawn with three.js.
-// This file and the library load only when the scene is shown (Scene.tsx). It
-// says nothing about the game: it is the place where the table stands.
-
 import {
-  AmbientLight,
-  BufferAttribute,
-  BufferGeometry,
+  Camera,
   Color,
-  DirectionalLight,
-  Float32BufferAttribute,
-  Group,
-  MathUtils,
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
-  MeshLambertMaterial,
-  PerspectiveCamera,
   PlaneGeometry,
-  Points,
-  PointsMaterial,
+  RepeatWrapping,
   Scene,
   ShaderMaterial,
-  SphereGeometry,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from "three";
@@ -34,15 +24,6 @@ export interface Moon {
   readonly stop: () => void;
 }
 
-/** A sharper picture costs a phone its battery and shows no more of a soft scene. */
-const MOST_PIXELS = 1.5;
-const FIELD_OF_VIEW = 44;
-const GROUND = 240;
-const GROUND_STEPS = 180;
-const WIDE = 3;
-const FAR = 2400;
-
-/** The same scene every time: a generator with a fixed seed. */
 function seeded(seed: number): () => number {
   let state = seed;
   return () => {
@@ -53,257 +34,321 @@ function seeded(seed: number): () => number {
   };
 }
 
-/** Smooth noise between 0 and 1 over the plane, the same at the same place. */
-function noise(x: number, z: number): number {
-  const hash = (a: number, b: number) => {
-    const value = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
-    return value - Math.floor(value);
-  };
-  const [x0, z0] = [Math.floor(x), Math.floor(z)];
-  const [fx, fz] = [x - x0, z - z0];
-  const [sx, sz] = [fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)];
-  const near = MathUtils.lerp(hash(x0, z0), hash(x0 + 1, z0), sx);
-  const far = MathUtils.lerp(hash(x0, z0 + 1), hash(x0 + 1, z0 + 1), sx);
-  return MathUtils.lerp(near, far, sz);
+const SIDE = 512;
+const MASK = SIDE - 1;
+
+function index(x: number, y: number): number {
+  return (x & MASK) + (y & MASK) * SIDE;
 }
 
-function rolling(x: number, z: number): number {
-  let [sum, size, scale] = [0, 1, 1];
-  for (let octave = 0; octave < 4; octave += 1) {
-    sum += noise(x * scale, z * scale) * size;
-    size *= 0.5;
-    scale *= 2.1;
-  }
-  return sum / 1.875;
-}
-
-interface Crater {
-  readonly x: number;
-  readonly z: number;
-  readonly radius: number;
-}
-
-/** A bowl with a raised rim. */
-function dent({ x, z, radius }: Crater, atX: number, atZ: number): number {
-  const from = Math.hypot(atX - x, atZ - z) / radius;
-  if (from > 1.6) return 0;
-  const bowl = from < 1 ? (from * from - 1) * 0.22 : 0;
-  const rim = 0.09 * Math.exp(-(((from - 1) / 0.2) ** 2));
-  return (bowl + rim) * radius;
-}
-
-function ground(look: Look): Mesh {
-  const size = GROUND * look.reach;
-  // Three times as wide as deep: the ground has no end at the sides of a wide window.
-  const shape = new PlaneGeometry(size * WIDE, size, GROUND_STEPS * 2, GROUND_STEPS);
-  shape.rotateX(-Math.PI / 2);
-  const random = seeded(7);
-  const craters: Crater[] = Array.from({ length: 110 }, () => ({
-    x: (random() - 0.5) * size * WIDE,
-    z: (random() - 0.5) * size,
-    radius: (2 + random() ** 2 * 9) * look.reach,
-  }));
-  const places = shape.getAttribute("position") as BufferAttribute;
-  const colours = new Float32Array(places.count * 3);
-  const lit = new Color(look.ground);
-  for (let at = 0; at < places.count; at += 1) {
-    const [x, z] = [places.getX(at), places.getZ(at)];
-    const wide = rolling((x * 0.018) / look.reach + 3, (z * 0.018) / look.reach + 9);
-    let height =
-      (wide - 0.5) * 7 * Math.sqrt(look.reach) + (rolling(x * 0.16, z * 0.16) - 0.5) * 0.7;
-    for (const crater of craters) height += dent(crater, x, z);
-    // The Moon is a ball: far ground sinks under the horizon.
-    const away = Math.hypot(x, z + size / 2);
-    places.setY(at, height - (away * away) / (2 * look.radius));
-    // The dark plains: lower ground is darker.
-    const tone = 0.72 + 0.28 * MathUtils.smoothstep(wide, 0.3, 0.62);
-    colours.set([lit.r * tone, lit.g * tone, lit.b * tone], at * 3);
-  }
-  shape.setAttribute("color", new BufferAttribute(colours, 3));
-  shape.computeVertexNormals();
-  const mesh = new Mesh(shape, new MeshLambertMaterial({ vertexColors: true }));
-  // The camera stands at its near edge and looks along -z.
-  mesh.position.z = -size / 2;
-  return mesh;
-}
-
-function stars(): Points {
-  const random = seeded(23);
-  const places: number[] = [];
-  const colours: number[] = [];
-  for (let star = 0; star < 1700; star += 1) {
-    // Evenly over the half of the sky that the camera faces.
-    const around = (random() - 0.5) * Math.PI * 1.5;
-    const up = Math.asin(random() * 0.98 - 0.12);
-    const far = FAR * 0.8;
-    places.push(
-      Math.sin(around) * Math.cos(up) * far,
-      Math.sin(up) * far,
-      -Math.cos(around) * Math.cos(up) * far,
+// Each octave wraps at the same seam. The finest one breaks up the slopes.
+function hills(random: () => number): Float32Array {
+  const heights = new Float32Array(SIDE * SIDE);
+  for (let step = 128; step >= 1; step /= 2) {
+    const count = SIDE / step;
+    const knots = Float32Array.from(
+      { length: count * count },
+      () => (random() - 0.5) * 0.43 * step ** 0.82,
     );
-    // Most are faint; a few are bright, and some of those blue or warm.
-    const bright = 0.25 + random() ** 4 * 0.75;
-    const tint = random();
-    colours.push(bright * (tint > 0.85 ? 1 : 0.86), bright * 0.9, bright * (tint < 0.2 ? 1 : 0.88));
+    for (let y = 0; y < SIDE; y++) {
+      const row = Math.floor(y / step) * count;
+      const next = (row + count) % knots.length;
+      const v = (y % step) / step;
+      const t = v * v * (3 - 2 * v);
+      for (let x = 0; x < SIDE; x++) {
+        const a = Math.floor(x / step);
+        const b = (a + 1) % count;
+        const u = (x % step) / step;
+        const s = u * u * (3 - 2 * u);
+        const low = knots[row + a] * (1 - s) + knots[row + b] * s;
+        const high = knots[next + a] * (1 - s) + knots[next + b] * s;
+        heights[index(x, y)] += low * (1 - t) + high * t;
+      }
+    }
   }
-  const shape = new BufferGeometry();
-  shape.setAttribute("position", new Float32BufferAttribute(places, 3));
-  shape.setAttribute("color", new Float32BufferAttribute(colours, 3));
-  const dots = new PointsMaterial({
-    size: 1.7,
-    sizeAttenuation: false,
-    vertexColors: true,
-    depthWrite: false,
-  });
-  return new Points(shape, dots);
+  return heights;
 }
 
-const EARTH_VERTEX = /* glsl */ `
-  varying vec3 vPlace;
-  varying vec3 vNormalWorld;
-  varying vec3 vToCamera;
-  void main() {
-    vPlace = position;
-    vec4 world = modelMatrix * vec4(position, 1.0);
-    vNormalWorld = normalize(mat3(modelMatrix) * normal);
-    vToCamera = normalize(cameraPosition - world.xyz);
-    gl_Position = projectionMatrix * viewMatrix * world;
+function impact(heights: Float32Array, cx: number, cy: number, radius: number) {
+  const reach = Math.ceil(1.6 * radius);
+  for (let y = -reach; y <= reach; y++) {
+    for (let x = -reach; x <= reach; x++) {
+      const at = index(cx + x, cy + y);
+      const distance = Math.sqrt(x * x + y * y) / radius;
+      if (distance > 1.6) continue;
+      // Leave a shallow floor and a steep inner wall under the lip.
+      const bowl = Math.max(-0.134, Math.min(0, (distance * distance - 1) * 0.29));
+      const lip = 0.055 * Math.exp(-(((distance - 1) / 0.19) ** 2));
+      heights[at] += (bowl + lip) * radius;
+    }
+  }
+}
+
+// Sweep from the sunward edge twice so shadows cross the seam too.
+// Store elevation, illumination, soft noise and grain in one texture.
+function surface(look: Look): DataTexture {
+  const random = seeded(look.seed);
+  const heights = hills(random).map((h) => h * 0.32);
+  const mist = hills(seeded(29));
+  for (let i = 0; i < 1650; i++) {
+    const radius = 1.1 + random() ** 6 * (i < 70 ? 28 : i < 400 ? 12 : 4);
+    impact(heights, Math.floor(random() * SIDE), Math.floor(random() * SIDE), radius);
+  }
+  // Place a few larger impacts within the near field.
+  const shift = look.craterOffset;
+  impact(heights, shift - 54, 133, 26);
+  impact(heights, shift + 68, 159, 36);
+  impact(heights, shift + 12, 184, 15);
+  impact(heights, shift + 21, 106, 10);
+  const data = new Uint8ClampedArray(SIDE * SIDE * 4);
+  const direction = Math.sign(look.slope);
+  const slope = Math.abs(look.slope);
+  for (let y = 0; y < SIDE; y++) {
+    let crest = -Infinity;
+    for (let i = 0; i < SIDE * 2; i++) {
+      const x = -direction * i;
+      const at = index(x, y);
+      const h = heights[at];
+      crest = Math.max(h, crest - slope);
+      if (i < SIDE) continue;
+      const dx = (heights[index(x + 1, y)] - heights[index(x - 1, y)]) * 0.5;
+      const dy = (heights[index(x, y + 1)] - heights[index(x, y - 1)]) * 0.5;
+      const direct = Math.max(0, slope - direction * dx) / Math.sqrt(1 + dx * dx + dy * dy);
+      const shadow = Math.max(0, 1 - (crest - h) * 6);
+      data[4 * at] = 128 + h * 4;
+      data[4 * at + 1] = (255 * direct * shadow) / (0.37 + slope);
+      data[4 * at + 2] = 128 + mist[at] * 6;
+      data[4 * at + 3] = 255 * random();
+    }
+  }
+  const map = new DataTexture(new Uint8Array(data.buffer), SIDE, SIDE);
+  map.wrapS = map.wrapT = RepeatWrapping;
+  map.magFilter = LinearFilter;
+  map.minFilter = LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
+
+const GROUND_VERTEX = /* glsl */ `
+  uniform sampler2D field;
+  uniform float horizon;
+  uniform float radius;
+  uniform float span;
+  uniform float aspect;
+  uniform vec2 sway;
+  varying vec2 patchUv;
+  varying float depthRatio;
+
+  void main(){
+    // Project a paraboloid along the view. Spend more rows near the camera.
+    float limb = sqrt(2.0 * radius);
+    float nearZ = min(1.2, 0.2 * limb);
+    float z = nearZ * pow(1.5 * limb / nearZ, uv.y);
+    float x = (position.x * 1.04 * aspect + sway.x) * z;
+    vec2 place = vec2(x,z);
+    patchUv = place / span;
+    float height = (textureLod(field, patchUv, 0.9).r - 0.502) * span * 0.125;
+    float drop = dot(place, place) / (2.0 * radius);
+    float y = horizon + sway.y + 2.0 / limb + (height - 1.0 - drop) / z;
+    depthRatio = z / limb;
+    gl_Position = vec4(position.x * 2.08, y * 2.0 - 1.0, depthRatio - 1.0, 1.0) * z;
   }
 `;
 
-const EARTH_FRAGMENT = /* glsl */ `
+const GROUND_FRAGMENT = /* glsl */ `
+  uniform sampler2D field;
+  uniform vec3 sunlight;
+  uniform float radius;
+  uniform float span;
   uniform vec3 sun;
-  uniform float clouds;
-  varying vec3 vPlace;
-  varying vec3 vNormalWorld;
-  varying vec3 vToCamera;
+  uniform vec3 shade;
+  varying vec2 patchUv;
+  varying float depthRatio;
 
-  float hash(vec3 p) {
-    p = fract(p * 0.3183099 + 0.1);
-    p *= 17.0;
-    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-  }
-  float noise(vec3 x) {
-    vec3 i = floor(x);
-    vec3 f = fract(x);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x),
-          mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-      mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x),
-          mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y),
-      f.z);
-  }
-  float layered(vec3 p) {
-    float sum = 0.0;
-    float size = 0.5;
-    for (int octave = 0; octave < 5; octave++) {
-      sum += noise(p) * size;
-      p *= 2.03;
-      size *= 0.5;
-    }
-    return sum;
-  }
-
-  void main() {
-    vec3 at = normalize(vPlace);
-    float land = smoothstep(0.5, 0.55, layered(at * 2.3 + 11.0));
-    float height = layered(at * 6.0 + 4.0);
-    vec3 sea = mix(vec3(0.02, 0.09, 0.30), vec3(0.05, 0.25, 0.52), height);
-    vec3 soil = mix(vec3(0.10, 0.30, 0.12), vec3(0.45, 0.38, 0.22), smoothstep(0.35, 0.7, height));
-    vec3 face = mix(sea, soil, land);
-    face = mix(face, vec3(0.92), smoothstep(0.78, 0.9, abs(at.y) + height * 0.12));
-    float cloud = smoothstep(0.5, 0.72, layered(at * 3.4 + vec3(clouds, 0.0, clouds * 0.6)));
-    face = mix(face, vec3(1.0), cloud * 0.85);
-
-    vec3 normal = normalize(vNormalWorld);
-    float day = smoothstep(-0.12, 0.35, dot(normal, sun));
-    float edge = pow(1.0 - max(dot(normal, vToCamera), 0.0), 2.6);
-    vec3 air = vec3(0.30, 0.56, 1.0);
-    vec3 colour = face * (0.012 + day) + air * edge * (0.08 + day * 0.9);
+  void main(){
+    vec4 ground = texture2D(field, patchUv);
+    vec4 dust = texture2D(field, patchUv * 8.0);
+    float grit = texture2D(field, patchUv * 37.0).a;
+    float rock = 0.65 + 0.65 * ground.b + 0.32 * (dust.b - 0.5);
+    float detail = 0.67 + 0.78 * dust.g + 0.52 * (grit - 0.5);
+    vec3 fill = shade * (0.22 + 1.2 * ground.r + 0.65 * dust.g + 0.34 * (grit - 0.5));
+    float slope = texture2D(field, patchUv * 29.0).g;
+    float incidence = dot(patchUv, vec2(sign(sun.x), -0.5)) * span / radius;
+    float exposure = smoothstep(-0.49, 0.19, incidence);
+    vec3 colour = fill + exposure * sunlight * ground.g * rock * detail * (0.76 + 0.64 * slope);
+    colour *= 1.0 - 0.32 * smoothstep(0.1, 1.0, depthRatio);
     gl_FragColor = vec4(colour, 1.0);
     #include <colorspace_fragment>
   }
 `;
 
-/** The direction to a point of the sky, from degrees right of the middle and over the horizon. */
-function towards(right: number, up: number): Vector3 {
-  const [around, over] = [MathUtils.degToRad(right), MathUtils.degToRad(up)];
-  return new Vector3(
-    Math.sin(around) * Math.cos(over),
-    Math.sin(over),
-    -Math.cos(around) * Math.cos(over),
-  );
-}
+const SKY_VERTEX = /* glsl */ `
+  varying vec2 screenUv;
+  void main(){
+    screenUv = uv;
+    gl_Position = vec4(position.xy * 2.0, 1.0, 1.0);
+  }
+`;
 
-/** Starts the scene on `canvas`. Throws where the browser gives no WebGL. */
+const SKY_FRAGMENT = /* glsl */ `
+  uniform sampler2D field;
+  uniform vec3 earth;
+  uniform vec3 sun;
+  uniform float aspect;
+  uniform float pixel;
+  uniform float time;
+  uniform vec2 sway;
+  varying vec2 screenUv;
+
+  vec3 hashCell(vec2 cell){
+    vec3 p = fract(cell.xyx * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.xxy + p.yzz) * p.zyx);
+  }
+
+  float stars(vec2 p, float scale, float size){
+    vec2 grid = p * scale;
+    vec3 star = hashCell(floor(grid));
+    vec2 delta = fract(grid) - 0.1 - 0.8 * star.xy;
+    float width = size * max(pixel, 0.00072) * scale;
+    float d = dot(delta,delta) / (width * width);
+    return star.z * star.z * (exp2(-d) + 0.025 * exp2(-0.15 * d));
+  }
+
+  float haze(vec2 p){
+    return textureLod(field, p, 2.0).b;
+  }
+
+  vec3 sky(vec2 p){
+    vec2 drift = p + vec2(time * 0.00046, 0.0);
+    float dust = haze(drift * 0.8) + 0.45 * haze(drift * 3.0);
+    float y = drift.y + 0.42 * drift.x - 0.23 + 0.17 * (dust - 0.7);
+    float band = exp2(-y * y * 48.0) * dust * dust;
+    vec3 space = vec3(0.0012, 0.0024, 0.009) + vec3(0.003,0.006,0.017) * (1.0-p.y);
+    space += vec3(0.009,0.014,0.036) * band;
+    float fine = stars(drift, 41.0, 0.44) * (0.06 + 0.12 * band);
+    float bright = stars(drift, 11.0, 0.68);
+    return space + vec3(0.67,0.8,1.0) * fine + vec3(0.89,0.92,1.0) * bright;
+  }
+
+  // Blend two projections on the sphere. Neither has a seam at the poles.
+  float weather(vec3 p){
+    return 0.55 * haze(p.xy + 0.37 * p.z) + 0.45 * haze(p.yz - 0.61 * p.x);
+  }
+
+  vec3 globe(vec2 p, float r){
+    vec3 n = vec3(p, sqrt(max(0.0, 1.0 - r*r)));
+    float angle = time * 0.009 + 0.7;
+    vec3 q = n;
+    q.xy = mat2(0.92, 0.392, -0.392, 0.92) * q.xy;
+    q.xz = mat2(cos(angle), sin(angle), -sin(angle), cos(angle)) * q.xz;
+    float relief = weather(q * 1.8);
+    float land = weather(q * 0.39) + 0.31 * (relief - 0.5) + 0.13 * (weather(q*6.0)-0.5);
+    vec3 sea = mix(vec3(0.004,0.032,0.16), vec3(0.018,0.17,0.41), smoothstep(0.31,0.52,land));
+    vec3 soil = mix(vec3(0.055,0.14,0.125),vec3(0.46,0.34,0.2),smoothstep(0.38,0.71,relief));
+    vec3 face = mix(sea,soil,smoothstep(0.474,0.494,land));
+    face = mix(face,vec3(0.85),smoothstep(0.83,0.96,abs(q.y)+0.15*(relief-0.5)));
+
+    vec3 wind = q * vec3(0.61,1.08,0.61);
+    vec2 offset = q.xy - vec2(-0.2,0.35);
+    float twist = 2.2 * exp(-8.0 * dot(offset,offset));
+    wind.xy += (mat2(cos(twist),sin(twist),-sin(twist),cos(twist)) * offset - offset);
+    wind.x += time * 0.0018;
+    wind.y += 0.24 * weather(q * 0.8);
+    float storm = weather(wind) + 0.51 * weather(wind*3.1) + 0.26 * weather(wind*9.0);
+    float clouds = smoothstep(0.791,1.05,storm);
+    face = mix(face,vec3(0.94,0.97,1.0),clouds);
+
+    float light = dot(n,sun);
+    float day = smoothstep(-0.19,0.27,light);
+    float rim = pow(1.0 - n.z, 3.0);
+    vec3 air = vec3(0.12,0.48,1.0);
+    vec3 colour = face * (0.006 + day * (0.22 + 0.83 * max(light,0.0)));
+    colour += vec3(0.002,0.005,0.016) + air * (0.06 * day + rim * (0.045 + 1.1 * day));
+    return colour;
+  }
+
+  void main(){
+    vec2 p = (screenUv - 0.5) * vec2(aspect,1.0) + vec2(sway.x,-sway.y);
+    vec2 local = (p - earth.xy) / earth.z;
+    float r = length(local);
+    float aa = pixel / earth.z;
+    vec3 colour = sky(p);
+    float glow = max(0.0, r-1.0);
+    float arc = smoothstep(-0.25,0.8,dot(local,sun.xy));
+    colour += vec3(0.08,0.36,1.0) * arc * (0.42 * exp(-glow*52.0) + 0.045 * exp(-glow*5.0));
+    if(r < 1.0 + aa){
+      colour = mix(globe(local,r), colour, smoothstep(1.0-aa,1.0+aa,r));
+    }
+    gl_FragColor = vec4(colour,1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
 export function startMoon(canvas: HTMLCanvasElement, look: Look): Moon {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MOST_PIXELS));
-  renderer.setClearColor(0x050816);
-
+  const renderer = new WebGLRenderer({ canvas, powerPreference: "low-power" });
   const scene = new Scene();
-  const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.5, FAR);
-  // Looking up moves the horizon down the window.
-  const half = Math.tan(MathUtils.degToRad(FIELD_OF_VIEW / 2));
-  const pitch = Math.atan((0.5 - look.horizon) * 2 * half);
-  // From high up the horizon lies under eye level: look down by that much first.
-  const dip = Math.acos(look.radius / (look.radius + look.height));
-  camera.position.set(0, look.height, 0);
-  camera.rotation.x = pitch - dip;
-
-  const sunWay = towards(look.sun.right, look.sun.up);
-  const sunLight = new DirectionalLight(look.sun.colour, 2.6);
-  sunLight.position.copy(sunWay);
-  scene.add(sunLight, new AmbientLight(look.shade, 2.2), ground(look));
-
-  const sky = new Group();
-  sky.add(stars());
-  scene.add(sky);
-
-  const far = FAR * 0.6;
-  const earthLook = new ShaderMaterial({
-    uniforms: { sun: { value: sunWay }, clouds: { value: 0 } },
-    vertexShader: EARTH_VERTEX,
-    fragmentShader: EARTH_FRAGMENT,
-  });
-  const earth = new Mesh(
-    new SphereGeometry(far * Math.tan(MathUtils.degToRad(look.earth.size)), 48, 32),
-    earthLook,
-  );
-  earth.position
-    .copy(towards(look.earth.right, look.earth.up + MathUtils.radToDeg(-dip)))
-    .multiplyScalar(far)
-    .add(camera.position);
-  earth.rotation.z = MathUtils.degToRad(23);
-  scene.add(earth);
+  const camera = new Camera();
+  const map = surface(look);
+  const { earth } = look;
+  const sun = new Vector3(Math.sign(look.slope), 0.38, 0)
+    .normalize()
+    .multiplyScalar(Math.sqrt(1 - earth.phase ** 2));
+  sun.z = earth.phase;
+  const uniforms = {
+    field: { value: map },
+    aspect: { value: 1 },
+    pixel: { value: 1 },
+    horizon: { value: look.horizon },
+    radius: { value: look.radius },
+    span: { value: look.span },
+    sunlight: { value: new Color(look.light) },
+    shade: { value: new Color(look.shade) },
+    sun: { value: sun },
+    earth: { value: new Vector3() },
+    time: { value: 0 },
+    sway: { value: new Vector2() },
+  };
+  function layer(geometry: PlaneGeometry, vertexShader: string, fragmentShader: string) {
+    const material = new ShaderMaterial({ uniforms, vertexShader, fragmentShader });
+    const mesh = new Mesh(geometry, material);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    return mesh;
+  }
+  // Draw the terrain first. Its depth hides the costlier sky fragments.
+  const ground = layer(new PlaneGeometry(1, 1, 288, 176), GROUND_VERTEX, GROUND_FRAGMENT);
+  const sky = layer(new PlaneGeometry(), SKY_VERTEX, SKY_FRAGMENT);
+  sky.renderOrder = 1;
 
   const resize = () => {
-    const { clientWidth, clientHeight } = canvas;
-    if (clientWidth === 0 || clientHeight === 0) return;
-    renderer.setSize(clientWidth, clientHeight, false);
-    camera.aspect = clientWidth / clientHeight;
-    camera.updateProjectionMatrix();
+    const { clientWidth: w, clientHeight: h } = canvas;
+    if (!w || !h) return;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setSize(w, h, false);
+    uniforms.aspect.value = w / h;
+    uniforms.pixel.value = 1 / canvas.height;
+    uniforms.earth.value.set(
+      ((earth.x - 0.5) * w) / h,
+      earth.y - 0.5,
+      earth.size * Math.min(1, (1.3 * w) / h),
+    );
   };
   resize();
-
   return {
     resize,
-    draw: (seconds) => {
-      // Everything is slow: the scene is a place, not a show.
-      earth.rotation.y = seconds * 0.012;
-      earthLook.uniforms["clouds"] = { value: seconds * 0.004 };
-      sky.rotation.y = seconds * 0.0015;
-      camera.position.x = Math.sin(seconds * 0.05) * 1.2 * look.reach;
+    draw(seconds) {
+      uniforms.time.value = seconds;
+      uniforms.sway.value.set(0.005 * Math.sin(seconds * 0.057), 0.002 * Math.sin(seconds * 0.081));
       renderer.render(scene, camera);
     },
-    stop: () => {
-      scene.traverse((part) => {
-        if (part instanceof Mesh || part instanceof Points) {
-          (part.geometry as BufferGeometry).dispose();
-          (part.material as MeshLambertMaterial).dispose();
-        }
-      });
+    stop() {
+      for (const mesh of [ground, sky]) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
+      map.dispose();
       renderer.dispose();
     },
   };
