@@ -141,6 +141,10 @@ The operator approved this plan on 2026-12-27.
   holds: 30 frames a second, 1.5 device pixels to a pixel, nothing in a hidden
   tab, and back to the picture under 18 frames a second. Open: the measure on
   a real phone, at the operator's trial.
+- [x] **Slice 3 reviewed.** Codex: a hidden tab made the device look slow;
+  fixed. Screen run: the phone had the veil twice; fixed. Left to the
+  operator: the Base on the Moon is small and a large Base of cards covers
+  it; the pad's two lights are in the blue of the controls.
 - [ ] **Slice 3 to test.** Review, `deploy-test`, a trial on a real phone, the
   operator's acceptance.
 
