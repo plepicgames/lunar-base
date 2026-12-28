@@ -1,8 +1,19 @@
-.helpButton {
+/* Help in the corner, with the sound before it: one place for both, so that whatever moves Help
+   moves the sound too. */
+.corner {
   position: fixed;
   z-index: 5;
   top: 0.75rem;
   right: 0.75rem;
+  display: flex;
+  /* Help keeps the corner; the sound is under it, clear of Leave game at its left. */
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+.helpButton,
+.soundButton {
+  position: relative;
   padding: 0.45rem 0.85rem;
   border: 1px solid var(--action);
   border-radius: var(--radius-sm);
@@ -10,30 +21,47 @@
   color: var(--paper);
   font: inherit;
 }
+.soundButton {
+  padding: 0.45rem 0.55rem;
+}
 /* The picture table has a player's counters under its top right corner: Help joins Leave game in
-   the footer band, on its left. */
+   the footer band, on its left, and the sound is on the left of Help. */
 @media (min-width: 48rem) {
-  [data-layout="picture"] ~ .helpButton {
+  [data-layout="picture"] ~ .corner {
     top: auto;
     right: 7.25rem;
     bottom: 0.375rem;
+    flex-direction: row;
+    align-items: center;
+  }
+  [data-layout="picture"] ~ .corner > button {
     padding: 0.2rem 0.6rem;
     font-size: var(--type-small);
     line-height: 1.2;
   }
+  [data-layout="picture"] ~ .corner .soundButton {
+    padding: 0.2rem 0.4rem;
+    font-size: var(--type-small);
+    line-height: 1.2;
+  }
+  /* The band is at the foot of the page: the settings open upwards. */
+  [data-layout="picture"] ~ .corner .settingsPanel {
+    top: auto;
+    bottom: calc(100% + 0.4rem);
+  }
   /* After the game, Show result and Back to lobby take Leave game's place and
      are wider: Help moves further left. */
-  [data-layout="picture"] ~ [data-explore] ~ .helpButton {
+  [data-layout="picture"] ~ [data-explore] ~ .corner {
     right: 13.5rem;
   }
   /* After a victory One more turn each stands between them. */
-  [data-layout="picture"] ~ [data-explore]:has(> :nth-child(3)) ~ .helpButton {
+  [data-layout="picture"] ~ [data-explore]:has(> :nth-child(3)) ~ .corner {
     right: 22.75rem;
   }
 }
-/* For a finger it takes a press as Leave game does. */
+/* For a finger each takes a press as Leave game does. */
 @media (min-width: 48rem) {
-  [data-coarse] ~ .helpButton::after {
+  [data-coarse] ~ .corner button::after {
     position: absolute;
     inset: auto -1px calc(-0.375rem - 1px);
     height: var(--touch);
@@ -43,14 +71,23 @@
 [data-coarse] ~ .backdrop button {
   min-height: var(--touch);
 }
-/* In the column it ends the page, with Leave game before it. */
-[data-column] ~ .helpButton,
-[data-column] ~ [data-explore]:has(> :last-child) ~ .helpButton {
+/* In the column they end the page, with Leave game before them. */
+[data-column] ~ .corner,
+[data-column] ~ [data-explore]:has(> :last-child) ~ .corner {
   position: relative;
   inset: auto;
+  flex-direction: row;
+  align-items: stretch;
   margin: 0 var(--spacing-2) var(--spacing-2) 0;
+}
+[data-column] ~ .corner button,
+[data-column] ~ [data-explore]:has(> :last-child) ~ .corner button {
   padding: 0.45rem 0.85rem;
   font-size: 1rem;
+}
+[data-column] ~ .corner .settingsPanel {
+  top: auto;
+  bottom: calc(100% + 0.4rem);
 }
 .backdrop {
   composes: backdrop from "../styles/shared.module.css";
@@ -76,6 +113,20 @@
 }
 .header h2 {
   margin: 0 0 0.75rem;
+}
+/* The switches of this browser, in one row under the title. */
+.device {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+  margin-bottom: 0.5rem;
+}
+.device h3 {
+  margin: 0;
+  font-size: var(--type-label);
+  font-weight: 400;
+  opacity: 0.8;
 }
 .dialog button {
   padding: 0.4rem 0.8rem;

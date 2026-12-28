@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "file": "switch-on.mp3",
+      "source": "kenney_interfaceSounds/Audio/toggle_001.ogg",
+      "sha256": "a23afebff95e8cca74cffa6128c4cd2eeb45bac87ade88e5e804444e0af0ae81"
+    },
+    {
+      "file": "your-turn.mp3",
+      "source": "kenney_interfaceSounds/Audio/confirmation_001.ogg",
+      "sha256": "772d3077e3602297c8f8aae2ff6d0f67cc428068f4b83dca7133b76b8765e97a"
+    },
+    {
+      "file": "card-slide.mp3",
+      "source": "kenney_casino-audio/Audio/card-slide-1.ogg",
+      "sha256": "2c3aabc703a2ad06a70840de14f903fd319500c11a268beb858f8efe7d6ca484"
+    },
+    {
+      "file": "card-place.mp3",
+      "source": "kenney_casino-audio/Audio/card-place-1.ogg",
+      "sha256": "e52e0be9cdca244da81ae0601ddc5b4df00902d24204178c6596431b866a1663"
+    },
+    {
+      "file": "card-shove.mp3",
+      "source": "kenney_casino-audio/Audio/card-shove-1.ogg",
+      "sha256": "ada0e85f83ffce61fa6b17370cd16043a5607f6f9fd4755bb6c45801ec3e8c7b"
+    },
+    {
+      "file": "agent.mp3",
+      "source": "kenney_casino-audio/Audio/card-place-3.ogg",
+      "sha256": "e8811d3dc1a2853a8570b5874f4f65a69d29e2063f94df73fd40c86ee1ba2ccf"
+    },
+    {
+      "file": "deal.mp3",
+      "source": "kenney_casino-audio/Audio/card-fan-1.ogg",
+      "sha256": "7a7bf51e0598f054c7a4e020d42c17bf2d00565bce8446ef4879ac843f86cadb"
+    },
+    {
+      "file": "shuffle.mp3",
+      "source": "kenney_casino-audio/Audio/card-shuffle.ogg",
+      "sha256": "1ea129e4af7db83cc202bab9d963f45184101a89597c81e91bb6ca829899cc0c"
+    },
+    {
+      "file": "flip.mp3",
+      "source": "kenney_interfaceSounds/Audio/switch_002.ogg",
+      "sha256": "4065a4ced455a6005854425c16d69bfad4a750b97cd68c9c6a285abbc4b8bc72"
+    },
+    {
+      "file": "coins-gain.mp3",
+      "source": "kenney_casino-audio/Audio/chips-stack-1.ogg",
+      "sha256": "0b28bae044423ece1958b30279148077977af133292c5a62af5cdbf18d675108"
+    },
+    {
+      "file": "coins-pay.mp3",
+      "source": "kenney_casino-audio/Audio/chip-lay-1.ogg",
+      "sha256": "bd73400cc9f8eb52cb8bb12cfd1d1280d5f2611bd190d8bbba41b52aeb6ed27b"
+    },
+    {
+      "file": "coins-lost.mp3",
+      "source": "kenney_casino-audio/Audio/chips-collide-1.ogg",
+      "sha256": "f4796496e1a59ae785e11948ada292d67f774e536c7460a053c20b7e8c071773"
+    },
+    {
+      "file": "coins-stolen.mp3",
+      "source": "kenney_casino-audio/Audio/chips-handle-1.ogg",
+      "sha256": "af47d017f9a94460151bbd58e21d1af96fa85289f2136041cff34f3160ff5abd"
+    },
+    {
+      "file": "module-stolen.mp3",
+      "source": "sci-fi_sounds/Audio/impactMetal_000.ogg",
+      "sha256": "bb3d85d1b4825551fe3370de67d91834d705165e86c2645e14a9f9faa0511d65"
+    },
+    {
+      "file": "blocked.mp3",
+      "source": "sci-fi_sounds/Audio/forceField_000.ogg",
+      "sha256": "d6b2dd390899893b9a2c59f9b6451865b2912d726e55593d65ac7dfda003cfd2"
+    },
+    {
+      "file": "exchange.mp3",
+      "source": "sci-fi_sounds/Audio/doorOpen_000.ogg",
+      "sha256": "376ead61df2861228b4b984020645038bc7af3f2feae633edf8dc04a56e05792"
+    },
+    {
+      "file": "look.mp3",
+      "source": "kenney_interfaceSounds/Audio/question_002.ogg",
+      "sha256": "7ed3b0578bbed736bafc5861c44dfbd218d649c04a4aa02f57124275fd7cc345"
+    },
+    {
+      "file": "shuttles.mp3",
+      "source": "sci-fi_sounds/Audio/thrusterFire_000.ogg",
+      "sha256": "e7d150adf6c6a6f5b1c36c4a807f829ea97f973aa37f89cfc55b6b754e334633"
+    },
+    {
+      "file": "one-more.mp3",
+      "source": "kenney_interfaceSounds/Audio/open_002.ogg",
+      "sha256": "3b72ea8e00aa3c32d76a9b43f0f84fe226e3267b67400a9c97fd3702f9655608"
+    }
+  ]
+}

@@ -104,7 +104,8 @@ function MoreFoot({ view, game, leaving }: Omit<MoreProps, "onRead">) {
           Leave game
         </GuardedButton>
       )}
-      {over === "help" && createPortal(<HelpDialog view={view} onClose={close} />, document.body)}
+      {over === "help" &&
+        createPortal(<HelpDialog view={view} onClose={close} device />, document.body)}
       {over === "leave" && <LeaveDialog leaving={leaving} onClose={close} />}
     </div>
   );

@@ -2531,7 +2531,11 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   revealed cards.
 - Events drive motion (`src/client/table/motion.ts`): a card moves from where
   it was to where it is in about 250 ms. `prefers-reduced-motion` turns motion
-  off. No motion blocks input.
+  off. No motion blocks input. With the fancy visuals on (see Moments below)
+  it is the same motion with another look (`moments/flight.ts`): 460 ms, and
+  at the middle of its way the card is 36 px over a straight slide, 14% larger
+  and leans 5 degrees; a flying picture casts a shadow there. A card of the
+  Deck and a Station that flips start seen from the edge and turn in depth.
 
   | Event | Motion |
   | --- | --- |
@@ -2541,7 +2545,9 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   | `module_built` | Hand or opponent's counters to its place in the Base shown |
   | `station_flipped` | The Station turns over in place |
 
-  The first render and a restored history do not move. A card that lands
+  The first render and a restored history do not move: `connection.ts` marks
+  an update that brought a history as `restored`, and `Table.tsx` gives the
+  table no news then. A card that lands
   in the hand is a button at its final place from the start; only the picture
   in it moves, by an inline `transform` with `pointer-events: none`. So a press
   on the place answers at once, and a press on what the picture flies over
@@ -2555,6 +2561,37 @@ previews. Looking sends nothing to the server, so no one can tell who looked.
   "where it was" are re-measured whenever the layout settles. A newer update
   ends the running motion and removes every inline style it set before it
   measures.
+- Events drive moments (`src/client/moments/`,
+  [decision 0013](../decisions/0013-show-events-as-moments.md)): an effect that
+  shows what an event says, on a layer over the page.
+
+  | Part | Does |
+  | --- | --- |
+  | `stage.ts` | `useMoments(root, news, cast)`. The layer is one `div` at the end of the page, fixed over the window at the level of the flying cards: under every dialog and sheet. It is `aria-hidden` and takes no press, for the log says each event in words. A performer gets its event and a `Stage`: `boxOf(key)` for where a card, pile, seat or a seat's credits is now; `show(element, keyframes, options)`, which puts an element on the layer and takes it away when its animation ends; `pulse(key, keyframes, options)`, which animates a part of the table where it stands and leaves nothing on it; `sparks(x, y, colour, count)`; and `later(ms, run)`. `joined(...casts)` gives an event that is in several casts each of its moments |
+  | `queue.ts` | When each moment starts. The moments of one update start 140 ms apart, after those of the update before. None starts later than 1,200 ms after its update arrived, so a burst of updates never leaves the table behind the game |
+  | `anchors.ts` | The names both tables give their parts: `data-card`, `data-pile`, `data-seat`, and `data-credits` inside a seat's panel. Card motion finds its boxes by the same names |
+  | `cast.ts` | Every event that has a moment |
+  | `flight.ts` | The two looks of a card's motion, plain and fancy, and `lookNow()`, which picks one when a motion starts. Card motion has one implementation and reads its numbers here |
+  | `landing.ts` | `module_built`: as the card arrives, a ring in the credit colour opens around its place for 420 ms and fades. Where that player's Base is not the one shown, it opens around the player's panel. Sparks fly from the four corners as it touches the table, and the card gives to 96 % and springs back in 220 ms, with `scale`, so a Module that lies turned stays turned |
+  | `credits.ts` | `credits_changed`, `credits_lost`, `shuttles_arrived`, `credits_stolen` and `card_resold`. `payments(event)` says who paid whom: a player and the bank, two players, or the Discard and a player. A coin flies for each credit, at most six, 55 ms apart and 520 ms long, on a way that bends: between the credits of two players for stolen credits, from the Discard for a Resell, and for the bank in from over the credits or out under them. The number with its sign, "+2" or "−3", comes up for 900 ms over the credits for a gain and under them for a loss, so the total stays readable; a gain's number waits for its coins. The credits swell for 380 ms, and sparks fly where coins arrive. The counters show the new total at once |
+  | `throw.ts` | `thrown(element, from, to, options, stage)`: a thing that leaves one point and arrives at another on a way that bends. Coins, a stolen card and the lights below all fly with it. A thing that `fades: "late"` is whole until 85 % of its way |
+  | `setpieces.ts` | What one player does to another. A word is stamped on the panel of the player it happened to, for 1,100 ms, so colour is never the only sign. `module_stolen`: the victim's panel lights up red and is stamped "Stolen", the card's picture flies in 700 ms to where the Module now lies, or to the thief's panel, which lights up in the credit colour. `credits_stolen`: the victim is stamped "Robbed"; the coins are those of `credits.ts`. `action_blocked`: a streak of light flies in 200 ms from the player whose action it was at the Influence in the Supply; an arc of a shield opens before the card on that side, with a flash and sparks where the streak meets it, and a shorter streak is thrown back in 160 ms; the card swells, and then the player is stamped "Blocked". Where that card is not on the table only the stamp is shown. `stations_exchanged`: two lights cross between the two players, and both are stamped "Exchanged". `hand_seen`: a light goes from the looker to the player whose hand it is, who is stamped "Hand seen"; no card is shown, also to the looker, whose dialog shows them |
+  | `sparks.ts` | One canvas on the layer, made for the first spark and removed with the last. It is drawn only while a spark lives, about half a second. A spark is a short streak along its way |
+  | `switches.ts`, `Switches.tsx` | The three switches of this browser. "Sound" rules all sound and is off at first: a page makes no sound that nobody asked for. "Fancy visuals" is on at first; off, the table is as it was before the moments: a card slides to its place and nothing else moves. "Background music" is on at first and is heard only while the sound is on; with the sound off it says "Plays when the sound is on". `localStorage` keeps each choice, under `lunar-base.sound`, `lunar-base.fancy` and `lunar-base.music`; where storage is blocked a choice lasts as long as the page. `fancyOn()` is the one question a moment asks: the player's choice, unless the system asks for less motion. Then that switch is off, takes no press and says "Off: your system asks for less motion". On the desktop table two icons stand before Help, in one group with it, so whatever moves Help moves them too. `SoundButton` is a loudspeaker, crossed out while the sound is off, with `aria-pressed`. `SettingsButton` is a cogwheel with `aria-expanded`: it opens "Fancy visuals" and "Background music" in a group named Settings, upwards where the group is at the foot of the page, and Escape, a second press or a press elsewhere closes it; Escape gives the focus back to the cogwheel. The phone table has neither icon yet: its Help has "Sound" and "Background music" under "On this device". The lobby and the desktop's Help have no switch |
+  | `sound.ts` | `play(name)` plays a sample with Web Audio. Nothing is fetched and no audio device is opened while the sound is off. A sample is fetched once, from `sounds/<name>.mp3`, and one that cannot be had is left out. The victory is no sample: it is `music/touchdown.mp3`, written for the game. Each has a level of its own, low enough that two at once do not distort, and cards and coins are played a little higher or lower each time. `play(name, lead)` starts a sound `lead` seconds later. A browser starts audio only inside a press or a key: switching the sound on wakes it and plays the sound of the switch, and `listenForSound` in `App.tsx` wakes it at the first press of a page that was loaded with the sound on. Switching the sound off suspends the device |
+  | `voices.ts` | The sound of each event for the player of this browser, 19 sounds in all. Your own turn calls you, and another player's is silent. Cards slide, are placed, are shoved to the Discard, are dealt and shuffled; a Station flips. A gain and a payment of credits sound apart, and so do credits lost and credits stolen; a Resell is heard as its credit. A stolen Module, a blocked action, exchanged Stations and a look at a hand each have a sound, and so do the shuttles, the round of one more turn each and a victory. `game_started`, `box_chosen`, `text_deferred`, `influences_revealed` and a game that a limit stopped are silent. `leadOf` says how long after its event a sound is played: a Module is heard as its card touches the table, later with the fancy visuals, which carry it longer. The events of one update are 140 ms apart in the queue, so their sounds do not fall on each other |
+
+  | `music.ts` | The background music, "Regolith Drift": `useMusic()` in `Table.tsx` plays it for as long as a table is open, the sound is on and the music is on, and only then is it asked for, from `music/regolith-drift.mp3`. It is an `Audio` element that repeats, so the browser plays it as it arrives and keeps none of it decoded; its sound goes through the audio device, which makes it quieter than the sounds. The piece is 144 s in three parts and is quiet at its ends, so the short silence of an MP3 there is a breath and not a gap. It starts from its beginning each time. A start that the browser refuses outside a press is tried again when the audio is woken (`watchAudio`) |
+
+  The stage serves both switches, apart: an event with a moment or a sound gets
+  a place in the queue; its moment is shown if the fancy visuals are on and its
+  sound is played if the sound is on, at the same time. The phone table has the
+  sounds already and no moment yet, so it offers no "Fancy visuals".
+
+  The first render and a restored history show no moment and play no sound. Switching the
+  fancy visuals off, and leaving the table, end the moments that run and those
+  that wait. A moment never moves, hides or covers a control for a press: nothing
+  waits for one.
 - The table log keeps seat-projected events in arrival order and announces new
   lines politely. A turn is one heading in place of the engine's sentence, "Turn
   21 · Ann (you)" (`turnHeading` in `src/client/words/log.ts`, which the phone
@@ -2718,7 +2755,10 @@ Module and a seen hand, the Name, Lobby and Waiting screens, and the table, a sh
 the lobby around a notch, into `test-results/phone-shots/`. The pictures
 are evidence for a reviewer, not a baseline, and the picture run asserts nothing that another
 spec does not, so `playwright test` and `npm run check` leave it out: `npm run shots` draws them
-(`playwright.shots.config.ts`). The games are played by the
+(`playwright.shots.config.ts`). `npm run shots:motion` draws what a still picture cannot show:
+`e2e/motion-strips.spec.ts` holds the page's clock, steps it, sets every animation to the time of
+its frame (`e2e/strip.ts`) and writes each motion as a sheet of frames to
+`test-results/motion-strips/`. The games are played by the
 built-in players from fixed seeds; the late game is the game of the
 concept's mockups.
 

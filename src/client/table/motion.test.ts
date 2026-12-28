@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
 import type { GameState } from "../connection.ts";
 import { player, view } from "../testing/view-fixture.ts";
+import { setFancyWanted } from "../moments/switches.ts";
+import { FANCY_MS } from "../moments/flight.ts";
 import { Table } from "./Table.tsx";
 
 type Events = GameState["events"];
@@ -30,6 +32,8 @@ let reduced = false;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // The plain slide: the fancy look has its own tests below.
+  setFancyWanted(false);
   reduced = false;
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: reduced && query.includes("prefers-reduced-motion"),
@@ -45,6 +49,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setFancyWanted(false);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -323,5 +328,95 @@ describe("Card motion", () => {
       expect(element.style.willChange).toBe("");
     }
     expect(document.querySelector("[data-motion-ghost]")).toBeNull();
+  });
+});
+
+describe("Card motion with the fancy visuals on", () => {
+  interface Played {
+    readonly on: Element;
+    readonly keyframes: readonly { transform: string }[];
+    readonly options: { duration: number };
+  }
+  let played: Played[];
+
+  beforeEach(() => {
+    setFancyWanted(true);
+    played = [];
+    // jsdom has no animations: keep what the motion asks the browser to draw.
+    Object.assign(Element.prototype, {
+      animate(this: Element, keyframes: Played["keyframes"], options: Played["options"]) {
+        played.push({ on: this, keyframes, options });
+        return { cancel: vi.fn() };
+      },
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, "animate");
+  });
+
+  const afterDraft = view({
+    players: [player(0), player(1)],
+    hand: [card],
+    supply: supply.slice(1),
+    deck: 40,
+  });
+
+  test("a drafted card rises over the table on its way and takes longer", () => {
+    const { update } = mount(before);
+    update(afterDraft, [drafted]);
+    const picture = pictureOf("s-1");
+    const [dx, dy] = [SUPPLY.left - HAND.left, SUPPLY.top - HAND.top];
+    expect(played.map(({ on }) => on)).toEqual([picture]);
+    expect(played[0]?.options.duration).toBe(FANCY_MS);
+    expect(played[0]?.keyframes.map(({ transform }) => transform)).toEqual([
+      `translate(${String(dx)}px, ${String(dy)}px)`,
+      `translate(${String(dx / 2)}px, ${String(dy / 2)}px) translateY(-36px) scale(1.14) rotate(5deg)`,
+      "none",
+    ]);
+    // The button is in its place and takes the press, as with the plain look.
+    expect(cardElement("s-1").getAttribute("style")).toBeNull();
+    expect(picture.style.pointerEvents).toBe("none");
+    expect(picture.style.transition).toBe("");
+    act(() => {
+      vi.advanceTimersByTime(FANCY_MS + 40);
+    });
+    expect(picture.style.willChange).toBe("");
+    expect(picture.style.pointerEvents).toBe("");
+  });
+
+  test("a card drawn from the Deck turns its face up as it leaves", () => {
+    const { update } = mount(before);
+    update(afterDraft, [
+      { type: "card_drawn", seat: 0, card, text: "Ann draws." } as unknown as Events[number],
+    ]);
+    expect(played[0]?.keyframes[0]?.transform).toBe(
+      `translate(${String(DECK.left - HAND.left)}px, ${String(DECK.top - HAND.top)}px) perspective(600px) rotateY(90deg)`,
+    );
+  });
+
+  test("a card that flies as a ghost is larger at the middle of its way and gone at its end", () => {
+    const held = { instance: "h-1", cardId: "mod-depot" };
+    const { update } = mount(view({ players: [player(0), player(1)], hand: [held], supply }));
+    update(view({ players: [player(0), player(1)], hand: [], supply, discardCount: 1 }), [
+      { type: "card_discarded", seat: 0, card: held, text: "x" } as unknown as Events[number],
+    ]);
+    const ghost = document.querySelector<HTMLElement>("[data-motion-ghost]");
+    act(() => {
+      vi.advanceTimersByTime(FANCY_MS / 2);
+    });
+    expect(ghost?.style.transform).toMatch(/translateY\(-\d.*scale\(1\.\d/);
+    act(() => {
+      vi.advanceTimersByTime(FANCY_MS);
+    });
+    expect(document.querySelector("[data-motion-ghost]")).toBeNull();
+  });
+
+  test("where the system asks for less motion the switch moves nothing", () => {
+    reduced = true;
+    const { update } = mount(before);
+    update(afterDraft, [drafted]);
+    expect(played).toEqual([]);
+    expect(styled()).toEqual([]);
   });
 });

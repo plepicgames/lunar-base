@@ -15,6 +15,24 @@ uses when the code arrives. Update it when a runtime dependency changes.
 The font files are served to each player's browser. The licence text of the
 font is at the end of this file.
 
+## Sounds shipped with the game
+
+The files of `assets/sounds/` are samples of sound packs by Kenney
+(<https://kenney.nl>), each under Creative Commons Zero (`CC0-1.0`). They were
+cut and converted by `tools/assets/sounds.ts`;
+`assets/sounds/manifest.json` names the file of the pack that each one comes
+from.
+
+| Pack | Version | Licence |
+| --- | --- | --- |
+| Interface Sounds | 1.0 | CC0-1.0 |
+| Casino Audio | 1.1 | CC0-1.0 |
+| Sci-Fi Sounds | 1.0 | CC0-1.0 |
+
+The music of `assets/music/` is not third-party work: `tools/assets/music.ts`
+makes it from nothing but its own code, and it is under the licence of this
+repository.
+
 ## Runtime npm dependencies
 
 These are the `dependencies` of the game's `package.json`. Each licence was

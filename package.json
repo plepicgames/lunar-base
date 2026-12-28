@@ -10,6 +10,7 @@
     "check": "scripts/check.sh",
     "shots": "playwright test --config playwright.shots.config.ts --project shots",
     "shots:desk": "playwright test --config playwright.shots.config.ts --project desk --workers 3",
+    "shots:motion": "playwright test --config playwright.shots.config.ts --project motion",
     "soak": "node tools/soak.ts",
     "replay": "node tools/replay.ts",
     "scenario:record": "node tools/scenario.ts",
@@ -19,6 +20,8 @@
     "assets:build": "node tools/assets/cards.ts",
     "assets:brand": "node tools/assets/brand.ts",
     "assets:help": "node tools/assets/help.ts",
+    "assets:sounds": "node tools/assets/sounds.ts",
+    "assets:music": "node tools/assets/music.ts",
     "assets:verify": "node tools/assets/verify.ts"
   },
   "prettier": {

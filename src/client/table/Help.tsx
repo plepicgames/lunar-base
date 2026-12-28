@@ -2,6 +2,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { GameView } from "../../protocol/messages.ts";
 import { assetUrl } from "../base.ts";
 import { useModalFocus } from "../cards/modal-focus.ts";
+import {
+  MusicSwitch,
+  SettingsButton,
+  SoundButton,
+  SoundSwitch,
+  SwitchRow,
+} from "../moments/Switches.tsx";
 import { goalsNeeded, influencesWin, oneCount } from "../words/goal.ts";
 import { houseRulesSaid } from "../words/house-rules.ts";
 import { ONE_MORE, whoKeeps } from "../words/round.ts";
@@ -32,11 +39,20 @@ interface HelpDialogProps {
   readonly returnTo?: string;
   /** The rulings scroll on their own beside the pages, so the keyboard must reach them. */
   readonly rulingsScroll?: boolean;
+  /** With the switches of the sound: for the phone table, which has no icon for them yet. */
+  readonly device?: boolean;
 }
 
-export function HelpDialog({ view, onClose, returnTo, rulingsScroll = false }: HelpDialogProps) {
+export function HelpDialog({
+  view,
+  onClose,
+  returnTo,
+  rulingsScroll = false,
+  device = false,
+}: HelpDialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const deviceId = useId();
   const [index, setIndex] = useState(0);
   useModalFocus(ref, { onEscape: onClose, fallback: returnTo });
   useEffect(() => {
@@ -98,6 +114,16 @@ export function HelpDialog({ view, onClose, returnTo, rulingsScroll = false }: H
             </p>
           )}
         </section>
+        {/* After how to win, which Help begins with, and after Close, which takes the focus. */}
+        {device && (
+          <section className={styles.device} aria-labelledby={deviceId}>
+            <h3 id={deviceId}>On this device</h3>
+            <SwitchRow>
+              <SoundSwitch />
+              <MusicSwitch />
+            </SwitchRow>
+          </section>
+        )}
         <div className={styles.content}>
           <section className={styles.pages} aria-label="Rulebook pages">
             <img
@@ -168,15 +194,19 @@ export function Help({ view }: { readonly view: GameView }) {
   }, []);
   return (
     <>
-      <button
-        type="button"
-        className={styles.helpButton}
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        Help
-      </button>
+      <div className={styles.corner}>
+        <SoundButton className={styles.soundButton} />
+        <SettingsButton className={styles.soundButton} panelClassName={styles.settingsPanel} />
+        <button
+          type="button"
+          className={styles.helpButton}
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          Help
+        </button>
+      </div>
       {open && (
         <HelpDialog
           view={view}

@@ -387,3 +387,8 @@ test.each([false, true])("the welcome Jev flag %s controls the brain choice", (j
   fireEvent.click(screen.getByRole("button", { name: "Create game" }));
   expect(FakeWebSocket.current.messages.at(-1)).not.toHaveProperty("botBrain");
 });
+
+test("the lobby has no switch of the sound or the visuals: they are on the table", () => {
+  render(createElement(Lobby, lobbyProps()));
+  expect(screen.queryByRole("switch")).toBeNull();
+});

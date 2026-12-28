@@ -28,6 +28,9 @@ import { Goal } from "./Goal.tsx";
 import { Hand, type HandAction } from "./Hand.tsx";
 import { Log, useCardReader, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
+import { CAST } from "../moments/cast.ts";
+import { useMoments } from "../moments/stage.ts";
+import { VOICES } from "../moments/voices.ts";
 import {
   BASE,
   BASE_CARD_WIDTH,
@@ -50,7 +53,7 @@ interface PictureTableProps {
   /** One sentence per event, oldest first. */
   readonly log: readonly string[];
   readonly history?: readonly LogEvent[];
-  /** The events of the latest update only: they decide which cards move. */
+  /** The news of the latest update only: it decides which cards move and which moments show. */
   readonly events?: readonly LogEvent[];
   /** The place in `log` of the first event after your last choice. */
   readonly sinceChoice?: number | null;
@@ -249,6 +252,7 @@ export function PictureTable({
   const coarse = useSize(COARSE, false, false);
   const column = useColumn(root);
   useCardMotion(root, events);
+  useMoments(root, events, { cast: CAST, voices: VOICES, you: view.you });
   const [focus, setFocus] = useState<{ during: string | undefined; seat: number | null }>({
     during: undefined,
     seat: null,

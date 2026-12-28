@@ -57,8 +57,8 @@ change the label at triage; see [`AGENTS.md`](../../AGENTS.md).
 | `src/protocol/` | Message schemas (`zod`), view and event types, protocol version |
 | `src/bots/` | The `DecisionMaker` interface, the built-in player, the Jev adapter |
 | `src/server/` | HTTP, WebSocket, sessions, lobby, game rooms, game log |
-| `src/client/` | The React application. `table/` is the picture table, `phone/` the [phone table](./architecture.md#phone-table), `words/` what both say |
-| `tools/` | Image pipeline, replay, soak run, scenario recorder, Jev probe |
+| `src/client/` | The React application. `table/` is the picture table, `phone/` the [phone table](./architecture.md#phone-table), `words/` what both say, `moments/` the effects that show events on both |
+| `tools/` | Image, sound and music pipeline, replay, soak run, scenario recorder, Jev probe |
 | `assets/` | Derived images and their manifests |
 | `docs/design/cards.json` | The card catalogue. The engine and the client load it |
 | `e2e/` | Playwright browser tests |
@@ -120,7 +120,8 @@ image build commands read their location from the environment; see
 | `README.md` | Ownership, visibility, commands, settings |
 | `AGENTS.md`, `CLAUDE.md`, `.habit-hooks/config.toml` | Rules and generated coaching configuration for agents |
 | `LICENSE`, `THIRD-PARTY-NOTICES.md` | Copyright and third-party licences |
-| `docs/decisions/` | Decisions 0001 to 0012 |
+| `docs/decisions/` | Decisions 0001 to 0013 |
 | `docs/working/publication/plan.md` | The plan to publish the game |
 | `docs/working/mobile-take2/` | The concept, mockups and plan of the phone table |
 | `docs/working/desktop-from-phone/` | The plan of what the desktop table took from the phone, and what is left |
+| `docs/working/visuals/plan.md` | The plan of motion, sound and the scene behind the table |

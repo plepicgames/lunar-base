@@ -316,6 +316,14 @@ class Tour {
     await this.readOver("Leave game?", this.button("Leave game"), [...under, "Leave game?"]);
     const help = this.button(/^(Rules help|Help)$/);
     await this.readOver("Help", help, [...under, "Rulebook help"]);
+    // The phone table has no cogwheel yet: its switches are in its Help.
+    if (this.phone) return;
+    const settings = this.button("Settings");
+    await settings.press("Enter");
+    await expect(this.page.getByRole("group", { name: "Settings" })).toBeVisible();
+    await this.read("the settings");
+    await this.page.keyboard.press("Escape");
+    await expect(settings).toBeFocused();
   }
 
   /** Reads the text of the card in the phone's open reader, then closes the reader. */

@@ -142,6 +142,10 @@ describe("connection", () => {
     FakeWebSocket.current.receive(update(1));
     expect(connection.getState().game?.seq).toBe(1);
     expect(connection.getState().game?.game).toBe("g1");
+    // The first update of a game brings what happened before: a history.
+    expect(connection.getState().game?.restored).toBe(true);
+    FakeWebSocket.current.receive(update(2));
+    expect(connection.getState().game?.restored).toBe(false);
     FakeWebSocket.current.receive({ type: "lobby.state", games: [] });
     expect(connection.getState().game).toBeNull();
   });
@@ -206,6 +210,7 @@ describe("connection", () => {
       const second = { type: "turn_started" as const, seat: 1, turn: 2, text: "Turn 2 starts." };
       FakeWebSocket.current.receive({ ...update(1), events: [first] });
       FakeWebSocket.current.receive({ ...update(2), events: [second] });
+      expect(connection.getState().game?.restored).toBe(false);
       FakeWebSocket.current.drop();
       vi.advanceTimersByTime(250);
       FakeWebSocket.current.open();
@@ -213,6 +218,7 @@ describe("connection", () => {
       FakeWebSocket.current.receive({ ...update(3), events: [first, second] });
       expect(connection.getState().game?.history).toEqual([first, second]);
       expect(connection.getState().game?.log).toEqual([first.text, second.text]);
+      expect(connection.getState().game?.restored).toBe(true);
       connection.close();
     } finally {
       vi.useRealTimers();
