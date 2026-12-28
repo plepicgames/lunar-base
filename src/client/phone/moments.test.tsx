@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { GameState } from "../connection.ts";
 import { resetSwitches, setFancyWanted } from "../moments/switches.ts";
+import { listen, resetNews } from "../scene/news.ts";
 import { Table } from "../table/Table.tsx";
 import { player, view } from "../testing/view-fixture.ts";
 
@@ -25,6 +26,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   resetSwitches();
+  resetNews();
   window.history.replaceState(null, "", "/");
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -88,4 +90,21 @@ test("under a sheet no moment is drawn over it", () => {
   update(paid);
   pass(0);
   expect(floats()).toHaveLength(0);
+});
+
+test("the phone table tells the scene how large your Base is", () => {
+  const props = { onDecide: vi.fn(), leaving: { disabled: false, leave: vi.fn() } };
+  const game: GameState = {
+    game: "g1",
+    seq: 1,
+    view: view(),
+    events: [],
+    restored: true,
+    log: [],
+    history: [],
+  };
+  render(createElement(Table, { game, ...props }));
+  const heard: number[] = [];
+  listen({ settle: (modules) => heard.push(modules), land() {} })();
+  expect(heard).toEqual([1]);
 });

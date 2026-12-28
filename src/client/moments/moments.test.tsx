@@ -9,6 +9,7 @@ import { FLOAT_MS } from "./credits.ts";
 import { FANCY_MS } from "./flight.ts";
 import { RING_MS } from "./landing.ts";
 import { STEP_MS } from "./queue.ts";
+import { listen, resetNews } from "../scene/news.ts";
 import { SWEEP_MS } from "./rhythm.ts";
 import { BOLT_MS, STAMP_MS } from "./setpieces.ts";
 import { fancyWanted, resetSwitches, setFancyWanted } from "./switches.ts";
@@ -31,6 +32,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   resetSwitches();
+  resetNews();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -427,6 +429,37 @@ describe("The rhythm of the game and its end", () => {
       ),
     ).toEqual(["0"]);
     expect(document.querySelectorAll("[data-coin]")).toHaveLength(2);
+  });
+
+  test("a shuttle lands in the scene for each player the shuttles pay", () => {
+    const landed: string[] = [];
+    const end = listen({ settle() {}, land: () => landed.push("shuttle") });
+    const { update } = mount();
+    update([
+      {
+        type: "shuttles_arrived",
+        seat: 0,
+        turn: 6,
+        gains: [
+          { seat: 0, delta: 2, credits: 5 },
+          { seat: 1, delta: 0, credits: 3 },
+          { seat: 2, delta: 1, credits: 1 },
+        ],
+        text: "",
+      },
+    ]);
+    pass(0);
+    end();
+    expect(landed).toEqual(["shuttle", "shuttle"]);
+  });
+
+  test("the table tells the scene how large your Base is, as it grows", () => {
+    const { update } = mount();
+    const heard: number[] = [];
+    const end = listen({ settle: (modules) => heard.push(modules), land() {} });
+    update([], false, view());
+    end();
+    expect(heard).toEqual([0, 1]);
   });
 
   test("a reshuffle flies at most six backs from the Discard to the Deck", () => {

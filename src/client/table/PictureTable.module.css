@@ -175,6 +175,11 @@
   background: color-mix(in srgb, var(--space-900) 60%, transparent);
 }
 
+/* Over the moon scene your Base has no surface of its own: its place on the Moon shows under it. */
+:global(:root[data-scene]) .base:not([data-other]) {
+  background: transparent;
+}
+
 /* Another player's Base while you sit at the table: a grey surface and a chip, never the colours
    that mean "press here" or "chosen". */
 .base[data-other] {

@@ -30,6 +30,7 @@ import { Log, useCardReader, type LogEvent } from "./Log.tsx";
 import { useCardMotion } from "./motion.ts";
 import { CAST } from "../moments/cast.ts";
 import { useMoments } from "../moments/stage.ts";
+import { useSceneBase } from "../scene/news.ts";
 import { VOICES } from "../moments/voices.ts";
 import {
   BASE,
@@ -258,6 +259,7 @@ export function PictureTable({
     seat: null,
   });
   const me = view.players.find((player) => player.seat === view.you);
+  useSceneBase(me?.base.modules.length ?? 0);
   const opponents = view.players.filter((player) => player.seat !== view.you);
   const asked = yourDecision(view);
   const carried = asked === null ? [] : carriedOffers(view, asked);

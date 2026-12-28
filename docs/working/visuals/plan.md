@@ -130,8 +130,10 @@ The operator approved this plan on 2026-12-27.
   light that suits the card art. Codex (Astra) built the picture in three
   looks, Horizon, Orbit and Dusk, and the operator chose Dusk on 2026-12-28:
   a low warm Sun and a large waning Earth at the left.
-- [ ] **14. Events in the scene.** The shuttles land. Your Base lights up as it
-  grows.
+- [x] **14. Events in the scene.** The shuttles land. Your Base lights up as it
+  grows. Codex (Astra) drew both. On the desk the surface of your Base is
+  clear while the scene is drawn, or the place would be hidden under it. The
+  phone's stage covers it: row 15.
 - [ ] **15. Phone fit.** A budget for frame rate and battery, measured on a
   real phone, and the fallback tested.
 - [ ] **Slice 3 to test.** Review, `deploy-test`, a trial on a real phone, the
