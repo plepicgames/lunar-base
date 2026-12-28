@@ -121,8 +121,11 @@ export const RHYTHM: Cast = {
     const [from, to] = [stage.boxOf(pileKey("discard")), stage.boxOf(pileKey("deck"))];
     if (from === null || to === null) return;
     const backs = Math.min(count, SHUFFLED);
+    // The phone's piles are buttons of the bar, wider than tall: there a back is no taller than
+    // the button, so that the labels beside it stay readable.
+    const width = to.width > to.height ? Math.min(to.height / 2, 60) : Math.min(to.width, 60);
     for (let one = 0; one < backs; one += 1) {
-      const card = back(Math.min(to.width, 60));
+      const card = back(width);
       card.dataset["shuffled"] = "";
       thrown(
         card,

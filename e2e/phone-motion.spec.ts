@@ -162,3 +162,39 @@ test("with the fancy visuals off the phone table moves no card and shows no mome
   await expect(page.locator("[data-credit-float]")).toHaveCount(0);
   await expect(page.locator(`[data-card="${next.card.instance}"]`)).toBeVisible();
 });
+
+test("a reshuffle's card backs are small enough to leave the labels of the bar readable", async ({
+  page,
+}) => {
+  await fancy(page);
+  const server = await openTable(page, moment);
+  const bar = await page.getByRole("button", { name: /^Supply/ }).boundingBox();
+  if (bar === null) throw new Error("no Supply button");
+  server.update({
+    view: moment.view,
+    events: [{ type: "deck_reshuffled", count: 31, text: "" }],
+  } as unknown as Moment);
+  const backs = page.locator("[data-shuffled]");
+  await expect(backs.first()).toBeAttached();
+  const width = await backs.first().evaluate((back: HTMLElement) => back.offsetWidth);
+  expect(width).toBeGreaterThan(0);
+  // A card twice as tall as wide, no taller than the bar's button.
+  expect(width * 2).toBeLessThanOrEqual(bar.height);
+});
+
+test.describe("on its side", () => {
+  test.use({ viewport: { width: 844, height: 390 } });
+
+  test("the settings open inside the sheet, not over the table beside it", async ({ page }) => {
+    await openTable(page, moment);
+    await page.getByRole("button", { name: /^More/ }).tap();
+    const sheet = page.getByRole("dialog", { name: "Game" });
+    await page.getByRole("button", { name: "Settings" }).tap();
+    const panel = await page.getByRole("group", { name: "Settings" }).boundingBox();
+    const around = await sheet.boundingBox();
+    if (panel === null || around === null) throw new Error("no settings or no sheet");
+    expect(panel.x).toBeGreaterThanOrEqual(around.x);
+    expect(panel.x + panel.width).toBeLessThanOrEqual(around.x + around.width);
+    expect(panel.y + panel.height).toBeLessThanOrEqual(390);
+  });
+});
