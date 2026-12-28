@@ -1,4 +1,4 @@
-// The shell can select a view without loading three.js.
+// The look of the scene as numbers, which the shell holds without loading three.js.
 export interface Look {
   readonly seed: number;
   /** Distance to shift the near craters in texels. */
@@ -21,40 +21,15 @@ export interface Look {
   };
 }
 
-export const LOOKS = {
-  horizon: {
-    seed: 17,
-    craterOffset: 0,
-    horizon: 0.39,
-    radius: 105,
-    span: 8,
-    slope: -0.24,
-    light: 0xc3d3ee,
-    shade: 0x172446,
-    earth: { x: 0.73, y: 0.735, size: 0.126, phase: 0.34 },
-  },
-  orbit: {
-    seed: 71,
-    craterOffset: 26,
-    horizon: 0.52,
-    radius: 5,
-    span: 2.55,
-    slope: 0.49,
-    light: 0xdcdde5,
-    shade: 0x192644,
-    earth: { x: 0.28, y: 0.74, size: 0.071, phase: 0.82 },
-  },
-  dusk: {
-    seed: 52,
-    craterOffset: -115,
-    horizon: 0.44,
-    radius: 145,
-    span: 6.2,
-    slope: 0.077,
-    light: 0xffc595,
-    shade: 0x282044,
-    earth: { x: 0.26, y: 0.748, size: 0.149, phase: -0.24 },
-  },
-} as const satisfies Record<string, Look>;
-
-export type LookName = keyof typeof LOOKS;
+/** The look the operator chose from three: a low warm Sun, a large waning Earth at the left. */
+export const DUSK: Look = {
+  seed: 52,
+  craterOffset: -115,
+  horizon: 0.44,
+  radius: 145,
+  span: 6.2,
+  slope: 0.077,
+  light: 0xffc595,
+  shade: 0x282044,
+  earth: { x: 0.26, y: 0.748, size: 0.149, phase: -0.24 },
+};

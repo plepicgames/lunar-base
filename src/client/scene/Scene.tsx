@@ -5,17 +5,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useFancyWanted, useReducedMotion } from "../moments/switches.ts";
-import { LOOKS, type LookName } from "./looks.ts";
+import { DUSK } from "./looks.ts";
 import styles from "./Scene.module.css";
 
 /** Half the frames of a usual screen: enough for what moves this slowly. */
 const FRAME_MS = 1000 / 30;
-
-/** The look to draw. Until the operator has chosen one, `?look=` picks it. */
-function lookNow(): LookName {
-  const asked = new URLSearchParams(window.location.search).get("look");
-  return asked !== null && asked in LOOKS ? (asked as LookName) : "horizon";
-}
 
 /** Under this many frames a second the scene is a burden: the table goes back to its picture. */
 const LEAST_FRAMES = 18;
@@ -49,7 +43,7 @@ export function MoonScene() {
     void import("./moon.ts")
       .then(({ startMoon }) => {
         if (ended) return;
-        const moon = startMoon(element, LOOKS[lookNow()]);
+        const moon = startMoon(element, DUSK);
         const started = performance.now();
         let last = Number.NEGATIVE_INFINITY;
         let frame = 0;
