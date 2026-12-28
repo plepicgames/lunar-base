@@ -61,3 +61,11 @@ apart from the game.
 - Motion cannot be shown in a still picture, so a pull request shows a frame
   strip of each new motion.
 - The scene's library and the samples' sources become dependencies to keep.
+
+## Later
+
+On 2026-12-28 the operator left the scene out. A scene of the Moon drawn with
+three.js and then a chart of moving contour lines were both tried on test, and
+neither was kept. The moments and the sound stand as decided; the tables keep
+their still picture, and three.js is no dependency
+([plan](../working/visuals/plan.md), slice 3).

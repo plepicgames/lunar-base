@@ -1,7 +1,8 @@
 # The table comes alive
 
 **Goal:** a player sees and hears every event of a game as its own moment, on
-the desktop and on the phone, over a living moon. The rules, the engine, the
+the desktop and on the phone. A living moon behind the table was part of the
+goal and was left out (slice 3). The rules, the engine, the
 server and the protocol do not change
 ([decision 0013](../../decisions/0013-show-events-as-moments.md)).
 
@@ -117,26 +118,22 @@ The operator approved this plan on 2026-12-27.
   reader. In the zoom view it also leans towards the pointer, at most 7
   degrees. The cards of the table themselves do not lean: they are buttons, and
   a button that moves under the pointer is harder to press.
-- [ ] **Slice 2 to test.** Review, `deploy-test`, a trial on a real phone, the
-  operator's acceptance.
+- [x] **Slice 2 to test.** Reviewed by Codex and a screen run, on test, and
+  accepted by the operator: merged to `main` on 2026-12-28 (#163).
 
-### Slice 3: living moon
+### Slice 3: living moon — left out
 
-- [ ] **12. Scene shell.** The scene library loads only when the scene is on. A
-  still picture stands in where WebGL or the frame rate fails.
-- [ ] **13. The scene.** The surface, the stars, Earth on the horizon, in a
-  light that suits the card art. The row starts with two or three still
-  mock-ups, and the operator chooses.
-- [ ] **14. Events in the scene.** The shuttles land. Your Base lights up as it
-  grows.
-- [ ] **15. Phone fit.** A budget for frame rate and battery, measured on a
-  real phone, and the fallback tested.
-- [ ] **Slice 3 to test.** Review, `deploy-test`, a trial on a real phone, the
-  operator's acceptance.
+The operator decided against a moving background on 2026-12-28. Nothing of
+this slice is on `main`. The work is on the branch `visuals/slice-3` and in
+the closed pull request #168.
 
-## Open
-
-- The look of the scene is the least sure part; row 13 settles it with
-  mock-ups.
-- Take 1 of the phone table failed only on a real phone. Slices 2 and 3 are not
-  done before that trial.
+- A 3D scene of the Moon (three.js) with Earth, your Base on the skyline and
+  shuttles that land was built and put on test. It was refused: too still,
+  glued on, and its dusk light wrong on a large screen.
+- Two studies then chose a survey chart of the Moon seen from above, as
+  moving contour lines in the silver and navy of the brand. It was built on
+  plain WebGL and put on test. The operator decided against it as well.
+- Kept from it for another time: a view from above has no horizon to cut
+  through the table; the brand's own look is navy, silver lines and sparkle
+  stars, not a landscape; the test browser draws WebGL in software, so its
+  motion and frame rate can only be judged on a real device.
