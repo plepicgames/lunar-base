@@ -9,6 +9,7 @@ import { assetUrl } from "../base.ts";
 import { cardTexts } from "../cards.ts";
 import { Card, DECK_BACK, cardLabel } from "./Card.tsx";
 import type { CardProps } from "./Card.tsx";
+import { Held } from "../moments/Held.tsx";
 import { nameShowing } from "../words/names.ts";
 import { Tag, tagText } from "./Tag.tsx";
 import type { CardTag } from "./Tag.tsx";
@@ -73,7 +74,9 @@ export function ZoomView({
       tabIndex={-1}
       className={styles.zoom}
     >
-      <img className={styles.image} src={assetUrl(`cards/w591/${cardId}.webp`)} alt="" />
+      <Held className={styles.held} follows>
+        <img className={styles.image} src={assetUrl(`cards/w591/${cardId}.webp`)} alt="" />
+      </Held>
       <div className={styles.text}>
         <div className={styles.title}>
           <h2 id={titleId} className={styles.name}>

@@ -22,6 +22,7 @@ import { stationBack } from "../words/stations.ts";
 import { ArmContext, COVER_ARM_MS } from "./commit.ts";
 import { CommitButton } from "./CommitButton.tsx";
 import type { Choice } from "./decision-model.ts";
+import { Held } from "../moments/Held.tsx";
 import { PhoneCard } from "./PhoneCard.tsx";
 import { useOnSide } from "./shell.ts";
 import {
@@ -300,7 +301,9 @@ export function Reader({
                 {near && (
                   <>
                     <figure className={styles.figure}>
-                      <PhoneCard cardId={cardFace} large />
+                      <Held shown={at === index}>
+                        <PhoneCard cardId={cardFace} large />
+                      </Held>
                     </figure>
                     <article className={styles.article}>
                       <h3>{cardName(cardFace)}</h3>
