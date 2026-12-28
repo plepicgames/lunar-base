@@ -48,8 +48,15 @@ export function MoonScene() {
         const started = performance.now();
         let last = Number.NEGATIVE_INFINITY;
         let frame = 0;
+        // The frames are counted from `counted` on. A tab that was hidden starts the count anew:
+        // the browser drew nothing then, and that says nothing of the device.
+        let counted = started;
         let seen = 0;
         let judged = false;
+        const recount = () => {
+          counted = performance.now();
+          seen = 0;
+        };
         const tick = (now: number) => {
           frame = window.requestAnimationFrame(tick);
           // A hidden tab draws nothing. Every second frame of a 60 Hz screen comes a hair early
@@ -57,7 +64,7 @@ export function MoonScene() {
           if (now - last < FRAME_MS - 4 || document.hidden) return;
           last = now;
           moon.draw((now - started) / 1000);
-          const since = now - started;
+          const since = now - counted;
           if (judged || since < WARM_UP_MS) return;
           seen += 1;
           if (since < WARM_UP_MS + JUDGED_MS) return;
@@ -67,6 +74,7 @@ export function MoonScene() {
         frame = window.requestAnimationFrame(tick);
         moon.draw(0);
         window.addEventListener("resize", moon.resize);
+        document.addEventListener("visibilitychange", recount);
         const deaf = listen(moon);
         // The graphics card may take the picture away: a phone that is short of memory does.
         element.addEventListener("webglcontextlost", giveUp);
@@ -75,6 +83,7 @@ export function MoonScene() {
         end = () => {
           window.cancelAnimationFrame(frame);
           window.removeEventListener("resize", moon.resize);
+          document.removeEventListener("visibilitychange", recount);
           deaf();
           element.removeEventListener("webglcontextlost", giveUp);
           document.documentElement.removeAttribute("data-scene");

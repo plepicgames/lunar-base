@@ -54,15 +54,19 @@ for (const { name, viewport, hasTouch } of WINDOWS) {
       // Nothing between the canvas and the cards keeps the picture the table had before.
       const pictures = await page.locator("[data-layout]").evaluate((table) => {
         const kept: string[] = [];
+        let veils = 0;
         for (let at: Element | null = table; at !== null; at = at.parentElement) {
           const { backgroundImage, backgroundColor } = getComputedStyle(at);
           if (backgroundImage.includes("url(")) kept.push(backgroundImage);
+          if (backgroundImage !== "none") veils += 1;
           const alpha = /rgba\(.*,\s*([\d.]+)\)$/.exec(backgroundColor)?.[1];
           if (backgroundColor.startsWith("rgb(") || Number(alpha ?? 1) > 0.9)
             kept.push(backgroundColor);
           // The canvas is the first child of the shell: what is behind the shell is behind it too.
           if (at.classList.contains("shell")) break;
         }
+        // One veil, the shell's: a second one would dim the scene twice.
+        if (veils !== 1) kept.push(`${String(veils)} veils`);
         return kept;
       });
       expect(pictures).toEqual([]);

@@ -27,13 +27,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* While the moon scene is drawn the table's own picture gives way to it, under the veil of the
-   desk table (scene/Scene.module.css). */
+/* While the moon scene is drawn the table's own picture gives way to it. The veil is the shell's
+   (scene/Scene.module.css), once for both tables. */
 :global(:root[data-scene]) .table {
-  background: linear-gradient(
-    color-mix(in srgb, var(--space-900) 46%, transparent),
-    color-mix(in srgb, var(--space-900) 46%, transparent)
-  );
+  background: none;
 }
 
 /* Each part names its row, so that the Build bar can lie over the prompt and the hand. */
