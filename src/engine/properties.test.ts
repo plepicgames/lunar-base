@@ -2,7 +2,7 @@
 // engine keeps the invariants below and replays to the same game.
 
 import { isDeepStrictEqual } from "node:util";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeAll, describe, expect, test } from "vitest";
 import { halfOrb, placedCards, type CardOf } from "./base.ts";
 import { cardById } from "./catalogue.ts";
@@ -117,8 +117,8 @@ describe.each([
   const seatsPlayed = new Set<number>();
   const endings = { victory: 0, step_limit: 0, turn_cap: 0 };
 
-  test("never throw, keep every card, Credit and Base legal, end, and replay to the same game", () => {
-    fc.assert(
+  test("never throw, keep every card, Credit and Base legal, end, and replay to the same game", async () => {
+    await fc.assert(
       fc.property(
         fc.string(),
         fc.integer({ min: 2, max: 6 }),

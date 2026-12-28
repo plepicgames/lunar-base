@@ -1,6 +1,6 @@
 // One more turn each (rules R15.5 to R15.9): a game that ended by victory goes on for one round.
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it, test } from "vitest";
 import { actionHandlers, pushAction } from "./actions/index.ts";
 import { cardById } from "./catalogue.ts";
@@ -358,7 +358,7 @@ test("a round after any victory of a random game is one turn each and one count"
   const seats = new Set<number>();
   const rules = new Set<string>();
   await fc.assert(
-    fc.asyncProperty(
+    fc.property(
       fc.string(),
       fc.integer({ min: 2, max: 6 }),
       fc.integer({ min: 0, max: 31 }),

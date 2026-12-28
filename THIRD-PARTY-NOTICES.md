@@ -40,7 +40,7 @@ read from the `license` field of the installed package.
 
 | Package | Version | Licence |
 | --- | --- | --- |
-| `@fontsource-variable/outfit` | 5.3.0 | OFL-1.1 |
+| `@fontsource-variable/outfit` | 6.0.0 | OFL-1.1 |
 | `@types/ws` | 8.18.2 | MIT |
 | `@typesafe-ai/sdk` | 0.6.0 | MIT |
 | `react` | 19.3.0 | MIT |

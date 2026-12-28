@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import {
   createGame,
@@ -257,7 +257,7 @@ test.each([false, true])(
   async (influences) => {
     const kinds = new Set<string>();
     await fc.assert(
-      fc.asyncProperty(fc.string(), fc.integer({ min: 2, max: 6 }), async (seed, seats) => {
+      fc.property(fc.string(), fc.integer({ min: 2, max: 6 }), async (seed, seats) => {
         const game = play({ seats, influences, kickstarter: false }, seed, seededPicker(seed), 70);
         const makers = Array.from({ length: seats }, (_, seat) => builtinMaker(seed, seat));
         const repeats = Array.from({ length: seats }, (_, seat) => builtinMaker(seed, seat));
