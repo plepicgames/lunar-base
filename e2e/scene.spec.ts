@@ -38,7 +38,7 @@ function fetched(page: Page): string[] {
 
 for (const { name, viewport, hasTouch } of WINDOWS) {
   test.describe(`the moon behind the table, ${name}`, () => {
-    test.use({ viewport, hasTouch, isMobile: hasTouch });
+    test.use({ viewport, hasTouch, isMobile: hasTouch, scene: true });
 
     test("is drawn with the fancy visuals on, and takes no press and no name", async ({
       page,
