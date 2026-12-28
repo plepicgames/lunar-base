@@ -95,6 +95,7 @@ test("the loudspeaker on the table switches the sound on inside the press, and p
 });
 
 test("your own turn calls you, and another player's turn is silent, with the fancy visuals off", async () => {
+  setFancyWanted(false);
   setSoundWanted(true);
   heard.state = "running";
   const update = mount();
