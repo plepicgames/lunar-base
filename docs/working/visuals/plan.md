@@ -135,7 +135,12 @@ The operator approved this plan on 2026-12-27.
   clear while the scene is drawn, or the place would be hidden under it. The
   phone's stage covers it: row 15.
 - [ ] **15. Phone fit.** A budget for frame rate and battery, measured on a
-  real phone, and the fallback tested.
+  real phone, and the fallback tested. Done: the phone table shows the scene
+  (it was drawn but hidden under the table's own picture), its text is
+  readable over it, and the fallback is tested. The budget is what the shell
+  holds: 30 frames a second, 1.5 device pixels to a pixel, nothing in a hidden
+  tab, and back to the picture under 18 frames a second. Open: the measure on
+  a real phone, at the operator's trial.
 - [ ] **Slice 3 to test.** Review, `deploy-test`, a trial on a real phone, the
   operator's acceptance.
 

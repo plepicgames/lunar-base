@@ -27,6 +27,15 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* While the moon scene is drawn the table's own picture gives way to it, under the veil of the
+   desk table (scene/Scene.module.css). */
+:global(:root[data-scene]) .table {
+  background: linear-gradient(
+    color-mix(in srgb, var(--space-900) 46%, transparent),
+    color-mix(in srgb, var(--space-900) 46%, transparent)
+  );
+}
+
 /* Each part names its row, so that the Build bar can lie over the prompt and the hand. */
 .tabs {
   grid-area: 1 / 1;
@@ -128,6 +137,12 @@
   background: rgb(39 36 118 / 55%);
   text-align: left;
   container-type: inline-size;
+}
+
+/* Earth may stand behind a tab of the moon scene: the tab is darker and lets less of it through, so
+   that the red of the achievements stays readable. */
+:global(:root[data-scene]) .tab:not([aria-selected="true"]) {
+  background: rgb(20 20 64 / 92%);
 }
 
 .tab[aria-selected="true"] {
@@ -269,6 +284,11 @@
   border: 2px solid var(--paper);
   border-radius: 14px;
   background: rgb(19 30 78 / 80%);
+}
+
+/* Over the moon scene your Base is nearly clear, so that its place on the Moon shows under it. */
+:global(:root[data-scene]) .stage[data-mine] {
+  background: rgb(19 30 78 / 22%);
 }
 
 .stage:not([data-mine]) {
