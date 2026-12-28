@@ -112,7 +112,11 @@ The operator approved this plan on 2026-12-27.
   player's tab is the seat. While a sheet or the reader is open no moment is
   shown; its sound still plays. The loudspeaker and the cogwheel are in the head
   of the More sheet.
-- [ ] **11. Tilt and sheen.** A card tilts under the pointer and in the reader.
+- [x] **11. Tilt and sheen.** A card held up to be read: light crosses the large
+  picture once as it is shown, in the desktop's zoom view and in the phone's
+  reader. In the zoom view it also leans towards the pointer, at most 7
+  degrees. The cards of the table themselves do not lean: they are buttons, and
+  a button that moves under the pointer is harder to press.
 - [ ] **Slice 2 to test.** Review, `deploy-test`, a trial on a real phone, the
   operator's acceptance.
 

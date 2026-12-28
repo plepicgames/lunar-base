@@ -60,10 +60,11 @@ interface PhoneTableProps {
 }
 
 const NO_EVENTS: readonly LogEvent[] = [];
-const PHONE_MOTION = { flown: true, when: fancyOn };
-
 /** A sheet or the reader lies over the table: what happens under it is not drawn over it. */
 const underSheet = () => document.querySelector('[aria-modal="true"]') !== null;
+
+/** Nothing flies under a sheet either. */
+const PHONE_MOTION = { flown: true, when: () => fancyOn() && !underSheet() };
 
 export function PhoneTable({
   game,

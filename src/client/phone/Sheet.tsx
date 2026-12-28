@@ -54,7 +54,9 @@ function useDragDown(onClose: () => void) {
   };
   const header = {
     onPointerDown: (event: PointerEvent) => {
-      if ((event.target as Element).closest("button") !== null) return;
+      // A control in the head is pressed, not dragged: Close, and the settings of the More sheet.
+      if ((event.target as Element).closest('button, input, label, [role="group"]') !== null)
+        return;
       event.currentTarget.setPointerCapture?.(event.pointerId);
       from.current = event.clientY;
     },

@@ -439,6 +439,41 @@ describe("The rhythm of the game and its end", () => {
     expect(backs[0]?.alt).toBe("");
   });
 
+  test("a player who reveals and wins has both words, one under the other", () => {
+    const { update } = mount();
+    update([
+      { type: "influences_revealed", seat: 1, cards: [], text: "" },
+      { type: "game_ended", reason: "victory", winners: [1], scores: [0, 1], text: "" },
+    ]);
+    pass(200);
+    const marks = [...document.querySelectorAll<HTMLElement>("[data-stamp]")];
+    expect(marks.map((one) => one.dataset["stamp"])).toEqual(["Revealed", "Winner"]);
+    const [first, second] = marks.map((one) => Number.parseFloat(one.style.top));
+    expect(second).toBeGreaterThan(first ?? Number.NaN);
+  });
+
+  test("over the result of the game the cheer is drawn, and after it the layer is under dialogs again", () => {
+    const { update } = mount();
+    const result = document.createElement("div");
+    result.setAttribute("role", "dialog");
+    result.setAttribute("aria-modal", "true");
+    document.body.append(result);
+    update([{ type: "game_ended", reason: "victory", winners: [1], scores: [0, 1], text: "" }]);
+    // The first sparks come a timer after the moment.
+    pass(100);
+    expect(layer()?.style.zIndex).toBe("110");
+    pass(4000);
+    expect(layer()?.style.zIndex).toBe("30");
+    result.remove();
+  });
+
+  test("with no dialog over the table the layer stays under where dialogs go", () => {
+    const { update } = mount();
+    update([{ type: "game_ended", reason: "victory", winners: [1], scores: [0, 1], text: "" }]);
+    pass(0);
+    expect(layer()?.style.zIndex).toBe("30");
+  });
+
   test("a victory names each winner, and a game that a limit stopped names nobody", () => {
     const { update } = mount();
     update([{ type: "game_ended", reason: "victory", winners: [1], scores: [0, 1], text: "" }]);

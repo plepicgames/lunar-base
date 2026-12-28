@@ -160,6 +160,23 @@ describe("More", () => {
     resetSwitches();
   });
 
+  test("a press on a switch in the head is no drag: the sheet stays", () => {
+    mount(view({ players: [player(0), player(1)] }));
+    press("More");
+    press("Settings", top());
+    const fancy = within(top()).getByRole("switch", { name: "Fancy visuals" });
+    fireEvent.pointerDown(fancy, { pointerId: 1, clientY: 300 });
+    fireEvent.pointerMove(fancy, { pointerId: 1, clientY: 600 });
+    fireEvent.pointerUp(fancy, { pointerId: 1, clientY: 600 });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    // The title beside it still drags the sheet down.
+    const title = within(top()).getByRole("heading", { name: "Game" });
+    fireEvent.pointerDown(title, { pointerId: 1, clientY: 300 });
+    fireEvent.pointerUp(title, { pointerId: 1, clientY: 600 });
+    wait(1000);
+    expect(screen.queryAllByRole("dialog")).toHaveLength(0);
+  });
+
   test("an achievement is named in words", () => {
     mount(view({ players: [player(0, { achievements: ["cyber_head"] }), player(1)] }));
     press("More");

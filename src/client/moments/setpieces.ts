@@ -27,13 +27,21 @@ export function stamp(box: Box, word: string, colour: string, delay: number, sta
   mark.dataset["stamp"] = word;
   mark.textContent = word;
   // Whole inside the window: a narrow panel at its edge would cut the word.
-  const size = Math.min(20, window.innerWidth * 0.042);
-  const half = (word.length * 0.72 + 1.6) * size * 0.5;
+  // About as wide as what it is stamped on, so that a narrow tab of the phone table keeps its
+  // neighbours; never too small to read.
+  const letters = word.length * 0.72 + 1.6;
+  const size = Math.max(11, Math.min(20, window.innerWidth * 0.042, (box.width * 1.15) / letters));
+  const half = letters * size * 0.5;
   const centre = middle(box);
-  const at = {
-    x: Math.min(Math.max(centre.x, half + 4), Math.max(half + 4, window.innerWidth - half - 4)),
-    y: Math.max(centre.y, size * 1.4),
-  };
+  const x = Math.min(
+    Math.max(centre.x, half + 4),
+    Math.max(half + 4, window.innerWidth - half - 4),
+  );
+  // A second word on the same part goes under the first.
+  const taken = [...document.querySelectorAll<HTMLElement>("[data-stamp]")].filter(
+    (other) => Math.abs(Number.parseFloat(other.style.left) - x) < half,
+  ).length;
+  const at = { x, y: Math.max(centre.y, size * 1.4) + taken * size * 2 };
   Object.assign(mark.style, {
     position: "absolute",
     left: `${String(at.x)}px`,
