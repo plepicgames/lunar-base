@@ -95,6 +95,7 @@ test("the loudspeaker on the table switches the sound on inside the press, and p
 });
 
 test("your own turn calls you, and another player's turn is silent, with the fancy visuals off", async () => {
+  setFancyWanted(false);
   setSoundWanted(true);
   heard.state = "running";
   const update = mount();
@@ -174,19 +175,7 @@ test("a restored history plays nothing", async () => {
   expect(heard.started).toEqual([]);
 });
 
-test("the phone table, which has no loudspeaker yet, has the switches of the sound in its Help", () => {
-  render(createElement(HelpDialog, { view: table, onClose: vi.fn(), device: true }));
-  const device = within(screen.getByRole("region", { name: "On this device" }));
-  expect(device.getAllByRole("switch").map((one) => one.closest("label")?.textContent)).toEqual([
-    "Sound",
-    "Background musicPlays when the sound is on",
-  ]);
-  fireEvent.click(device.getByRole("switch", { name: "Sound" }));
-  expect(soundWanted()).toBe(true);
-  expect(device.queryByText("Plays when the sound is on")).toBeNull();
-});
-
-test("the desktop table's Help has no switch: they are behind the loudspeaker and the cogwheel", () => {
+test("Help has no switch: they are on the table", () => {
   render(createElement(HelpDialog, { view: table, onClose: vi.fn() }));
   expect(screen.queryByRole("switch")).toBeNull();
 });

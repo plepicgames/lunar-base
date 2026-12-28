@@ -9,6 +9,7 @@ import { FLOAT_MS } from "./credits.ts";
 import { FANCY_MS } from "./flight.ts";
 import { RING_MS } from "./landing.ts";
 import { STEP_MS } from "./queue.ts";
+import { SWEEP_MS } from "./rhythm.ts";
 import { BOLT_MS, STAMP_MS } from "./setpieces.ts";
 import { fancyWanted, resetSwitches, setFancyWanted } from "./switches.ts";
 
@@ -112,7 +113,7 @@ describe("Moments", () => {
 
   test("an event with no moment starts nothing", () => {
     const { update } = mount();
-    update([{ type: "turn_started", seat: 1, turn: 4, text: "" }]);
+    update([{ type: "game_started", seats: 2, startingSeat: 0, text: "" }]);
     pass(STEP_MS);
     expect(layer()).toBeNull();
   });
@@ -389,5 +390,108 @@ describe("What one player does to another", () => {
     pass(0);
     expect(stamps()).toEqual(["Hand seen"]);
     expect(document.querySelector("[data-moments] img")).toBeNull();
+  });
+});
+
+describe("The rhythm of the game and its end", () => {
+  const stamps = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-stamp]")].map((one) => one.dataset["stamp"]);
+
+  test("a band of light crosses the panel of the player whose turn starts", () => {
+    const { update } = mount();
+    update([{ type: "turn_started", seat: 1, turn: 4, text: "" }]);
+    pass(0);
+    expect(document.querySelectorAll("[data-sweep]")).toHaveLength(1);
+    pass(SWEEP_MS);
+    expect(document.querySelector("[data-sweep]")).toBeNull();
+  });
+
+  test("a shuttle comes down to each player it pays, with the coins", () => {
+    const { update } = mount();
+    update([
+      {
+        type: "shuttles_arrived",
+        seat: 0,
+        turn: 6,
+        gains: [
+          { seat: 0, delta: 2, credits: 5 },
+          { seat: 1, delta: 0, credits: 3 },
+        ],
+        text: "",
+      },
+    ]);
+    pass(0);
+    expect(
+      [...document.querySelectorAll<HTMLElement>("[data-shuttle]")].map(
+        (one) => one.dataset["shuttle"],
+      ),
+    ).toEqual(["0"]);
+    expect(document.querySelectorAll("[data-coin]")).toHaveLength(2);
+  });
+
+  test("a reshuffle flies at most six backs from the Discard to the Deck", () => {
+    const { update } = mount();
+    update([{ type: "deck_reshuffled", count: 31, text: "" }]);
+    pass(0);
+    const backs = [...document.querySelectorAll<HTMLImageElement>("[data-shuffled]")];
+    expect(backs).toHaveLength(6);
+    expect(backs[0]?.getAttribute("src")).toContain("cards/w240/back-deck.webp");
+    expect(backs[0]?.alt).toBe("");
+  });
+
+  test("a player who reveals and wins has both words, one under the other", () => {
+    const { update } = mount();
+    update([
+      { type: "influences_revealed", seat: 1, cards: [], text: "" },
+      { type: "game_ended", reason: "victory", winners: [1], scores: [0, 1], text: "" },
+    ]);
+    pass(200);
+    const marks = [...document.querySelectorAll<HTMLElement>("[data-stamp]")];
+    expect(marks.map((one) => one.dataset["stamp"])).toEqual(["Revealed", "Winner"]);
+    const [first, second] = marks.map((one) => Number.parseFloat(one.style.top));
+    expect(second).toBeGreaterThan(first ?? Number.NaN);
+  });
+
+  test("over the result of the game the cheer is drawn, and after it the layer is under dialogs again", () => {
+    const { update } = mount();
+    const result = document.createElement("div");
+    result.setAttribute("role", "dialog");
+    result.setAttribute("aria-modal", "true");
+    document.body.append(result);
+    update([{ type: "game_ended", reason: "victory", winners: [1], scores: [0, 1], text: "" }]);
+    // The first sparks come a timer after the moment.
+    pass(100);
+    expect(layer()?.style.zIndex).toBe("110");
+    pass(4000);
+    expect(layer()?.style.zIndex).toBe("30");
+    result.remove();
+  });
+
+  test("with no dialog over the table the layer stays under where dialogs go", () => {
+    const { update } = mount();
+    update([{ type: "game_ended", reason: "victory", winners: [1], scores: [0, 1], text: "" }]);
+    pass(0);
+    expect(layer()?.style.zIndex).toBe("30");
+  });
+
+  test("a victory names each winner, and a game that a limit stopped names nobody", () => {
+    const { update } = mount();
+    update([{ type: "game_ended", reason: "victory", winners: [1], scores: [0, 1], text: "" }]);
+    pass(0);
+    expect(stamps()).toEqual(["Winner"]);
+    pass(3000);
+    update([{ type: "game_ended", reason: "step_limit", winners: [], scores: [0, 0], text: "" }]);
+    pass(0);
+    expect(stamps()).toEqual([]);
+  });
+
+  test("revealed Influences and the round of one more turn each are said in a word", () => {
+    const { update } = mount();
+    update([
+      { type: "influences_revealed", seat: 1, cards: [], text: "" },
+      { type: "extra_round_started", turns: 2, text: "" },
+    ]);
+    pass(STEP_MS);
+    expect(stamps()).toEqual(["Revealed", "One more turn each"]);
   });
 });

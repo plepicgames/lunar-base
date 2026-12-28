@@ -84,7 +84,7 @@ interface CounterProps {
 /** A number of a seat tab with its badge, or with its sign when the tab is narrow. */
 function Counter({ name, badge, value, words }: CounterProps) {
   return (
-    <span data-counter={name}>
+    <span data-counter={name} data-credits={name === "credits" ? "" : undefined}>
       <Badge name={badge} />
       <svg className={styles.sign} viewBox="0 0 10 10" aria-hidden="true">
         {SIGNS[name]}
@@ -138,6 +138,7 @@ export function SeatTabs({ view, order, shown, candidates, onShow }: SeatTabsPro
             aria-selected={seat === shown}
             aria-controls={STAGE_ID}
             tabIndex={seat === shown ? 0 : -1}
+            data-seat={seat}
             data-pick={candidates.includes(seat) ? "" : undefined}
             data-deciding={seat === deciding ? "" : undefined}
             onClick={() => {

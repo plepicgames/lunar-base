@@ -41,6 +41,8 @@ export function NavBar({ view, covered, onOpen }: NavBarProps) {
           key={sheet}
           type="button"
           className={styles.barButton}
+          // Where cards come from and go to, for what moves (moments/anchors.ts).
+          data-pile={sheet === "supply" || sheet === "discard" ? sheet : undefined}
           aria-haspopup="dialog"
           onClick={(event) => {
             // A press of the keyboard or a screen reader has a detail of 0.

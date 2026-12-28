@@ -64,6 +64,13 @@
   pointer-events: auto;
 }
 
+/* The box of the picture (moments/Held.tsx): it stands where the picture stood. */
+.held {
+  display: block;
+  flex: none;
+  line-height: 0;
+}
+
 .image {
   display: block;
   flex: none;
@@ -149,10 +156,14 @@
     font-size: 1rem;
   }
 
-  .image {
+  .held {
     width: min(18rem, 100%);
-    height: auto;
     order: 1;
     align-self: center;
+  }
+
+  .image {
+    width: 100%;
+    height: auto;
   }
 }

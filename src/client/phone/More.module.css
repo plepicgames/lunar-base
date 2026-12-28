@@ -296,3 +296,16 @@
     margin: 0;
   }
 }
+
+/* The loudspeaker and the cogwheel in the head of the sheet: as large as Close beside them. */
+.tool {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  padding: 0;
+  border: 1.5px solid rgb(247 244 236 / 45%);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+}

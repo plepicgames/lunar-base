@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { GameView } from "../../protocol/messages.ts";
+import { resetSwitches } from "../moments/switches.ts";
 import { reportUrl } from "../report.ts";
 import type { GameState } from "../connection.ts";
 import type { LogEvent } from "../table/Log.tsx";
@@ -142,6 +143,38 @@ describe("More", () => {
     const how = within(top()).getByRole("region", { name: "How to win" });
     expect(how.textContent).toContain(goal);
     expect(how.textContent).toContain("a tie is shared");
+  });
+
+  test("has the loudspeaker and the cogwheel in its head, as the desktop table has", () => {
+    mount(view({ players: [player(0), player(1)] }));
+    press("More");
+    const sound = within(top()).getByRole("button", { name: "Sound" });
+    expect(sound.getAttribute("aria-pressed")).toBe("false");
+    press("Settings", top());
+    const settings = within(within(top()).getByRole("group", { name: "Settings" }));
+    expect(settings.getAllByRole("switch").map((one) => one.closest("label")?.textContent)).toEqual(
+      ["Fancy visuals", "Background musicPlays when the sound is on"],
+    );
+    fireEvent.click(settings.getByRole("switch", { name: "Fancy visuals" }));
+    expect(window.localStorage.getItem("lunar-base.fancy")).toBe("off");
+    resetSwitches();
+  });
+
+  test("a press on a switch in the head is no drag: the sheet stays", () => {
+    mount(view({ players: [player(0), player(1)] }));
+    press("More");
+    press("Settings", top());
+    const fancy = within(top()).getByRole("switch", { name: "Fancy visuals" });
+    fireEvent.pointerDown(fancy, { pointerId: 1, clientY: 300 });
+    fireEvent.pointerMove(fancy, { pointerId: 1, clientY: 600 });
+    fireEvent.pointerUp(fancy, { pointerId: 1, clientY: 600 });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    // The title beside it still drags the sheet down.
+    const title = within(top()).getByRole("heading", { name: "Game" });
+    fireEvent.pointerDown(title, { pointerId: 1, clientY: 300 });
+    fireEvent.pointerUp(title, { pointerId: 1, clientY: 600 });
+    wait(1000);
+    expect(screen.queryAllByRole("dialog")).toHaveLength(0);
   });
 
   test("an achievement is named in words", () => {

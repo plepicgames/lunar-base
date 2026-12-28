@@ -22,11 +22,26 @@ const GUARD = "var(--influence)";
 const GUARD_LIGHT = "#f4804e";
 
 /** A word that is stamped on a part of the table and fades. */
-function stamp(box: Box, word: string, colour: string, delay: number, stage: Stage): void {
+export function stamp(box: Box, word: string, colour: string, delay: number, stage: Stage): void {
   const mark = document.createElement("span");
   mark.dataset["stamp"] = word;
   mark.textContent = word;
-  const at = middle(box);
+  // Whole inside the window: a narrow panel at its edge would cut the word.
+  // About as wide as what it is stamped on, so that a narrow tab of the phone table keeps its
+  // neighbours; never too small to read.
+  const letters = word.length * 0.72 + 1.6;
+  const size = Math.max(11, Math.min(20, window.innerWidth * 0.042, (box.width * 1.15) / letters));
+  const half = letters * size * 0.5;
+  const centre = middle(box);
+  const x = Math.min(
+    Math.max(centre.x, half + 4),
+    Math.max(half + 4, window.innerWidth - half - 4),
+  );
+  // A second word on the same part goes under the first.
+  const taken = [...document.querySelectorAll<HTMLElement>("[data-stamp]")].filter(
+    (other) => Math.abs(Number.parseFloat(other.style.left) - x) < half,
+  ).length;
+  const at = { x, y: Math.max(centre.y, size * 1.4) + taken * size * 2 };
   Object.assign(mark.style, {
     position: "absolute",
     left: `${String(at.x)}px`,
@@ -36,7 +51,7 @@ function stamp(box: Box, word: string, colour: string, delay: number, stage: Sta
     borderRadius: "0.35em",
     background: "var(--space-900)",
     color: "var(--paper)",
-    font: "800 1.25rem/1.2 inherit",
+    font: `800 ${String(size)}px/1.2 inherit`,
     letterSpacing: "0.08em",
     textTransform: "uppercase",
     whiteSpace: "nowrap",
@@ -57,7 +72,7 @@ function stamp(box: Box, word: string, colour: string, delay: number, stage: Sta
 }
 
 /** The panel of a player lights up in `colour` for a moment. */
-function flash(seat: number, colour: string, delay: number, stage: Stage): void {
+export function flash(seat: number, colour: string, delay: number, stage: Stage): void {
   stage.pulse(
     seatKey(seat),
     [
@@ -96,7 +111,7 @@ function orb(colour: string): HTMLElement {
 }
 
 /** A streak of light that lies along its way. */
-function streak(length: number, colour: string): HTMLElement {
+export function streak(length: number, colour: string): HTMLElement {
   const one = document.createElement("span");
   Object.assign(one.style, {
     width: `${String(length)}px`,
@@ -109,7 +124,7 @@ function streak(length: number, colour: string): HTMLElement {
 }
 
 /** Flies `element` straight from `from` to `to`, turned along the way, and takes it away. */
-function shot(
+export function shot(
   element: HTMLElement,
   from: Point,
   to: Point,

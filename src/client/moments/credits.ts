@@ -17,6 +17,10 @@ const MOST_COINS = 6;
 const BANK_WAY = 90;
 /** The room between the credits and the number of their change. */
 const FLOAT_GAP = 10;
+/** How far a number travels. */
+const FLOAT_RISE = 22;
+/** What a number that rises needs over its start: its way and half its height. */
+const FLOAT_ROOM = FLOAT_RISE + 20;
 
 export interface CreditChange {
   readonly seat: number;
@@ -86,9 +90,13 @@ function pointOf(place: Place, stage: Stage): Point | null {
 function float({ seat, delta }: CreditChange, delay: number, stage: Stage): void {
   const box = stage.boxOf(creditsKey(seat));
   if (box === null) return;
+  // A gain rises over the credits. Where the window ends there (a tab of the phone table), it
+  // rises to them from below.
+  const above = box.top - FLOAT_GAP;
+  const below = box.top + box.height + FLOAT_GAP;
   const at = {
     x: box.left + box.width / 2,
-    y: delta < 0 ? box.top + box.height + FLOAT_GAP : box.top - FLOAT_GAP,
+    y: delta < 0 ? below : above < FLOAT_ROOM ? below + FLOAT_RISE : above,
   };
   const number = document.createElement("span");
   number.dataset["creditFloat"] = String(seat);
@@ -109,7 +117,7 @@ function float({ seat, delta }: CreditChange, delay: number, stage: Stage): void
     opacity: "0",
   });
   // A gain rises, a loss falls.
-  const way = delta < 0 ? 22 : -22;
+  const way = delta < 0 ? FLOAT_RISE : -FLOAT_RISE;
   const centred = "translate(-50%, -50%)";
   stage.show(
     number,

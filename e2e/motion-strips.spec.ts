@@ -214,3 +214,91 @@ test("a blocked action bounces off the Influence in the Supply", async ({ page }
   });
   await expect(page.locator("[data-stamp]")).toHaveCount(0);
 });
+
+test("a turn starts, the shuttles arrive and the Supply is dealt", async ({ page }) => {
+  await page.setViewportSize(DESK);
+  await fancy(page);
+  const moment = await early();
+  const server = await openHeld(page, moment);
+  await strip(page, "turn", {
+    clip: { ...WHOLE, height: 320 },
+    shrink: 2,
+    frames: 12,
+    every: 130,
+    start: () => {
+      server.update(
+        then(moment, [
+          { type: "turn_started", seat: 1, turn: 6, text: "Turn 6 started." },
+          {
+            type: "shuttles_arrived",
+            seat: 1,
+            turn: 6,
+            gains: [{ seat: 1, delta: 2, credits: 5 }],
+            text: "Shuttles arrived.",
+          },
+          { type: "supply_dealt", cards: moment.view.supply, text: "Cards were dealt." },
+        ]),
+      );
+    },
+  });
+  await expect(page.locator("[data-sweep]")).toHaveCount(0);
+});
+
+test("the Deck is reshuffled, and somebody wins", async ({ page }) => {
+  await page.setViewportSize(DESK);
+  await fancy(page);
+  const moment = await early();
+  const server = await openHeld(page, moment);
+  await strip(page, "end", {
+    clip: WHOLE,
+    shrink: 3,
+    frames: 12,
+    every: 180,
+    start: () => {
+      server.update(
+        then(moment, [
+          { type: "deck_reshuffled", count: 30, text: "The Deck was reshuffled." },
+          { type: "game_ended", reason: "victory", winners: [2], scores: [0, 0, 1, 0], text: "" },
+        ]),
+      );
+    },
+  });
+  await expect(page.locator("[data-stamp]")).toHaveCount(0);
+});
+
+test.describe("on a phone", () => {
+  const PHONE = { width: 390, height: 844 };
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
+
+  test("a card is drafted, credits are stolen and somebody wins", async ({ page }) => {
+    await fancy(page);
+    const moment = await early();
+    const [card, ...supply] = moment.view.supply;
+    if (card === undefined) throw new Error("the Supply is empty");
+    const server = await openHeld(page, moment);
+    await strip(page, "phone", {
+      clip: { x: 0, y: 0, ...PHONE },
+      shrink: 2,
+      frames: 13,
+      every: 150,
+      start: () => {
+        server.update({
+          view: { ...moment.view, supply, hand: [...moment.view.hand, card] },
+          events: [
+            { type: "card_drafted", seat: 0, card, text: "Ann drafted a card." },
+            { type: "turn_started", seat: 1, turn: 6, text: "Turn 6 started." },
+            { type: "credits_stolen", thief: 2, victim: 1, amount: 2, text: "Cy stole 2." },
+            {
+              type: "game_ended",
+              reason: "victory",
+              winners: [0],
+              scores: [1, 0, 0, 0],
+              text: "Ann won.",
+            },
+          ],
+        } as unknown as Moment);
+      },
+    });
+    await expect(page.locator("[data-motion-ghost]")).toHaveCount(0);
+  });
+});

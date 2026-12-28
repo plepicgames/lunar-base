@@ -1,0 +1,60 @@
+/* A card held up to be read (Held.tsx). The box leans; the light lies over the picture. */
+.held {
+  position: relative;
+  display: block;
+  line-height: 0;
+  transform: perspective(900px) rotateX(var(--lean-along, 0deg)) rotateY(var(--lean-across, 0deg));
+  transition: transform 140ms ease-out;
+}
+
+/* A band of light, wider than the card, that crosses it from right to left. */
+.light {
+  position: absolute;
+  overflow: hidden;
+  border-radius: var(
+    --fill-radius,
+    calc(var(--card-radius-ratio) * 100%) / calc(var(--card-radius-ratio) * 50%)
+  );
+  /* Most of a card is white paper, on which light alone does not show: a faint shade runs on
+     both sides of it. */
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgb(12 20 60 / 9%) 40%,
+    rgb(255 255 255 / 42%) 50%,
+    rgb(12 20 60 / 9%) 60%,
+    transparent 76%
+  );
+  background-position: var(--light-at, 50%) 0;
+  background-repeat: no-repeat;
+  background-size: 300% 100%;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}
+
+/* Once the pointer has moved, the light stays where the pointer puts it. */
+.held[data-lit] .light {
+  opacity: 0.75;
+}
+
+.held[data-shown] .light {
+  animation: cross 900ms ease-out 120ms 1 backwards;
+}
+
+@keyframes cross {
+  from {
+    background-position: 0% 0;
+    opacity: 1;
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  to {
+    background-position: 100% 0;
+    opacity: 0;
+  }
+}

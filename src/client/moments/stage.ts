@@ -33,6 +33,12 @@ export interface Stage {
   readonly sparks: (x: number, y: number, colour: string, count: number) => void;
   /** Runs `run` after `ms`, unless the moments end before. */
   readonly later: (ms: number, run: () => void) => void;
+  /**
+   * The box of the dialog or sheet that lies over the table now, if one does.
+   * For `ms` from now the layer is drawn over it: for the one moment that
+   * belongs on the result of the game. The layer still takes no press.
+   */
+  readonly over: (ms: number) => Box | null;
 }
 
 /** Shows one event on the stage. */
@@ -65,6 +71,10 @@ export function joined(...casts: readonly Cast[]): Cast {
   return all as Cast;
 }
 
+const UNDER_DIALOGS = "30";
+/** Over the result of the game: the highest dialog or sheet of either table is at 100. */
+const OVER_DIALOGS = "110";
+
 function layerOn(page: HTMLElement): HTMLElement {
   const layer = document.createElement("div");
   layer.dataset["moments"] = "";
@@ -73,7 +83,7 @@ function layerOn(page: HTMLElement): HTMLElement {
     position: "fixed",
     inset: "0",
     // With the flying cards: over the table, under every dialog and sheet.
-    zIndex: "30",
+    zIndex: UNDER_DIALOGS,
     overflow: "hidden",
     pointerEvents: "none",
   });
@@ -101,7 +111,14 @@ export function useMoments(
     cast,
     voices,
     you,
-  }: { readonly cast: Cast; readonly voices: Voices; readonly you: number | null },
+    covered,
+  }: {
+    readonly cast: Cast;
+    readonly voices: Voices;
+    readonly you: number | null;
+    /** Says that something lies over the table now: a moment is then not shown, and its sound still plays. */
+    readonly covered?: () => boolean;
+  },
 ): void {
   const seen = useRef(news);
   const cursor = useRef(0);
@@ -146,7 +163,7 @@ export function useMoments(
     seen.current = news;
     const table = root.current;
     if (table === null) return;
-    const [looks, heard] = [fancyOn(), soundWanted()];
+    const [looks, heard] = [fancyOn() && covered?.() !== true, soundWanted()];
     const shown = news.flatMap((event) => {
       const visible = looks && cast[event.type] !== undefined;
       const sound = heard ? voiceOf(voices, event, you) : null;
@@ -193,6 +210,18 @@ export function useMoments(
         }, ms);
         timers.current.add(timer);
       },
+      over: (ms) => {
+        const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+        const top = dialogs[dialogs.length - 1];
+        if (top === undefined) return null;
+        layer.current ??= layerOn(document.body);
+        const raised = layer.current;
+        raised.style.zIndex = OVER_DIALOGS;
+        stage.later(ms, () => {
+          raised.style.zIndex = UNDER_DIALOGS;
+        });
+        return boxOf(top);
+      },
       sparks: (x, y, colour, count) => {
         // Only where the browser draws: jsdom has neither animations nor a canvas.
         if (typeof table.animate === "function") sparks.current.burst(x, y, colour, count);
@@ -218,5 +247,5 @@ export function useMoments(
         calls.current.add(call);
       }
     });
-  }, [news, root, cast, voices, you]);
+  }, [news, root, cast, voices, you, covered]);
 }
