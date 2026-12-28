@@ -12,6 +12,8 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true
 interface Box {
   readonly left: number;
   readonly top: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 /** Sample, every frame, where the flying card is. */
@@ -21,8 +23,8 @@ async function watch(page: Page): Promise<void> {
     const sample = () => {
       const ghost = document.querySelector("[data-motion-ghost]");
       if (ghost !== null) {
-        const { left, top } = ghost.getBoundingClientRect();
-        seen.push({ left, top });
+        const { left, top, width, height } = ghost.getBoundingClientRect();
+        seen.push({ left, top, width, height });
       }
       if (performance.now() < until) requestAnimationFrame(sample);
     };
@@ -80,6 +82,50 @@ test("a drafted card flies from the Supply button of the bar into your hand", as
   expect(Math.abs(last.left - landed.x)).toBeLessThan(30);
   // Nothing is left behind.
   await expect(page.locator("[data-motion-ghost]")).toHaveCount(0);
+});
+
+test("a card you draw has the shape of a card all the way, not of the button it leaves", async ({
+  page,
+}) => {
+  await fancy(page);
+  const server = await openTable(page, moment);
+  const card = { instance: "c-new", cardId: "mod-depot" };
+  await watch(page);
+  server.update({
+    view: { ...moment.view, hand: [...moment.view.hand, card] },
+    events: [{ type: "card_drawn", seat: 0, card, text: "" }],
+  } as unknown as Moment);
+  const way = await seen(page);
+  expect(way.length).toBeGreaterThan(5);
+  for (const { width, height } of way) expect(height).toBeGreaterThan(width);
+});
+
+test("under an open sheet no card flies", async ({ page }) => {
+  await fancy(page);
+  const server = await openTable(page, moment);
+  await page.getByRole("button", { name: /^More/ }).tap();
+  await expect(page.getByRole("dialog", { name: "Game" })).toBeVisible();
+  await watch(page);
+  server.update(drafted(moment).next);
+  expect(await seen(page)).toHaveLength(0);
+});
+
+test("a gain's number stays inside the window", async ({ page }) => {
+  await fancy(page);
+  const server = await openTable(page, moment);
+  server.update({
+    view: moment.view,
+    events: [{ type: "credits_changed", seat: 1, delta: 2, credits: 5, text: "" }],
+  } as unknown as Moment);
+  const float = page.locator("[data-credit-float]");
+  await expect(float).toHaveCount(1);
+  let least = Number.POSITIVE_INFINITY;
+  for (let sample = 0; sample < 8; sample += 1) {
+    const box = await float.boundingBox().catch(() => null);
+    if (box !== null) least = Math.min(least, box.y);
+    await page.waitForTimeout(80);
+  }
+  expect(least).toBeGreaterThanOrEqual(0);
 });
 
 test("a payment shows over the player's tab, and a press still reaches the table", async ({

@@ -374,9 +374,11 @@ export function useCardMotion(
       }
       // An opponent's hand card has no box: its seat panel is where it was. A
       // card of a Supply that is not drawn (the phone's is in a sheet) was at its pile.
-      const drawnAt = before.get(move.from ?? "");
+      const source = before.get(move.from ?? "");
+      // Only a drawn card has the shape of a card: a pile may be a button.
+      const drawnAt = move.from?.startsWith("card:") === true ? source : undefined;
       const left =
-        drawnAt ??
+        source ??
         (move.or === undefined ? undefined : before.get(move.or)) ??
         (move.seat === undefined ? undefined : before.get(seatKey(move.seat)));
       const destination = move.to ?? "";

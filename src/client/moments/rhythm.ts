@@ -18,6 +18,8 @@ const SHUFFLED = 6;
 /** The sparks over a winner come this often, this many times. */
 const CHEER_STEP_MS = 260;
 const CHEERS = 5;
+/** Longer than a spark lives. */
+const SPARKS_MS = 1200;
 
 const TURN = "var(--action)";
 const WIN = "var(--credit)";
@@ -153,9 +155,11 @@ export const RHYTHM: Cast = {
       for (let cheer = 0; cheer < CHEERS; cheer += 1) {
         flash(seat, WIN, cheer * CHEER_STEP_MS, stage);
         stage.later(cheer * CHEER_STEP_MS, () => {
-          // Along the top of the panel, from the left to the right and back.
+          // Along the top of the panel, from the left to the right and back. The result of the
+          // game lies over the table by now: the sparks belong along the top of that.
           const along = cheer % 2 === 0 ? cheer / CHEERS : 1 - cheer / CHEERS;
-          stage.sparks(box.left + box.width * (0.15 + 0.7 * along), box.top + 8, "#fcb61f", 14);
+          const lit = stage.over(SPARKS_MS) ?? box;
+          stage.sparks(lit.left + lit.width * (0.15 + 0.7 * along), lit.top + 8, "#fcb61f", 14);
         });
       }
     }
