@@ -1,3 +1,4 @@
+import { MoonScene } from "./scene/Scene.tsx";
 import type { ReactNode } from "react";
 import { assetUrl } from "./base.ts";
 import { ReportLink, type ReportContext } from "./ReportLink.tsx";
@@ -30,6 +31,7 @@ export function Shell({
   const settling = useScreenSettling(screen);
   return (
     <div className={`shell ${isTable ? "table" : "hero"}`} {...settling}>
+      {isTable && <MoonScene />}
       {!isTable && (
         <header className={`header ${screen === "name" ? "" : "headerCompact"}`}>
           <img

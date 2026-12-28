@@ -117,13 +117,17 @@ The operator approved this plan on 2026-12-27.
   reader. In the zoom view it also leans towards the pointer, at most 7
   degrees. The cards of the table themselves do not lean: they are buttons, and
   a button that moves under the pointer is harder to press.
-- [ ] **Slice 2 to test.** Review, `deploy-test`, a trial on a real phone, the
-  operator's acceptance.
+- [x] **Slice 2 to test.** Reviewed by Codex and a screen run, on test, and
+  accepted by the operator: merged to `main` on 2026-12-28 (#163).
 
 ### Slice 3: living moon
 
-- [ ] **12. Scene shell.** The scene library loads only when the scene is on. A
-  still picture stands in where WebGL or the frame rate fails.
+- [x] **12. Scene shell.** The scene library loads only when the scene is on. A
+  still picture stands in where WebGL or the frame rate fails. The scene is
+  part of the fancy visuals and has no switch of its own. It is three.js, in a
+  file of 136 kB (gzip) that the table fetches after it is drawn. Three looks
+  are drawn for row 13, and `?look=horizon`, `orbit` or `dusk` picks one until
+  the operator has chosen.
 - [ ] **13. The scene.** The surface, the stars, Earth on the horizon, in a
   light that suits the card art. The row starts with two or three still
   mock-ups, and the operator chooses.

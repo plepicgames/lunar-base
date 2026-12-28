@@ -36,6 +36,7 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
     "@vitejs/plugin-react": "6.4.0",
     "axe-core": "4.14.1",
     "fast-check": "4.11.1",
@@ -53,6 +54,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sirv": "3.0.2",
+    "three": "0.188.0",
     "ws": "8.23.4",
     "zod": "4.6.7"
   }

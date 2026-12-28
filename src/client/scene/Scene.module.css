@@ -1,0 +1,19 @@
+/* The moon scene: behind the whole table, and it takes no press. */
+.scene {
+  position: fixed;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* While the scene is drawn the table's own picture gives way to it, under a veil that keeps the
+   text of the table readable. */
+:global(:root[data-scene]) :global(.shell.table) {
+  background-color: transparent;
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--space-900) 46%, transparent),
+    color-mix(in srgb, var(--space-900) 46%, transparent)
+  );
+}
