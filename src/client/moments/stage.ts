@@ -101,7 +101,14 @@ export function useMoments(
     cast,
     voices,
     you,
-  }: { readonly cast: Cast; readonly voices: Voices; readonly you: number | null },
+    covered,
+  }: {
+    readonly cast: Cast;
+    readonly voices: Voices;
+    readonly you: number | null;
+    /** Says that something lies over the table now: a moment is then not shown, and its sound still plays. */
+    readonly covered?: () => boolean;
+  },
 ): void {
   const seen = useRef(news);
   const cursor = useRef(0);
@@ -146,7 +153,7 @@ export function useMoments(
     seen.current = news;
     const table = root.current;
     if (table === null) return;
-    const [looks, heard] = [fancyOn(), soundWanted()];
+    const [looks, heard] = [fancyOn() && covered?.() !== true, soundWanted()];
     const shown = news.flatMap((event) => {
       const visible = looks && cast[event.type] !== undefined;
       const sound = heard ? voiceOf(voices, event, you) : null;
@@ -218,5 +225,5 @@ export function useMoments(
         calls.current.add(call);
       }
     });
-  }, [news, root, cast, voices, you]);
+  }, [news, root, cast, voices, you, covered]);
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { play, wake } from "./sound.ts";
 import {
   setFancyWanted,
@@ -88,11 +88,6 @@ export function FancySwitch() {
       {...(reduced ? { locked: "Off: your system asks for less motion" } : {})}
     />
   );
-}
-
-/** Switches side by side, where there is room for a row of them. */
-export function SwitchRow({ children }: { readonly children: ReactNode }) {
-  return <span className={styles.switches}>{children}</span>;
 }
 
 /**

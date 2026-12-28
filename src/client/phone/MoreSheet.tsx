@@ -7,6 +7,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { GameView } from "../../protocol/messages.ts";
 import { influenceId } from "../cards.ts";
+import { SettingsButton, SoundButton } from "../moments/Switches.tsx";
 import { BUILD, reportUrl } from "../report.ts";
 import { HelpDialog } from "../table/Help.tsx";
 import type { Leaving } from "../sending.ts";
@@ -104,8 +105,7 @@ function MoreFoot({ view, game, leaving }: Omit<MoreProps, "onRead">) {
           Leave game
         </GuardedButton>
       )}
-      {over === "help" &&
-        createPortal(<HelpDialog view={view} onClose={close} device />, document.body)}
+      {over === "help" && createPortal(<HelpDialog view={view} onClose={close} />, document.body)}
       {over === "leave" && <LeaveDialog leaving={leaving} onClose={close} />}
     </div>
   );
@@ -114,6 +114,13 @@ function MoreFoot({ view, game, leaving }: Omit<MoreProps, "onRead">) {
 export function moreParts({ onRead, ...props }: MoreProps): SheetParts {
   return {
     title: "Game",
+    // As on the desktop table: the loudspeaker rules all sound, the cogwheel opens the rest.
+    tools: (
+      <>
+        <SoundButton className={styles.tool} />
+        <SettingsButton className={styles.tool} />
+      </>
+    ),
     body: <MoreBody view={props.view} onRead={onRead} />,
     foot: <MoreFoot {...props} />,
   };

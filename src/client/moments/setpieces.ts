@@ -26,7 +26,14 @@ export function stamp(box: Box, word: string, colour: string, delay: number, sta
   const mark = document.createElement("span");
   mark.dataset["stamp"] = word;
   mark.textContent = word;
-  const at = middle(box);
+  // Whole inside the window: a narrow panel at its edge would cut the word.
+  const size = Math.min(20, window.innerWidth * 0.042);
+  const half = (word.length * 0.72 + 1.6) * size * 0.5;
+  const centre = middle(box);
+  const at = {
+    x: Math.min(Math.max(centre.x, half + 4), Math.max(half + 4, window.innerWidth - half - 4)),
+    y: Math.max(centre.y, size * 1.4),
+  };
   Object.assign(mark.style, {
     position: "absolute",
     left: `${String(at.x)}px`,
@@ -36,7 +43,7 @@ export function stamp(box: Box, word: string, colour: string, delay: number, sta
     borderRadius: "0.35em",
     background: "var(--space-900)",
     color: "var(--paper)",
-    font: "800 1.25rem/1.2 inherit",
+    font: `800 ${String(size)}px/1.2 inherit`,
     letterSpacing: "0.08em",
     textTransform: "uppercase",
     whiteSpace: "nowrap",

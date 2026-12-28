@@ -30,5 +30,7 @@ export function locate(root: HTMLElement, key: string): Element | null {
     return panel?.querySelector("[data-credits]") ?? panel;
   }
   const attribute = kind === "card" ? "data-card" : kind === "pile" ? "data-pile" : "data-seat";
-  return root.querySelector(`[${attribute}="${CSS.escape(id)}"]`);
+  const found = root.querySelector(`[${attribute}="${CSS.escape(id)}"]`);
+  // The phone table shows no Deck: its Supply, which holds the Deck too, stands in for it.
+  return found ?? (key === pileKey("deck") ? root.querySelector('[data-pile="supply"]') : null);
 }

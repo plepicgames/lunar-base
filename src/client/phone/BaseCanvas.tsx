@@ -193,6 +193,7 @@ export function BaseCanvas({
                 type="button"
                 className={styles.placed}
                 data-instance={card.instance}
+                data-card={card.instance}
                 data-pick={glow.has(card.instance) ? "" : undefined}
                 aria-label={`${cardName(card.cardId)}${glow.has(card.instance) ? ", answers your decision" : ""}`}
                 aria-haspopup="dialog"
