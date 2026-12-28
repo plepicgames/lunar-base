@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { cardById } from "./catalogue.ts";
 import { eventFor, type EventCard, type GameEvent, type ViewEvent } from "./events.ts";
@@ -234,13 +234,13 @@ describe("Influence hidden information (T076)", () => {
     [true, true],
   ])(
     "every event in 100 random games obeys its audience row at emission (Influences=%s, Kickstarter=%s)",
-    (influences, kickstarter) => {
+    async (influences, kickstarter) => {
       const seatsPlayed = new Set<number>();
       const seen = new Set<GameEvent["type"]>();
       let defenceDecisions = 0;
       let publicDraws = 0;
       let hiddenDiscards = 0;
-      fc.assert(
+      await fc.assert(
         fc.property(
           fc.string(),
           fc.integer({ min: 2, max: 6 }),

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { createGame, viewFor, type GameState, type Seat } from "./index.ts";
 import { seedToState, shuffle } from "./rng.ts";
@@ -219,9 +219,9 @@ describe.each([
   [false, true],
   [true, true],
 ])("random views, influences=%s, kickstarter=%s", (influences, kickstarter) => {
-  test("is unchanged by permutations of hidden places and hidden Station identities", () => {
+  test("is unchanged by permutations of hidden places and hidden Station identities", async () => {
     const seatsPlayed = new Set<number>();
-    fc.assert(
+    await fc.assert(
       fc.property(randomGame, ([seed, seats, pickerSeed]) => {
         seatsPlayed.add(seats);
         const { states } = play(
@@ -278,9 +278,9 @@ describe.each([
     expect([...seatsPlayed].sort()).toEqual([2, 3, 4, 5, 6]);
   }, 60_000);
 
-  test("serializes instance ids only from an independent visible-places list", () => {
+  test("serializes instance ids only from an independent visible-places list", async () => {
     const seatsPlayed = new Set<number>();
-    fc.assert(
+    await fc.assert(
       fc.property(randomGame, ([seed, seats, pickerSeed]) => {
         seatsPlayed.add(seats);
         const { states } = play(

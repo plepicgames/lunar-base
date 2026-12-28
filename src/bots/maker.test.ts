@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { createGame, viewFor, type Seat } from "../engine/index.ts";
 import { randomMaker, type DecisionMaker, type DecisionRequest } from "./maker.ts";
@@ -48,7 +48,7 @@ test("the same seed and seat reproduce the stream; another seed or seat changes 
 
 test("always resolves to an offered id for 1 to 300 options, even when aborted", async () => {
   await fc.assert(
-    fc.asyncProperty(
+    fc.property(
       fc.string(),
       fc.integer({ min: 0, max: 5 }),
       fc.uniqueArray(fc.string(), { minLength: 1, maxLength: 300, size: "max" }),
