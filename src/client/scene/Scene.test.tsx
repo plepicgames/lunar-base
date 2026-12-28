@@ -1,6 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { resetSwitches, setFancyWanted } from "../moments/switches.ts";
+import { baseHas, resetNews, shuttleLands } from "./news.ts";
 import { MoonScene, resetScene } from "./Scene.tsx";
 
 // The shell of the moon scene: when the scene is drawn, and when the table keeps its own picture.
@@ -11,6 +12,7 @@ const moon = vi.hoisted(() => ({
   draws: 0,
   stops: 0,
   fails: false,
+  heard: [] as string[],
 }));
 vi.mock("./moon.ts", () => ({
   startMoon: () => {
@@ -20,6 +22,12 @@ vi.mock("./moon.ts", () => ({
       resize() {},
       draw() {
         moon.draws += 1;
+      },
+      settle(modules: number) {
+        moon.heard.push(`base ${String(modules)}`);
+      },
+      land() {
+        moon.heard.push("shuttle");
       },
       stop() {
         moon.stops += 1;
@@ -32,7 +40,7 @@ let less = false;
 let now = 0;
 let frames: ((at: number) => void)[] = [];
 beforeEach(() => {
-  Object.assign(moon, { starts: 0, draws: 0, stops: 0, fails: false });
+  Object.assign(moon, { starts: 0, draws: 0, stops: 0, fails: false, heard: [] });
   less = false;
   now = 0;
   frames = [];
@@ -51,6 +59,7 @@ afterEach(() => {
   cleanup();
   resetSwitches();
   resetScene();
+  resetNews();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -156,4 +165,23 @@ test("when the graphics card takes the picture away the table goes back to its o
   });
   expect(moon.stops).toBe(1);
   expect(shown()).toBe(false);
+});
+
+test("the scene shows the Base as the table last told it, and each shuttle that arrives", async () => {
+  baseHas(2);
+  render(<MoonScene />);
+  await load();
+  baseHas(3);
+  shuttleLands();
+  expect(moon.heard).toEqual(["base 2", "base 3", "shuttle"]);
+});
+
+test("a scene that was switched off is told nothing more", async () => {
+  render(<MoonScene />);
+  await load();
+  act(() => {
+    setFancyWanted(false);
+  });
+  shuttleLands();
+  expect(moon.heard).toEqual(["base 0"]);
 });

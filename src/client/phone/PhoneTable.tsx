@@ -35,6 +35,7 @@ import { TableSheets } from "./TableSheets.tsx";
 import { initialUi, seatOrder, uiReducer, type Group, type SheetName } from "./ui.ts";
 import { CAST } from "../moments/cast.ts";
 import { useMoments } from "../moments/stage.ts";
+import { useSceneBase } from "../scene/news.ts";
 import { fancyOn } from "../moments/switches.ts";
 import { useCardMotion } from "../table/motion.ts";
 import { VOICES } from "../moments/voices.ts";
@@ -82,6 +83,7 @@ export function PhoneTable({
   // Before the moments no card moved on the phone table: with the fancy visuals off none does.
   useCardMotion(root, news, PHONE_MOTION);
   useMoments(root, news, { cast: CAST, voices: VOICES, you: view.you, covered: underSheet });
+  useSceneBase(view.players.find((player) => player.seat === view.you)?.base.modules.length ?? 0);
   const order = seatOrder(view.players.length, view.you);
   const [ui, dispatch] = useReducer(uiReducer, view.you, initialUi);
   const sentBy = useRef<number | null>(null);

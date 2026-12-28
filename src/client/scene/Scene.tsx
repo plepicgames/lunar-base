@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useFancyWanted, useReducedMotion } from "../moments/switches.ts";
 import { DUSK } from "./looks.ts";
+import { listen } from "./news.ts";
 import styles from "./Scene.module.css";
 
 /** Half the frames of a usual screen: enough for what moves this slowly. */
@@ -66,6 +67,7 @@ export function MoonScene() {
         frame = window.requestAnimationFrame(tick);
         moon.draw(0);
         window.addEventListener("resize", moon.resize);
+        const deaf = listen(moon);
         // The graphics card may take the picture away: a phone that is short of memory does.
         element.addEventListener("webglcontextlost", giveUp);
         // The table shows through to the scene only once it is drawn.
@@ -73,6 +75,7 @@ export function MoonScene() {
         end = () => {
           window.cancelAnimationFrame(frame);
           window.removeEventListener("resize", moon.resize);
+          deaf();
           element.removeEventListener("webglcontextlost", giveUp);
           document.documentElement.removeAttribute("data-scene");
           moon.stop();
