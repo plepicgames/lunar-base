@@ -7,6 +7,13 @@
   transition: transform 140ms ease-out;
 }
 
+/* The edge that leans towards the reader grows. A card that leans is a little smaller, so that it
+   stays inside the frame it stood in. */
+.held[data-lit] {
+  transform: perspective(900px) rotateX(var(--lean-along, 0deg)) rotateY(var(--lean-across, 0deg))
+    scale(0.97);
+}
+
 /* A band of light, wider than the card, that crosses it from right to left. */
 .light {
   position: absolute;

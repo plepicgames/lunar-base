@@ -118,7 +118,7 @@ export function moreParts({ onRead, ...props }: MoreProps): SheetParts {
     tools: (
       <>
         <SoundButton className={styles.tool} />
-        <SettingsButton className={styles.tool} />
+        <SettingsButton className={styles.tool} panelClassName={styles.settingsPanel} />
       </>
     ),
     body: <MoreBody view={props.view} onRead={onRead} />,
