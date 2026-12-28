@@ -185,3 +185,43 @@ test("a scene that was switched off is told nothing more", async () => {
   shuttleLands();
   expect(moon.heard).toEqual(["base 0"]);
 });
+
+test("time in a hidden tab does not count as frames that were missed", async () => {
+  let hidden = false;
+  vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+  render(<MoonScene />);
+  await load();
+  run(1000, 1000 / 30);
+  // The player looks at another tab for a while: the browser draws no frame.
+  hidden = true;
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  now += 5500;
+  hidden = false;
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  run(7000, 1000 / 30);
+  expect(moon.stops).toBe(0);
+  expect(shown()).toBe(true);
+});
+
+test("a slow device is still found out after the player came back to the tab", async () => {
+  let hidden = false;
+  vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+  render(<MoonScene />);
+  await load();
+  hidden = true;
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  now += 3000;
+  hidden = false;
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  run(7000, 100);
+  expect(moon.stops).toBe(1);
+  expect(shown()).toBe(false);
+});
