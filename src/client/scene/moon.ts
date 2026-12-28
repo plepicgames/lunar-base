@@ -20,6 +20,10 @@ export interface Moon {
   readonly resize: () => void;
   /** Draws one frame as the scene is `seconds` after its start. */
   readonly draw: (seconds: number) => void;
+  /** The Base on the ground has lights for this many Modules. A change comes in slowly. */
+  readonly settle: (modules: number) => void;
+  /** A shuttle comes down from the sky and lands by the Base. Calls may overlap. */
+  readonly land: () => void;
   /** Frees what the scene holds on the graphics card. */
   readonly stop: () => void;
 }
@@ -343,6 +347,8 @@ export function startMoon(canvas: HTMLCanvasElement, look: Look): Moon {
       uniforms.sway.value.set(0.005 * Math.sin(seconds * 0.057), 0.002 * Math.sin(seconds * 0.081));
       renderer.render(scene, camera);
     },
+    settle() {},
+    land() {},
     stop() {
       for (const mesh of [ground, sky]) {
         mesh.geometry.dispose();
