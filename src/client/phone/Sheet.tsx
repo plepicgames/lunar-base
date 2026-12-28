@@ -152,6 +152,8 @@ function useEnds(fromEnd: boolean) {
 /** What one of the table's sheets holds. */
 export interface SheetParts {
   readonly title: string;
+  /** Controls in the head, between the title and Close. */
+  readonly tools?: ReactNode;
   readonly body: ReactNode;
   /** A row pinned under the body, outside its scroll. */
   readonly foot?: ReactNode;
@@ -177,7 +179,7 @@ interface SheetProps extends SheetParts {
 }
 
 export function Sheet(props: SheetProps) {
-  const { name, title, body, foot, fromEnd = false, reads = false, onClose } = props;
+  const { name, title, tools, body, foot, fromEnd = false, reads = false, onClose } = props;
   const { covered = false, settles = null, rises = false } = props;
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -246,6 +248,7 @@ export function Sheet(props: SheetProps) {
             <span className={styles.handle} aria-hidden="true" />
             <header className={styles.head}>
               <h2 id={titleId}>{title}</h2>
+              {tools}
               <button type="button" className={styles.close} aria-label="Close" onClick={onClose}>
                 <span aria-hidden="true">✕</span>
               </button>

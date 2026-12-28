@@ -52,6 +52,9 @@ function measure(root: HTMLElement): Map<string, Point> {
   for (const element of root.querySelectorAll<HTMLElement>("[data-seat]")) {
     add(seatKey(Number(element.dataset["seat"])), element);
   }
+  // A table with no Deck of its own (the phone's): `locate` says what stands in for it.
+  const deck = boxes.has(pileKey("deck")) ? null : locate(root, pileKey("deck"));
+  if (deck !== null) add(pileKey("deck"), deck);
   return boxes;
 }
 
@@ -60,6 +63,8 @@ interface Move {
   readonly instance: string;
   readonly cardId: string;
   readonly from?: string;
+  /** Where it was if `from` has no box. */
+  readonly or?: string;
   readonly to?: string;
   readonly turn?: boolean;
   /** The seat that acts: its panel stands in for a card with no box (a hidden hand). */
@@ -85,7 +90,15 @@ function movesOf(event: Event): Move[] {
     case "card_drafted":
       return card === null || seat === null
         ? []
-        : [{ ...card, seat, from: cardKey(card.instance), to: seatKey(seat) }];
+        : [
+            {
+              ...card,
+              seat,
+              from: cardKey(card.instance),
+              or: pileKey("supply"),
+              to: seatKey(seat),
+            },
+          ];
     case "card_drawn":
       return seat === null
         ? []
@@ -216,6 +229,20 @@ function ghostOf(cardId: string, at: Point): HTMLElement {
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/** The size of a flying card that neither leaves nor reaches a drawn card. */
+const SMALL_CARD = { left: 0, top: 0, width: 50, height: 70 };
+
+/** A box of the size of `like`, times `scale`, around the middle of `box`. */
+function shaped(box: Point, like: Point, scale = 1): Point {
+  const [width, height] = [like.width * scale, like.height * scale];
+  return {
+    left: box.left + (box.width - width) / 2,
+    top: box.top + (box.height - height) / 2,
+    width,
+    height,
+  };
+}
+
 /** A card seen from its edge, as it is halfway through turning over. */
 const TURN_IN_DEPTH = "perspective(600px) rotateY(90deg)";
 
@@ -261,7 +288,19 @@ function fly(
  * events: a new array each update. The first render and a reduced-motion
  * setting animate nothing.
  */
-export function useCardMotion(root: RefObject<HTMLElement | null>, events: readonly Event[]) {
+export function useCardMotion(
+  root: RefObject<HTMLElement | null>,
+  events: readonly Event[],
+  {
+    flown = false,
+    when,
+  }: {
+    /** Every card flies as a ghost: for a table whose regions all clip or scale (the phone's). */
+    readonly flown?: boolean;
+    /** Asked at each update: no card moves while it says no. */
+    readonly when?: () => boolean;
+  } = {},
+) {
   const seen = useRef<readonly Event[]>(events);
   const boxes = useRef<Boxes>(new Map());
   const running = useRef<(() => void) | null>(null);
@@ -313,7 +352,7 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, events: reado
     const before = boxes.current;
     boxes.current = next;
     settle();
-    if (reducedMotion()) return;
+    if (reducedMotion() || when?.() === false) return;
     const look = lookNow();
 
     const touched: HTMLElement[] = [];
@@ -333,19 +372,26 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, events: reado
         }
         continue;
       }
-      // An opponent's hand card has no box: its seat panel is where it was.
-      const from =
-        before.get(move.from ?? "") ??
+      // An opponent's hand card has no box: its seat panel is where it was. A
+      // card of a Supply that is not drawn (the phone's is in a sheet) was at its pile.
+      const drawnAt = before.get(move.from ?? "");
+      const left =
+        drawnAt ??
+        (move.or === undefined ? undefined : before.get(move.or)) ??
         (move.seat === undefined ? undefined : before.get(seatKey(move.seat)));
       const destination = move.to ?? "";
       // A card that is now drawn somewhere moves itself; one that is not
       // (a Discard, an opponent's hand) moves as a ghost to its pile or panel.
       const to = target === null ? next.get(destination) : next.get(cardKey(move.instance));
-      if (from === undefined || to === undefined) continue;
+      if (left === undefined || to === undefined) continue;
+      // Where every card flies, a pile or a seat is a button of another shape:
+      // the picture keeps the shape of a card and goes from and to its middle.
+      const size = !flown ? null : target !== null ? to : (drawnAt ?? SMALL_CARD);
+      const from = size === null || drawnAt !== undefined ? left : shaped(left, size);
       const dx = from.left - to.left;
       const dy = from.top - to.top;
       if (dx === 0 && dy === 0) continue;
-      if (target !== null && move.fly !== true) {
+      if (target !== null && move.fly !== true && !flown) {
         for (const drawn of target.children) {
           if (!(drawn instanceof HTMLElement)) continue;
           drawn.style.setProperty("pointer-events", "none");
@@ -373,7 +419,8 @@ export function useCardMotion(root: RefObject<HTMLElement | null>, events: reado
             target !== null
               ? element.querySelector(`[data-card="${CSS.escape(move.instance)}"]`)
               : locate(element, destination);
-          return now === null ? null : boxOf(now);
+          if (now === null) return null;
+          return size === null || target !== null ? boxOf(now) : shaped(boxOf(now), size, 0.6);
         },
         look,
         frames,

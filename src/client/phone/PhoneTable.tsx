@@ -33,7 +33,10 @@ import { Prompt } from "./Prompt.tsx";
 import { Reader } from "./Reader.tsx";
 import { TableSheets } from "./TableSheets.tsx";
 import { initialUi, seatOrder, uiReducer, type Group, type SheetName } from "./ui.ts";
-import { useMoments, type Cast } from "../moments/stage.ts";
+import { CAST } from "../moments/cast.ts";
+import { useMoments } from "../moments/stage.ts";
+import { fancyOn } from "../moments/switches.ts";
+import { useCardMotion } from "../table/motion.ts";
 import { VOICES } from "../moments/voices.ts";
 import styles from "./phone.module.css";
 
@@ -57,7 +60,10 @@ interface PhoneTableProps {
 }
 
 const NO_EVENTS: readonly LogEvent[] = [];
-const NO_CAST: Cast = {};
+const PHONE_MOTION = { flown: true, when: fancyOn };
+
+/** A sheet or the reader lies over the table: what happens under it is not drawn over it. */
+const underSheet = () => document.querySelector('[aria-modal="true"]') !== null;
 
 export function PhoneTable({
   game,
@@ -72,8 +78,9 @@ export function PhoneTable({
   continuing,
 }: PhoneTableProps) {
   const root = useRef<HTMLDivElement>(null);
-  // The phone table shows no moment yet: it has their sounds.
-  useMoments(root, news, { cast: NO_CAST, voices: VOICES, you: view.you });
+  // Before the moments no card moved on the phone table: with the fancy visuals off none does.
+  useCardMotion(root, news, PHONE_MOTION);
+  useMoments(root, news, { cast: CAST, voices: VOICES, you: view.you, covered: underSheet });
   const order = seatOrder(view.players.length, view.you);
   const [ui, dispatch] = useReducer(uiReducer, view.you, initialUi);
   const sentBy = useRef<number | null>(null);

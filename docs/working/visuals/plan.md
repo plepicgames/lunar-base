@@ -88,8 +88,8 @@ The operator approved this plan on 2026-12-27.
   table gets a cogwheel beside the loudspeaker, with "Fancy visuals" and
   "Background music". Fancy visuals are on at first. The music, "Regolith
   Drift", is synthesized by `npm run assets:music`. Nobody has heard it but the
-  operator. The phone keeps "Sound" and "Background music" in its Help until
-  row 10.
+  operator. Since row 10 the phone has the same two icons in the head of its
+  More sheet.
 - [x] **6d. Weight.** After an opinion of Codex (Astra 6.3): a Module gives as
   it lands and is heard then; a blocked action flies at a shield and is thrown
   back; a stolen card stays whole on its way; sparks are streaks and coins
@@ -104,9 +104,14 @@ The operator approved this plan on 2026-12-27.
   the Deck is reshuffled.
 - [x] **8. Ending.** The win, the Influences revealed, the round of one more
   turn each.
-- [ ] **9. Phone card motion.** New: the phone table moves no card today.
-- [ ] **10. Phone moments.** Rows 3, 4, 7 and 8 fitted to the phone's stage and
-  sheets.
+- [x] **9. Phone card motion.** Every card flies as a picture over the table,
+  for each region of the phone table clips or scales. The Supply and Discard
+  buttons of the bar are the piles, and the Supply button stands in for the
+  Deck. With the fancy visuals off no card moves, as before.
+- [x] **10. Phone moments.** The desktop's cast on the phone's anchors: a
+  player's tab is the seat. While a sheet or the reader is open no moment is
+  shown; its sound still plays. The loudspeaker and the cogwheel are in the head
+  of the More sheet.
 - [ ] **11. Tilt and sheen.** A card tilts under the pointer and in the reader.
 - [ ] **Slice 2 to test.** Review, `deploy-test`, a trial on a real phone, the
   operator's acceptance.

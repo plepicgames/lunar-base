@@ -121,6 +121,7 @@ export function HandDock({ view, onRead, picks = NO_PICKS }: HandDockProps) {
                 type="button"
                 className={styles.handButton}
                 data-instance={card.instance}
+                data-card={card.instance}
                 aria-haspopup="dialog"
                 onClick={() => {
                   onRead(card.instance);
