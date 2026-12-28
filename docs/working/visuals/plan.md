@@ -124,16 +124,54 @@ The operator approved this plan on 2026-12-27.
 ### Slice 3: living moon — left out
 
 The operator decided against a moving background on 2026-12-28. Nothing of
-this slice is on `main`. The work is on the branch `visuals/slice-3` and in
-the closed pull request #168.
+this slice is on `main`, and its branches are deleted. The code can still be
+read in the pull requests: #164 to #167 and #169 are the rows, and #168
+(closed, not merged) is the whole slice.
 
-- A 3D scene of the Moon (three.js) with Earth, your Base on the skyline and
-  shuttles that land was built and put on test. It was refused: too still,
-  glued on, and its dusk light wrong on a large screen.
-- Two studies then chose a survey chart of the Moon seen from above, as
-  moving contour lines in the silver and navy of the brand. It was built on
-  plain WebGL and put on test. The operator decided against it as well.
-- Kept from it for another time: a view from above has no horizon to cut
-  through the table; the brand's own look is navy, silver lines and sparkle
-  stars, not a landscape; the test browser draws WebGL in software, so its
-  motion and frame rate can only be judged on a real device.
+What was built:
+
+- **A shell** (`src/client/scene/Scene.tsx`, #164). With the fancy visuals on
+  and no wish for less motion, it fetched the picture as a file of its own and
+  drew it on a canvas fixed behind the table, `aria-hidden`, that took no
+  press. At most 30 frames a second, 1.5 device pixels to a pixel, nothing in
+  a hidden tab. The table kept its own picture without WebGL, when the
+  context was lost, and when fewer than 18 frames a second were drawn in the
+  four seconds after the first 1.5.
+- **A scene of the Moon** (#164, three.js 0.188.0, 135 kB gzip, built by
+  Codex): the ground with craters, the stars and Earth in three looks,
+  Horizon, Orbit and Dusk. The operator chose Dusk.
+- **The game in the scene** (#165): your Base stood under the skyline with a
+  lit habitat for each Module, and a shuttle landed beside it for each player
+  the shuttles paid. The table told the scene through a small module that
+  held no three.js.
+- **The phone** (#166): the phone table gave its own picture up for the scene,
+  and its panels were made clearer or darker so that the text stayed readable.
+- **Review fixes** (#167): time in a hidden tab no longer counted as missed
+  frames; the phone had the veil twice.
+- **A chart in place of the scene** (#169, plain WebGL, no library, built by
+  Codex): the ground of the Moon from above as thin silver contour lines on
+  the table's navy, with a pool of moonlight and small stars. The ground
+  changed slowly. The moonlight went to the player whose turn started, the
+  ground rose under your Base, a ring spread where a Module landed, and the
+  shuttles' courses were plotted.
+
+Why it was left out:
+
+- The scene was refused on test: too still, glued on, and its dusk light wrong
+  on a large screen. Two studies found the causes: a landscape in perspective
+  behind flat cards, with a horizon that cut through the table; no light
+  shared with the cards; a Base of 40 px; nothing that moved where the player
+  looked.
+- The chart answered those points, and the operator decided against moving
+  lines behind the cards as well.
+
+Kept for another time:
+
+- A view from above has no horizon to cut through the table.
+- The brand's own look is navy, silver lines and sparkle stars, not a
+  landscape.
+- The test browser draws WebGL in software. Motion and frame rate can only be
+  judged on a real device, and a browser test with the fancy visuals on must
+  keep such a picture from loading, or it runs too slowly.
+- Text over a moving picture needs its contrast measured against the
+  brightest frame; axe cannot judge it.
