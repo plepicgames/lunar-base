@@ -145,6 +145,13 @@ The operator approved this plan on 2026-12-27.
   fixed. Screen run: the phone had the veil twice; fixed. Left to the
   operator: the Base on the Moon is small and a large Base of cards covers
   it; the pad's two lights are in the blue of the controls.
+- [x] **16. The chart instead of the scene.** The operator refused the scene
+  on test (2026-12-28): too still, glued on, and Dusk wrong on a large
+  screen. Two studies (a subagent and Codex) chose the same concept: the
+  table lies on a survey chart of the Moon, seen from above, in the silver
+  and navy of the brand. Codex built the shader. three.js is gone. Rows 12
+  to 15 describe what was built before; `docs/current/architecture.md` has
+  what is there now.
 - [ ] **Slice 3 to test.** Review, `deploy-test`, a trial on a real phone, the
   operator's acceptance.
 

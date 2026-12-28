@@ -8,12 +8,8 @@
   pointer-events: none;
 }
 
-/* While the scene is drawn the table's own picture gives way to it, under a veil that keeps the
-   text of the table readable. */
+/* While the chart is drawn the table's own picture gives way to it. The chart is the navy of the
+   table itself, with thin lines: it needs no veil. */
 :global(:root[data-scene]) :global(.shell.table) {
-  background-color: transparent;
-  background-image: linear-gradient(
-    color-mix(in srgb, var(--space-900) 46%, transparent),
-    color-mix(in srgb, var(--space-900) 46%, transparent)
-  );
+  background: none;
 }

@@ -46,7 +46,6 @@ read from the `license` field of the installed package.
 | `react` | 19.3.0 | MIT |
 | `react-dom` | 19.3.0 | MIT |
 | `sirv` | 3.0.2 | MIT |
-| `three` | 0.188.0 | MIT |
 | `ws` | 8.22.0 | MIT |
 | `zod` | 4.6.5 | MIT |
 

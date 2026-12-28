@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { resetSwitches, setFancyWanted } from "../moments/switches.ts";
-import { baseHas, resetNews, shuttleLands } from "./news.ts";
+import { baseIn, builtIn, resetNews } from "./news.ts";
 import { MoonScene, resetScene } from "./Scene.tsx";
 
 // The shell of the moon scene: when the scene is drawn, and when the table keeps its own picture.
@@ -14,8 +14,8 @@ const moon = vi.hoisted(() => ({
   fails: false,
   heard: [] as string[],
 }));
-vi.mock("./moon.ts", () => ({
-  startMoon: () => {
+vi.mock("./chart.ts", () => ({
+  startChart: () => {
     if (moon.fails) throw new Error("no WebGL");
     moon.starts += 1;
     return {
@@ -23,8 +23,14 @@ vi.mock("./moon.ts", () => ({
       draw() {
         moon.draws += 1;
       },
-      settle(modules: number) {
-        moon.heard.push(`base ${String(modules)}`);
+      light() {
+        moon.heard.push("light");
+      },
+      plateau(_x: number, _y: number, size: number) {
+        moon.heard.push(`base ${String(size)}`);
+      },
+      ring() {
+        moon.heard.push("ring");
       },
       land() {
         moon.heard.push("shuttle");
@@ -64,6 +70,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const BOX = { left: 0, top: 0, width: 10, height: 10 };
 const shown = () => document.documentElement.hasAttribute("data-scene");
 const canvas = () => document.querySelector("canvas");
 /** Lets the scene's file load. */
@@ -167,13 +174,13 @@ test("when the graphics card takes the picture away the table goes back to its o
   expect(shown()).toBe(false);
 });
 
-test("the scene shows the Base as the table last told it, and each shuttle that arrives", async () => {
-  baseHas(2);
+test("the chart shows the Base as the table last told it, and what is built", async () => {
+  baseIn(BOX, 3);
   render(<MoonScene />);
   await load();
-  baseHas(3);
-  shuttleLands();
-  expect(moon.heard).toEqual(["base 2", "base 3", "shuttle"]);
+  baseIn(BOX, 6);
+  builtIn(BOX);
+  expect(moon.heard).toEqual(["base 0.25", "base 0.5", "ring"]);
 });
 
 test("a scene that was switched off is told nothing more", async () => {
@@ -182,8 +189,8 @@ test("a scene that was switched off is told nothing more", async () => {
   act(() => {
     setFancyWanted(false);
   });
-  shuttleLands();
-  expect(moon.heard).toEqual(["base 0"]);
+  builtIn(BOX);
+  expect(moon.heard).toEqual([]);
 });
 
 test("time in a hidden tab does not count as frames that were missed", async () => {

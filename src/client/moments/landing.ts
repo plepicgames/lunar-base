@@ -5,6 +5,7 @@
 
 import { cardKey, seatKey } from "./anchors.ts";
 import { FANCY_MS } from "./flight.ts";
+import { builtIn } from "../scene/news.ts";
 import type { Cast } from "./stage.ts";
 
 export const RING_MS = 420;
@@ -15,6 +16,8 @@ export const LANDING: Cast = {
   module_built: (event, stage) => {
     const box = stage.boxOf(cardKey(event.card.instance)) ?? stage.boxOf(seatKey(event.seat));
     if (box === null) return;
+    // On the chart behind the table a contour ring spreads from the place.
+    builtIn(box);
     const ring = document.createElement("span");
     ring.dataset["landing"] = event.card.instance;
     Object.assign(ring.style, {
