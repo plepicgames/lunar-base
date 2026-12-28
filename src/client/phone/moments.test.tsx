@@ -105,6 +105,6 @@ test("the phone table tells the scene how large your Base is", () => {
   };
   render(createElement(Table, { game, ...props }));
   const heard: number[] = [];
-  listen({ settle: (modules) => heard.push(modules), land() {} })();
-  expect(heard).toEqual([1]);
+  listen({ light() {}, ring() {}, land() {}, plateau: (_x, _y, size) => heard.push(size) })();
+  expect(heard).toEqual([1 / 12]);
 });

@@ -83,7 +83,10 @@ export function PhoneTable({
   // Before the moments no card moved on the phone table: with the fancy visuals off none does.
   useCardMotion(root, news, PHONE_MOTION);
   useMoments(root, news, { cast: CAST, voices: VOICES, you: view.you, covered: underSheet });
-  useSceneBase(view.players.find((player) => player.seat === view.you)?.base.modules.length ?? 0);
+  useSceneBase(
+    root,
+    view.players.find((player) => player.seat === view.you)?.base.modules.length ?? 0,
+  );
   const order = seatOrder(view.players.length, view.you);
   const [ui, dispatch] = useReducer(uiReducer, view.you, initialUi);
   const sentBy = useRef<number | null>(null);
@@ -170,6 +173,7 @@ export function PhoneTable({
           role="tabpanel"
           aria-label={mine ? "Your Base" : `${shown.name}’s Base`}
           className={styles.stage}
+          data-scene-base=""
           data-mine={mine ? "" : undefined}
           data-zoomed={zoomed ? "" : undefined}
         >

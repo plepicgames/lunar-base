@@ -259,7 +259,7 @@ export function PictureTable({
     seat: null,
   });
   const me = view.players.find((player) => player.seat === view.you);
-  useSceneBase(me?.base.modules.length ?? 0);
+  useSceneBase(root, me?.base.modules.length ?? 0);
   const opponents = view.players.filter((player) => player.seat !== view.you);
   const asked = yourDecision(view);
   const carried = asked === null ? [] : carriedOffers(view, asked);
@@ -423,7 +423,12 @@ export function PictureTable({
         )}
       </div>
       <div className={styles.board}>
-        <section aria-label="Base" className={styles.base} data-other={viewing ? "" : undefined}>
+        <section
+          aria-label="Base"
+          className={styles.base}
+          data-other={viewing ? "" : undefined}
+          data-scene-base=""
+        >
           {shown === undefined ? null : (
             <>
               <BaseView

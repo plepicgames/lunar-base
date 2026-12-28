@@ -6,7 +6,7 @@ import { expect, test } from "./fixtures.ts";
 import { early } from "./phone/games.ts";
 import { openTable } from "./server.ts";
 
-// Rows 12 and 13 of docs/working/visuals/plan.md: with the fancy visuals on, the moon is drawn
+// Slice 3 of docs/working/visuals/plan.md: with the fancy visuals on, the chart of the Moon is drawn
 // behind the table, on the desk and on the phone. With them off, and for a player who asked for
 // less motion, the table keeps the picture it always had and the scene's file is not fetched.
 
@@ -31,7 +31,7 @@ const fancy = (page: Page, value: "on" | "off") =>
 function fetched(page: Page): string[] {
   const urls: string[] = [];
   page.on("request", (request) => {
-    if (/\/moon-[^/]*\.js$/.test(request.url())) urls.push(request.url());
+    if (/\/chart-[^/]*\.js$/.test(request.url())) urls.push(request.url());
   });
   return urls;
 }
@@ -65,12 +65,12 @@ for (const { name, viewport, hasTouch } of WINDOWS) {
           // The canvas is the first child of the shell: what is behind the shell is behind it too.
           if (at.classList.contains("shell")) break;
         }
-        // One veil, the shell's: a second one would dim the scene twice.
-        if (veils !== 1) kept.push(`${String(veils)} veils`);
+        // The chart needs no veil.
+        if (veils !== 0) kept.push(`${String(veils)} veils`);
         return kept;
       });
       expect(pictures).toEqual([]);
-      // The picture is not one colour: the sky is dark and the ground is lit. A canvas of WebGL
+      // The picture is not one colour: lines lie on the ground. A canvas of WebGL
       // can be read only in the frame it was drawn in, so some frames are tried.
       const shades = await canvas.evaluate(
         (element: HTMLCanvasElement) =>

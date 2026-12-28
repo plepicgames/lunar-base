@@ -1,11 +1,10 @@
-// The living moon behind the table (docs/working/visuals/plan.md, slice 3).
-// With the fancy visuals on, the table stands on a scene of the Moon. The scene
-// library is a file of its own that loads only then. Until it draws, and where
-// it cannot, the table keeps the picture it always had.
+// The living chart behind the table (docs/working/visuals/plan.md, slice 3).
+// With the fancy visuals on, the table lies on a survey chart of the Moon that
+// moves. Its shader is a file of its own that loads only then. Until it draws,
+// and where it cannot, the table keeps the picture it always had.
 
 import { useEffect, useRef, useState } from "react";
 import { useFancyWanted, useReducedMotion } from "../moments/switches.ts";
-import { DUSK } from "./looks.ts";
 import { listen } from "./news.ts";
 import styles from "./Scene.module.css";
 
@@ -41,10 +40,10 @@ export function MoonScene() {
       failed = true;
       setGone(true);
     };
-    void import("./moon.ts")
-      .then(({ startMoon }) => {
+    void import("./chart.ts")
+      .then(({ startChart }) => {
         if (ended) return;
-        const moon = startMoon(element, DUSK);
+        const moon = startChart(element);
         const started = performance.now();
         let last = Number.NEGATIVE_INFINITY;
         let frame = 0;

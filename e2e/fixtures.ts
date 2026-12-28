@@ -3,7 +3,7 @@ import { test as base, expect, type BrowserContext, type Page } from "@playwrigh
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 const LOCAL_SCHEMES = new Set(["data:", "blob:", "about:"]);
 
-const SCENE_FILE = /\/moon-[^/]*\.js$/;
+const SCENE_FILE = /\/chart-[^/]*\.js$/;
 
 /** The requests the guard aborted in one test. */
 export interface Guard {

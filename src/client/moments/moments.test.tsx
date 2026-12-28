@@ -16,6 +16,9 @@ import { fancyWanted, resetSwitches, setFancyWanted } from "./switches.ts";
 
 type Events = GameState["events"];
 
+/** A scene that hears nothing. */
+const DEAF = { light() {}, plateau() {}, ring() {}, land() {} };
+
 let reduced = false;
 
 beforeEach(() => {
@@ -433,7 +436,7 @@ describe("The rhythm of the game and its end", () => {
 
   test("a shuttle lands in the scene for each player the shuttles pay", () => {
     const landed: string[] = [];
-    const end = listen({ settle() {}, land: () => landed.push("shuttle") });
+    const end = listen({ ...DEAF, land: () => landed.push("shuttle") });
     const { update } = mount();
     update([
       {
@@ -442,8 +445,7 @@ describe("The rhythm of the game and its end", () => {
         turn: 6,
         gains: [
           { seat: 0, delta: 2, credits: 5 },
-          { seat: 1, delta: 0, credits: 3 },
-          { seat: 2, delta: 1, credits: 1 },
+          { seat: 1, delta: 1, credits: 4 },
         ],
         text: "",
       },
@@ -456,10 +458,36 @@ describe("The rhythm of the game and its end", () => {
   test("the table tells the scene how large your Base is, as it grows", () => {
     const { update } = mount();
     const heard: number[] = [];
-    const end = listen({ settle: (modules) => heard.push(modules), land() {} });
+    const end = listen({ ...DEAF, plateau: (_x, _y, size) => heard.push(size) });
     update([], false, view());
     end();
-    expect(heard).toEqual([0, 1]);
+    expect(heard).toEqual([0, 1 / 12]);
+  });
+
+  test("the moonlight goes to the player whose turn starts, and a ring spreads where a Module lands", () => {
+    const heard: string[] = [];
+    const end = listen({
+      ...DEAF,
+      light: () => heard.push("light"),
+      ring: () => heard.push("ring"),
+    });
+    const { update } = mount();
+    update([
+      { type: "turn_started", seat: 1, turn: 2, text: "" },
+      {
+        type: "module_built",
+        seat: 0,
+        card: { instance: "m-depot", cardId: "mod-depot" },
+        x: 1,
+        y: 0,
+        q: 1,
+        cost: 1,
+        text: "",
+      },
+    ]);
+    pass(STEP_MS);
+    end();
+    expect(heard).toEqual(["light", "ring"]);
   });
 
   test("a reshuffle flies at most six backs from the Discard to the Deck", () => {

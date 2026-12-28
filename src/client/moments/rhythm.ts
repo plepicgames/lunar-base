@@ -3,7 +3,7 @@
 // wins, Influences are revealed, a round of one more turn each begins.
 
 import { assetUrl } from "../base.ts";
-import { shuttleLands } from "../scene/news.ts";
+import { lightOn, shuttleTo } from "../scene/news.ts";
 import { cardKey, creditsKey, pileKey, seatKey, type Box } from "./anchors.ts";
 import { flash, shot, stamp, streak } from "./setpieces.ts";
 import type { Cast, Stage } from "./stage.ts";
@@ -81,6 +81,8 @@ export const RHYTHM: Cast = {
   turn_started: ({ seat }, stage) => {
     const box = stage.boxOf(seatKey(seat));
     if (box === null) return;
+    // On the chart behind the table the moonlight goes to that player.
+    lightOn(box);
     sweep(box, stage);
     flash(seat, TURN, 0, stage);
   },
@@ -89,10 +91,9 @@ export const RHYTHM: Cast = {
   shuttles_arrived: ({ gains }, stage) => {
     for (const { seat, delta } of gains) {
       const box = stage.boxOf(creditsKey(seat));
-      if (delta <= 0) continue;
-      // In the scene behind the table a shuttle lands by the Base.
-      shuttleLands();
-      if (box === null) continue;
+      if (box === null || delta <= 0) continue;
+      // On the chart behind the table the shuttle's course is plotted.
+      shuttleTo(box);
       const to = middle(box);
       const shuttle = streak(40, "#f7f4ec");
       shuttle.dataset["shuttle"] = String(seat);
