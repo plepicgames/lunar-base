@@ -214,3 +214,54 @@ test("a blocked action bounces off the Influence in the Supply", async ({ page }
   });
   await expect(page.locator("[data-stamp]")).toHaveCount(0);
 });
+
+test("a turn starts, the shuttles arrive and the Supply is dealt", async ({ page }) => {
+  await page.setViewportSize(DESK);
+  await fancy(page);
+  const moment = await early();
+  const server = await openHeld(page, moment);
+  await strip(page, "turn", {
+    clip: { ...WHOLE, height: 320 },
+    shrink: 2,
+    frames: 12,
+    every: 130,
+    start: () => {
+      server.update(
+        then(moment, [
+          { type: "turn_started", seat: 1, turn: 6, text: "Turn 6 started." },
+          {
+            type: "shuttles_arrived",
+            seat: 1,
+            turn: 6,
+            gains: [{ seat: 1, delta: 2, credits: 5 }],
+            text: "Shuttles arrived.",
+          },
+          { type: "supply_dealt", cards: moment.view.supply, text: "Cards were dealt." },
+        ]),
+      );
+    },
+  });
+  await expect(page.locator("[data-sweep]")).toHaveCount(0);
+});
+
+test("the Deck is reshuffled, and somebody wins", async ({ page }) => {
+  await page.setViewportSize(DESK);
+  await fancy(page);
+  const moment = await early();
+  const server = await openHeld(page, moment);
+  await strip(page, "end", {
+    clip: WHOLE,
+    shrink: 3,
+    frames: 12,
+    every: 180,
+    start: () => {
+      server.update(
+        then(moment, [
+          { type: "deck_reshuffled", count: 30, text: "The Deck was reshuffled." },
+          { type: "game_ended", reason: "victory", winners: [2], scores: [0, 0, 1, 0], text: "" },
+        ]),
+      );
+    },
+  });
+  await expect(page.locator("[data-stamp]")).toHaveCount(0);
+});

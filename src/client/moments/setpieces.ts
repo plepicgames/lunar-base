@@ -22,7 +22,7 @@ const GUARD = "var(--influence)";
 const GUARD_LIGHT = "#f4804e";
 
 /** A word that is stamped on a part of the table and fades. */
-function stamp(box: Box, word: string, colour: string, delay: number, stage: Stage): void {
+export function stamp(box: Box, word: string, colour: string, delay: number, stage: Stage): void {
   const mark = document.createElement("span");
   mark.dataset["stamp"] = word;
   mark.textContent = word;
@@ -57,7 +57,7 @@ function stamp(box: Box, word: string, colour: string, delay: number, stage: Sta
 }
 
 /** The panel of a player lights up in `colour` for a moment. */
-function flash(seat: number, colour: string, delay: number, stage: Stage): void {
+export function flash(seat: number, colour: string, delay: number, stage: Stage): void {
   stage.pulse(
     seatKey(seat),
     [
@@ -96,7 +96,7 @@ function orb(colour: string): HTMLElement {
 }
 
 /** A streak of light that lies along its way. */
-function streak(length: number, colour: string): HTMLElement {
+export function streak(length: number, colour: string): HTMLElement {
   const one = document.createElement("span");
   Object.assign(one.style, {
     width: `${String(length)}px`,
@@ -109,7 +109,7 @@ function streak(length: number, colour: string): HTMLElement {
 }
 
 /** Flies `element` straight from `from` to `to`, turned along the way, and takes it away. */
-function shot(
+export function shot(
   element: HTMLElement,
   from: Point,
   to: Point,

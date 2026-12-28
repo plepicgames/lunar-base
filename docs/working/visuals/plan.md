@@ -95,13 +95,14 @@ The operator approved this plan on 2026-12-27.
   back; a stolen card stays whole on its way; sparks are streaks and coins
   turn. The music is 144 s in three parts, and a victory has its own two
   seconds, "Touchdown".
-- [ ] **Slice 1 to test.** Review, `deploy-test`, the operator's acceptance.
+- [x] **Slice 1 to test.** Reviewed by Codex, on test, and accepted by the
+  operator: merged to `main` on 2026-12-28 (#154).
 
 ### Slice 2: rhythm, ending and phone
 
-- [ ] **7. Turn rhythm.** A turn starts, the shuttles arrive, Supply is dealt,
+- [x] **7. Turn rhythm.** A turn starts, the shuttles arrive, Supply is dealt,
   the Deck is reshuffled.
-- [ ] **8. Ending.** The win, the Influences revealed, the round of one more
+- [x] **8. Ending.** The win, the Influences revealed, the round of one more
   turn each.
 - [ ] **9. Phone card motion.** New: the phone table moves no card today.
 - [ ] **10. Phone moments.** Rows 3, 4, 7 and 8 fitted to the phone's stage and
